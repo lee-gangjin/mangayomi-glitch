@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/modules/novel/tts/novel_tts_continuation_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/novel/widgets/novel_boundary_theme_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/reader_image_residency_glitch.dart'; // GLITCH
 import "package:mangayomi/glitch/modules/novel/utils/novel_html_measure_glitch.dart"; // GLITCH
 import "package:mangayomi/utils/chapter_gaps.dart"; // GLITCH
@@ -275,7 +277,7 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
     bool restoreUi = false,
   }) {
     return Scaffold(
-      backgroundColor: context.shiori.color.ink0,
+      backgroundColor: Colors.transparent, // GLITCH
       appBar: AppBar(
         title: const Text(''),
         leading: BackButton(
@@ -287,7 +289,7 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
           },
         ),
       ),
-      body: body,
+      body: NovelBoundaryThemeGlitch(child: body), // GLITCH
     );
   }
 

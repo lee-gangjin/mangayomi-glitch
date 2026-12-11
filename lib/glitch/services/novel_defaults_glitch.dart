@@ -17,6 +17,8 @@ class NovelDefaultsConfigGlitch {
     this.showNavigationOverlayOnStart = false,
     this.skipChapterPage = false,
     this.paragraphSpacing = 8,
+    this.ttsAutoNext = false,
+    this.ttsNextDelaySeconds = 0,
   });
 
   final bool ltrByDefault;
@@ -25,11 +27,18 @@ class NovelDefaultsConfigGlitch {
   final bool showNavigationOverlayOnStart;
   final bool skipChapterPage;
   final int paragraphSpacing;
+  final bool ttsAutoNext;
+  final int ttsNextDelaySeconds;
 
   static const defaults = NovelDefaultsConfigGlitch();
 
   factory NovelDefaultsConfigGlitch.fromJson(Map<String, dynamic> json) =>
       NovelDefaultsConfigGlitch(
+        ttsAutoNext: json["tts_auto_next"] == true,
+        ttsNextDelaySeconds: switch (json["tts_next_delay_seconds"]) {
+          int value when value >= 0 && value <= 10 => value,
+          _ => 0,
+        },
         ltrByDefault: json['ltr_by_default'] == true,
         showNavigationOverlayOnStart:
             json['show_navigation_overlay_on_start'] == true,
@@ -55,6 +64,8 @@ class NovelDefaultsConfigGlitch {
     'show_navigation_overlay_on_start': showNavigationOverlayOnStart,
     'skip_chapter_page': skipChapterPage,
     'paragraph_spacing': paragraphSpacing,
+    'tts_auto_next': ttsAutoNext,
+    'tts_next_delay_seconds': ttsNextDelaySeconds,
   };
 
   NovelDefaultsConfigGlitch copyWith({
@@ -64,6 +75,8 @@ class NovelDefaultsConfigGlitch {
     bool? showNavigationOverlayOnStart,
     bool? skipChapterPage,
     int? paragraphSpacing,
+    bool? ttsAutoNext,
+    int? ttsNextDelaySeconds,
   }) => NovelDefaultsConfigGlitch(
     ltrByDefault: ltrByDefault ?? this.ltrByDefault,
     navigationLayout: navigationLayout ?? this.navigationLayout,
@@ -72,6 +85,8 @@ class NovelDefaultsConfigGlitch {
         showNavigationOverlayOnStart ?? this.showNavigationOverlayOnStart,
     skipChapterPage: skipChapterPage ?? this.skipChapterPage,
     paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
+    ttsAutoNext: ttsAutoNext ?? this.ttsAutoNext,
+    ttsNextDelaySeconds: ttsNextDelaySeconds ?? this.ttsNextDelaySeconds,
   );
 
   ReaderMode get readerMode =>
@@ -85,7 +100,9 @@ class NovelDefaultsConfigGlitch {
       other.tappingInversion == tappingInversion &&
       other.showNavigationOverlayOnStart == showNavigationOverlayOnStart &&
       other.skipChapterPage == skipChapterPage &&
-      other.paragraphSpacing == paragraphSpacing;
+      other.paragraphSpacing == paragraphSpacing &&
+      other.ttsAutoNext == ttsAutoNext &&
+      other.ttsNextDelaySeconds == ttsNextDelaySeconds;
 
   @override
   int get hashCode => Object.hash(
@@ -95,6 +112,8 @@ class NovelDefaultsConfigGlitch {
     showNavigationOverlayOnStart,
     skipChapterPage,
     paragraphSpacing,
+    ttsAutoNext,
+    ttsNextDelaySeconds,
   );
 }
 
@@ -190,6 +209,14 @@ class NovelDefaultsNotifierGlitch extends Notifier<NovelDefaultsConfigGlitch> {
   Future<void> setParagraphSpacing(int value) {
     RangeError.checkValueInInterval(value, 0, 40, 'paragraphSpacing');
     return _update((current) => current.copyWith(paragraphSpacing: value));
+  }
+
+  Future<void> setTtsAutoNext(bool value) =>
+      _update((current) => current.copyWith(ttsAutoNext: value));
+
+  Future<void> setTtsNextDelaySeconds(int value) {
+    RangeError.checkValueInInterval(value, 0, 10, 'ttsNextDelaySeconds');
+    return _update((current) => current.copyWith(ttsNextDelaySeconds: value));
   }
 
   Future<void> _update(

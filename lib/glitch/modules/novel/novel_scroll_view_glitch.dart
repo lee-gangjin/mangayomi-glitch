@@ -20,12 +20,16 @@ extension _NovelScrollViewGlitch on _NovelWebViewState {
 }
 
 extension _NovelBoundaryGlitch on _NovelWebViewState {
-  Future<void> _novelGoToChapterGlitch(bool next) async {
-    if (_sequenceGlitch.restoring) return;
+  Future<bool> _novelGoToChapterGlitch(
+    bool next, {
+    bool fromTts = false,
+  }) async {
+    if (!fromTts) _sequenceGlitch.cancelTts(stop: true);
+    if (_sequenceGlitch.restoring && !fromTts) return false;
     if (next
         ? !readerController.hasNextChapter
         : !readerController.hasPreviousChapter) {
-      return;
+      return false;
     }
     final target = next
         ? readerController.getNextChapter()
@@ -36,9 +40,12 @@ extension _NovelBoundaryGlitch on _NovelWebViewState {
           readerController,
           target,
         )) {
-      return;
+      return false;
     }
-    if (!mounted) return;
-    await _sequenceGlitch.go(target, progress: next ? 0 : 1);
+    if (!mounted || (fromTts && !_sequenceGlitch.ttsContinuation.pending)) {
+      return false;
+    }
+    await _sequenceGlitch.go(target, progress: next ? 0 : 1, fromTts: fromTts);
+    return true;
   }
 }

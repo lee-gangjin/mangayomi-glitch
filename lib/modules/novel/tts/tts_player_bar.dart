@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+part '../../../glitch/modules/novel/tts/novel_tts_player_glitch.dart'; // GLITCH
 
 class TtsPlayerBar extends ConsumerStatefulWidget {
   final String htmlContent;
@@ -44,6 +45,7 @@ class _TtsPlayerBarState extends ConsumerState<TtsPlayerBar> {
     });
     _indexSub = _tts.paragraphIndexStream.listen((i) {
       if (mounted) {
+        _syncTtsCountGlitch(); // GLITCH
         setState(() => _currentIndex = i);
         widget.onParagraphChanged?.call(i);
       }

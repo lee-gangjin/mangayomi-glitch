@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/modules/manga/reader/reader_background_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/extensions/manga_extensions.dart'; // GLITCH
 import 'package:mangayomi/modules/manga/reader/managers/chapter_preload_manager.dart'; // GLITCH
 import "package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
@@ -171,7 +173,7 @@ class MangaReaderView extends ConsumerWidget {
     bool restoreUi = false,
   }) {
     return Scaffold(
-      backgroundColor: context.shiori.color.ink0,
+      backgroundColor: readerBackgroundColorGlitch(context, ref.watch(backgroundColorStateProvider)), // GLITCH
       appBar: AppBar(
         titleSpacing: 0,
         centerTitle: false,
@@ -192,7 +194,7 @@ class MangaReaderView extends ConsumerWidget {
           },
         ),
       ),
-      body: body,
+      body: ReaderBackgroundGlitch(child: body), // GLITCH
     );
   }
 }

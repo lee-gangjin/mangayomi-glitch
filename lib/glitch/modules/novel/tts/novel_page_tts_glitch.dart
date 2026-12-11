@@ -1,8 +1,18 @@
 part of '../../../../modules/novel/tts/novel_tts_service.dart';
 
 (int, int)? Function(int? paused)? novelTtsStartGlitch;
+bool Function()? novelTtsCompletedGlitch;
+bool Function()? novelTtsCancelGlitch;
+
+void novelTtsStateGlitch(TtsState state) {
+  if (state != TtsState.playing) novelTtsCancelGlitch?.call();
+}
 
 extension NovelPageTtsGlitch on NovelTtsService {
+  void interruptContinuationGlitch() {
+    if (novelTtsCancelGlitch?.call() == true) _setState(TtsState.stopped);
+  }
+
   Future<void> speakVisibleGlitch(String html) {
     final at = novelTtsStartGlitch?.call(null);
     return speak(html, startIndex: at?.$1 ?? 0, startOffset: at?.$2 ?? 0);
@@ -38,6 +48,7 @@ extension NovelPageTtsGlitch on NovelTtsService {
   }
 
   Future<void> engineChangedGlitch() async {
+    novelTtsCancelGlitch?.call();
     final tts = _flutterTts;
     if (tts is! FlutterTtsGlitch) return;
     await _stopCurrentUtterance();

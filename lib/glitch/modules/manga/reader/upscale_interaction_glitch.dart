@@ -11,11 +11,13 @@ class UpscaleReaderSurfaceGlitch extends StatefulWidget {
     required this.child,
     this.engine,
     this.backgroundDownloads,
+    this.backgroundColor,
   });
 
   final Widget child;
   final UpscaleEngineGlitch? engine;
   final ValueNotifier<bool>? backgroundDownloads;
+  final Color? backgroundColor;
 
   @override
   State<UpscaleReaderSurfaceGlitch> createState() =>
@@ -64,6 +66,7 @@ class _UpscaleReaderSurfaceGlitchState extends State<UpscaleReaderSurfaceGlitch>
 
   @override
   Widget build(BuildContext context) => Material(
+    color: widget.backgroundColor,
     child: Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) {

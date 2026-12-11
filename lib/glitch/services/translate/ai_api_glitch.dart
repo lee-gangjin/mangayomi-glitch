@@ -8,7 +8,6 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
@@ -238,7 +237,7 @@ class AiApiNotifierGlitch extends AsyncNotifier<AiApiSettingGlitch>
 
 class AiApiKeysGlitch {
   AiApiKeysGlitch._();
-  static FlutterSecureStorage storage = secureStorage;
+  static var storage = secureStorage;
   static final _cache = <String, String>{};
 
   static Future<String> read(String provider) async =>

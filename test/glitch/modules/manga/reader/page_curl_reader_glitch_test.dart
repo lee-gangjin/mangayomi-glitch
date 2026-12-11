@@ -180,7 +180,7 @@ void main() {
     ('reader_spread_ltr', ReaderMode.ltr, true, const Size(1100, 800)),
     ('reader_spread_rtl', ReaderMode.rtl, true, const Size(1100, 800)),
   ]) {
-    testWidgets('$name curls under the finger and lands on the next page', (
+    testWidgets('$name curls in both directions and lands on the target page', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(size);
@@ -193,6 +193,7 @@ void main() {
           child: UncontrolledProviderScope(
             container: container,
             child: MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.iOS),
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: MangaChapterPageGallery(
@@ -249,7 +250,95 @@ void main() {
       expect(controller.page, greaterThan(1));
       await wait(tester, 30);
       expect(controller.page, 2);
+
+      await tester.sendKeyEvent(
+        rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(curl.frame!.sheet, 2);
+      expect(curl.frame!.under, 1);
+      expect(curl.frame!.mirror, !rtl);
+      await capture(tester, '${name}_back_key');
+      await wait(tester, 30);
+      expect(controller.page, 1);
+
+      final back = await tester.startGesture(
+        Offset(rtl ? size.width - 30 : 30, size.height - 80),
+      );
+      await back.moveBy(Offset(rtl ? -30 : 30, 0));
+      await tester.pump();
+      for (var i = 0; i < 5; i++) {
+        await back.moveBy(Offset(-step.dx, step.dy));
+        await tester.pump();
+        await tester.pump();
+        await capture(tester, '${name}_back_drag_$i');
+      }
+      expect(curl.frame!.sheet, 1);
+      expect(curl.frame!.under, 0);
+      expect(curl.frame!.mirror, !rtl);
+      await back.up();
+      await wait(tester, 30);
+      expect(controller.page, 0);
+      expect(curl.pair, isNull);
+      expect(curl.images, isEmpty);
       expect(tester.takeException(), isNull);
+      if (!spread) {
+        controller.jumpToPage(3);
+        await wait(tester);
+        expect(content.pageControllerFor(3).isReady, isTrue);
+        var sequence = 0;
+        for (final previous in [false, true]) {
+          final direction = rtl != previous ? 1.0 : -1.0;
+          for (final distance in [30.0, 60.0, 80.0]) {
+            controller.jumpToPage(3);
+            await wait(tester, 3);
+            var lastPage = controller.page!;
+            void checkProgress() {
+              final page = controller.page!;
+              expect(
+                (page - lastPage) * (previous ? -1 : 1),
+                greaterThanOrEqualTo(-1e-6),
+              );
+              lastPage = page;
+            }
+
+            for (var attempt = 0; attempt < 3; attempt++) {
+              final origin = Offset(
+                direction > 0 ? 12 : size.width - 12,
+                size.height - 80,
+              );
+              final base = ++sequence * 2000;
+              final finger = await tester.createGesture();
+              await finger.down(
+                origin,
+                timeStamp: Duration(milliseconds: base),
+              );
+              for (var i = 1; i <= 4; i++) {
+                await finger.moveTo(
+                  origin + Offset(direction * distance * i / 4, 0),
+                  timeStamp: Duration(milliseconds: base + i * 8),
+                );
+                await tester.pump(const Duration(milliseconds: 8));
+                checkProgress();
+              }
+              await finger.up(timeStamp: Duration(milliseconds: base + 33));
+              await tester.pump();
+              for (var frame = 0; frame < 5; frame++) {
+                await tester.pump(const Duration(milliseconds: 8));
+                checkProgress();
+              }
+            }
+            for (var frame = 0; frame < 90; frame++) {
+              await tester.pump(const Duration(milliseconds: 8));
+              checkProgress();
+            }
+            expect(controller.page, previous ? lessThan(3) : greaterThan(3));
+            expect(curl.pair, isNull);
+            expect(tester.takeException(), isNull);
+          }
+        }
+      }
       await tester.pumpWidget(const SizedBox());
       await wait(tester, 30);
     });

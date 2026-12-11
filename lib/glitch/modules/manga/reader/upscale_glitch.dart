@@ -11,6 +11,8 @@ import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch
 
 import 'dart:async';
 
+import 'page_curl_glitch.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
@@ -495,12 +497,14 @@ class _MangaUpscaleGlitchState extends ConsumerState<MangaUpscaleGlitch>
           Positioned(
             right: ShioriSpace.s12,
             bottom: ShioriSpace.s8,
-            child: UpscaleStatusGlitch(
-              label: _downloaded
-                  ? (ko ? '다운로드 업스케일' : 'Download upscaled')
-                  : label,
-              downloaded: _downloaded,
-              stage: stage,
+            child: PageCurlOverlayGlitch(
+              child: UpscaleStatusGlitch(
+                label: _downloaded
+                    ? (ko ? '다운로드 업스케일' : 'Download upscaled')
+                    : label,
+                downloaded: _downloaded,
+                stage: stage,
+              ),
             ),
           ),
       ],

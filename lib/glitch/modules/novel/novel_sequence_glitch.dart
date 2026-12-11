@@ -35,6 +35,8 @@ class _NovelSequenceEntryGlitch {
   NovelPaginationResult? pages;
   int generation = 0;
   bool pending = false, confirmed = false;
+  bool translationReady = false;
+  Object? translationError;
   bool retired = false;
   VoidCallback? deferred;
   void dispose() {
@@ -104,7 +106,70 @@ class _NovelSequenceGlitch {
       (capture()?.$2 ?? 0) < 0;
   bool get ready => entries[active]?.parts != null;
 
+  int? ttsTarget;
+  late final ttsContinuation = NovelTtsContinuationGlitch(
+    advance: () async {
+      if (disposed || !NovelDefaultsGlitch.current.ttsAutoNext) return false;
+      if (!reader.readerController.hasNextChapter) return false;
+      ttsTarget = reader.readerController.getNextChapter().id;
+      final moved = await reader._novelGoToChapterGlitch(true, fromTts: true);
+      checkTtsReady();
+      return moved;
+    },
+    play: (html) async {
+      ttsTarget = null;
+      final tts = NovelTtsService.instance;
+      if (tts.extractParagraphs(html).isEmpty) {
+        await tts.stop();
+        return;
+      }
+      try {
+        await tts.speak(html);
+      } catch (_) {
+        await tts.stop();
+      }
+    },
+    stop: () => NovelTtsService.instance.stop(),
+  );
+
+  bool ttsCompleted() => ttsContinuation.completed(
+    enabled: NovelDefaultsGlitch.current.ttsAutoNext,
+    hasNext: reader.readerController.hasNextChapter,
+    delaySeconds: NovelDefaultsGlitch.current.ttsNextDelaySeconds,
+  );
+
+  bool cancelTts({bool stop = false}) {
+    final pending = ttsContinuation.pending;
+    if (_destination == ttsTarget) {
+      _destination = null;
+    }
+    ttsTarget = null;
+    ttsContinuation.cancel();
+    if (stop && pending) NovelTtsService.instance.stop();
+    return pending;
+  }
+
+  void checkTtsReady() {
+    if (disposed || !ttsContinuation.pending || ttsTarget == null) return;
+    final entry = entries[ttsTarget];
+    if (!NovelDefaultsGlitch.current.ttsAutoNext ||
+        entry?.error != null ||
+        entry?.translationError != null) {
+      ttsContinuation.failed();
+    } else if (active == ttsTarget &&
+        entry?.translationReady == true &&
+        entry?.pending == false &&
+        entry?.parts != null) {
+      ttsContinuation.ready(entry!.content!.$1);
+    }
+  }
+
   void dispose() {
+    ttsContinuation.dispose();
+    if (novelTtsCompletedGlitch == ttsCompleted) {
+      novelTtsCompletedGlitch = null;
+      novelTtsCancelGlitch = null;
+    }
     disposed = true;
     PaintingBinding.instance.systemFonts.removeListener(fontsChanged);
     for (final entry in entries.values) {
@@ -178,6 +243,7 @@ class _NovelSequenceGlitch {
         entry.pending = false;
       });
       if (reflow) restoreAfterBuild(anchor);
+      checkTtsReady();
     }
 
     if (continuous) {
@@ -209,6 +275,7 @@ class _NovelSequenceGlitch {
               entry.error = error;
               entry.pending = false;
             });
+            checkTtsReady();
           }
         } finally {
           measure?.dispose();
@@ -224,6 +291,7 @@ class _NovelSequenceGlitch {
             entry.error = StateError('Could not prepare chapter');
             entry.pending = false;
           });
+          checkTtsReady();
           return;
         }
         prepared.savePages(key, result, chapterId: entry.chapter.id!);
@@ -693,10 +761,16 @@ class _NovelSequenceGlitch {
   }
 
   void cancelNavigation() {
+    cancelTts(stop: true);
     _destination = null;
   }
 
-  Future<void> go(Chapter target, {double progress = 0}) async {
+  Future<void> go(
+    Chapter target, {
+    double progress = 0,
+    bool fromTts = false,
+  }) async {
+    if (!fromTts) cancelTts(stop: true);
     if (disposed || _destination == target.id) return;
     _destination = null;
     entries
@@ -776,11 +850,15 @@ class _NovelSequenceGlitch {
     reader.maxOffset = 1;
     reader.readerController.setChapterOffset(progress, 1, false);
     reader.rebuildDetail.add(progress);
+    checkTtsReady();
   }
 
   void activate(_NovelSequenceEntryGlitch entry) {
     reader._saveNovelProgressGlitch();
-    NovelTtsService.instance.stop();
+    entry.translationReady = false;
+    if (!ttsContinuation.pending || entry.chapter.id != ttsTarget) {
+      NovelTtsService.instance.stop();
+    }
     reader._sequenceSubscriptionGlitch?.close();
     reader._sequenceSubscriptionGlitch = reader.ref.listenManual(
       novelReaderControllerProvider(chapter: entry.chapter),
@@ -1207,6 +1285,7 @@ class _NovelSequenceSourceGlitch extends ConsumerWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (sequence.disposed || entry.error == value.error) return;
         entry.error = value.error;
+        sequence.checkTtsReady();
         sequence.rebuild();
       });
     }
@@ -1215,11 +1294,19 @@ class _NovelSequenceSourceGlitch extends ConsumerWidget {
     return NovelTranslateViewGlitch(
       chapter: entry.chapter,
       html: data.$1,
-      background: !active,
+      background:
+          !active ||
+          (sequence.ttsContinuation.pending &&
+              sequence.ttsTarget == entry.chapter.id),
       cacheOnly: !active,
+      onReady: (ready, error) {
+        entry.translationReady = ready;
+        entry.translationError = error;
+      },
       builder: (html) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           sequence.accept(entry, (html ?? data.$1, data.$2));
+          sequence.checkTtsReady();
         });
         return const SizedBox.shrink();
       },

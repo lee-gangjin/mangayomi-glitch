@@ -1,3 +1,5 @@
+import 'general/widgets/novel_tts_tiles_glitch.dart';
+
 import 'package:mangayomi/glitch/modules/reader_common/translation_cache_manager_glitch.dart';
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/custom_fonts_screen_glitch.dart';
@@ -165,6 +167,7 @@ class GlitchSectionGlitch {
         const PageTurnTileGlitch(),
         const CustomFontsTileGlitch(),
         if (ttsEnginePlatformGlitch) const TtsEngineTileGlitch(),
+        const NovelTtsTilesGlitch(),
       ],
     ),
     GlitchSectionGlitch(

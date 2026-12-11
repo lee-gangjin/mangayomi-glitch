@@ -34,7 +34,7 @@ class SourceRectImageGlitch extends StatelessWidget {
     return AspectRatio(
       aspectRatio: rect.width / rect.height,
       child: CustomPaint(
-        painter: _SourceRectPainterGlitch(image, rect, color, colorBlendMode),
+        painter: SourceRectPainterGlitch(image, rect, color, colorBlendMode),
       ),
     );
   }
@@ -43,8 +43,8 @@ class SourceRectImageGlitch extends StatelessWidget {
 Rect clampSourceRectGlitch(Rect srcRect, double width, double height) =>
     srcRect.intersect(Rect.fromLTWH(0, 0, width, height));
 
-class _SourceRectPainterGlitch extends CustomPainter {
-  _SourceRectPainterGlitch(this.image, this.srcRect, this.color, this.mode);
+class SourceRectPainterGlitch extends CustomPainter {
+  SourceRectPainterGlitch(this.image, this.srcRect, this.color, this.mode);
 
   final ui.Image image;
   final Rect srcRect;
@@ -61,7 +61,7 @@ class _SourceRectPainterGlitch extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SourceRectPainterGlitch old) =>
+  bool shouldRepaint(SourceRectPainterGlitch old) =>
       old.image != image ||
       old.srcRect != srcRect ||
       old.color != color ||

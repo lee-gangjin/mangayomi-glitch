@@ -252,7 +252,10 @@ void main() {
         );
         for (
           var i = 0;
-          i < 100 && (!markers.existsSync() || markers.listSync().isEmpty);
+          i < 100 &&
+              (!markers.existsSync() ||
+                  markers.listSync().isEmpty ||
+                  downloadTranslateStatesGlitch.value[4] != null);
           i++
         ) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -267,7 +270,14 @@ void main() {
         ));
         expect(downloadTranslateStatesGlitch.value[4], isNull);
         downloadTranslateJobsGlitch[3]!.retry!();
-        for (var i = 0; i < 400 && markers.listSync().length < 2; i++) {
+        // The marker can appear before its Future clears the queue state.
+        for (
+          var i = 0;
+          i < 400 &&
+              (markers.listSync().length < 2 ||
+                  downloadTranslateStatesGlitch.value.isNotEmpty);
+          i++
+        ) {
           await Future<void>.delayed(const Duration(milliseconds: 25));
         }
         expect(
@@ -534,7 +544,10 @@ void main() {
       );
       for (
         var i = 0;
-        i < 400 && (!markers.existsSync() || markers.listSync().length < 2);
+        i < 400 &&
+            (!markers.existsSync() ||
+                markers.listSync().length < 2 ||
+                downloadTranslateStatesGlitch.value.isNotEmpty);
         i++
       ) {
         await Future<void>.delayed(const Duration(milliseconds: 25));

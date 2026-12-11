@@ -13,6 +13,7 @@ class MainFlutterWindow: NSWindow {
     AppleIntelligenceChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     PageOcrChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     MediaRemoteChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
+    SecretStorageChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()

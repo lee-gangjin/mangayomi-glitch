@@ -67,6 +67,8 @@ String liveSyncSettingGroupGlitch(String key) => switch (key) {
   'client.ai_api' => 'ai_api',
   _ when key.startsWith(e2eeApiKeyPrefixGlitch) => 'ai_api',
   'client.browse_swap_popular_latest' => 'browse_settings',
+  'client.novel_tts_auto_next' ||
+  'client.novel_tts_next_delay_seconds' ||
   'client.novel_paragraph_spacing' => 'novel_reader_settings',
   'client.page_translate_translator' ||
   'client.page_translate_options' => 'page_translate',
@@ -180,6 +182,10 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
             'illustrationjanai',
             'janaiSpan',
           }.contains(value);
+    case 'client.novel_tts_auto_next':
+      return value is bool;
+    case 'client.novel_tts_next_delay_seconds':
+      return value is int && value >= 0 && value <= 10;
     case 'client.novel_paragraph_spacing':
       return value is int && value >= 0 && value <= 40;
     case 'client.page_translate_options':

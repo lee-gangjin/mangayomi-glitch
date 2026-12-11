@@ -120,6 +120,8 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
 
     initTtsSubscriptions();
     novelTtsStartGlitch = _sequenceGlitch.ttsStart;
+    novelTtsCompletedGlitch = _sequenceGlitch.ttsCompleted;
+    novelTtsCancelGlitch = _sequenceGlitch.cancelTts;
   }
 
   Widget _buildGlitch(BuildContext context) {

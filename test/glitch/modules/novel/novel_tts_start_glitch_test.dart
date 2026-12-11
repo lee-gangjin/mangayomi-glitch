@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart';
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
 import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 
@@ -142,6 +143,126 @@ void main() {
     await db.close(deleteFromDisk: true);
     directory.deleteSync(recursive: true);
   });
+
+  for (final (mode, action) in [
+    (ReaderMode.verticalContinuous, 'continue'),
+    (ReaderMode.ltr, 'continue'),
+    (ReaderMode.ltr, 'stop'),
+    (ReaderMode.ltr, 'pause'),
+    (ReaderMode.ltr, 'skip'),
+    (ReaderMode.ltr, 'manual'),
+    (ReaderMode.ltr, 'exit'),
+    (ReaderMode.ltr, 'load failure'),
+  ]) {
+    testWidgets('natural completion $action through the reader in $mode', (
+      tester,
+    ) async {
+      db.writeTxnSync(() {
+        final settings = db.settings.where().findFirstSync()!;
+        settings.personalReaderModeList!.first.readerMode = mode;
+        db.settings.putSync(settings);
+      });
+      File(
+        '${directory.path}/${NovelDefaultsStoreGlitch.fileName}',
+      ).writeAsStringSync('{"tts_auto_next":true,"tts_next_delay_seconds":1}');
+      NovelDefaultsGlitch.current = const NovelDefaultsConfigGlitch(
+        ttsAutoNext: true,
+        ttsNextDelaySeconds: 1,
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Future<void> settle() async {
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 15)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      }
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            novelChapterContentProviderGlitch.overrideWith((ref, id) async {
+              if (id != chapter.id && action == 'load failure') {
+                throw StateError('load failed');
+              }
+              return (
+                id == chapter.id
+                    ? '<p>First chapter.</p>'
+                    : '<p>Next chapter starts.</p><p>Next chapter ends.</p>',
+                null,
+              );
+            }),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NovelReaderView(chapterId: chapter.id!),
+          ),
+        ),
+      );
+      await settle();
+      final dynamic state = tester.state(find.byType(NovelWebView));
+      if (Platform.isLinux) {
+        expect(novelTtsCompletedGlitch!(), isTrue);
+      } else {
+        state.setState(() => state.showTts = true);
+        await settle();
+        expect(spoken, ['First chapter.']);
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'flutter_tts',
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('speak.onComplete'),
+          ),
+          (_) {},
+        );
+      }
+      if (action == 'stop') await NovelTtsService.instance.stop();
+      if (action == 'pause') await NovelTtsService.instance.pause();
+      if (action == 'skip') await NovelTtsService.instance.skipNext();
+      if (action == 'manual') {
+        tester
+            .widget<ReaderChapterTurnGlitch>(
+              find.byType(ReaderChapterTurnGlitch),
+            )
+            .select(chapters[2]);
+      }
+      if (action == 'exit') await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 999));
+      if (action != 'manual') expect(state.chapter.id, chapter.id);
+      await tester.pump(const Duration(milliseconds: 1));
+      await settle();
+      expect(
+        state.chapter.id,
+        action == 'continue'
+            ? chapters[1].id
+            : action == 'manual'
+            ? chapters[2].id
+            : chapter.id,
+      );
+      if (action != 'continue' && !Platform.isLinux) {
+        expect(spoken, ['First chapter.']);
+        expect(
+          NovelTtsService.instance.state,
+          action == 'pause' ? TtsState.paused : TtsState.stopped,
+        );
+      }
+      if (action == 'continue' && !Platform.isLinux) {
+        expect(spoken, ['First chapter.', 'Next chapter starts.']);
+        expect(NovelTtsService.instance.state, TtsState.playing);
+        expect(NovelTtsService.instance.currentIndex, 0);
+        expect(state.showTts, isTrue);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+      expect(novelTtsCompletedGlitch, isNull);
+      expect(novelTtsCancelGlitch, isNull);
+    });
+  }
 
   for (final mode in [ReaderMode.verticalContinuous, ReaderMode.ltr]) {
     testWidgets('reading aloud starts and resumes at the screen in $mode', (

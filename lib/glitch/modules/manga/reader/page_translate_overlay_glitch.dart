@@ -4,6 +4,9 @@ export 'package:mangayomi/glitch/modules/reader_common/page_translate_settings_g
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 
 import 'dart:async';
+
+import 'page_curl_glitch.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -419,7 +422,9 @@ class _PageTranslateOverlayGlitchState
         Positioned(
           left: 8,
           bottom: 8,
-          child: TranslateStatusGlitch(current: stage),
+          child: PageCurlOverlayGlitch(
+            child: TranslateStatusGlitch(current: stage),
+          ),
         ),
       ],
     );

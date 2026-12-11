@@ -10,9 +10,8 @@ import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
 import 'package:crypto/crypto.dart';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mangayomi/services/secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/glitch/services/live_sync/traffic_glitch.dart';
 import 'package:http/io_client.dart';
@@ -111,32 +110,14 @@ class LiveSyncStoreGlitch {
        write = write ?? ((value) => _storage.write(key: _key, value: value)),
        readMode = readMode ?? _readMode,
        writeMode = writeMode ?? _writeMode;
-  static const _storage = FlutterSecureStorage(
-    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-  );
+  static const _storage = secureStorage;
   static const _key = 'glitch_live_sync_v1';
   final Future<String?> Function() read;
   final Future<void> Function(String) write;
   final Future<bool> Function() readMode;
   final Future<void> Function(bool) writeMode;
 
-  static Future<String?> _readSecret() async {
-    final value = await _storage.read(key: _key);
-    if (value != null || defaultTargetPlatform != TargetPlatform.macOS) {
-      return value;
-    }
-    String? previous;
-    try {
-      previous = await const FlutterSecureStorage().read(key: _key);
-    } on PlatformException catch (error) {
-      if (error.details != -34018) rethrow;
-      return null;
-    }
-    if (previous != null) {
-      await _storage.write(key: _key, value: previous);
-    }
-    return previous;
-  }
+  static Future<String?> _readSecret() => _storage.read(key: _key);
 
   static Future<File> _modeFile() async => File(
     '${(await getApplicationSupportDirectory()).path}/glitch_live_sync_mode.json',

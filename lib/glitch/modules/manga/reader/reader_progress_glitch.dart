@@ -1,3 +1,4 @@
+// ignore_for_file: invalid_use_of_protected_member
 part of '../../../../modules/manga/reader/reader_view.dart';
 
 extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
@@ -7,6 +8,14 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
     final range = _listController.visibleRange;
     if (range == null) return;
     final (first, last) = range;
+    if (_initialContinuousJumpPending &&
+        _previousChapterGlitch.hasInitialBoundary &&
+        first == _initialContinuousTargetIndex) {
+      setState(() {
+        _initialContinuousJumpPending = false;
+        _initialContinuousTargetIndex = null;
+      });
+    }
     if (_initialContinuousJumpPending) {
       if (!isUserDragging) {
         final targetIndex = _initialContinuousTargetIndex;
@@ -23,6 +32,7 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
     final bool pageChanged = _currentIndex != newIndex;
     _currentIndex = newIndex;
     _currentPageViewIndex.value = newIndex;
+    _previousChapterGlitch.enterBoundary(newIndex);
     if (pageChanged) triggerFlash();
     final currentReaderMode = ref.read(_currentReaderMode);
     int pagesLength =
@@ -76,8 +86,6 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
     final readerMode = _cachedReaderMode;
     _currentPageDisplayIndex.value = _savedPageIndex;
 
-    initializePreloadManager(_chapterUrlModel, onPagesUpdated: () {});
-
     unawaited(prefetchPagesInOrder());
 
     proactivePreload();
@@ -102,7 +110,7 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
     _autoPagescroll();
     if (_readerController.getPageLength(_chapterUrlModel.pageUrls) == 1 &&
         (readerMode.isHorizontalPaged || readerMode == ReaderMode.vertical)) {
-      _onPageChanged(0);
+      _onPageChanged(_currentIndex!);
     }
   }
 
@@ -112,27 +120,11 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
     if (_extendedController.positions.length == 1) {
       final scrolling = _extendedController.position.isScrollingNotifier;
       if (scrolling.value) {
-        final first = _pendingPageGlitch == null;
         _pendingPageGlitch = index;
-        if (first) {
-          void onSettle() {
-            if (scrolling.value) return;
-            scrolling.removeListener(onSettle);
-            final pending = _pendingPageGlitch;
-            _pendingPageGlitch = null;
-            if (pending != null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _onPageChanged(pending);
-              });
-              WidgetsBinding.instance.ensureVisualUpdate();
-            }
-          }
-
-          scrolling.addListener(onSettle);
-        }
         return;
       }
     }
+    _pendingPageGlitch = null;
     final int actualIndex = pageViewToActualIndex(index);
     final int prevActualIndex = pageViewToActualIndex(_currentIndex!);
 
@@ -151,6 +143,7 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
     final bool pageChanged = _currentIndex != index;
     _currentIndex = index;
     _currentPageViewIndex.value = index;
+    _previousChapterGlitch.enterBoundary(index);
 
     if (pageChanged) triggerFlash();
     _updateDisplayIndex(actualIndex, true);
@@ -161,6 +154,15 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
     }
 
     await handleEvictionsAndPrefetch();
+  }
+
+  void _settlePendingPageGlitch() {
+    if (_pendingPageGlitch == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = _pendingPageGlitch;
+      if (mounted && pending != null) _onPageChanged(pending);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _updateDisplayIndexGlitch(int actualIndex, bool pageView) {

@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
+
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart';
 
@@ -35,6 +38,8 @@ void main() {
       navigationLayout: 6,
       tappingInversion: 3,
       showNavigationOverlayOnStart: true,
+      ttsAutoNext: true,
+      ttsNextDelaySeconds: 10,
     );
     expect(NovelDefaultsConfigGlitch.fromJson(on.toJson()), on);
     expect(
@@ -48,6 +53,15 @@ void main() {
     );
     expect(NovelDefaultsConfigGlitch.defaults.skipChapterPage, isFalse);
     expect(NovelDefaultsConfigGlitch.defaults.paragraphSpacing, 8);
+    expect(NovelDefaultsConfigGlitch.defaults.ttsAutoNext, isFalse);
+    expect(NovelDefaultsConfigGlitch.defaults.ttsNextDelaySeconds, 0);
+    for (final bad in [-1, 11, 3.5, '3']) {
+      expect(
+        NovelDefaultsConfigGlitch.fromJson({'tts_next_delay_seconds': bad})
+            .ttsNextDelaySeconds,
+        0,
+      );
+    }
     expect(
       NovelDefaultsConfigGlitch.fromJson({'paragraph_spacing': 20})
           .paragraphSpacing,
@@ -72,6 +86,25 @@ void main() {
     );
   });
 
+  test('TTS settings use the novel backup and validated LiveSync group', () {
+    expect(
+      glitchBackupFilesGlitch,
+      contains(NovelDefaultsStoreGlitch.fileName),
+    );
+    const toggle = 'client.novel_tts_auto_next';
+    const delay = 'client.novel_tts_next_delay_seconds';
+    expect(liveSyncSettingGroupGlitch(toggle), 'novel_reader_settings');
+    expect(liveSyncSettingGroupGlitch(delay), 'novel_reader_settings');
+    expect(validLiveSyncSettingGlitch(toggle, true), isTrue);
+    expect(validLiveSyncSettingGlitch(toggle, 'true'), isFalse);
+    for (final seconds in [0, 3, 10]) {
+      expect(validLiveSyncSettingGlitch(delay, seconds), isTrue);
+    }
+    for (final invalid in [-1, 11, 1.5, '3', null]) {
+      expect(validLiveSyncSettingGlitch(delay, invalid), isFalse);
+    }
+  });
+
   test(
     'store round-trips through the file and tolerates a broken file',
     () async {
@@ -81,7 +114,13 @@ void main() {
       addTearDown(() => dir.delete(recursive: true));
       final store = NovelDefaultsStoreGlitch(() async => dir);
       expect(await store.load(), NovelDefaultsConfigGlitch.defaults);
-      await store.save(const NovelDefaultsConfigGlitch(ltrByDefault: true));
+      const saved = NovelDefaultsConfigGlitch(
+        ltrByDefault: true,
+        ttsAutoNext: true,
+        ttsNextDelaySeconds: 10,
+      );
+      await store.save(saved);
+      expect(await store.load(), saved);
       expect((await store.load()).ltrByDefault, true);
       await File('${dir.path}/${NovelDefaultsStoreGlitch.fileName}')
           .writeAsString('{');
@@ -134,6 +173,7 @@ void main() {
       expect(() => notifier.setNavigationLayout(7), throwsRangeError);
       expect(() => notifier.setNavigationLayout(5), throwsArgumentError);
       expect(() => notifier.setTappingInversion(-1), throwsRangeError);
+      expect(() => notifier.setTtsNextDelaySeconds(11), throwsRangeError);
       expect(store.saved.length, 3);
     },
   );

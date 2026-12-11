@@ -110,6 +110,12 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
       'client.hide_chapter_number_notice': ref
           .read(hideChapterNumberNoticeProviderGlitch)
           .value,
+      'client.novel_tts_auto_next': ref
+          .read(novelDefaultsGlitchProvider)
+          .ttsAutoNext,
+      'client.novel_tts_next_delay_seconds': ref
+          .read(novelDefaultsGlitchProvider)
+          .ttsNextDelaySeconds,
       'client.novel_paragraph_spacing': ref
           .read(novelDefaultsGlitchProvider)
           .paragraphSpacing,
@@ -406,6 +412,21 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
         await ref
             .read(browseLayoutProviderGlitch.notifier)
             .setSwapPopularLatest(swap as bool);
+      }
+      final ttsAutoNext = value('client.novel_tts_auto_next');
+      if (ttsAutoNext is bool &&
+          ref.read(novelDefaultsGlitchProvider).ttsAutoNext != ttsAutoNext) {
+        await ref
+            .read(novelDefaultsGlitchProvider.notifier)
+            .setTtsAutoNext(ttsAutoNext);
+      }
+      final ttsDelay = value('client.novel_tts_next_delay_seconds');
+      if (ttsDelay is int &&
+          ref.read(novelDefaultsGlitchProvider).ttsNextDelaySeconds !=
+              ttsDelay) {
+        await ref
+            .read(novelDefaultsGlitchProvider.notifier)
+            .setTtsNextDelaySeconds(ttsDelay);
       }
       final paragraphSpacing = value('client.novel_paragraph_spacing');
       if (paragraphSpacing != null &&

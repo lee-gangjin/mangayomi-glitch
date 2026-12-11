@@ -1,0 +1,379 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/page_curl_glitch.dart';
+import 'package:shiori/shiori.dart';
+
+const _size = Size(80, 60);
+
+Future<ui.Image> _page(bool wide, bool spread, Color color) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  for (var side = 0; side < (spread ? 2 : 1); side++) {
+    final width = spread ? 40.0 : 80.0;
+    final rect = wide
+        ? Rect.fromLTWH(side * width + 2, 22, width - 4, 16)
+        : Rect.fromLTWH(side * width + width / 3, 2, width / 3, 56);
+    canvas.drawRect(rect, Paint()..color = color);
+    canvas.drawRect(
+      Rect.fromLTWH(rect.left, rect.top, rect.width / 2, rect.height / 2),
+      Paint()..color = Colors.amber.withValues(alpha: 0.4),
+    );
+  }
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(80, 60);
+  picture.dispose();
+  return image;
+}
+
+Future<Uint8List> _pixels(void Function(Canvas) draw) async {
+  final recorder = ui.PictureRecorder();
+  draw(Canvas(recorder));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(80, 60);
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  image.dispose();
+  picture.dispose();
+  return bytes!.buffer.asUint8List();
+}
+
+void main() {
+  testWidgets('spread margins, gutter and landing preserve the reader ground', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await PageCurlGlitch.load();
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(
+        const Rect.fromLTRB(6, 6, 74, 54),
+        Paint()..color = Colors.white,
+      );
+      final picture = recorder.endRecording();
+      final page = await picture.toImage(80, 60);
+      picture.dispose();
+      final shader = PageCurlGlitch.program!.fragmentShader();
+      final paper = ShioriNeutrals.light.ground;
+      try {
+        for (final background in [
+          Colors.black,
+          Colors.grey,
+          Colors.white,
+          ShioriNeutrals.dark.ground,
+          ShioriNeutrals.light.ground,
+        ]) {
+          for (final mirror in [false, true]) {
+            for (final p in [0.0, 0.01, 0.25, 0.4, 0.7, 0.9, 0.99, 1.0]) {
+              const bounds = Rect.fromLTRB(40, 6, 74, 54);
+              final fold = curlFoldGlitch(_size, true, p, 0, 30, paper: bounds);
+              final values = [
+                80.0,
+                60.0,
+                fold.point.dx,
+                fold.point.dy,
+                fold.normal.dx,
+                fold.normal.dy,
+                fold.radius,
+                fold.spine,
+                fold.sheet,
+                mirror ? 1.0 : 0.0,
+                1.0,
+                fold.lift,
+                background.r,
+                background.g,
+                background.b,
+                paper.r,
+                paper.g,
+                paper.b,
+                bounds.left,
+                bounds.top,
+                bounds.right,
+                bounds.bottom,
+              ];
+              for (var i = 0; i < values.length; i++) {
+                shader.setFloat(i, values[i]);
+              }
+              shader
+                ..setImageSampler(0, page)
+                ..setImageSampler(1, page);
+              final pixels = await _pixels(
+                (canvas) => canvas.drawRect(
+                  Offset.zero & _size,
+                  Paint()..shader = shader,
+                ),
+              );
+              List<int> at(int x, int y) => pixels.sublist(
+                (y * 80 + (mirror ? 79 - x : x)) * 4,
+                (y * 80 + (mirror ? 79 - x : x) + 1) * 4,
+              );
+              final ground = [
+                (background.r * 255).round(),
+                (background.g * 255).round(),
+                (background.b * 255).round(),
+                255,
+              ];
+              for (final (x, y) in [(1, 30), (78, 30), (40, 2), (40, 58)]) {
+                expect(
+                  at(x, y),
+                  ground,
+                  reason: 'margin $x,$y p=$p mirror=$mirror',
+                );
+              }
+              if (p == 0.25 || p == 0.4) {
+                expect(at(40, 30)[0], inInclusiveRange(225, 250));
+                expect(at(44, 30)[0], greaterThan(at(40, 30)[0]));
+                expect(at(38, 30), [255, 255, 255, 255]);
+              }
+              if (p == 0.7) {
+                expect(at(25, 30)[0], inInclusiveRange(170, 254));
+              }
+              if (p == 0 || p == 1) {
+                final rest = await _pixels((canvas) {
+                  canvas.drawColor(background, BlendMode.src);
+                  canvas.drawImage(page, Offset.zero, Paint());
+                });
+                expect(pixels, rest);
+              }
+            }
+          }
+        }
+      } finally {
+        shader.dispose();
+        page.dispose();
+      }
+    });
+  });
+
+  testWidgets(
+    'white print and unprinted single back have the same paper color',
+    (tester) async {
+      await tester.runAsync(() async {
+        await PageCurlGlitch.load();
+        final page = await _page(false, false, Colors.white);
+        final shader = PageCurlGlitch.program!.fragmentShader();
+        final paper = ShioriNeutrals.light.ground;
+        try {
+          final values = [
+            80.0,
+            60.0,
+            32.0,
+            30.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            80.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            paper.r,
+            paper.g,
+            paper.b,
+            0.0,
+            0.0,
+            80.0,
+            60.0,
+          ];
+          for (var i = 0; i < values.length; i++) {
+            shader.setFloat(i, values[i]);
+          }
+          shader
+            ..setImageSampler(0, page)
+            ..setImageSampler(1, page);
+          final pixels = await _pixels(
+            (canvas) =>
+                canvas.drawRect(Offset.zero & _size, Paint()..shader = shader),
+          );
+          List<int> at(int x) =>
+              pixels.sublist((45 * 80 + x) * 4, (45 * 80 + x + 1) * 4);
+          expect(at(2), at(20));
+          expect(at(2), [246, 246, 249, 255]);
+        } finally {
+          shader.dispose();
+          page.dispose();
+        }
+      });
+    },
+  );
+
+  testWidgets('single back has mirrored ink on background-independent paper', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await PageCurlGlitch.load();
+      final a = await _page(false, false, Colors.red);
+      final b = await _page(true, false, Colors.blue);
+      final shader = PageCurlGlitch.program!.fragmentShader();
+      final paper = ShioriNeutrals.light.ground;
+      try {
+        List<int>? expected;
+        for (final background in [
+          Colors.black,
+          Colors.grey,
+          Colors.white,
+          ShioriNeutrals.dark.ground,
+          ShioriNeutrals.light.ground,
+        ]) {
+          final values = [
+            80.0,
+            60.0,
+            32.0,
+            30.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            80.0,
+            0.0,
+            0.0,
+            1.0,
+            background.r,
+            background.g,
+            background.b,
+            paper.r,
+            paper.g,
+            paper.b,
+            0.0,
+            0.0,
+            80.0,
+            60.0,
+          ];
+          for (var i = 0; i < values.length; i++) {
+            shader.setFloat(i, values[i]);
+          }
+          shader
+            ..setImageSampler(0, a)
+            ..setImageSampler(1, b);
+          final pixels = await _pixels(
+            (canvas) =>
+                canvas.drawRect(Offset.zero & _size, Paint()..shader = shader),
+          );
+          final back = [
+            for (var y = 0; y < 60; y++)
+              ...pixels.sublist(y * 80 * 4, (y * 80 + 32) * 4),
+          ];
+          for (var i = 0; i < back.length; i++) {
+            expect(back[i], i % 4 == 3 ? 255 : greaterThan(210));
+          }
+          expect(back, expected ??= back);
+          List<int> at(int x, int y) =>
+              pixels.sublist((y * 80 + x) * 4, (y * 80 + x + 1) * 4);
+          expect(at(2, 10), [246, 246, 249, 255]);
+          expect(at(12, 10)[1], lessThan(at(28, 10)[1]));
+          expect(at(12, 10)[1], lessThan(at(2, 10)[1]));
+        }
+      } finally {
+        shader.dispose();
+        a.dispose();
+        b.dispose();
+      }
+    });
+  });
+
+  for (final background in [Colors.black, Colors.white]) {
+    for (final spread in [false, true]) {
+      for (final mirror in [false, true]) {
+        for (final wide in [false, true]) {
+          testWidgets(
+            'opaque full sheet and exact endpoints: background=$background spread=$spread mirror=$mirror wide=$wide',
+            (tester) async {
+              await tester.runAsync(() async {
+                await PageCurlGlitch.load();
+                final a = await _page(wide, spread, Colors.red);
+                final b = await _page(!wide, spread, Colors.blue);
+                final shader = PageCurlGlitch.program!.fragmentShader();
+                try {
+                  Future<Uint8List> rest(ui.Image image) => _pixels((canvas) {
+                    canvas.drawColor(background, BlendMode.src);
+                    canvas.drawImage(image, Offset.zero, Paint());
+                  });
+
+                  final start = await rest(a);
+                  final end = await rest(b);
+                  for (final p in [0.0, 0.01, 0.25, 0.4, 0.7, 0.99, 1.0]) {
+                    final fold = curlFoldGlitch(_size, spread, p, 0.4, 60);
+                    final values = [
+                      _size.width,
+                      _size.height,
+                      fold.point.dx,
+                      fold.point.dy,
+                      fold.normal.dx,
+                      fold.normal.dy,
+                      fold.radius,
+                      fold.spine,
+                      fold.sheet,
+                      mirror ? 1.0 : 0.0,
+                      spread ? 1.0 : 0.0,
+                      fold.lift,
+                      background.r,
+                      background.g,
+                      background.b,
+                      ShioriNeutrals.light.ground.r,
+                      ShioriNeutrals.light.ground.g,
+                      ShioriNeutrals.light.ground.b,
+                      spread ? 40.0 : 0.0,
+                      0.0,
+                      80.0,
+                      60.0,
+                    ];
+                    for (var i = 0; i < values.length; i++) {
+                      shader.setFloat(i, values[i]);
+                    }
+                    shader
+                      ..setImageSampler(0, a)
+                      ..setImageSampler(1, b);
+                    final pixels = await _pixels(
+                      (canvas) => canvas.drawRect(
+                        Offset.zero & _size,
+                        Paint()..shader = shader,
+                      ),
+                    );
+                    for (var i = 3; i < pixels.length; i += 4) {
+                      expect(
+                        pixels[i],
+                        255,
+                        reason: 'alpha at p=$p pixel=${i ~/ 4}',
+                      );
+                    }
+                    if (p == 0 || p == 1) {
+                      expect(
+                        pixels,
+                        p == 0 ? start : end,
+                        reason: 'endpoint p=$p',
+                      );
+                    }
+                    if (spread && (p == 0.25 || p == 0.4)) {
+                      for (var y = 0; y < 60; y++) {
+                        final offset = (y * 80 + (mirror ? 40 : 0)) * 4;
+                        expect(
+                          pixels.sublist(offset, offset + 160),
+                          start.sublist(offset, offset + 160),
+                        );
+                      }
+                    }
+                    if (p == 0.01) {
+                      final offset = (30 * 80 + (mirror ? 79 : 0)) * 4;
+                      expect(
+                        pixels.sublist(offset, offset + 4),
+                        start.sublist(offset, offset + 4),
+                        reason: 'under page must not leak through the unturned margin',
+                      );
+                    }
+                  }
+                } finally {
+                  shader.dispose();
+                  a.dispose();
+                  b.dispose();
+                }
+              });
+            },
+          );
+        }
+      }
+    }
+  }
+}

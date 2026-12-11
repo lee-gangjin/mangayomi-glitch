@@ -74,6 +74,8 @@ final settingsIndexGlitch = <SettingsEntry>[
     ('커스텀 폰트', 'Custom fonts', '/glitchCustomFonts'),
     ('왼쪽에서 오른쪽으로 보기 기본값', 'Left to right by default', 'novel'),
     ('회차 준비 페이지 건너뛰기', 'Skip chapter transition page', 'novel'),
+    ('TTS 다음 회차 연속 듣기', 'TTS continue to next chapter', 'novel'),
+    ('TTS 연속 듣기 대기', 'TTS continuous playback delay', 'novel'),
     ('문단 간격', 'Paragraph spacing', 'novel'),
     ('왼쪽에서 오른쪽으로 보기 넘김 애니메이션 생략', 'Skip left-to-right page animation', 'novel'),
     ('탐색 최근 사용 숨기기', 'Hide recently used sources', 'browse'),

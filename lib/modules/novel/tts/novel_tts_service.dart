@@ -113,6 +113,7 @@ class NovelTtsService {
   }
 
   void _setState(TtsState s) {
+    novelTtsStateGlitch(s); // GLITCH
     _state = s;
     _stateController.add(s);
   }
@@ -222,6 +223,7 @@ class NovelTtsService {
     int startIndex = 0,
     int startOffset = 0,
   }) async {
+    novelTtsCancelGlitch?.call(); // GLITCH
     if (!_isSupported) {
       _paragraphs = [];
       _currentIndex = 0;
@@ -289,11 +291,13 @@ class NovelTtsService {
       _emitIndex(_currentIndex);
       _speakCurrent();
     } else {
+      if (novelTtsCompletedGlitch?.call() == true) return; // GLITCH
       _setState(TtsState.stopped);
     }
   }
 
   Future<void> pause() async {
+    novelTtsCancelGlitch?.call(); // GLITCH
     if (!_isSupported) return;
     if (_state == TtsState.playing) {
       if (_currentWordStart >= 0) {
@@ -341,6 +345,7 @@ class NovelTtsService {
   }
 
   Future<void> skipNext() async {
+    interruptContinuationGlitch(); // GLITCH
     if (!_isSupported) return;
     if (_currentIndex < _paragraphs.length - 1) {
       await _stopCurrentUtterance();
@@ -354,6 +359,7 @@ class NovelTtsService {
   }
 
   Future<void> skipPrevious() async {
+    interruptContinuationGlitch(); // GLITCH
     if (!_isSupported) return;
     if (_currentIndex > 0) {
       await _stopCurrentUtterance();
@@ -367,6 +373,7 @@ class NovelTtsService {
   }
 
   Future<void> jumpTo(int index) async {
+    interruptContinuationGlitch(); // GLITCH
     if (!_isSupported) return;
     if (index >= 0 && index < _paragraphs.length) {
       await _stopCurrentUtterance();

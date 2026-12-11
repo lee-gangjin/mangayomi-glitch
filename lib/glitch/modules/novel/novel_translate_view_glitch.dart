@@ -26,9 +26,11 @@ class NovelTranslateViewGlitch extends ConsumerStatefulWidget {
     required this.builder,
     this.background = false,
     this.cacheOnly = false,
+    this.onReady,
   });
   final bool background;
   final bool cacheOnly;
+  final void Function(bool ready, Object? error)? onReady;
   final Chapter chapter;
   final String? html;
   final Widget Function(String? html) builder;
@@ -46,6 +48,7 @@ class _NovelTranslateViewGlitchState
   GlitchRequestCancellation? _cancellation;
   VoidCallback? _dismiss;
   bool _cleared = false;
+  Object? _failure;
 
   @override
   void didUpdateWidget(covariant NovelTranslateViewGlitch oldWidget) {
@@ -54,6 +57,7 @@ class _NovelTranslateViewGlitchState
     if (oldWidget.cacheOnly != widget.cacheOnly) {
       _requested = null;
       _cachedKey = null;
+      _failure = null;
     }
   }
 
@@ -173,6 +177,7 @@ class _NovelTranslateViewGlitchState
       if (!mounted || !identical(_cancellation, cancel) || _requested != key) {
         return;
       }
+      setState(() => _failure = error);
       _dismiss?.call();
       _dismiss = null;
       final message =
@@ -229,14 +234,12 @@ class _NovelTranslateViewGlitchState
         },
       );
     }
-    final setting = ref
-        .watch(effectivePageTranslateProviderGlitch(widget.chapter.mangaId))
-        .asData
-        ?.value;
-    final assistant = ref
-        .watch(remoteUpscaleConfigProviderGlitch)
-        .asData
-        ?.value;
+    final settingState = ref.watch(
+      effectivePageTranslateProviderGlitch(widget.chapter.mangaId),
+    );
+    final setting = settingState.asData?.value;
+    final assistantState = ref.watch(remoteUpscaleConfigProviderGlitch);
+    final assistant = assistantState.asData?.value;
     final html = widget.html;
     if (setting?.enabled != true) _cleared = false;
     final source = setting?.resolvedSource(widget.chapter.manga.value?.lang);
@@ -294,6 +297,7 @@ class _NovelTranslateViewGlitchState
     }
     if (_requested != key) {
       _cancel();
+      _failure = null;
       _requested = key;
       if (key != null && (_cachedKey != key || !widget.cacheOnly)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -301,6 +305,22 @@ class _NovelTranslateViewGlitchState
         });
       }
     }
+    final needsTranslation =
+        setting?.enabled == true &&
+        setting?.translator != PageTranslateSettingGlitch.translatorPlatform &&
+        source != target &&
+        !_cleared;
+    widget.onReady?.call(
+      !widget.cacheOnly &&
+          setting != null &&
+          (!needsTranslation || (!queued && key != null && key == _cachedKey)),
+      _failure ??
+          settingState.error ??
+          (needsTranslation
+              ? assistantState.error ??
+                    (setting?.cloudTranslator == true ? ai.error : null)
+              : null),
+    );
     return widget.builder(
       key != null && key == _cachedKey ? _translated : html,
     );

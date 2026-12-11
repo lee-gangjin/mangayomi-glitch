@@ -122,6 +122,7 @@ void main() {
           ],
         );
         final html = ValueNotifier('<p>first</p>');
+        var readyForTts = false;
         addTearDown(() async {
           if (!release.isCompleted) release.complete();
           await server!.close(force: true);
@@ -144,6 +145,7 @@ void main() {
                 cacheOnly: mount < 0,
                 chapter: chapter,
                 html: value,
+                onReady: (ready, _) => readyForTts = ready,
                 builder: (text) =>
                     Text(text ?? 'loading', key: const ValueKey('body')),
               ),
@@ -165,6 +167,7 @@ void main() {
           await tick();
         }
         expect(allRequests, 0);
+        expect(readyForTts, isFalse);
         expect(requests, 0);
         await tester.pumpWidget(view(0));
         for (var i = 0; i < 2000 && !body().contains('translated'); i++) {
@@ -176,6 +179,7 @@ void main() {
           reason:
               'Translation must finish network and disk IO ($requests requests)',
         );
+        expect(readyForTts, isTrue);
         final setting = container
             .read(pageTranslateOverrideProviderGlitch(2))
             .requireValue!;
@@ -203,6 +207,7 @@ void main() {
         }
         expect(requests, 2);
         expect(body(), '<p>second</p>');
+        expect(readyForTts, isFalse);
         final store = container.read(novelTranslationStoreProviderGlitch);
         if (resetCache) {
           await tester.runAsync(() => store.clear(mangaId: 2));

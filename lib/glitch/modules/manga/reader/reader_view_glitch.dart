@@ -126,8 +126,9 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
       downloadAhead(ref, chapter);
     });
 
-    final saved = _savedPageIndex;
-    if (saved > 0 && _cachedReaderMode.isContinuous) {
+    initializePreloadManager(_chapterUrlModel, onPagesUpdated: () {});
+    _previousChapterGlitch.stageInitial();
+    if (_currentIndex! > 0 && _cachedReaderMode.isContinuous) {
       _initialContinuousJumpPending = true;
       _initialContinuousTargetIndex = _currentIndex;
     }
@@ -273,6 +274,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                 }
               } else if (notification is ScrollEndNotification) {
                 isUserDragging = false;
+                if (notification.depth == 0) _settlePendingPageGlitch();
               }
               if (notification is ScrollUpdateNotification) {
                 final delta = notification.scrollDelta ?? 0.0;
@@ -289,6 +291,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                   : null,
               onPage: (forward) => handlePageNavigation(forward: forward),
               child: UpscaleReaderSurfaceGlitch(
+                backgroundColor: readerBackgroundColorGlitch(context, backgroundColor),
                 child: SafeArea(
                   top: readerPageTopSafeGlitch(
                     context,
@@ -379,6 +382,18 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                                 }
                               },
                           onPageChanged: _onPageChanged,
+                        ).wrapGlitch(
+                          (child) => ReaderBackgroundGlitch(
+                            child: SizedBox.expand(
+                              child: Offstage(
+                                // Lay out the restored strip before showing it.
+                                offstage: readerMode.isContinuous &&
+                                    _initialContinuousJumpPending &&
+                                    _previousChapterGlitch.hasInitialBoundary,
+                                child: child,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                       ValueListenableBuilder<bool>(
