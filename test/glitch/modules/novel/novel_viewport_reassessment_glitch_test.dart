@@ -24,6 +24,7 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
+import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:material_ui/material_ui.dart';
@@ -229,7 +230,7 @@ void main() {
         Future<void> settle() async {
           for (var i = 0; i < 100; i++) {
             await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              () => Future<void>.delayed(const Duration(milliseconds: 1)),
             );
             await tester.pump(const Duration(milliseconds: 16));
           }
@@ -315,6 +316,38 @@ void main() {
         await settle();
         expect(identical(firstState, state()), isFalse);
         check(id, saved);
+        for (final next in [
+          mode.isContinuous ? ReaderMode.ltr : ReaderMode.verticalContinuous,
+          mode,
+        ]) {
+          List<int> shown() => [
+            for (final match in RegExp(
+              'Chapter$id Paragraph(\\d+) ',
+            ).allMatches(visible()))
+              int.parse(match.group(1)!),
+          ];
+          final reading = shown().first;
+          tester
+              .widget<NovelBottomBar>(find.byType(NovelBottomBar))
+              .onLayoutModeCycled(next, PageMode.onePage);
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'a layout of the other view kind is never read as pages',
+            );
+          }
+          await settle();
+          expect(state().chapter.id, id);
+          expect(state().offset, closeTo(saved, .08));
+          expect(
+            shown().first,
+            inInclusiveRange(reading - 12, reading),
+            reason: 'the other view opens on the paragraph being read',
+          );
+          expect(shown().last, greaterThanOrEqualTo(reading - 1));
+        }
         if (mode.isContinuous) {
           tester.widget<Slider>(slider).onChanged!(0);
           await settle();
@@ -323,13 +356,10 @@ void main() {
             await backward.moveBy(const Offset(0, 200));
             await tester.pump(const Duration(milliseconds: 16));
           }
-          check(chapters.first.id!, 1);
-          await tester.pump();
-          await tester.pump();
           expect(
-            subscribed,
-            isNot(contains(chapters[2].id)),
-            reason: 'offscreen two-away source is released before pointer up',
+            state().chapter.id,
+            id,
+            reason: 'the chapter under a held finger takes over once it lifts',
           );
           final generating = tester
               .widgetList<NovelTranslateViewGlitch>(
@@ -344,6 +374,12 @@ void main() {
           );
           await backward.up();
           await settle();
+          check(chapters.first.id!, 1);
+          expect(
+            subscribed,
+            isNot(contains(chapters[2].id)),
+            reason: 'the two-away source is released once the reader settles',
+          );
           expect(
             tester
                 .widgetList<NovelTranslateViewGlitch>(
@@ -386,6 +422,10 @@ void main() {
             await gesture.up(
               timeStamp: Duration(milliseconds: round * 4000 + 61 * 16),
             );
+            // The chapter under the reader takes over when the inertia has run out.
+            for (var i = 0; i < 400 && state().isUserDragging; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
             await settle();
             expect(
               state().chapter.id,
@@ -430,6 +470,37 @@ void main() {
           ),
           isTrue,
         );
+        if (mode.isContinuous) {
+          // Font changes and a rotation that overlap their layouts keep the paragraph on top.
+          String top() => visible().split(' has distinct').first;
+          final fonts = ProviderScope.containerOf(
+            tester.element(find.byType(NovelWebView)),
+          ).read(novelFontSizeStateProvider.notifier);
+          final size = state().fontSize as int;
+          final before = top();
+          for (final step in <void Function()>[
+            () => fonts.set(size + 8),
+            () => fonts.set(size),
+            () => tester.view.physicalSize = const Size(844, 390),
+            () => tester.view.physicalSize = const Size(390, 844),
+          ]) {
+            step();
+            for (var i = 0; i < 30; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 1)),
+              );
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+          }
+          await settle();
+          await settle();
+          expect(top(), before);
+          tester
+              .widget<NovelBottomBar>(find.byType(NovelBottomBar))
+              .onProgress(1);
+          await settle();
+          expect(visible(), contains('Paragraph179 '));
+        }
         await close();
         await tester.pumpWidget(const SizedBox());
         await settle();

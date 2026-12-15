@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/utils/native_memory_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
@@ -371,7 +372,7 @@ class FfiImageDecoder {
           calloc.free(rgbaBuffer);
           responsePort.send({'success': false, 'error': "FFI error: $e"});
         }
-      } else if (message == 'dispose') {
+      } else if (message == 'dispose' || message == 'release') {
         for (final ctx in cachedContexts.values) {
           if (ctx.address != 0) {
             _freeDecoder(ctx);
@@ -380,7 +381,8 @@ class FfiImageDecoder {
         cachedContexts.clear();
         lruOrder.clear();
         cachedDimensions.clear();
-        receivePort.close();
+        if (message == 'dispose') receivePort.close();
+        if (message == 'release') returnFreedNativeMemoryGlitch(); // GLITCH
       }
     });
   }
@@ -515,35 +517,10 @@ class FfiImageDecoder {
     }
   }
 
-  bool getImageDimensions(
-    String filePath,
-    List<int> outSize, {
-    bool cropBorders = false,
-  }) {
-    final Pointer<Utf8> pathPtr = filePath.toNativeUtf8();
-    final Pointer<Int32> wPtr = calloc<Int32>();
-    final Pointer<Int32> hPtr = calloc<Int32>();
-
-    try {
-      final Pointer<Opaque> ctx = _initDecoder(
-        pathPtr,
-        cropBorders,
-        wPtr,
-        hPtr,
-      );
-      if (ctx.address == 0) return false;
-
-      outSize[0] = wPtr.value;
-      outSize[1] = hPtr.value;
-      _freeDecoder(ctx);
-      return true;
-    } catch (_) {
-      return false;
-    } finally {
-      calloc.free(pathPtr);
-      calloc.free(wPtr);
-      calloc.free(hPtr);
-    }
+  /// Lets go of the decoded sources the isolates keep for the pages last shown. They are decoded again when asked for.
+  void release() {
+    _sendPort?.send('release');
+    releaseExtraIsolatesGlitch();
   }
 
   Future<void> stop() async {

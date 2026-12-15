@@ -101,6 +101,7 @@ void main() {
       isar.settings.putSync(Settings());
       journal.records.putAllSync([
         journal.row('control', 'initialized', true),
+        journal.row('control', 'twin_rule', 1),
         journal.row('outbox', '1', {'pending': true}),
       ]);
     });

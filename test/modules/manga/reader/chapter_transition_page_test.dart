@@ -64,6 +64,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10n.missing_chapters(1)), findsNothing);
+    // A paged view is not scrolled, so it does not say to.
+    expect(find.text(l10n.continue_to_next_chapter), findsNothing);
   });
 
   testWidgets('flags chapters missing between the two', (tester) async {

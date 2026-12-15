@@ -968,10 +968,15 @@ void main() {
       expect(job.failure, 'size_limit');
       expect(File('${source.path}.calls').readAsStringSync(), 'x');
       expect((await engine.cachedResult(source.path, 1))?.failure, isNull);
+      final limit = UpscaleLimitGlitch.current;
+      addTearDown(() => UpscaleLimitGlitch.current = limit);
+      UpscaleLimitGlitch.current = 4000000;
+      expect(await engine.cachedResult(source.path, 2), isNull);
+      await engine.run(UpscaleJobGlitch(), source.path, 2);
       source.writeAsBytesSync([1, 2]);
       expect((await engine.cachedResult(source.path, 2))?.failure, isNull);
       await engine.run(UpscaleJobGlitch(), source.path, 2);
-      expect(File('${source.path}.calls').readAsStringSync(), 'xx');
+      expect(File('${source.path}.calls').readAsStringSync(), 'xxx');
       engine.cancel(job);
       prefetch.reset();
     },

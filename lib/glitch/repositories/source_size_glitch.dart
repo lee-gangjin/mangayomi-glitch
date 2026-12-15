@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:ui';
 
+import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
@@ -13,7 +13,7 @@ bool sourceCodeFitsGlitch(String code) =>
     code.length * 3 <= sourceCodeLimitGlitch ||
     utf8.encode(code).length <= sourceCodeLimitGlitch;
 
-bool get _ko => PlatformDispatcher.instance.locale.languageCode == 'ko';
+bool get _ko => appKoGlitch;
 
 StateError sourceTooLargeGlitch(Source source) => StateError(
   _ko

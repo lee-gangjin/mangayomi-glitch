@@ -46,7 +46,7 @@ class DownloadUpscaleTileGlitch extends ConsumerWidget {
     String label(MangaUpscaleModeGlitch mode) =>
         mode == MangaUpscaleModeGlitch.off
         ? (ko ? '없음' : 'None')
-        : mode.label(ko);
+        : mode.title(ko);
     final setting = ref.watch(downloadUpscaleProviderGlitch);
     return ShioriSettingRow(
       title: title,
@@ -61,10 +61,9 @@ class DownloadUpscaleTileGlitch extends ConsumerWidget {
                 title: title,
                 selected: setting.asData?.value,
                 options: [
-                  for (final mode in [
-                    ...ref.watch(availableMangaUpscaleModesProviderGlitch),
-                    MangaUpscaleModeGlitch.remote,
-                  ])
+                  for (final mode in ref.read(
+                    mangaUpscaleChoicesProviderGlitch,
+                  ))
                     ShioriChoice(mode, label(mode)),
                 ],
               );

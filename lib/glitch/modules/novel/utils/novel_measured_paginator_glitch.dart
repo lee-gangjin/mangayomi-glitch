@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as parser;
 import 'package:mangayomi/glitch/modules/novel/utils/novel_html_measure_glitch.dart';
@@ -14,8 +15,9 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
   required double height,
   required Widget Function(String) pageBuilder,
   bool Function()? cancelled,
+  bool Function()? busy,
 }) async {
-  final (document, ranges, text, textOffsets, length) = await compute(
+  final (document, ranges, text, textOffsets, joined, length) = await compute(
     _prepareNovelGlitch,
     html,
   );
@@ -72,6 +74,11 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
         return '<html>${document.head?.outerHtml ?? ''}${pageBody.outerHtml}</html>';
       });
       Future<bool> fits(int end) async {
+        // A page turn in progress keeps its frames: measuring waits for it.
+        while (busy?.call() ?? false) {
+          await SchedulerBinding.instance.endOfFrame;
+          budget.reset();
+        }
         if (budget.elapsedMilliseconds >= 4) {
           await Future<void>.delayed(Duration.zero);
           budget.reset();
@@ -97,7 +104,13 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
           high = mid;
         }
       }
-      final end = math.max(start + 1, low);
+      var end = math.max(start + 1, low);
+      // A page ends between words; a word longer than the page still splits.
+      var gap = end;
+      while (gap > start && gap < length && joined[gap]) {
+        gap--;
+      }
+      if (gap > start) end = gap;
       final page = fragment(end);
       final pageBody = slice(body, start, end) as dom.Element;
       for (final element in pageBody.querySelectorAll('[data-tts-index]')) {
@@ -126,6 +139,7 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
   Map<dom.Node, (int, int)>,
   Map<dom.Text, List<String>>,
   List<int>,
+  List<bool>,
   int,
 )
 _prepareNovelGlitch(String html) {
@@ -135,14 +149,22 @@ _prepareNovelGlitch(String html) {
   final text = <dom.Text, List<String>>{};
   var length = 0;
   final textOffsets = <int>[0];
+  final joined = <bool>[];
+  final word = RegExp(r"[\p{L}\p{N}\p{M}'’]", unicode: true);
+  final breakable = RegExp(
+    r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]',
+    unicode: true,
+  );
+  bool inWord(String unit) => word.hasMatch(unit) && !breakable.hasMatch(unit);
   void index(dom.Node node) {
     final start = length;
     if (node is dom.Text) {
       final units = node.data.characters.toList();
       text[node] = units;
       length += units.length;
-      for (final unit in units) {
+      for (final (i, unit) in units.indexed) {
         textOffsets.add(textOffsets.last + unit.length);
+        joined.add(i > 0 && inWord(units[i - 1]) && inWord(unit));
       }
     } else if (node is dom.Element &&
         const {'style', 'script', 'link', 'meta'}.contains(node.localName)) {
@@ -150,6 +172,7 @@ _prepareNovelGlitch(String html) {
       if (node is dom.Element) {
         length++;
         textOffsets.add(textOffsets.last);
+        joined.add(false);
       }
     } else {
       for (final child in node.nodes) {
@@ -160,5 +183,5 @@ _prepareNovelGlitch(String html) {
   }
 
   index(body);
-  return (document, ranges, text, textOffsets, length);
+  return (document, ranges, text, textOffsets, joined, length);
 }

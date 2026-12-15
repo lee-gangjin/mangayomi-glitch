@@ -255,16 +255,13 @@ class CastMangaButtonGlitch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => CastButtonGlitch(
     comic: true,
     owner: owner,
-    canPrepare: () => pages().any(
-      (p) =>
-          !p.isTransitionPage && p.chapter?.id == chapter.id && p.index != null,
-    ),
+    canPrepare: () =>
+        pages().any((p) => p.chapter?.id == chapter.id && p.index != null),
     prepare: () async {
       final seen = <int>{};
       final selected = pages()
           .where(
             (p) =>
-                !p.isTransitionPage &&
                 p.chapter?.id == chapter.id &&
                 p.index != null &&
                 seen.add(p.index!),
@@ -862,7 +859,7 @@ class _CastPanelGlitchState extends State<CastPanelGlitch> {
                                         ))
                                           ShioriChoice(
                                             option,
-                                            option.label(context.koGlitch),
+                                            option.title(context.koGlitch),
                                           ),
                                       ],
                                     );

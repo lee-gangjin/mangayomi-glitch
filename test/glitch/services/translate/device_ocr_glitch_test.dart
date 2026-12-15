@@ -232,6 +232,67 @@ void main() {
     },
   );
 
+  test(
+    'a stalled prefill rejects waiting and new pages until it returns',
+    () async {
+      final fake = await DeviceOcrFakeGlitch.install();
+      addTearDown(fake.uninstall);
+      final gate = fake.gates['prefill'] = Completer<void>();
+      final cancellation = GlitchRequestCancellation();
+      void Function()? expire;
+      final failed = <int>[];
+      Future<void> read(int i) async {
+        try {
+          await deviceRecognizePageGlitch(
+            '${fake.root.path}/p$i.png',
+            cancellation: i == 0 ? cancellation : null,
+          );
+        } on HttpException catch (error) {
+          expect(error.message, 'timeout');
+          failed.add(i);
+        } on GlitchRequestCancelled {
+          expect(i, 0);
+        }
+      }
+
+      await runZoned(
+        () async {
+          final first = read(0);
+          while (!fake.calls.contains('prefill')) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          final second = read(1);
+          cancellation.cancel();
+          expire?.call();
+          await Future<void>.delayed(Duration.zero);
+          final third = read(2);
+          await Future<void>.delayed(Duration.zero);
+          final stalled = List.of(failed);
+          gate.complete();
+          await Future.wait([first, second, third]);
+          expect(stalled, unorderedEquals([0, 1, 2]));
+          expect(fake.detected, ['p0.png']);
+          expect(fake.calls, isNot(contains('decode')));
+          await Future<void>.delayed(Duration.zero);
+          await read(3);
+          expect(fake.detected, ['p0.png', 'p3.png']);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            final timer = parent.createTimer(zone, duration, callback);
+            if (duration == const Duration(minutes: 3)) {
+              expire = () {
+                timer.cancel();
+                zone.run(callback);
+              };
+            }
+            return timer;
+          },
+        ),
+      );
+    },
+  );
+
   group('Android HTP self-check', () {
     late DeviceOcrFakeGlitch fake;
     setUp(() async {

@@ -889,7 +889,7 @@ void free_decoder(ImageDecoderContext* ctx) {
                 ctx->android_mem.cached_decoder = NULL;
             }
             if (ctx->android_mem.full_rgba) {
-                free(ctx->android_mem.full_rgba);
+                glitch_android_free_pixels(ctx); // GLITCH
             }
             if (ctx->android_mem.file_bytes) {
                 free(ctx->android_mem.file_bytes);

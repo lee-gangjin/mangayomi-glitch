@@ -53,8 +53,9 @@ String liveSyncUnsyncedDetailGlitch(LiveSyncUnsyncedItemGlitch item, bool ko) =>
     ].nonNulls.where((part) => part.isNotEmpty).join(' · ');
 
 class LiveSyncUnsyncedScreenGlitch extends ConsumerWidget {
-  const LiveSyncUnsyncedScreenGlitch({super.key, this.retry});
+  const LiveSyncUnsyncedScreenGlitch({super.key, this.retry, this.dismiss});
   final Future<void> Function(Set<int> rows)? retry;
+  final Future<void> Function(Set<int> rows, bool report)? dismiss;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,10 +69,6 @@ class LiveSyncUnsyncedScreenGlitch extends ConsumerWidget {
     Future<void> run(Set<int> rows) async {
       await (retry ??
           (rows) async {
-            if (ref.read(liveSyncRuntimeProviderGlitch).busy) {
-              botToast(_liveSyncErrorTextGlitch('sync_running', ko));
-              return;
-            }
             await ref
                 .read(liveSyncRuntimeProviderGlitch.notifier)
                 .resolveAll(only: rows);
@@ -79,10 +76,41 @@ class LiveSyncUnsyncedScreenGlitch extends ConsumerWidget {
       ref.invalidate(liveSyncUnsyncedProviderGlitch);
     }
 
+    final stored = {
+      for (final item in items)
+        if (item.rowId != null) item.rowId!,
+    };
+    final reported = items.any((item) => item.blocked == 'report');
+    Future<void> clear(Set<int> rows, {bool report = false}) async {
+      await (dismiss ??
+          ref.read(liveSyncRuntimeProviderGlitch.notifier).dismissUnsynced)(
+        rows,
+        report,
+      );
+      ref.invalidate(liveSyncUnsyncedProviderGlitch);
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(liveSyncUnsyncedTitleGlitch(ko)),
         actions: [
+          if (stored.isNotEmpty || reported)
+            IconButton(
+              key: const ValueKey('live-sync-unsynced-clear-all'),
+              tooltip: ko ? '모두 지우기' : 'Clear all',
+              icon: const Icon(Symbols.delete_sweep_rounded),
+              onPressed: () async {
+                if (await showShioriConfirm(
+                  context,
+                  title: ko ? '목록을 지웁니다.' : 'The list is cleared.',
+                  message: ko ? '지운 변경은 서버로 보내지 않습니다. 기기의 값은 그대로입니다.' : 'Cleared changes are not sent to the server. Values on this device stay as they are.',
+                  confirmLabel: ko ? '지우기' : 'Clear',
+                  destructive: true,
+                )) {
+                  await clear(stored, report: reported);
+                }
+              },
+            ),
           if (retryable.isNotEmpty)
             IconButton(
               key: const ValueKey('live-sync-unsynced-retry-all'),
@@ -124,13 +152,24 @@ class LiveSyncUnsyncedScreenGlitch extends ConsumerWidget {
                         '/manga-reader/detail',
                         extra: item.mangaId,
                       ),
-                trailing: item.retry
-                    ? IconButton(
-                        tooltip: ko ? '다시 시도' : 'Retry',
-                        icon: const Icon(Symbols.sync_rounded),
-                        onPressed: () => run({item.rowId!}),
-                      )
-                    : null,
+                trailing: item.rowId == null
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (item.retry)
+                            IconButton(
+                              tooltip: ko ? '다시 시도' : 'Retry',
+                              icon: const Icon(Symbols.sync_rounded),
+                              onPressed: () => run({item.rowId!}),
+                            ),
+                          IconButton(
+                            tooltip: ko ? '지우기' : 'Clear',
+                            icon: const Icon(Symbols.delete_rounded),
+                            onPressed: () => clear({item.rowId!}),
+                          ),
+                        ],
+                      ),
               ),
               final MapEntry<String, List<LiveSyncUnsyncedItemGlitch>> group =>
                 ShioriSectionHeader(

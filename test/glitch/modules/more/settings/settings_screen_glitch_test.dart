@@ -19,10 +19,14 @@ import 'package:shiori/shiori.dart';
 
 class _SavedVideo extends VideoModeSettingGlitch<VideoUpscaleModeGlitch> {
   _SavedVideo()
-    : super(VideoUpscaleModeGlitch.file, VideoUpscaleModeGlitch.choices);
+    : super(
+        VideoUpscaleModeGlitch.file,
+        VideoUpscaleModeGlitch.values,
+      );
 
   @override
-  Future<VideoUpscaleModeGlitch> build() async => VideoUpscaleModeGlitch.artcnn;
+  Future<VideoUpscaleModeGlitch> build() async =>
+      VideoUpscaleModeGlitch.anime4k;
 }
 
 class _Translate extends PageTranslateNotifierGlitch {
@@ -166,7 +170,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.byType(VideoUpscaleTilesGlitch), findsOneWidget);
-          expect(find.text('ArtCNN'), findsOneWidget);
+          expect(find.text('Anime4K'), findsOneWidget);
           expect(find.byType(VideoEnhanceTileGlitch), findsNothing);
           expect(find.text(models), findsNothing);
           expect(tester.takeException(), isNull);

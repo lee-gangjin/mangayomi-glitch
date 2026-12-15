@@ -171,7 +171,7 @@ void main() {
       Future<void> settle() async {
         for (var i = 0; i < 60; i++) {
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            () => Future<void>.delayed(const Duration(milliseconds: 1)),
           );
           await tester.pump(const Duration(milliseconds: 20));
         }
@@ -215,13 +215,19 @@ void main() {
         timeStamp: const Duration(milliseconds: 116),
       );
       await tester.pump(const Duration(milliseconds: 16));
-      final held = controller.offset;
+      // Pages joining before the reader renumber the paged view; the page under the finger is what must stay.
+      double place() => mode.isContinuous
+          ? controller.offset
+          : (controller as PageController).page!;
+      final held = place();
+      final start = controller.offset;
       expect(state.isUserDragging, true);
       final preparing = tester.getRect(find.byType(ShioriReaderBoundary).first);
       expect(preparing.overlaps(const Rect.fromLTWH(0, 0, 390, 844)), true);
       slow.complete();
       await settle();
-      expect(controller.offset, closeTo(held, 1));
+      expect(place(), closeTo(held, 0.01));
+      final moved = controller.offset - start;
       await gesture.moveBy(
         direction * 20,
         timeStamp: const Duration(milliseconds: 1400),
@@ -237,7 +243,7 @@ void main() {
         timeStamp: const Duration(milliseconds: 1432),
       );
       await tester.pump(const Duration(milliseconds: 16));
-      expect(controller.offset, lessThan(held - 20));
+      expect(controller.offset - moved, lessThan(start - 20));
       await gesture.up(timeStamp: const Duration(milliseconds: 1433));
       await tester.pump(const Duration(milliseconds: 16));
       expect(controller.position.isScrollingNotifier.value, true);
@@ -281,7 +287,7 @@ void main() {
         Future<void> settle() async {
           for (var i = 0; i < 70; i++) {
             await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              () => Future<void>.delayed(const Duration(milliseconds: 1)),
             );
             await tester.pump(const Duration(milliseconds: 20));
           }
@@ -370,7 +376,7 @@ void main() {
       Future<void> settle() async {
         for (var i = 0; i < 60; i++) {
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            () => Future<void>.delayed(const Duration(milliseconds: 1)),
           );
           await tester.pump(const Duration(milliseconds: 20));
         }
@@ -379,7 +385,9 @@ void main() {
       await settle();
       expect(state.scrolled, true);
       final viewport = tester.element(find.byType(Scrollable).first);
-      final preparedPages = mode.isContinuous
+      // Opened on its first page: no neighbour is asked for until the page between the two is on show.
+      expect(requests, [chapter.id]);
+      Object? preparedPages() => mode.isContinuous
           ? null
           : ProviderScope.containerOf(tester.element(find.byType(NovelWebView)))
                 .read(novelPreparedChapterProviderGlitch)
@@ -442,7 +450,7 @@ void main() {
       }
       expect(state.chapter.id, chapters[1].id);
       if (!mode.isContinuous) {
-        expect(state.cachedPagination, same(preparedPages));
+        expect(state.cachedPagination, same(preparedPages()));
       }
       expect(tester.element(find.byType(Scrollable).first), same(viewport));
       expect(requests.where((id) => id == chapters[1].id).length, 1);
@@ -468,6 +476,65 @@ void main() {
       await settle();
     });
   }
+  testWidgets(
+    'the chapter page turns on a tap like any page, and its button still works',
+    (tester) async {
+      db.writeTxnSync(() {
+        final settings = db.settings.where().findFirstSync()!;
+        settings.personalReaderModeList!.first.readerMode = ReaderMode.ltr;
+        db.settings.putSync(settings);
+      });
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final html = List.generate(6, (i) => '<p>Short paragraph $i.</p>').join();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            novelChapterContentProviderGlitch.overrideWith(
+              (ref, id) async => (html, null),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NovelReaderView(chapterId: chapters[1].id!),
+          ),
+        ),
+      );
+      Future<void> settle() async {
+        for (var i = 0; i < 60; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 1)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      }
+
+      await settle();
+      final dynamic state = tester.state(find.byType(NovelWebView));
+      final button = find.widgetWithText(ShioriButton, 'Next chapter');
+      // One page of text, then the chapter page; a tap on the right edge turns both.
+      await tester.tapAt(const Offset(370, 420));
+      await settle();
+      expect(button.hitTestable(), findsOneWidget);
+      expect(state.chapter.id, chapters[1].id);
+      await tester.tapAt(const Offset(370, 420));
+      await settle();
+      expect(state.chapter.id, chapters[2].id);
+      await tester.tapAt(const Offset(20, 420));
+      await settle();
+      expect(button.hitTestable(), findsOneWidget);
+      await tester.tap(button.hitTestable());
+      await settle();
+      expect(state.chapter.id, chapters[2].id);
+      expect(button.hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+    },
+  );
+
   testWidgets(
     "pending keeps the current page, retries once, and ignores a canceled destination",
     (tester) async {
@@ -501,7 +568,7 @@ void main() {
       Future<void> settle() async {
         for (var i = 0; i < 80; i++) {
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            () => Future<void>.delayed(const Duration(milliseconds: 1)),
           );
           await tester.pump(const Duration(milliseconds: 20));
         }

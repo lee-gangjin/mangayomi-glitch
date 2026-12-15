@@ -431,6 +431,10 @@ void main() {
     );
     aiApiPresetKeyGlitch('openai', 'sk-test');
     await aiApiSettingGlitch.load();
+    await RemoteUpscaleConfigStoreGlitch.write(
+      const RemoteUpscaleConfigGlitch(),
+    );
+    addTearDown(RemoteUpscaleConfigStoreGlitch.reset);
     final container = ProviderContainer(
       overrides: [
         downloadTranslateSettingProviderGlitch.overrideWith(_Enabled.new),
@@ -464,20 +468,36 @@ void main() {
         'status': 0,
         'itemType': 0,
       });
+      await container
+          .read(pageTranslateOverrideProviderGlitch(8).notifier)
+          .set(
+            const PageTranslateSettingGlitch(
+              enabled: true,
+              ocr: 'assistant:nova',
+              target: 'ko',
+            ),
+          );
+      final missing = Manga.fromJson({
+        ...manga.toJson(),
+        'id': 8,
+        'name': 'Unconfigured',
+      });
       final chapters = [
+        Chapter(id: 2, mangaId: 8, name: 'Missing')..manga.value = missing,
         for (final id in [3, 4])
           Chapter(id: id, mangaId: 7, name: 'Ch $id')..manga.value = manga,
       ];
       database.writeTxnSync(() {
         database.settings.putSync(Settings(id: 227));
         database.mangas.putSync(manga);
+        database.mangas.putSync(missing);
         for (final chapter in chapters) {
           database.chapters.putSync(chapter);
           chapter.manga.saveSync();
         }
       });
       final folder = (await StorageProvider().getMangaMainDirectory(
-        chapters.first,
+        chapters.last,
       ))!;
       await folder.create(recursive: true);
       for (final chapter in chapters) {
@@ -513,6 +533,11 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 25));
       }
       expect(requests, hasLength(2), reason: 'one retry after the first 429');
+      expect(
+        downloadTranslateStatesGlitch.value[2]?.error,
+        'assistant_address_missing',
+      );
+      cancelDownloadTranslateGlitch(2);
       final paused = DateTime.now();
       for (
         var i = 0;

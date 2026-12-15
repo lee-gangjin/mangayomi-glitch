@@ -23,6 +23,11 @@ class DecodedImageBudget {
     maxBytes: isMobile ? mobileBudgetBytes : desktopBudgetBytes,
   );
 
+  /// How far past the screen, in screens each way, the scrolling reader keeps
+  /// pages built. A built page holds its own pixels whatever the byte budget
+  /// says, so this range and the budget together bound the decoded memory.
+  static const double builtScreens = 2;
+
   /// Tune these to trade scroll-back smoothness against memory.
   static const int mobileBudgetBytes = 128 << 20;
   static const int desktopBudgetBytes = 512 << 20;

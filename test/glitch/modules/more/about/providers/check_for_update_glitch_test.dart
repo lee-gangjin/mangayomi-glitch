@@ -44,10 +44,6 @@ void main() {
     },
   );
 
-  test('upstream GitHub check stays disabled', () {
-    expect(glitchUpstreamUpdateCheckDisabled, isTrue);
-  });
-
   group('version comparison', () {
     test('parses upstream part and glitch revision', () {
       final a = glitchParseVersion('0.9.9-glitch.3+12703');

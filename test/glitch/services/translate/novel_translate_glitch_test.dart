@@ -14,9 +14,12 @@ void main() {
   test('novel endpoint keeps HTML, images, links and escapes model output', () async {
     final seen = <String>[];
     final batches = <int>[];
+    final keys = <String>[];
     final server = await serveGlitch((request) async {
       if (request.method == 'GET') {
-        request.response.write('{"ok":true,"translate_context_policies":["explicit_previous_v1"]}');
+        request.response.write(
+          '{"ok":true,"translate_context_policies":["explicit_previous_v1"]}',
+        );
         await request.response.close();
         return;
       }
@@ -45,8 +48,23 @@ void main() {
       token: 'token',
       source: 'ja',
       target: 'ko',
+      consistencySummary: true,
+      onContext: keys.add,
       cancellation: GlitchRequestCancellation(),
     );
+    expect(
+      (await novelContextGlitch(
+        null,
+        'assistant',
+        'ja',
+        'ko',
+        'http://127.0.0.1:${server.port}',
+        'token',
+        true,
+      )).context,
+      isNull,
+    );
+    expect(jsonDecode(keys.single), contains(false));
     expect(seen, ['title', 'first ', 'second', ' third', 'link', 'last']);
     expect(batches, [6]);
     final document = parser.parse(translated);
@@ -61,7 +79,9 @@ void main() {
     final seen = <String>[];
     final server = await serveGlitch((request) async {
       if (request.method == 'GET') {
-        request.response.write('{"ok":true,"translate_context_policies":["explicit_previous_v1"]}');
+        request.response.write(
+          '{"ok":true,"translate_context_policies":["explicit_previous_v1"]}',
+        );
         await request.response.close();
         return;
       }
@@ -94,7 +114,9 @@ void main() {
     var requests = 0;
     final server = await serveGlitch((request) async {
       if (request.method == 'GET') {
-        request.response.write('{"ok":true,"translate_context_policies":["explicit_previous_v1"]}');
+        request.response.write(
+          '{"ok":true,"translate_context_policies":["explicit_previous_v1"]}',
+        );
         await request.response.close();
         return;
       }
@@ -122,7 +144,9 @@ void main() {
     var requests = 0;
     final server = await serveGlitch((request) async {
       if (request.method == 'GET') {
-        request.response.write('{"ok":true,"translate_context_policies":["explicit_previous_v1"]}');
+        request.response.write(
+          '{"ok":true,"translate_context_policies":["explicit_previous_v1"]}',
+        );
         await request.response.close();
         return;
       }

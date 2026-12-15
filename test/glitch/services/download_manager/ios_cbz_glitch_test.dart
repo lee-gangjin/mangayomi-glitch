@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -60,6 +61,28 @@ void main() {
       input.closeSync();
     }
   });
+
+  test(
+    'conversion archives the receipted image over a stale sibling',
+    () async {
+      final base = '${chapter.path}/${padIndex(0)}';
+      File('$base.jpg').writeAsStringSync('old');
+      File('$base.png').writeAsStringSync('new');
+      File('$base.complete-glitch').writeAsStringSync(
+        jsonEncode({'url': 'https://h/0', 'extension': '.png', 'size': 3}),
+      );
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await container.read(
+        convertToCBZProvider(chapter.path, root.path, 'chapter', [base]).future,
+      );
+      final archive = ZipDecoder().decodeBytes(
+        File('${root.path}/chapter.cbz').readAsBytesSync(),
+      );
+      expect(archive.single.name, '${padIndex(0)}.png');
+      expect(archive.single.readBytes(), utf8.encode('new'));
+    },
+  );
 
   test('missing pages preserve both originals and an existing archive', () {
     final page = File('${chapter.path}/0000.png')

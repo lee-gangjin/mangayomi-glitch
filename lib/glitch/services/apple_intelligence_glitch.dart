@@ -25,13 +25,11 @@ class AppleIntelligenceErrorGlitch implements Exception {
           'reservedTokens',
           'instructionsTokens',
           'inputTokens',
-          'schemaTokens',
         ])
           if (switch (key) {
-            'mode' => ['plain', 'guided'].contains(details[key]),
+            'mode' => details[key] == 'plain',
             'stage' => [
               'availability',
-              'schema',
               'preflight',
               'generate',
             ].contains(details[key]),
@@ -71,8 +69,6 @@ class AppleIntelligenceGlitch {
     required String instructions,
     required String input,
     List<String> languages = const [],
-    Map<String, Object>? schema,
-    int responseTokenReserve = 1024,
     Duration timeout = const Duration(minutes: 3),
     GlitchRequestCancellation? cancellation,
   }) async {
@@ -89,8 +85,6 @@ class AppleIntelligenceGlitch {
       'instructions': instructions,
       'input': input,
       'languages': languages,
-      'schema': schema,
-      'responseTokenReserve': responseTokenReserve,
     });
     Future<void> cancel() async {
       try {

@@ -17,8 +17,6 @@ import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
-final pretranslateRequestsGlitch = <int>{};
-
 List<ShioriMenuItem> pretranslateMenuItemsGlitch(
   BuildContext context,
   Chapter chapter,
@@ -38,13 +36,17 @@ Future<void> pretranslateChapterGlitch(
 }) async {
   final id = chapter.id;
   final manga = chapter.manga.value;
-  if (id == null || manga == null || !pretranslateRequestsGlitch.add(id)) {
+  if (id == null ||
+      manga == null ||
+      downloadTranslateJobsGlitch.containsKey(id) ||
+      downloadTranslateOwnersGlitch.containsKey(id)) {
     return;
   }
   final ko = context.koGlitch;
   final container = ProviderScope.containerOf(context);
   final name = chapter.name ?? '';
   final cancellation = GlitchRequestCancellation();
+  downloadTranslateOwnersGlitch[id] = cancellation;
   try {
     final setting = titlePageTranslateGlitch(
       await container.read(
@@ -66,12 +68,17 @@ Future<void> pretranslateChapterGlitch(
       botToast(ko ? '글리치 어시스턴트 주소가 없습니다.' : 'No Glitch Assistant address.');
       return;
     }
+    final contextKey = await downloadTranslationContextGlitch(setting);
     final downloaded = await find(chapter);
+    cancellation.throwIfCancelled();
     if (downloaded == null) {
       botToast(ko ? '다운로드된 페이지가 없습니다.' : 'No downloaded pages.');
       return;
     }
     final locale = container.read(l10nLocaleStateProvider);
+    if (setting.resolvedSource(manga.lang) == setting.resolvedTarget(locale)) {
+      return;
+    }
     downloadTranslateJobsGlitch[id] = (
       cancel: cancellation.cancel,
       retry: null,
@@ -89,15 +96,19 @@ Future<void> pretranslateChapterGlitch(
       cancellation: cancellation,
     );
     cancellation.throwIfCancelled();
+    if (await downloadTranslationContextGlitch(setting) != contextKey) {
+      throw const GlitchRequestCancelled();
+    }
     final marker = await downloadTranslationMarkerGlitch(
       id,
       source: setting.resolvedSource(manga.lang),
       target: setting.resolvedTarget(locale),
       ocr: setting.ocr,
-      assistant: assistant,
+      assistant: contextKey,
       compatible: setting.compatible,
       consistencySummary: setting.effectiveConsistencySummary,
     );
+    cancellation.throwIfCancelled();
     await markDownloadTranslationGlitch(marker, owner, cacheVersion);
     downloadTranslateStateGlitch(id, null);
   } on GlitchRequestCancelled {
@@ -113,6 +124,7 @@ Future<void> pretranslateChapterGlitch(
       logLevel: LogLevel.warning,
     );
   } finally {
-    pretranslateRequestsGlitch.remove(id);
+    downloadTranslateJobsGlitch.remove(id);
+    downloadTranslateOwnersGlitch.remove(id);
   }
 }

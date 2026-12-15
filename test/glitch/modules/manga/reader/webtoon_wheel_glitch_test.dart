@@ -16,7 +16,6 @@ import 'package:mangayomi/modules/manga/reader/utils/webtoon_scroll_physics.dart
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_interaction_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:super_sliver_list/super_sliver_list.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -82,7 +81,6 @@ void main() {
               ..loadedHeight = 1000,
       );
       final scroll = ScrollController();
-      final list = ListController();
       final downloads = ValueNotifier(false);
       final engine = UpscaleEngineGlitch(
         modelDirectory: (_) async => "test-models",
@@ -103,19 +101,27 @@ void main() {
                   engine: engine,
                   backgroundDownloads: downloads,
                   child: ImageViewWebtoon(
-                    pages: pages,
-                    listController: list,
                     scrollController: scroll,
                     scrollDirection: Axis.vertical,
-                    minCacheExtent: 600,
-                    initialScrollIndex: 0,
-                    physics: const WebtoonScrollPhysics(),
-                    onLongPressData: (_) {},
-                    onFailedToLoadImage: (_, _) {},
-                    backgroundColor: BackgroundColor.black,
-                    isDoublePageMode: false,
-                    isHorizontalContinuous: false,
-                    readerMode: ReaderMode.webtoon,
+                    child: ListView(
+                      controller: scroll,
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                      physics: const WebtoonScrollPhysics(),
+                      children: [
+                        for (final (i, page) in pages.indexed)
+                          WebtoonItem(
+                            unit: [page],
+                            index: i,
+                            spread: false,
+                            horizontal: false,
+                            gap: false,
+                            backgroundColor: BackgroundColor.black,
+                            onLongPressData: (_) {},
+                            onFailedToLoadImage: (_, _) {},
+                            onImageLoaded: (_, _, _) {},
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -136,7 +142,6 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       scroll.dispose();
-      list.dispose();
       downloads.dispose();
       image.dispose();
       for (final page in pages) {

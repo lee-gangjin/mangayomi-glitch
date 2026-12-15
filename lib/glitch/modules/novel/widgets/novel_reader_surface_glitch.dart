@@ -132,21 +132,50 @@ class _NovelReaderSafeAreaGlitchState extends State<NovelReaderSafeAreaGlitch> {
       top: math.min(_kept.top, live.top),
       bottom: math.min(_kept.bottom, live.bottom),
     );
-    final top = widget.top ? _kept.top : 0.0;
-    final bottom = widget.bottom ? _kept.bottom : 0.0;
-    final right = widget.right ? live.right : 0.0;
+    return _NovelReaderInsetsGlitch(
+      insets: EdgeInsets.fromLTRB(
+        live.left,
+        widget.top ? _kept.top : 0.0,
+        widget.right ? live.right : 0.0,
+        widget.bottom ? _kept.bottom : 0.0,
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+class _NovelReaderInsetsGlitch extends InheritedWidget {
+  const _NovelReaderInsetsGlitch({required this.insets, required super.child});
+
+  final EdgeInsets insets;
+
+  @override
+  bool updateShouldNotify(_NovelReaderInsetsGlitch old) => insets != old.insets;
+}
+
+class NovelReaderInsetGlitch extends StatelessWidget {
+  const NovelReaderInsetGlitch({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = context
+        .dependOnInheritedWidgetOfExactType<_NovelReaderInsetsGlitch>()!
+        .insets;
+    final data = MediaQuery.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(live.left, top, right, bottom),
+      padding: insets,
       child: MediaQuery(
         data: data.copyWith(
           padding: EdgeInsets.fromLTRB(
             0,
-            live.top - top,
-            live.right - right,
-            live.bottom - bottom,
+            data.padding.top - insets.top,
+            data.padding.right - insets.right,
+            data.padding.bottom - insets.bottom,
           ),
         ),
-        child: widget.child,
+        child: child,
       ),
     );
   }

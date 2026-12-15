@@ -1,8 +1,8 @@
+import 'package:mangayomi/glitch/modules/more/settings/browse/extension_server_release_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/modules/more/settings/browse/extension_server/android_proxy_server_dialog.dart';
-import 'package:mangayomi/modules/more/settings/browse/extension_server/extension_server_utils.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/external_browser.dart';
@@ -21,7 +21,7 @@ class AndroidProxyGroup extends ConsumerWidget {
 
   Future<void> _openMExtensionServerRelease(BuildContext context) async {
     final l10n = l10nLocalizations(context)!;
-    if (!await ExternalBrowser.open(mExtensionServerReleaseUrl)) {
+    if (!await ExternalBrowser.open(extensionServerReleasesPageGlitch)) { // GLITCH
       botToast(l10n.could_not_launch_apk_bridge_page);
     }
   }

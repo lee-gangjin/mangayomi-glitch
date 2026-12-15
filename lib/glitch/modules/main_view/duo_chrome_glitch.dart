@@ -180,6 +180,41 @@ class DuoChromeGlitch extends ConsumerWidget {
   }
 }
 
+class DuoLeavingPageGlitch extends StatefulWidget {
+  const DuoLeavingPageGlitch({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<DuoLeavingPageGlitch> createState() => _DuoLeavingPageGlitchState();
+}
+
+class _DuoLeavingPageGlitchState extends State<DuoLeavingPageGlitch> {
+  BoxConstraints? _box;
+  MediaQueryData? _media;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!DuoGlitch.current) return widget.child;
+    final leaving = ModalRoute.of(context)?.isActive == false;
+    final live = MediaQuery.of(context);
+    final media = leaving ? _media ?? live : _media = live;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final box = leaving ? _box ?? constraints : _box = constraints;
+        return OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: box.minWidth,
+          maxWidth: box.maxWidth,
+          minHeight: box.minHeight,
+          maxHeight: box.maxHeight,
+          child: MediaQuery(data: media, child: widget.child),
+        );
+      },
+    );
+  }
+}
+
 double duoColumnBottomGlitch(BuildContext context) =>
     MediaQuery.paddingOf(context).bottom + ShioriSpace.s4;
 

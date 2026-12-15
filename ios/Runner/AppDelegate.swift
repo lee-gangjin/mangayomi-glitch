@@ -46,6 +46,7 @@ import UniformTypeIdentifiers
     DuoSystemBarChannelGlitch.shared.attach(messenger) // GLITCH
     BackgroundDownloadsGlitch.shared.attach(messenger) // GLITCH
     CastActivityChannelGlitch.shared.attach(messenger) // GLITCH
+    LibraryUpdateActivityChannelGlitch.shared.attach(messenger) // GLITCH
     MediaRemoteChannelGlitch.shared.attach(messenger) // GLITCH
 
     let mChannel = FlutterMethodChannel(

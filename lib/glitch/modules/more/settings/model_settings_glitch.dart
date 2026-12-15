@@ -32,26 +32,21 @@ class ModelSettingsScreenGlitch extends ConsumerWidget {
                 ? (ko ? 'GPU·CPU 업스케일 모델' : 'GPU/CPU upscale models')
                 : (ko ? '업스케일 모델' : 'Upscale models'),
             children: [
-              for (final mode in [
-                MangaUpscaleModeGlitch.anime4k,
-                MangaUpscaleModeGlitch.waifu2x,
-                MangaUpscaleModeGlitch.realcugan,
-                MangaUpscaleModeGlitch.realesrgan,
-                MangaUpscaleModeGlitch.janaiSpan,
-              ])
-                _row(
-                  context,
-                  ref,
-                  mode.nativeMode,
-                  mode.label(ko),
-                  mode == MangaUpscaleModeGlitch.janaiSpan
-                      ? (ko
-                            ? '\n비상업적 사용 (CC BY-NC 4.0)'
-                            : '\nNon-commercial use (CC BY-NC 4.0)')
-                      : '',
-                  models,
-                  store,
-                ),
+              for (final mode in MangaUpscaleModeGlitch.values)
+                if (mode.hasModel)
+                  _row(
+                    context,
+                    ref,
+                    mode.nativeMode,
+                    mode.title(ko),
+                    mode.nonCommercial
+                        ? (ko
+                              ? '\n비상업적 사용 (CC BY-NC 4.0)'
+                              : '\nNon-commercial use (CC BY-NC 4.0)')
+                        : '',
+                    models,
+                    store,
+                  ),
               if (models.hasError)
                 ShioriSettingRow(
                   title: ko ? '모델 목록을 불러오지 못했습니다' : 'Could not load models',

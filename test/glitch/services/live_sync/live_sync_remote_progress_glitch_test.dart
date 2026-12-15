@@ -23,7 +23,7 @@ void main() {
 
   test('server progress decides jump, finish or nothing', () {
     final ahead = RemoteChapterProgressGlitch.fromState(state(position: 15))!;
-    expect(ahead.page, 14);
+    expect(ahead.position, 14);
     expect(ahead.decide(9), 14);
     expect(ahead.decide(14), isNull);
     expect(ahead.decide(20), isNull);
@@ -35,7 +35,7 @@ void main() {
     expect(done.decide(9, localRead: true), isNull);
     expect(done.decide(null, localRead: true), isNull);
     final unread = RemoteChapterProgressGlitch.fromState(state(read: false))!;
-    expect(unread.page, isNull);
+    expect(unread.position, isNull);
     expect(unread.decide(9), isNull);
     expect(
       RemoteChapterProgressGlitch.fromState(state(position: 15, deleted: true)),
@@ -48,6 +48,8 @@ void main() {
         },
       },
     })!;
-    expect(text.page, isNull);
+    expect(text.position, .5);
+    expect(text.decide(.2), .5);
+    expect(text.decide(.7), isNull);
   });
 }

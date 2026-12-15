@@ -70,13 +70,22 @@ class DownloadFetchGlitch {
       throw const HttpException('Range not satisfiable');
     }
     _status(response);
-    final range = _range(response.headers['content-range']);
-    if (offset > 0 && (response.statusCode != 206 || range?.start != offset)) {
+    var total = response.contentLength;
+    if (response.statusCode == 206) {
+      total = _rangeTotal(response, offset);
+      final returned =
+          response.headers[validator?.startsWith('"') == true
+              ? 'etag'
+              : 'last-modified'];
+      if (total == null ||
+          (offset > 0 && returned != null && returned != validator)) {
+        await _drain(response);
+        _remove(meta);
+        throw const HttpException('Invalid partial response');
+      }
+    } else {
       offset = 0;
     }
-    final total = response.statusCode == 206
-        ? range?.total
-        : response.contentLength;
     final fresh = response.headers['etag'] ?? response.headers['last-modified'];
     await target.parent.create(recursive: true);
     if (fresh != null && !fresh.startsWith('W/')) {
@@ -216,10 +225,21 @@ class DownloadFetchGlitch {
     }
   }
 
-  static ({int start, int? total})? _range(String? header) {
-    final match = RegExp(r'bytes (\d+)-\d+/(\d+|\*)').firstMatch(header ?? '');
-    if (match == null) return null;
-    return (start: int.parse(match[1]!), total: int.tryParse(match[2]!));
+  static int? _rangeTotal(StreamedResponse response, int offset) {
+    final match = RegExp(
+      r'^bytes (\d+)-(\d+)/(\d+)$',
+      caseSensitive: false,
+    ).firstMatch(response.headers['content-range'] ?? '');
+    if (match == null || int.tryParse(match[1]!) != offset) return null;
+    final total = int.tryParse(match[3]!);
+    if (total == null ||
+        total <= offset ||
+        int.tryParse(match[2]!) != total - 1 ||
+        (response.contentLength != null &&
+            response.contentLength != total - offset)) {
+      return null;
+    }
+    return total;
   }
 
   static void _remove(File file) {

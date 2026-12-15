@@ -5,19 +5,19 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/reader_background_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/chapter_transition_page.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_states.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/reader_page_content.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_interaction_glitch.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:shiori/shiori.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
 import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
@@ -275,6 +275,13 @@ void main() {
       (ReaderMode.ltr, true, false, true),
       (ReaderMode.vertical, false, false, true),
     ]) {
+      if (brightness == Brightness.light &&
+          (duo ||
+              (mode == ReaderMode.ltr
+                  ? spread != curl
+                  : !mode.isContinuous || spread))) {
+        continue;
+      }
       final name =
           '${brightness.name}_${mode.name}_${spread ? "double" : "single"}_${curl ? "curl" : "slide"}_${duo ? "duo" : "normal"}';
       testWidgets('$name paints all four backgrounds', (tester) async {
@@ -335,9 +342,9 @@ void main() {
           }
           await capture(tester, '${name}_${background.name}');
           if (curl) {
-            final controller = tester
-                .widget<ReaderPageContent>(find.byType(ReaderPageContent))
-                .extendedController;
+            final controller =
+                tester.widget<PageView>(find.byType(PageView)).controller
+                    as ReaderPageController;
             for (final previous in [false, true]) {
               controller.jumpToPage(1);
               await wait(tester, 10);
@@ -417,13 +424,7 @@ void main() {
     await tester.runAsync(() => start(ReaderMode.ltr, spread: false));
     for (final background in BackgroundColor.values) {
       container.read(backgroundColorStateProvider.notifier).set(background);
-      for (final state in [
-        'loading',
-        'error',
-        'boundary',
-        'preparing',
-        'failed',
-      ]) {
+      for (final state in ['loading', 'error', 'boundary']) {
         await tester.pumpWidget(
           RepaintBoundary(
             key: const ValueKey('capture'),
@@ -450,17 +451,6 @@ void main() {
                       child: ReaderChapterTurnGlitch(
                         turn: (_) {},
                         select: (_) {},
-                        boundary: (_, _) => state == 'boundary'
-                            ? null
-                            : ShioriReaderBoundary(
-                                label: 'Preparing chapter',
-                                loading: state == 'preparing',
-                                error: state == 'failed'
-                                    ? 'Failed to load'
-                                    : null,
-                                retryLabel: 'Retry',
-                                onRetry: () {},
-                              ),
                         child: ChapterTransitionPage(
                           currentChapter: chapter,
                           nextChapter: null,

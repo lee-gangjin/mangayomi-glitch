@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/novel/tts/novel_tts_background_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/tts/novel_tts_continuation_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_boundary_theme_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/reader_image_residency_glitch.dart'; // GLITCH
@@ -5,17 +6,20 @@ import "package:mangayomi/glitch/modules/novel/utils/novel_html_measure_glitch.d
 import "package:mangayomi/utils/chapter_gaps.dart"; // GLITCH
 import "package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
 import "package:mangayomi/modules/novel/utils/novel_paginator.dart"; // GLITCH
-import "package:super_sliver_list/super_sliver_list.dart"; // GLITCH
 import "package:mangayomi/utils/extensions/manga_extensions.dart"; // GLITCH
 import "package:mangayomi/glitch/modules/more/download_queue/download_ahead_glitch.dart"; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/custom_fonts_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/novel/novel_page_turn_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/reader_common/widgets/reader_app_bar_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/novel/novel_page_controller_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
+import 'package:mangayomi/modules/reader_common/engine/reader_remote_progress.dart';
+import 'package:mangayomi/modules/reader_common/engine/reader_sequence.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_interactive_region.dart';
 import '../../glitch/modules/novel/utils/novel_prepared_chapter_glitch.dart'; // GLITCH
 import '../../glitch/modules/novel/novel_translate_view_glitch.dart'; // GLITCH
 import '../../glitch/modules/novel/widgets/novel_reader_surface_glitch.dart'; // GLITCH
@@ -25,12 +29,12 @@ import 'package:mangayomi/utils/extensions/dom_extensions.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/utils/novel_pagination_controller_glitch.dart'; // GLITCH
 import '../../glitch/modules/novel/widgets/novel_page_text_scale_glitch.dart'; // GLITCH
 import '../../glitch/modules/novel/widgets/novel_retained_html_glitch.dart'; // GLITCH
-import '../../glitch/modules/novel/widgets/novel_continuous_view_glitch.dart'; // GLITCH
+import 'package:flutter/foundation.dart' show compute;
+import 'package:mangayomi/glitch/modules/novel/utils/novel_scroll_chunks_glitch.dart';
 import '../../glitch/modules/novel/utils/novel_menu_system_ui_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/reader_common/scroll_stop_tap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/reader_keys_glitch.dart'; // GLITCH
 import '../../glitch/modules/novel/novel_chapter_boundary_glitch.dart'; // GLITCH
-import '../../glitch/modules/novel/novel_chapter_host_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_tap_zones_glitch.dart'; // GLITCH
 import 'package:flutter_html/flutter_html.dart'; // GLITCH
 import 'package:html/dom.dart' as dom; // GLITCH
@@ -46,16 +50,14 @@ import 'package:mangayomi/modules/reader_common/missing_chapters_warning.dart';
 import 'package:mangayomi/modules/reader_common/key_bindings.dart';
 import 'package:mangayomi/modules/novel/utils/reading_time.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/services/volume_keys.dart';
-import 'package:mangayomi/modules/reader_common/utils/reader_orientation.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/services/discord_rpc.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_gestures.dart';
 import 'package:mangayomi/modules/reader_common/widgets/auto_scroll_button.dart';
 import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_bottom_panel.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
 import 'package:mangayomi/modules/novel/mixins/novel_pagination_tts_mixin.dart';
@@ -76,10 +78,12 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/utils/system_ui.dart';
 import 'package:mangayomi/utils/utils.dart';
 import 'package:mangayomi/services/external_browser.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_auto_scroll.dart';
+import 'package:mangayomi/modules/reader_common/mixins/reader_session.dart';
 part '../../glitch/modules/novel/novel_sequence_glitch.dart'; // GLITCH
+part '../../glitch/modules/novel/novel_sequence_tts_glitch.dart'; // GLITCH
+part '../../glitch/modules/novel/novel_tts_away_glitch.dart'; // GLITCH
 part '../../glitch/modules/novel/novel_scroll_view_glitch.dart'; // GLITCH
 part '../../glitch/modules/novel/novel_paged_view_glitch.dart'; // GLITCH
 part '../../glitch/modules/novel/novel_translate_reader_glitch.dart'; // GLITCH
@@ -114,8 +118,8 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
         TickerProviderStateMixin,
         WidgetsBindingObserver,
         ReaderAutoScroll,
-        NovelPaginationAndTtsMixin<NovelWebView> {
-  static int _mountedReadersGlitch = 0; // GLITCH
+        NovelPaginationAndTtsMixin<NovelWebView>,
+        ReaderSession<NovelWebView> {
 
   @override
   ValueNotifier<bool> get autoScrollEnabled => _autoScroll;
@@ -137,6 +141,13 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
   late NovelReaderController readerController; // GLITCH
   ProviderSubscription<void>? _sequenceSubscriptionGlitch; // GLITCH
   late final _sequenceGlitch = _NovelSequenceGlitch(this, setState); // GLITCH
+  late final _remoteProgress = ReaderRemoteProgress(
+    ref: ref,
+    chapter: () => chapter,
+    current: () => scrolled ? offset : null,
+    jump: (at) => _sequenceGlitch.jump(chapter.id!, at.toDouble()),
+    save: (at) => readerController.setChapterOffset(at.toDouble(), 1, true),
+  );
   @override
   final scrollController = ScrollController(
     initialScrollOffset: 0,
@@ -151,16 +162,10 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
   @override
   bool scrolled = false;
   @override
-  bool scrollRestoreScheduled = false;
-  @override
   double offset = 0;
   @override
   double maxOffset = 0;
   int fontSize = 14;
-
-  final Stopwatch _readingStopwatch = Stopwatch();
-  bool _novelSuspendedGlitch = false; // GLITCH
-  int? _discordReaderSession;
 
   @override
   void scrollToTtsParagraph(int index) => _sequenceGlitch.paragraph(index); // GLITCH
@@ -190,27 +195,8 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) => _didChangeAppLifecycleStateGlitch(state); // GLITCH
 
-  /// Takes the volume buttons for page turns while [on], as the manga
-  /// reader does: volume down turns forward, volume up back, unless
-  /// inverted.
-  void _setVolumeKeys(bool on) {
-    if (!on) {
-      VolumeKeys.disable();
-      return;
-    }
-    VolumeKeys.enable((up) {
-      if (!mounted) return;
-      final inverted = ref.read(volumeKeysInvertedStateProvider);
-      _onBtnTapped((inverted ? up : !up) ? 100 : -100);
-    });
-  }
-
-  void _initWakelock() {
-    final keepOn = ref.read(keepScreenOnReaderStateProvider);
-    if (keepOn) {
-      WakelockPlus.enable();
-    }
-  }
+  @override
+  void turnPage({required bool forward}) => _onBtnTapped(forward ? 100 : -100);
 
   @override
   late Chapter chapter = widget.chapter;
@@ -351,7 +337,7 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
     PageMode effectivePageMode,
   ) {
     return NovelBottomBar(
-      onProgressGlitch: (progress) => _sequenceGlitch.jump(chapter.id!, progress), // GLITCH
+      onProgress: (progress) => _sequenceGlitch.jump(chapter.id!, progress),
       chapter: chapter,
       readerController: readerController,
       isVisible: _isView,
@@ -362,7 +348,6 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
       cachedPagination: () => cachedPagination,
       currentSpreadIndex: () => currentSpreadIndex,
       spreadController: spreadController,
-      scrollController: scrollController,
       offset: () => offset,
       maxOffset: () => maxOffset,
       chapterMinutes: () => chapterMinutes,

@@ -83,7 +83,7 @@ void main() {
     () {
       LiveSyncDiagnosticsGlitch.event(
         'apply.summary',
-        counts: {'queued': 288, 'disabled_type': 288},
+        counts: {'queued': 288, 'reading': 288},
         repeated: true,
       );
       LiveSyncDiagnosticsGlitch.event(
@@ -95,7 +95,7 @@ void main() {
       expect(lines.last, contains('consumed=288'));
       LiveSyncDiagnosticsGlitch.event(
         'apply.summary',
-        counts: {'queued': 288, 'disabled_type': 288},
+        counts: {'queued': 288, 'reading': 288},
         repeated: true,
       );
       expect(lines, hasLength(3));

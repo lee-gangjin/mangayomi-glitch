@@ -12,8 +12,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 const String glitchReleaseFeedUrl =
     'https://mangayomi-99c143.espr.page/latest.json';
 
-const bool glitchUpstreamUpdateCheckDisabled = true;
-
 String glitchNormalizeVersion(String version, String buildNumber) {
   final v = version.trim();
   if (v.contains('-glitch.')) return v;
@@ -127,12 +125,11 @@ bool glitchAssetFitsPlatform(
 Future<UpdateInfo?> glitchUpdateFromFeed(
   http.Client client,
   String currentVersion, {
-  Uri? feed,
   bool Function(String url)? assetFits,
 }) async {
   try {
     final res = await client
-        .get(feed ?? Uri.parse(glitchReleaseFeedUrl))
+        .get(Uri.parse(glitchReleaseFeedUrl))
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
       AppLogger.log(

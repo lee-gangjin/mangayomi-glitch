@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart';
 import 'package:mangayomi/services/download_manager/m3u8/m3u8_downloader.dart';
@@ -115,6 +116,100 @@ Future<HlsPlaylistGlitch> loadHlsGlitch(
   throw const DownloadFatalGlitch('Too many nested HLS playlists');
 }
 
+typedef HlsPlanGlitch = ({
+  List<HlsSegmentGlitch> segments,
+  Map<String, Uint8List> keys,
+  String fingerprint,
+});
+
+String _resource(String url) {
+  final uri = Uri.parse(url);
+  const signatures = {
+    'sig',
+    'signature',
+    'token',
+    'expires',
+    'exp',
+    't',
+    'policy',
+    'key-pair-id',
+    'x-amz-signature',
+    'x-amz-date',
+    'x-amz-expires',
+    'x-amz-security-token',
+  };
+  if (!uri.hasQuery) return url;
+  final query = uri.query
+      .split('&')
+      .where(
+        (part) => !signatures.contains(part.split('=').first.toLowerCase()),
+      )
+      .join('&');
+  return uri.replace(query: query).toString().replaceFirst(RegExp(r'\?$'), '');
+}
+
+Future<HlsPlanGlitch> prepareHlsGlitch(
+  DownloadFetchGlitch fetch,
+  String url,
+  Map<String, String>? headers,
+  HlsKeyGlitch overrides,
+) async {
+  final playlist = await loadHlsGlitch(fetch, url, headers);
+  if (playlist.segments.isEmpty) {
+    throw const DownloadRetryGlitch(
+      'The playlist has no segments',
+      refresh: true,
+    );
+  }
+  final keys = <String, Uint8List>{};
+  for (final segment in playlist.segments) {
+    final address = segment.keyUrl;
+    if (address == null || keys.containsKey(address)) continue;
+    final key = overrides.of(address) ?? await fetch.bytes(address, headers);
+    if (key.length != 16) {
+      throw const DownloadRetryGlitch('Invalid HLS key', refresh: true);
+    }
+    keys[address] = key;
+  }
+  final identity = [
+    _resource(url),
+    _resource(playlist.url),
+    for (final segment in playlist.segments)
+      [
+        _resource(segment.url),
+        segment.sequence,
+        if (segment.keyUrl case final address?) ...[
+          _resource(address),
+          keys[address],
+          segment.iv,
+        ],
+      ],
+  ];
+  return (
+    segments: playlist.segments,
+    keys: keys,
+    fingerprint: sha256.convert(utf8.encode(jsonEncode(identity))).toString(),
+  );
+}
+
+Future<void> bindHlsSegmentsGlitch(Directory temp, String fingerprint) async {
+  final marker = File(p.join(temp.path, 'playlist-glitch.sha256'));
+  if (temp.existsSync()) {
+    if (marker.existsSync() && await marker.readAsString() == fingerprint) {
+      return;
+    }
+    final segment = RegExp(r'^TS_\d+\.ts(\..*)?$');
+    await for (final file in temp.list(followLinks: false)) {
+      if (file is File && segment.hasMatch(p.basename(file.path))) {
+        await file.delete();
+      }
+    }
+  } else {
+    await temp.create(recursive: true);
+  }
+  await marker.writeAsString(fingerprint, flush: true);
+}
+
 Future<void> transferHlsGlitch({
   required DownloadFetchGlitch fetch,
   required String url,
@@ -126,19 +221,14 @@ Future<void> transferHlsGlitch({
 }) async {
   final overrides = HlsKeyGlitch(headers ?? const {});
   final plain = headers == null ? null : overrides.headers;
-  var playlist = await loadHlsGlitch(fetch, url, plain);
+  Future<HlsPlanGlitch> load() =>
+      prepareHlsGlitch(fetch, url, plain, overrides);
+  final playlist = await load();
   final total = playlist.segments.length;
-  if (total == 0) {
-    throw const DownloadRetryGlitch(
-      'The playlist has no segments',
-      refresh: true,
-    );
-  }
-  await temp.create(recursive: true);
-  final keys = <String, Future<Uint8List>>{};
-  Future<HlsPlaylistGlitch>? reload;
+  await bindHlsSegmentsGlitch(temp, playlist.fingerprint);
+  Future<HlsPlanGlitch>? reload;
   var done = 0;
-  File segmentFile(int index) => File(p.join(temp.path, 'TS_${index + 1}.ts'));
+  File segmentFile(int index) => hlsSegmentFileGlitch(temp, index);
   final queue = Queue<int>();
   for (var index = 0; index < total; index++) {
     final file = segmentFile(index);
@@ -150,7 +240,8 @@ Future<void> transferHlsGlitch({
   }
   onProgress(done / (total + 1));
 
-  Future<void> one(int index, HlsSegmentGlitch segment) async {
+  Future<void> one(int index, HlsPlanGlitch plan) async {
+    final segment = plan.segments[index];
     final file = segmentFile(index);
     final raw = File('${file.path}.raw');
     await fetch.file(segment.url, plain, raw);
@@ -163,13 +254,8 @@ Future<void> transferHlsGlitch({
       await raw.rename(file.path);
       return;
     }
-    final key =
-        overrides.of(keyUrl) ??
-        await keys.putIfAbsent(keyUrl, () => fetch.bytes(keyUrl, plain));
-    if (key.length != 16) {
-      throw const DownloadRetryGlitch('Invalid HLS key', refresh: true);
-    }
-    final iv = segment.iv ?? _sequenceIv(segment.sequence);
+    final key = plan.keys[keyUrl]!;
+    final iv = hlsSegmentIvGlitch(segment);
     final staged = '${file.path}.part';
     await _decryptApart(raw.path, staged, key, iv);
     await File(staged).rename(file.path);
@@ -179,18 +265,19 @@ Future<void> transferHlsGlitch({
   Future<void> worker() async {
     while (queue.isNotEmpty) {
       final index = queue.removeFirst();
+      final current = reload == null ? playlist : await reload!;
       try {
-        await one(index, playlist.segments[index]);
+        await one(index, current);
       } on DownloadRetryGlitch catch (error) {
         if (!error.refresh) rethrow;
-        final fresh = await (reload ??= loadHlsGlitch(fetch, url, plain));
-        if (fresh.segments.length != total ||
-            fresh.segments[index].url == playlist.segments[index].url) {
-          rethrow;
-        }
-        playlist = fresh;
-        keys.clear();
-        await one(index, fresh.segments[index]);
+        final fresh = await (reload ??= load().then((next) {
+          if (next.fingerprint != playlist.fingerprint) {
+            throw const DownloadRetryGlitch('Playlist changed', refresh: true);
+          }
+          return next;
+        }));
+        if (fresh.segments[index].url == current.segments[index].url) rethrow;
+        await one(index, fresh);
       }
       done++;
       onProgress(done / (total + 1));

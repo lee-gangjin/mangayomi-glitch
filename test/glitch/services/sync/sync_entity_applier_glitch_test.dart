@@ -3,6 +3,8 @@ library;
 
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/modules/manga/reader/providers/reader_controller_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/main.dart' as app;
@@ -134,6 +136,60 @@ void main() {
         favorite: true,
         updatedAt: updatedAt,
       );
+
+  for (final read in [false, true]) {
+    test(
+      'duplicate manga resumes merged progress or reread position (read=$read)',
+      () async {
+        final manga = localManga();
+        late Chapter keep;
+        db.writeTxnSync(() {
+          db.mangas.putSync(manga);
+          keep = Chapter(
+            name: '1',
+            mangaId: manga.id,
+            url: '/1',
+            lastPageRead: '3',
+            updatedAt: 20,
+            isRead: read,
+          );
+          final drop = Chapter(
+            name: '1',
+            mangaId: manga.id,
+            url: '/1',
+            lastPageRead: '8',
+            updatedAt: 10,
+          );
+          db.chapters.putAllSync([keep, drop]);
+          db.settings.putSync(
+            Settings()
+              ..id = 227
+              ..updatedAt = 100
+              ..chapterPageIndexList = [
+                ChapterPageIndex(chapterId: keep.id, index: 2),
+                ChapterPageIndex(chapterId: drop.id, index: 7),
+              ],
+          );
+        });
+        await repairSyncChaptersGlitch();
+        final merged = db.chapters.getSync(keep.id!)!;
+        expect(merged.lastPageRead, '8');
+        expect(db.settings.getSync(227)!.updatedAt, 100);
+        expect(
+          db.settings.getSync(227)!.chapterPageIndexList!.single.chapterId,
+          keep.id,
+        );
+        final reader = ProviderContainer();
+        addTearDown(reader.dispose);
+        expect(
+          reader
+              .read(readerControllerProvider(chapter: merged).notifier)
+              .getPageIndex(),
+          read ? 2 : 7,
+        );
+      },
+    );
+  }
 
   test('applies a page with every entity and wires the links', () async {
     final response = <String, dynamic>{

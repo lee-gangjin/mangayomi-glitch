@@ -8,9 +8,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:mangayomi/models/manga.dart';
 
-const int glitchCustomCoverMaxWidth = thumbnailWidthGlitch;
-const int glitchCustomCoverMaxHeight = thumbnailHeightGlitch;
-
 final _coverProviders =
     Expando<({List<int> bytes, int? id, ImageProvider provider})>();
 

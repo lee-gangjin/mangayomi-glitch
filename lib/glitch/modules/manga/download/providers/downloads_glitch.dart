@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -53,7 +55,10 @@ import 'package:mangayomi/glitch/services/download_engine/runner_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
 
 final _lifetime = Provider<void>((ref) {
-  ref.onDispose(DownloadsGlitch.dispose);
+  final owner = ref.container;
+  ref.onDispose(() {
+    if (identical(DownloadsGlitch._owner, owner)) DownloadsGlitch.dispose();
+  });
 });
 
 Future<DownloadTranslateRequestGlitch?> downloadTranslateRequestGlitch(
@@ -166,9 +171,11 @@ class DownloadsGlitch with WidgetsBindingObserver {
 
   Future<void> _close() async {
     _binding()?.removeObserver(this);
+    if (identical(ready.value, engine)) ready.value = null;
+    system.detach(engine);
+    assistant.detach(engine);
     await _connectivity?.cancel();
     _scan?.cancel();
-    assistant.detach();
     await engine.close();
   }
 
@@ -280,12 +287,18 @@ class DownloadsGlitch with WidgetsBindingObserver {
       if (!Platform.environment.containsKey('FLUTTER_TEST')) {
         _connectivity = connectivity.onConnectivityChanged.listen((results) {
           _apply(results);
+          if (_network.online && identical(_owner, _container)) {
+            _container
+                .read(downloadTranslateRunnerProviderGlitch)
+                ?.reconnected();
+          }
           engine.wake();
         });
       }
     } catch (_) {
       _network = (online: true, unmetered: true);
     }
+    if (!identical(_owner, _container)) return this;
     _binding()?.addObserver(this);
     _container.read(_lifetime);
     DownloadServiceGlitch.instance.attach(engine, onStop: pauseNow);
@@ -295,11 +308,10 @@ class DownloadsGlitch with WidgetsBindingObserver {
       engine,
       foreground: _binding()?.lifecycleState != AppLifecycleState.paused,
     );
-    _binding()?.addObserver(system);
     assistant.attach(engine);
     _instance = this;
     await engine.start(paused: paused);
-    ready.value = engine;
+    if (identical(_owner, _container)) ready.value = engine;
     return this;
   }
 
@@ -321,6 +333,7 @@ class DownloadsGlitch with WidgetsBindingObserver {
   }
 
   void _pending(Set<int> ids) {
+    assistant.retainPending(ids);
     for (final id in _scheduled.difference(ids)) {
       unscheduleDownload(id);
     }

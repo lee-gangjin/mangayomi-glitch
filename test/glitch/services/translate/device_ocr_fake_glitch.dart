@@ -154,6 +154,7 @@ class DeviceOcrFakeGlitch {
             Uint8List(((size as List)[0] as int) * (size[1] as int) * 3),
         ];
       case 'prefill':
+        await gates['prefill']?.future;
         if (lastSource!.startsWith('glitch_ocr_')) {
           if (checkError) {
             throw PlatformException(code: 'prefill', message: 'htp');

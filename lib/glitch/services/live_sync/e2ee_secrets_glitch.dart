@@ -72,6 +72,9 @@ class E2eeKeyGlitch {
       envelope['p'] == lanes;
 }
 
+String _comboGlitch(Map envelope) =>
+    '${envelope['salt']}:${envelope['m']}:${envelope['t']}:${envelope['p']}';
+
 class E2eeUnreadableGlitch implements Exception {
   const E2eeUnreadableGlitch(this.code);
   final String code;
@@ -239,7 +242,15 @@ class E2eeSecretsGlitch {
       account != null && key?.account == account;
   static final changed = ValueNotifier(0);
   static final notice = ValueNotifier<String?>(null);
-  static final _noticed = <String>{};
+  static final _foreign = <String>{}, _damaged = <String>{};
+  static final noticed = FileSettingGlitch<List<dynamic>>(
+    'glitch_e2ee_noticed.json',
+    const [],
+    (text) => switch (jsonDecode(text)) {
+      final List list => list,
+      _ => const [],
+    },
+  );
   static final envelopes = FileSettingGlitch<Map<String, dynamic>>(
     'glitch_e2ee_envelopes.json',
     const {},
@@ -264,15 +275,25 @@ class E2eeSecretsGlitch {
       }
     }
     await envelopes.reload();
+    await noticed.reload();
     await _refresh();
   });
 
   static void reset() {
     key = null;
     _loaded = null;
-    _noticed.clear();
+    _foreign.clear();
+    _damaged.clear();
     notice.value = null;
     envelopes.current = const {};
+    noticed.current = const [];
+  }
+
+  static Future<void> _forgetNotices() async {
+    _foreign.clear();
+    _damaged.clear();
+    notice.value = null;
+    if (noticed.current.isNotEmpty) await noticed.save(const []);
   }
 
   static Future<Map<String, String>> _plaintexts() async {
@@ -335,6 +356,9 @@ class E2eeSecretsGlitch {
     bool reseal = false,
     Map<String, dynamic> server = const {},
     Ref? adopt,
+    bool preferServer = false,
+    Set<String> moved = const {},
+    Set<String> stale = const {},
   }) async {
     final current = key;
     if (current == null) return;
@@ -342,12 +366,15 @@ class E2eeSecretsGlitch {
     final shared = adopt == null
         ? const <String>{}
         : await adopt.read(liveSyncSettingsProviderGlitch.future);
+    final had = moved.isEmpty ? const <String, String>{} : await _plaintexts();
     for (final (setting, envelope) in _envelopesOf(server)) {
       final opened = _opens(current, setting, envelope);
       if (opened == null) continue;
       held[setting] = opened;
       if (adopt != null &&
           opened.value.isNotEmpty &&
+          (preferServer ||
+              moved.contains(setting) && !had.containsKey(setting)) &&
           shared.contains(liveSyncSettingGroupGlitch(setting))) {
         await _write(adopt, setting, opened.value);
       }
@@ -362,8 +389,32 @@ class E2eeSecretsGlitch {
     for (final entry in plain.entries) {
       final base =
           _opens(current, entry.key, next[entry.key]) ?? held[entry.key];
-      if (reseal || base?.value != entry.value) {
+      if (reseal || stale.contains(entry.key) || base?.value != entry.value) {
         next[entry.key] = _seal(current, entry.key, entry.value, base);
+      }
+    }
+    for (final setting in stale) {
+      if (plain.containsKey(setting)) continue;
+      final own = _opens(current, setting, next[setting]);
+      next[setting] = sealE2eeGlitch(
+        current,
+        setting,
+        own?.value ?? '',
+        own?.at ?? 0,
+      );
+    }
+    if (reseal) {
+      for (final setting in {
+        ...next.keys,
+        for (final (setting, _) in _envelopesOf(server)) setting,
+      }) {
+        if (plain.containsKey(setting)) continue;
+        next[setting] = _seal(
+          current,
+          setting,
+          '',
+          _opens(current, setting, next[setting]),
+        );
       }
     }
     await _store(next);
@@ -413,6 +464,7 @@ class E2eeSecretsGlitch {
     Map<String, dynamic> fields, {
     bool reset = false,
     Ref? adopt,
+    bool preferServer = false,
   }) => _run(() async {
     final samples = <({Map envelope, String setting, BigInt revision})>[];
     if (!reset) {
@@ -430,17 +482,19 @@ class E2eeSecretsGlitch {
       }
     }
     samples.sort((a, b) => b.revision.compareTo(a.revision));
-    final tried = <String>{};
+    final candidates = <String, E2eeKeyGlitch>{};
+    final opened = <String, ({String value, int at})>{};
     E2eeKeyGlitch? derived;
     E2eeUnreadableGlitch? failure;
+    BigInt? proven;
     for (final sample in samples) {
       final envelope = sample.envelope;
-      final combo =
-          '${envelope['salt']}:${envelope['m']}:${envelope['t']}:'
-          '${envelope['p']}';
-      if (!tried.add(combo)) continue;
-      if (tried.length > e2eeKdfTrialsGlitch) break;
-      final candidate = await deriveE2eeKeyGlitch(
+      final combo = _comboGlitch(envelope);
+      if (!candidates.containsKey(combo) &&
+          candidates.length == e2eeKdfTrialsGlitch) {
+        continue;
+      }
+      final candidate = candidates[combo] ??= await deriveE2eeKeyGlitch(
         account,
         password,
         base64Decode(envelope['salt'] as String),
@@ -449,14 +503,41 @@ class E2eeSecretsGlitch {
         lanes: envelope['p'] as int,
       );
       try {
-        openE2eeGlitch(candidate, sample.setting, envelope);
-        derived = candidate;
-        break;
+        opened[sample.setting] = openE2eeGlitch(
+          candidate,
+          sample.setting,
+          envelope,
+        );
+        derived ??= candidate;
+        proven ??= sample.revision;
       } on E2eeUnreadableGlitch catch (error) {
         failure = error;
       }
     }
     if (derived == null && failure != null) throw failure;
+    final server = {...fields};
+    final moved = <String>{}, stale = <String>{};
+    for (final sample in samples) {
+      final plain = opened[sample.setting];
+      if (plain == null) {
+        if (candidates.containsKey(_comboGlitch(sample.envelope)) &&
+            sample.revision < proven!) {
+          stale.add(sample.setting);
+        }
+      } else if (!derived!.matches(sample.envelope)) {
+        moved.add(sample.setting);
+        server['preference.${sample.setting}'] = {
+          'value': {
+            'value': sealE2eeGlitch(
+              derived,
+              sample.setting,
+              plain.value,
+              plain.at,
+            ),
+          },
+        };
+      }
+    }
     derived ??= await deriveE2eeKeyGlitch(
       account,
       password,
@@ -465,13 +546,15 @@ class E2eeSecretsGlitch {
     final previous = key;
     await writeStore(jsonEncode(derived.toJson()));
     key = derived;
-    _noticed.clear();
-    notice.value = null;
+    await _forgetNotices();
     try {
       await _refresh(
         reseal: reset,
-        server: reset ? const {} : fields,
+        server: server,
         adopt: reset ? null : adopt,
+        preferServer: preferServer,
+        moved: moved,
+        stale: stale,
       );
     } catch (_) {
       await writeStore(previous == null ? null : jsonEncode(previous.toJson()));
@@ -484,8 +567,7 @@ class E2eeSecretsGlitch {
   static Future<void> disable() => _run(() async {
     await writeStore(null);
     key = null;
-    _noticed.clear();
-    notice.value = null;
+    await _forgetNotices();
     await envelopes.save(const {});
     changed.value++;
   });
@@ -505,10 +587,9 @@ class E2eeSecretsGlitch {
       if (!field.startsWith('preference.$e2eeSecretPrefixGlitch')) continue;
       final setting = field.substring('preference.'.length);
       final envelope = value(setting);
-      if (envelope is! Map ||
-          jsonEncode(envelope) == jsonEncode(next[setting])) {
-        continue;
-      }
+      if (envelope is! Map) continue;
+      _foreign.remove(setting);
+      if (jsonEncode(envelope) == jsonEncode(next[setting])) continue;
       try {
         final opened = openE2eeGlitch(current, setting, envelope);
         final held = _opens(current, setting, next[setting]);
@@ -540,10 +621,24 @@ class E2eeSecretsGlitch {
         }
         next[setting] = envelope;
       } on E2eeUnreadableGlitch catch (error) {
-        notice.value = error.code;
-        if (_noticed.add('${envelope['salt']}:${envelope['c']}')) unreadable();
+        if (error.code != 'mismatch') {
+          if (_damaged.add(setting)) {
+            recordError('e2ee_envelope_unreadable', source: 'live_sync e2ee');
+          }
+          continue;
+        }
+        _foreign.add(setting);
+        final combo = _comboGlitch(envelope);
+        if (!noticed.current.contains(combo)) {
+          noticed.current = [...noticed.current, combo];
+          unreadable();
+          await noticed
+              .save(noticed.current)
+              .catchError((Object _) => noticed.current);
+        }
       }
     }
+    notice.value = _foreign.isEmpty ? null : 'mismatch';
     await _store(next);
   });
 

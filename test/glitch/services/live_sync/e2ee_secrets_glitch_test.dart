@@ -144,6 +144,8 @@ class _Device {
         File('${root.path}/$name-remote.json');
     E2eeSecretsGlitch.envelopes.file = () async =>
         File('${root.path}/$name-envelopes.json');
+    E2eeSecretsGlitch.noticed.file = () async =>
+        File('${root.path}/$name-noticed.json');
     E2eeSecretsGlitch.readStore = () async =>
         secure[E2eeSecretsGlitch.storageKey];
     E2eeSecretsGlitch.writeStore = (value) async {
@@ -195,23 +197,18 @@ class _Device {
     String password, {
     bool reset = false,
     bool adopt = false,
-  }) => adopt
-      ? container.read(
-          Provider(
-            (ref) => E2eeSecretsGlitch.enable(
-              password,
-              account,
-              server.fields,
-              adopt: ref,
-            ),
-          ),
-        )
-      : E2eeSecretsGlitch.enable(
-          password,
-          account,
-          server.fields,
-          reset: reset,
-        );
+  }) => container.read(
+    Provider(
+      (ref) => E2eeSecretsGlitch.enable(
+        password,
+        account,
+        server.fields,
+        reset: reset,
+        adopt: ref,
+        preferServer: adopt,
+      ),
+    ),
+  );
 
   Future<int> push() async {
     await E2eeSecretsGlitch.refresh();
@@ -767,6 +764,63 @@ void main() {
   });
 
   test(
+    'a new password replaces every server envelope, held here or not',
+    () async {
+      final server = _Server();
+      final a = _Device('na', root, server), b = _Device('nb', root, server);
+      addTearDown(() async {
+        await a.close();
+        await b.close();
+      });
+      await a.use();
+      await AiApiKeysGlitch.write('openai', _secretA);
+      await AiApiKeysGlitch.write('claude', _secretB);
+      await a.enable(_password);
+      await a.push();
+      await AiApiKeysGlitch.write('claude', '');
+      await E2eeSecretsGlitch.forget(_claude);
+      await a.push();
+
+      await b.use();
+      await b.enable('new horse battery', reset: true);
+      await b.push();
+      for (final setting in [_openai, _claude]) {
+        expect(
+          openE2eeGlitch(
+            E2eeSecretsGlitch.key!,
+            setting,
+            server.value(setting) as Map,
+          ).value,
+          '',
+        );
+      }
+      var notices = 0;
+      await b.pull(unreadable: () => notices++);
+      expect(notices, 0);
+      await E2eeSecretsGlitch.disable();
+      await b.enable('new horse battery');
+      await expectLater(
+        b.enable(_password),
+        throwsA(isA<E2eeUnreadableGlitch>()),
+      );
+
+      await a.use();
+      await a.pull(unreadable: () => notices++);
+      expect(notices, 1, reason: 'one notice for two items of one key');
+      expect(await AiApiKeysGlitch.read('openai'), _secretA);
+      await a.enable('new horse battery');
+      await a.pull();
+      expect(await AiApiKeysGlitch.read('openai'), _secretA);
+      await a.push();
+      await b.use();
+      await b.enable('new horse battery');
+      await b.pull();
+      expect(await AiApiKeysGlitch.read('openai'), _secretA);
+      expect(await AiApiKeysGlitch.read('claude'), '');
+    },
+  );
+
+  test(
     'a bundle switch gates its envelopes both ways and never deletes',
     () async {
       final server = _Server();
@@ -915,4 +969,107 @@ void main() {
       expect(E2eeSecretsGlitch.enabledFor(_account), isTrue);
     },
   );
+
+  test('entering the password again adopts what the same password sealed under another salt', () async {
+    final server = _Server();
+    final a = _Device('sa', root, server), b = _Device('sb', root, server);
+    addTearDown(() async {
+      await a.close();
+      await b.close();
+    });
+    await a.use();
+    await AiApiKeysGlitch.write('openai', _secretA);
+    await a.enable(_password);
+    await a.push();
+    await b.use();
+    await AiApiKeysGlitch.write('claude', _secretB);
+    await E2eeSecretsGlitch.enable(_password, _account, const {});
+    await b.push();
+    expect(server.value(_claude)['salt'], isNot(server.value(_openai)['salt']));
+    var notices = 0;
+    await b.pull(unreadable: () => notices++);
+    expect(notices, 1);
+
+    await b.enable(_password);
+    expect(await AiApiKeysGlitch.read('openai'), _secretA);
+    await b.push();
+    await b.pull(unreadable: () => notices++);
+    expect(notices, 1);
+    expect(E2eeSecretsGlitch.notice.value, isNull);
+    expect(server.value(_openai)['salt'], server.value(_claude)['salt']);
+
+    await a.use();
+    await a.enable(_password);
+    await a.pull(unreadable: () => notices++);
+    expect(notices, 1);
+    expect(await AiApiKeysGlitch.read('claude'), _secretB);
+    expect(await a.push(), 0);
+  });
+
+  test('entering the password again replaces older items no device can open; newer ones stay', () async {
+    final server = _Server();
+    final b = _Device('ob', root, server);
+    addTearDown(b.close);
+    server.set(_claude, sealE2eeGlitch(keyB, _claude, '', 5));
+    server.set(_assistant, sealE2eeGlitch(keyB, _assistant, 'x', 5));
+    server.set(_openai, sealE2eeGlitch(keyA, _openai, _secretA, 5));
+    await b.use();
+    await RemoteUpscaleConfigStoreGlitch.write(
+      const RemoteUpscaleConfigGlitch(url: _url, token: _token),
+    );
+    await b.enable(_password, adopt: true);
+    expect(await AiApiKeysGlitch.read('openai'), _secretA);
+    await b.push();
+    expect(
+      openE2eeGlitch(
+        E2eeSecretsGlitch.key!,
+        _assistant,
+        server.value(_assistant),
+      ).value,
+      contains(_token),
+    );
+    expect(
+      openE2eeGlitch(E2eeSecretsGlitch.key!, _claude, server.value(_claude)).at,
+      0,
+    );
+    var notices = 0;
+    await b.pull(unreadable: () => notices++);
+    expect(notices, 0);
+    expect(E2eeSecretsGlitch.notice.value, isNull);
+
+    final late = sealE2eeGlitch(
+      await deriveE2eeKeyGlitch(_account, 'other', e2eeRandomGlitch(16)),
+      _assistant,
+      'x',
+      9,
+    );
+    server.set(_assistant, late);
+    await b.pull(unreadable: () => notices++);
+    await b.use();
+    await b.pull(unreadable: () => notices++);
+    expect(notices, 1, reason: 'once, also after a restart');
+    expect(E2eeSecretsGlitch.notice.value, 'mismatch');
+    await b.enable(_password);
+    await b.push();
+    expect(jsonEncode(server.value(_assistant)), jsonEncode(late));
+  });
+
+  test('a damaged envelope is not reported as another password', () async {
+    final server = _Server();
+    final a = _Device('da', root, server);
+    addTearDown(a.close);
+    await a.use();
+    await AiApiKeysGlitch.write('openai', _secretA);
+    await a.enable(_password);
+    await a.push();
+    server.set(_openai, {
+      ...server.value(_openai) as Map,
+      'n': base64Encode(e2eeRandomGlitch(12)),
+    });
+    var notices = 0;
+    await a.pull(unreadable: () => notices++);
+    expect(notices, 0);
+    expect(E2eeSecretsGlitch.notice.value, isNull);
+    expect(await AiApiKeysGlitch.read('openai'), _secretA);
+  });
 }

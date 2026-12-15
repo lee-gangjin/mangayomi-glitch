@@ -2,23 +2,23 @@ import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/services/extension_upscale_glitch.dart';
+import 'package:mangayomi/glitch/services/upscale/upscale_choice_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 import 'package:shiori/shiori.dart';
 
-class ExtensionUpscaleTileGlitch<T extends Enum> extends ConsumerWidget {
+class ExtensionUpscaleTileGlitch<T extends UpscaleChoiceGlitch>
+    extends ConsumerWidget {
   const ExtensionUpscaleTileGlitch({
     super.key,
     required this.sourceId,
     required this.provider,
     required this.choices,
-    required this.label,
   });
 
   final int sourceId;
   final AsyncNotifierProvider<ExtensionUpscaleSettingGlitch<T>, Map<int, T>>
   provider;
   final List<T> choices;
-  final String Function(T mode, bool ko) label;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,10 +34,10 @@ class ExtensionUpscaleTileGlitch<T extends Enum> extends ConsumerWidget {
         if (mode != null && !supported)
           ShioriChoice(
             mode.name,
-            '${label(mode, ko)} (${ko ? '저장된 설정' : 'Saved setting'})',
+            '${mode.title(ko)} (${ko ? '저장된 설정' : 'Saved setting'})',
           ),
         for (final option in choices)
-          ShioriChoice(option.name, label(option, ko)),
+          ShioriChoice(option.name, option.title(ko)),
       ],
       onChanged: !setting.hasValue
           ? null

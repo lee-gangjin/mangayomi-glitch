@@ -215,7 +215,7 @@ void main() {
         ko: ko,
       )!;
       expect(message, contains('4096'));
-      expect(message, isNot(contains(ko ? '올리세요' : 'Raise')));
+      expect(message, contains(ko ? '높이거나' : 'Raise'));
     }
     expect(
       aiApiErrorTextGlitch(

@@ -6,11 +6,9 @@ class ReaderChapterTurnGlitch extends InheritedWidget {
     super.key,
     required this.turn,
     required this.select,
-    this.boundary,
     required super.child,
   });
 
-  final Widget? Function(Chapter current, Chapter? next)? boundary;
   final void Function(bool next) turn;
   final void Function(Chapter chapter) select;
 
@@ -19,7 +17,5 @@ class ReaderChapterTurnGlitch extends InheritedWidget {
 
   @override
   bool updateShouldNotify(ReaderChapterTurnGlitch oldWidget) =>
-      turn != oldWidget.turn ||
-      select != oldWidget.select ||
-      boundary != oldWidget.boundary;
+      turn != oldWidget.turn || select != oldWidget.select;
 }

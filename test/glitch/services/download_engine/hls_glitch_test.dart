@@ -69,6 +69,7 @@ d.ts
     late Set<String> expired;
     late Set<int> pages;
     var token = 1;
+    var reverse = false;
     final key = Uint8List.fromList(List.generate(16, (i) => i + 1));
     final parts = [
       for (var i = 0; i < 6; i++)
@@ -100,6 +101,7 @@ d.ts
       expired = {};
       pages = {};
       token = 1;
+      reverse = false;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
         final path = request.uri.path;
@@ -112,7 +114,8 @@ d.ts
         } else if (path == '/media.m3u8') {
           response.write('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="key"\n');
           for (var i = 0; i < parts.length; i++) {
-            response.write('#EXTINF:4,\nseg$i.ts?t=$token\n');
+            final index = reverse ? parts.length - 1 - i : i;
+            response.write('#EXTINF:4,\nseg$index.ts?t=$token\n');
           }
           response.write('#EXT-X-ENDLIST\n');
         } else if (path == '/key') {
@@ -179,11 +182,67 @@ d.ts
       expect(hits['/key'], null);
     });
 
+    test('a reordered refresh cannot splice the remaining segments', () async {
+      final output = File('${directory.path}/e.mp4');
+      expired.add('/seg2.ts?t=1');
+      await expectLater(
+        transferHlsGlitch(
+          fetch: fetch(),
+          url: url(),
+          headers: null,
+          output: output,
+          temp: Directory('${directory.path}/.tmp'),
+          workers: 1,
+          onProgress: (_) {
+            reverse = true;
+            token = 2;
+          },
+        ),
+        throwsA(isA<DownloadRetryGlitch>()),
+      );
+      expect(output.existsSync(), false);
+      expect(hits['/seg3.ts'], isNull);
+    });
+
+    test('a quality change discards incompatible segments', () async {
+      final temp = Directory('${directory.path}/.tmp');
+      final output = File('${directory.path}/e.mp4');
+      Future<void> download(int quality) => transferHlsGlitch(
+        fetch: fetch(),
+        url: '${url()}?quality=$quality',
+        headers: null,
+        output: output,
+        temp: temp,
+        workers: 1,
+        onProgress: (_) {},
+      );
+      expired.add('/seg2.ts?t=1');
+      await expectLater(download(720), throwsA(isA<DownloadRetryGlitch>()));
+      File('${temp.path}/TS_1.ts').writeAsBytesSync([42]);
+      expired.clear();
+      await download(1080);
+      expect(hits['/seg0.ts'], 2);
+      expect(output.readAsBytesSync(), whole());
+    });
+
     test('segments already on disk are not fetched again', () async {
       final output = File('${directory.path}/e.mp4');
       final temp = Directory('${directory.path}/.tmp')..createSync();
-      File('${temp.path}/TS_1.ts').writeAsBytesSync(parts[0]);
-      File('${temp.path}/TS_2.ts').writeAsBytesSync(parts[1]);
+      expired.add('/seg2.ts?t=1');
+      await expectLater(
+        transferHlsGlitch(
+          fetch: fetch(),
+          url: url(),
+          headers: null,
+          output: output,
+          temp: temp,
+          workers: 1,
+          onProgress: (_) {},
+        ),
+        throwsA(isA<DownloadRetryGlitch>()),
+      );
+      hits.clear();
+      token = 2;
       await transferHlsGlitch(
         fetch: fetch(),
         url: url(),

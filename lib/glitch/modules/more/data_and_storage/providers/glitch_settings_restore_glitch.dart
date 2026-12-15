@@ -27,7 +27,6 @@ import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_
 import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 import 'package:mangayomi/glitch/services/reader_keys_glitch.dart';
@@ -109,7 +108,6 @@ Future<void> restoreGlitchSettingsGlitch(
     videoUpscaleModeProviderGlitch,
     videoEnhanceProviderGlitch,
     liveSyncSettingsProviderGlitch,
-    liveSyncIntervalProviderGlitch,
     exitNodesGlitchProvider,
     sourceExitGlitchProvider,
   ]) {

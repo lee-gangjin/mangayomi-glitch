@@ -403,6 +403,63 @@ void main() {
     },
   );
 
+  test(
+    'a failed ahead page is not requested again while it stays ahead',
+    () async {
+      final calls = <String>[];
+      final queue = TranslatePrefetchGlitch(
+        translate:
+            (
+              path, {
+              required source,
+              required target,
+              String ocr = '',
+              String translator = '',
+              bool compatible = false,
+              bool consistencySummary = false,
+              Chapter? contextChapter,
+              int? pageCount,
+              String? series,
+              String? chapter,
+              String? cacheOwner,
+              int? page,
+              ValueChanged<String>? onStage,
+              GlitchRequestCancellation? cancellation,
+            }) async {
+              calls.add(path);
+              if (path == '/p3') throw const HttpException('ai_api_http_400');
+              return const [];
+            },
+      );
+      Future<void> turn(int start) async {
+        queue.configure(
+          amount: 3,
+          setting: setting,
+          locale: const Locale('ko'),
+          start: start,
+        );
+        for (var i = start + 1; i <= start + 3; i++) {
+          queue.maybeAdd(
+            index: i,
+            startIdx: start,
+            path: '/p$i',
+            page: page(i),
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+
+      await turn(0);
+      await turn(1);
+      await turn(2);
+      expect(calls.where((path) => path == '/p3'), hasLength(1));
+      await turn(3);
+      await turn(0);
+      expect(calls.where((path) => path == '/p3'), hasLength(2));
+      queue.reset();
+    },
+  );
+
   test('turning onto the page being translated keeps that request', () async {
     final canceled = <String>[];
     final queue = TranslatePrefetchGlitch(

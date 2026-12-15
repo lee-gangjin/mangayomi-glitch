@@ -21,27 +21,23 @@ class PrefetchAmountTileGlitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final setting = ref.watch(provider);
-    return ShioriSettingRow(
+    Future<void> save(double value) async {
+      try {
+        await ref.read(provider.notifier).set(value.round());
+      } catch (_) {
+        if (context.mounted) {
+          toastSaveFailedGlitch(context);
+        }
+      }
+    }
+
+    return ShioriSliderRow(
       title: title,
-      trailing: Text('${setting.asData?.value ?? fallback}'),
-      onTap: !setting.hasValue
-          ? null
-          : () async {
-              final value = await showShioriChoice<int>(
-                context,
-                title: title,
-                selected: setting.asData?.value ?? fallback,
-                options: [for (var i = 0; i <= 10; i++) ShioriChoice(i, '$i')],
-              );
-              if (value == null || !context.mounted) return;
-              try {
-                await ref.read(provider.notifier).set(value);
-              } catch (_) {
-                if (context.mounted) {
-                  toastSaveFailedGlitch(context);
-                }
-              }
-            },
+      value: (setting.asData?.value ?? fallback).toDouble(),
+      min: 0,
+      max: 10,
+      divisions: 10,
+      onChanged: setting.hasValue ? save : null,
     );
   }
 }

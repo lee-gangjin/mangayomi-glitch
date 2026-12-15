@@ -81,17 +81,13 @@ class UpscalePrefetchGlitch {
       String imageKey(int i) =>
           '${pages[i].chapter?.id}:${pages[i].index ?? i}';
       final images = <String>{};
-      final count =
-          _amount +
-          (start >= 0 && start < pages.length && !pages[start].isTransitionPage
-              ? 1
-              : 0);
+      final count = _amount + (start >= 0 && start < pages.length ? 1 : 0);
       for (
         var i = max(0, start);
         i < pages.length && _slotKeys.length < count;
         i++
       ) {
-        if (pages[i].isTransitionPage || !images.add(imageKey(i))) continue;
+        if (!images.add(imageKey(i))) continue;
         final key = pages[i].widgetKey(i);
         final retained = previous[key];
         _slotKeys[i] = key;

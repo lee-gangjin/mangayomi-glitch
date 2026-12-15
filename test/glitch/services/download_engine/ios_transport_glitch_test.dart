@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -14,6 +15,7 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/repositories/download_repository.dart';
+import 'package:mangayomi/services/download_manager/download_queue_order.dart';
 import 'package:http/http.dart' as http;
 
 import '../../repositories/download_queue_database_glitch.dart';
@@ -150,6 +152,7 @@ void main() {
   });
 
   tearDown(() async {
+    if (engine case final current?) transport.detach(current);
     await engine?.close();
     engine = null;
     messenger.setMockMethodCallHandler(channel, null);
@@ -255,12 +258,33 @@ void main() {
       final first = build();
       await first.start();
       await first.idle();
+      transport.detach(first);
       await first.close();
       engine = null;
-      transport = IosDownloadTransportGlitch(channel: channel, supported: true);
       final second = build();
+      transport.detach(first);
       await second.start();
       await second.idle();
+      final snapshots = calls.where((c) => c.method == 'snapshot').length;
+      await native('changed');
+      await untilGlitch(
+        () => calls.where((c) => c.method == 'snapshot').length > snapshots,
+      );
+      WidgetsBinding.instance.handleAppLifecycleStateChanged(
+        AppLifecycleState.paused,
+      );
+      WidgetsBinding.instance.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+      await untilGlitch(
+        () =>
+            calls.where((c) => c.method == 'snapshot').length >= snapshots + 2,
+      );
+      await second.idle();
+      expect(
+        calls.where((c) => c.method == 'snapshot'),
+        hasLength(snapshots + 2),
+      );
       expect(stage(1), DownloadStageGlitch.handed);
       expect(calls.where((call) => call.method == 'enqueue').length, 1);
     },
@@ -272,35 +296,45 @@ void main() {
       HttpOverrides.global = null;
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
+      var reversed = false;
       server.listen((request) async {
         if (request.uri.path == '/key') {
           request.response.add(List.generate(16, (i) => i));
         } else {
           request.response.write(
             '#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="key"\n'
-            '#EXTINF:4,\na.ts\n#EXTINF:4,\nb.ts\n#EXT-X-ENDLIST\n',
+            '#EXTINF:4,\n${reversed ? "b" : "a"}.ts\n'
+            '#EXTINF:4,\n${reversed ? "a" : "b"}.ts\n#EXT-X-ENDLIST\n',
           );
         }
         await request.response.close();
       });
       final temp = Directory('${root.path}/.tmp')..createSync();
-      File('${temp.path}/TS_1.ts').writeAsBytesSync([0x47, 1, 2]);
-      final transfer = DownloadTransferGlitch(
+      DownloadTransferGlitch episode(String query) => DownloadTransferGlitch(
         kind: 'hls',
         id: 9,
         generation: 4,
         temp: temp,
         files: [
           PageUrl(
-            'http://127.0.0.1:${server.port}/index.m3u8',
+            'http://127.0.0.1:${server.port}/index.m3u8?$query',
             fileName: '${root.path}/e.mp4',
           ),
         ],
       );
-      await expectLater(
-        transport.transfer(transfer, fetch(), (_) {}),
-        throwsA(isA<DownloadHandedGlitch>()),
-      );
+      Future<void> hand(String query) async {
+        records.clear();
+        calls.clear();
+        await expectLater(
+          transport.transfer(episode(query), fetch(), (_) {}),
+          throwsA(isA<DownloadHandedGlitch>()),
+        );
+      }
+
+      await hand('q=720&sig=old');
+      final first = File('${temp.path}/TS_1.ts')
+        ..writeAsBytesSync([0x47, 1, 2]);
+      await hand('q=720&sig=fresh');
       final enqueue = calls.singleWhere((call) => call.method == 'enqueue');
       final args = enqueue.arguments as Map;
       expect(
@@ -318,8 +352,85 @@ void main() {
       expect(segments[1]['key'], isNotNull);
       expect(segments[1]['iv'], isNotNull);
       expect(File('${temp.path}/manifest-glitch.json').existsSync(), true);
+      final raw = File('${temp.path}/TS_2.ts.raw')..writeAsBytesSync([42]);
+      await hand('q=1080&sig=fresh');
+      expect(first.existsSync(), false);
+      expect(raw.existsSync(), false);
+      raw.writeAsBytesSync([42]);
+      reversed = true;
+      await hand('q=1080&sig=fresh');
+      expect(raw.existsSync(), false);
+      expect(
+        calls.singleWhere((c) => c.method == 'enqueue').arguments['pages'],
+        hasLength(2),
+      );
     },
   );
+
+  test('a resumed CBZ registers every page in '
+      'order, and a chapter with every page registers nothing', () async {
+    final pages = [
+      for (var i = 0; i < 10; i++)
+        PageUrl('https://h/5/$i', fileName: '${root.path}/5/00$i'),
+    ];
+    void receive(PageUrl page) {
+      File('${page.fileName}.jpg')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([0xff, 0xd8, 0xff, 1]);
+      File('${page.fileName}.complete-glitch').writeAsStringSync(
+        jsonEncode({'url': page.url, 'size': 4, 'extension': '.jpg'}),
+      );
+    }
+
+    for (final index in [0, 4, 9]) {
+      receive(pages[index]);
+    }
+    DownloadTransferGlitch transfer(int id, bool archive) =>
+        DownloadTransferGlitch(
+          kind: 'images',
+          id: id,
+          generation: 2,
+          archive: archive
+              ? (
+                  path: '${root.path}/5.cbz',
+                  directory: '${root.path}/5',
+                  comicInfo: null,
+                )
+              : null,
+          files: pages,
+        );
+    for (final (id, archive) in [(5, true), (6, false)]) {
+      await expectLater(
+        transport.transfer(transfer(id, archive), fetch(), (_) {}),
+        throwsA(isA<DownloadHandedGlitch>()),
+      );
+      final args =
+          calls.lastWhere((call) => call.method == 'enqueue').arguments as Map;
+      expect(
+        [for (final page in args['pages'] as List) page['fileName']],
+        [
+          for (var i = 0; i < pages.length; i++)
+            if (archive || ![0, 4, 9].contains(i)) pages[i].fileName,
+        ],
+      );
+      expect(args['alreadyDone'], archive ? 0 : 3);
+      expect(args.containsKey('archive'), archive);
+    }
+    pages.forEach(receive);
+    await expectLater(
+      transport.transfer(transfer(5, true), fetch(), (_) {}),
+      throwsA(isA<DownloadHandedGlitch>()),
+    );
+    records['5']!['state'] = 'failed';
+    await expectLater(
+      transport.transfer(transfer(5, true), fetch(), (_) {}),
+      throwsStateError,
+    );
+    expect(records, isNot(contains('5')));
+    await transport.transfer(transfer(5, true), fetch(), (_) {});
+    expect(calls.where((call) => call.method == 'enqueue').length, 2);
+    expect(Directory('${root.path}/5').listSync().length, 20);
+  });
 
   test('an assistant result archive is handed over as a file', () async {
     final transfer = DownloadTransferGlitch(
@@ -391,6 +502,27 @@ void main() {
     await running.idle();
     await untilGlitch(() => last()['remaining'] == 0);
     expect(last()['total'], 3);
+  });
+
+  test('a queue reorder reaches the chapters already handed over', () async {
+    for (final id in [1, 2, 3]) {
+      await add(id);
+    }
+    final running = build();
+    await running.start();
+    await untilGlitch(
+      () => [1, 2, 3].every((id) => stage(id) == DownloadStageGlitch.handed),
+    );
+    await running.idle();
+    await DownloadQueueOrder.setOrder([3, 1, 2]);
+    running.wake();
+    await untilGlitch(
+      () => calls.any(
+        (call) =>
+            call.method == 'reorder' &&
+            '${(call.arguments as Map)['ids']}' == '[3, 1, 2]',
+      ),
+    );
   });
 
   test('a loopback origin, the local torrent server, is not handed to the '

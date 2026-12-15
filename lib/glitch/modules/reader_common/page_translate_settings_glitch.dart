@@ -62,6 +62,9 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
     final ko = context.koGlitch;
     final setting = ref.watch(effectivePageTranslateProviderGlitch(mangaId));
     final value = setting.asData?.value ?? const PageTranslateSettingGlitch();
+    final summarySupported = novel
+        ? value.translator != PageTranslateSettingGlitch.translatorPlatform
+        : value.summarySupported;
     Future<void> save(PageTranslateSettingGlitch next) async {
       try {
         if (mangaId == null) {
@@ -163,10 +166,8 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
         if (common)
           ShioriSwitchRow(
             title: ko ? '번역 일관성 요약' : 'Translation consistency summary',
-            value: novel
-                ? value.consistencySummary
-                : value.effectiveConsistencySummary,
-            onChanged: !setting.hasValue || (!novel && value.compatible)
+            value: value.consistencySummary && summarySupported,
+            onChanged: !setting.hasValue || !summarySupported
                 ? null
                 : (enabled) =>
                       save(value.copyWith(consistencySummary: enabled)),

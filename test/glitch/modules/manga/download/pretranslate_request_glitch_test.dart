@@ -194,7 +194,7 @@ void main() {
         () =>
             find.textContaining('translator is Default').evaluate().isNotEmpty,
       );
-      expect(pretranslateRequestsGlitch, isEmpty);
+      expect(downloadTranslateOwnersGlitch, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() => subscription!.cancel());
       await tester.pump();
@@ -281,6 +281,15 @@ void main() {
         find: (_) async =>
             DownloadedChapter.fromPages(downloaded, pageFiles: pages),
       );
+      var cancelled = false;
+      downloadTranslateJobsGlitch[3] = (
+        cancel: () => cancelled = true,
+        retry: null,
+      );
+      await tester.runAsync(request);
+      expect(bodies, isEmpty);
+      cancelDownloadTranslateGlitch(3);
+      expect(cancelled, isTrue);
       late Future<void> pending;
       await tester.runAsync(() async {
         pending = Future.wait([request(), request()]);
@@ -309,12 +318,14 @@ void main() {
       }
       expect([for (final body in bodies) body['page']], [0, 1]);
       final marker = await tester.runAsync(
-        () => downloadTranslationMarkerGlitch(
+        () async => downloadTranslationMarkerGlitch(
           3,
           source: 'ja',
           target: 'en',
           ocr: 'assistant:nova',
-          assistant: 'http://127.0.0.1:${server.port}',
+          assistant: await downloadTranslationContextGlitch(
+            const PageTranslateSettingGlitch(ocr: 'assistant:nova'),
+          ),
         ),
       );
       expect(marker!.existsSync(), isTrue);
@@ -332,7 +343,7 @@ void main() {
             downloadTranslateStatesGlitch.value[3]?.state ==
             DownloadTranslateStateGlitch.failed,
       );
-      expect(pretranslateRequestsGlitch, isEmpty);
+      expect(downloadTranslateOwnersGlitch, isEmpty);
       expect(downloadTranslateStatesGlitch.value[3]?.error, isNotEmpty);
       expect(find.textContaining('ahead'), findsNothing, reason: 'no toast');
       downloadTranslateStatesGlitch.value = const {};
@@ -451,12 +462,14 @@ void main() {
       expect(downloadTranslateStatesGlitch.value[3], isNull);
       expect(translated, 2);
       final marker = await tester.runAsync(
-        () => downloadTranslationMarkerGlitch(
+        () async => downloadTranslationMarkerGlitch(
           3,
           source: 'ja',
           target: 'en',
           ocr: PageTranslateSettingGlitch.ocrPlatform,
-          assistant: 'openai',
+          assistant: await downloadTranslationContextGlitch(
+            const PageTranslateSettingGlitch(translator: 'openai'),
+          ),
         ),
       );
       expect(marker!.existsSync(), isTrue);

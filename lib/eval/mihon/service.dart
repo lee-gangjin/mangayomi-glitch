@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/mihon/listing_page_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -67,7 +68,7 @@ class MihonExtensionService implements ExtensionService {
     final name = source.itemType == ItemType.anime ? "Anime" : "Manga";
     final res = await _dalvik({
       "method": "getPopular$name",
-      "page": page + 1,
+      "page": mihonListingPageGlitch(page), // GLITCH
       "search": "",
       "preferences": getSourcePreferences(),
       "data": source.sourceCode,
@@ -101,7 +102,7 @@ class MihonExtensionService implements ExtensionService {
     final name = source.itemType == ItemType.anime ? "Anime" : "Manga";
     final res = await _dalvik({
       "method": "getLatest$name",
-      "page": page + 1,
+      "page": mihonListingPageGlitch(page), // GLITCH
       "search": "",
       "preferences": getSourcePreferences(),
       "data": source.sourceCode,

@@ -34,6 +34,32 @@ bool liveSyncStateMatchesGlitch(
       liveSyncIdentityKeyGlitch(entity),
 );
 
+Map<String, dynamic> liveSyncHeldGlitch(
+  LiveSyncJournalGlitch journal,
+  String key,
+) {
+  final row = journal.getSync('server', key) ?? journal.getSync('remote', key);
+  return row == null ? {} : liveSyncMapGlitch(jsonDecode(row.data));
+}
+
+bool liveSyncTwinsGlitch(Map<String, dynamic> a, Map<String, dynamic> b) {
+  List? source(Map<String, dynamic> entity) {
+    try {
+      final key = jsonDecode(entity['source_key'] as String);
+      return key is List && key.length == 4 ? ([...key]..removeAt(1)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final left = source(a), right = source(b);
+  return left != null &&
+      right != null &&
+      a['kind'] == b['kind'] &&
+      a['source_key'] != b['source_key'] &&
+      jsonEncode(left) == jsonEncode(right);
+}
+
 String normalizeLiveSyncURLGlitch(String value, {bool lenient = false}) =>
     legacyLiveSyncURLGlitch(value) ??
     (lenient ? lenientLiveSyncURLGlitch(value) : null) ??
@@ -59,7 +85,7 @@ class LiveSyncCodecGlitch {
     switch (key.split('/').first) {
       case 'work':
         final source = value('source/${raw['sourceId']}');
-        return {
+        final own = {
           'kind': 'work',
           'source_key': jsonEncode([
             source['language'],
@@ -72,6 +98,12 @@ class LiveSyncCodecGlitch {
             lenient: lenient,
           ),
         };
+        final tied = liveSyncMapGlitch(
+          liveSyncHeldGlitch(journal, key)['entity'],
+        );
+        return liveSyncTwinsGlitch(tied, own)
+            ? {...own, 'source_key': tied['source_key']}
+            : own;
       case 'chapter':
         var work = identity('work/${raw['mangaId']}');
         final savedWork = journal.getSync('remote', 'work/${raw['mangaId']}');

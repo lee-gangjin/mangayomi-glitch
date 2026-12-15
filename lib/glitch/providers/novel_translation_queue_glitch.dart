@@ -492,24 +492,3 @@ NovelTranslationJobGlitch? novelTranslationJobGlitch(
   if (chapter.id == null || manga?.id == null || source == target) return null;
   return NovelTranslationJobGlitch.forChapter(chapter, manga!, source, target);
 }
-
-Future<void> continueNovelTranslationDownloadGlitch(
-  Ref ref,
-  Chapter chapter,
-) async {
-  if (chapter.manga.value?.itemType != ItemType.novel ||
-      downloadRepository.getById(chapter.id!)?.isDownload != true ||
-      !ref.mounted) {
-    return;
-  }
-  try {
-    await ref
-        .read(novelTranslationQueueProviderGlitch.notifier)
-        .prepareDownloaded();
-  } catch (error) {
-    AppLogger.log(
-      'Novel translation handoff: $error',
-      logLevel: LogLevel.error,
-    );
-  }
-}

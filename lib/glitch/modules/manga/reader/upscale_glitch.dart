@@ -11,7 +11,7 @@ import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch
 
 import 'dart:async';
 
-import 'page_curl_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +44,7 @@ class MangaUpscaleTileGlitch extends ConsumerWidget {
                 : 'Download this model on this device in Model settings.')
           : null,
       trailing: Text(
-        (setting.asData?.value ?? MangaUpscaleModeGlitch.off).label(ko),
+        (setting.asData?.value ?? MangaUpscaleModeGlitch.off).title(ko),
       ),
       onTap: !setting.hasValue
           ? null
@@ -59,11 +59,10 @@ class MangaUpscaleTileGlitch extends ConsumerWidget {
                       'default',
                       ko ? '확장 기본값 사용' : 'Use extension default',
                     ),
-                  for (final mode in [
-                    ...available,
-                    MangaUpscaleModeGlitch.remote,
-                  ])
-                    ShioriChoice(mode.name, mode.label(ko)),
+                  for (final mode in ref.read(
+                    mangaUpscaleChoicesProviderGlitch,
+                  ))
+                    ShioriChoice(mode.name, mode.title(ko)),
                 ],
               );
               if (selection == null || !context.mounted) return;
@@ -117,8 +116,6 @@ UChapDataPreload upscaledPageGlitch(
     data.index,
     data.chapterUrlModel,
     data.pageIndex,
-    mangaName: data.mangaName,
-    isLastChapter: data.isLastChapter,
     srcRect: rect == null
         ? null
         : Rect.fromLTRB(
@@ -472,7 +469,7 @@ class _MangaUpscaleGlitchState extends ConsumerState<MangaUpscaleGlitch>
               ko ? '원본 · 원격 업스케일 필요' : 'Original · Remote upscale required',
             _ => ko ? '원본 · 보정 실패' : 'Original · Enhancement failed',
           }
-        : RemoteUpscaleConfigStoreGlitch.current.modelOr(mode).label(ko);
+        : RemoteUpscaleConfigStoreGlitch.current.modelOr(mode).title(ko);
     final stage = _downloaded || (_enhanced != null ? _shown : _readySync())
         ? UpscaleStageGlitch.ready
         : _failure != null

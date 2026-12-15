@@ -25,12 +25,15 @@ class DownloadStoreGlitch {
 
   Download? row(int id) => isar.downloads.getSync(id);
 
-  bool current(int id, int generation) {
-    final entry = isar.downloads.getSync(id);
-    return entry != null &&
-        entry.generation == generation &&
-        entry.isStartDownload == true &&
-        entry.isDownload != true;
+  Download? currentRow(int id, int generation) {
+    final entry = row(id);
+    if (entry == null ||
+        entry.generation != generation ||
+        entry.isStartDownload != true ||
+        entry.isDownload == true) {
+      return null;
+    }
+    return entry;
   }
 
   Future<bool> _update(
@@ -39,13 +42,8 @@ class DownloadStoreGlitch {
     void Function(Download) change,
   ) => dbWriteQueue.run(
     () => isar.writeTxnSync(() {
-      final entry = isar.downloads.getSync(id);
-      if (entry == null ||
-          entry.generation != generation ||
-          entry.isStartDownload != true ||
-          entry.isDownload == true) {
-        return false;
-      }
+      final entry = currentRow(id, generation);
+      if (entry == null) return false;
       change(entry);
       isar.downloads.putSync(entry);
       return true;
@@ -115,9 +113,9 @@ class DownloadStoreGlitch {
           ..isStartDownload = false;
       });
 
-  Future<bool> returned(int id) => dbWriteQueue.run(
+  Future<bool> returned(int id, int generation) => dbWriteQueue.run(
     () => isar.writeTxnSync(() {
-      final entry = isar.downloads.getSync(id);
+      final entry = currentRow(id, generation);
       if (entry == null ||
           DownloadStageGlitch.of(entry) != DownloadStageGlitch.handed) {
         return false;

@@ -380,7 +380,6 @@ class LiveSyncDatabaseGlitch {
         .scopeEqualTo(j.scope)
         .kindEqualTo('outbox')
         .isNotEmptySync();
-    final disabled = j.disabledItemTypes;
     final workIds = await j.db.mangas
         .filter()
         .not()
@@ -390,7 +389,6 @@ class LiveSyncDatabaseGlitch {
     for (final id in workIds) {
       final work = await j.db.mangas.get(id);
       if (work == null) continue;
-      if (disabled.contains(work.itemType.index)) continue;
       await write(
         () => j.db.writeTxnSync(() {
           if (!pending('work/${work.id}')) {
@@ -440,7 +438,6 @@ class LiveSyncDatabaseGlitch {
             .toSet();
         for (final category in j.db.categorys.where().findAllSync()) {
           if (!protected.contains(category.id) &&
-              !disabled.contains(category.forItemType.index) &&
               !pending('category/${category.id}')) {
             j.db.categorys.deleteSync(category.id!);
           }

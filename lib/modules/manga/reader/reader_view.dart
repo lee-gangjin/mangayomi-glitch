@@ -1,7 +1,6 @@
 import 'package:mangayomi/glitch/modules/manga/reader/reader_background_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/extensions/manga_extensions.dart'; // GLITCH
-import 'package:mangayomi/modules/manga/reader/managers/chapter_preload_manager.dart'; // GLITCH
 import "package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/extensions/others.dart'; // GLITCH
@@ -10,16 +9,23 @@ import 'package:mangayomi/glitch/modules/manga/reader/upscale_prefetch_glitch.da
 import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/reader_common/widgets/reader_app_bar_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/remote_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/engine/reader_remote_progress.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_interaction_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/reader_keys_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/cast/controller_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart'; // GLITCH
-import '../../../glitch/modules/manga/reader/previous_chapter_gesture_glitch.dart'; // GLITCH
-import '../../../glitch/modules/manga/reader/previous_chapter_motion_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/image_view_webtoon.dart';
+import 'package:mangayomi/modules/manga/reader/utils/webtoon_scroll_physics.dart';
 import '../../../glitch/modules/manga/reader/reader_page_size_glitch.dart'; // GLITCH
 import 'dart:async';
+import 'package:mangayomi/glitch/providers/skip_chapter_page_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/widgets/chapter_transition_page.dart';
+import 'package:mangayomi/modules/manga/reader/widgets/double_page_view.dart';
+import 'package:mangayomi/modules/manga/reader/widgets/image_actions_dialog.dart';
+import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
+import 'package:mangayomi/modules/reader_common/engine/reader_sequence.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_interactive_region.dart';
 import 'dart:math';
 
 import 'package:mangayomi/modules/reader_common/missing_chapters_warning.dart';
@@ -30,17 +36,14 @@ import 'package:mangayomi/modules/widgets/error_state.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart'
     as ssiv;
-import 'package:mangayomi/services/volume_keys.dart';
 import 'package:mangayomi/modules/more/settings/reader/reader_screen.dart'
     show getReaderModeName;
-import 'package:mangayomi/modules/reader_common/utils/reader_orientation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/reader_common/reader_chapter_navigation.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/reader_common/providers/chapter_display.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/services/discord_rpc.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/manga/reader/mixins/reader_double_page_mixin.dart';
@@ -73,14 +76,13 @@ import 'package:mangayomi/modules/manga/reader/providers/manga_reader_provider.d
 import 'package:mangayomi/modules/widgets/progress_center.dart';
 import 'package:mangayomi/services/reader/decoded_image_budget.dart';
 import 'package:mangayomi/utils/system_ui.dart';
-import 'package:super_sliver_list/super_sliver_list.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_auto_scroll.dart';
+import 'package:mangayomi/modules/reader_common/mixins/reader_session.dart';
 part '../../../glitch/modules/manga/reader/reader_progress_glitch.dart'; // GLITCH
 part '../../../glitch/modules/manga/reader/reader_prefetch_glitch.dart'; // GLITCH
-part '../../../glitch/modules/manga/reader/previous_chapter_glitch.dart'; // GLITCH
 part '../../../glitch/modules/manga/reader/reader_view_glitch.dart'; // GLITCH
+part 'manga_sequence.dart';
 
 class MangaReaderView extends ConsumerWidget {
   final int chapterId;
@@ -226,7 +228,8 @@ class _MangaChapterPageGalleryState
         ReaderZoomControl,
         PageNavigationMixin,
         ReaderInputAndModeMixin,
-        ReaderAutoScroll {
+        ReaderAutoScroll,
+        ReaderSession {
   @override
   ValueNotifier<bool> get autoScrollEnabled => _autoScroll;
   @override
@@ -260,49 +263,14 @@ class _MangaChapterPageGalleryState
   ScrollController get inputContinuousScrollController =>
       _continuousScrollController;
   @override
-  bool get isReverseHorizontalForInput => _isReverseHorizontal;
-
-  @override
-  Chapter get activeChapterForPrefetch => chapter;
-  @override
-  ReaderController get activeReaderControllerForPrefetch => _readerController;
-  @override
   int? get currentPrefetchPageViewIndex => _currentIndex;
-  @override
-  bool get isReverseHorizontalForPrefetch => _isReverseHorizontal;
-  @override
-  bool get isDoublePageActiveForPrefetch => isDoublePageActive;
-  @override
-  int pageViewToActualIndexSyncForPrefetch(int pageViewIndex) =>
-      pageViewToActualIndexSync(pageViewIndex);
-
-  /// The paged view stays where it was, now on the page before the one read:
-  /// it is moved on once it has the pages put in.
-  @override
-  void onPagesInsertedBeforeCurrent(int count) {
-    if (_cachedReaderMode.isContinuous || isDoublePageActive) return;
-    final index = _currentIndex;
-    if (index == null) return;
-    final target = index + count;
-    _currentIndex = target;
-    _currentPageViewIndex.value = target;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _currentIndex != target) return;
-      if (_extendedController.hasClients) {
-        _extendedController.jumpToPage(target);
-      }
-    });
-  }
 
   @override
-  int? get currentZoomPageViewIndex => _currentIndex;
+  void onPagesInsertedBeforeCurrent(int count) => _sequence.relist();
+
   @override
-  bool get isReverseHorizontalForZoom => _isReverseHorizontal;
-  @override
-  bool get isDoublePageActiveForZoom => isDoublePageActive;
-  @override
-  int pageViewToActualIndexForZoom(int pageViewIndex) =>
-      pageViewToActualIndex(pageViewIndex);
+  UChapDataPreload? get currentZoomPage =>
+      pages.elementAtOrNull(pageViewToActualIndex(_currentIndex ?? 0));
   @override
   void handlePageNavigationFromZoom({required bool forward}) =>
       handlePageNavigation(forward: forward);
@@ -311,9 +279,6 @@ class _MangaChapterPageGalleryState
     readerControllerProvider(chapter: chapter).notifier,
   );
   late final CastControllerGlitch _castControllerGlitch; // GLITCH
-
-  final Stopwatch _readingStopwatch = Stopwatch();
-  int? _discordReaderSession;
 
   // Fullscreen is kept when navigating between chapters via pushReplacement:
   // the old widget's dispose runs after the new widget is created, which
@@ -330,6 +295,7 @@ class _MangaChapterPageGalleryState
   @override
   void didHaveMemoryPressure() {
     DecodedImageBudget.instance.clear();
+    ssiv.ffiImageDecoder.release();
     super.didHaveMemoryPressure();
   }
 
@@ -353,35 +319,33 @@ class _MangaChapterPageGalleryState
   late final _autoScrollPage = ValueNotifier(_autoScroll.value);
   late GetChapterPagesModel _chapterUrlModel = widget.chapterUrlModel;
 
+  @override
   late Chapter chapter = widget.chapter;
 
-  final _failedPageIndexes = ValueNotifier<Set<int>>({});
+  final _failedPages = ValueNotifier<Set<UChapDataPreload>>({});
   final _hasCurrentPageImageError = ValueNotifier<bool>(false);
 
   void _updateHasCurrentError() {
-    final failedPageIndexes = _failedPageIndexes.value;
-    if (failedPageIndexes.isEmpty || _cachedReaderMode.isContinuous) {
+    if (_failedPages.value.isEmpty || _cachedReaderMode.isContinuous) {
       if (_hasCurrentPageImageError.value) {
         _hasCurrentPageImageError.value = false;
       }
       return;
     }
-    final curPvIndex = _currentPageViewIndex.value ?? 0;
-    final curActualIndex = getCurrentPagesActualIndex();
-    final bool hasError =
-        failedPageIndexes.contains(curPvIndex) ||
-        failedPageIndexes.contains(curActualIndex);
+    final bool hasError = _failedPages.value.contains(
+      pages.elementAtOrNull(getCurrentPagesActualIndex()),
+    );
     if (_hasCurrentPageImageError.value != hasError) {
       _hasCurrentPageImageError.value = hasError;
     }
   }
 
-  void _onFailedToLoadImage(int index, bool failed) {
+  void _onFailedToLoadImage(UChapDataPreload page, bool failed) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final current = Set<int>.from(_failedPageIndexes.value);
-      final bool changed = failed ? current.add(index) : current.remove(index);
+      final current = {..._failedPages.value};
+      final bool changed = failed ? current.add(page) : current.remove(page);
       if (changed) {
-        _failedPageIndexes.value = current;
+        _failedPages.value = current;
         _updateHasCurrentError();
       }
     });
@@ -422,23 +386,8 @@ class _MangaChapterPageGalleryState
     _savedPageIndex,
   );
 
-  late final ListController _listController = ListController();
   late final ScrollController _continuousScrollController = ScrollController();
-  bool _readProgressScheduled = false;
-  bool _initialContinuousJumpPending = false;
-  int? _initialContinuousTargetIndex;
 
-  void _scheduleReadProgressListener() {
-    if (_readProgressScheduled) return;
-    _readProgressScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _readProgressScheduled = false;
-      if (!mounted) return;
-      _readProgressListener();
-    });
-  }
-
-  List<double> doubleTapScales = <double>[1.0, 2.0];
   final StreamController<double> _rebuildDetail =
       StreamController<double>.broadcast();
   @override
@@ -447,17 +396,7 @@ class _MangaChapterPageGalleryState
     _initStateGlitch(); // GLITCH
   }
 
-  void _initWakelock() {
-    final keepOn = ref.read(keepScreenOnReaderStateProvider);
-    if (keepOn) {
-      WakelockPlus.enable();
-    }
-  }
-
-  late final _previousChapterGlitch = _PreviousChapterGlitch(
-    this,
-    setState,
-  ); // GLITCH
+  bool _readingBackwardGlitch = false; // GLITCH
   final _upscalePrefetchGlitch = UpscalePrefetchGlitch(); // GLITCH
   final _translatePrefetchGlitch = TranslatePrefetchGlitch(); // GLITCH
   int _prefetchSessionIdGlitch = 0; // GLITCH
@@ -472,12 +411,31 @@ class _MangaChapterPageGalleryState
   /// Whether the reading mode's name is shown, as a chapter opens.
   bool _showModeHint = true;
 
-  late final _extendedController = PageController(initialPage: _currentIndex!);
+  late final _extendedController = ReaderPageController();
+  late final _sequence = _MangaSequence(this);
+
+  ssiv.SubsamplingScaleImageViewController _pageControllerFor(
+    UChapDataPreload page,
+  ) => pageControllers.putIfAbsent(
+    page,
+    () =>
+        ssiv.SubsamplingScaleImageViewController()
+          ..addListener(() => updateZoomStateFor(page)),
+  );
+
+  /// A page loaded wider than tall: two-page spreads may group anew once the layout has settled.
+  void _onWideSinglePageLoaded(int _) => Future.delayed(
+    const Duration(milliseconds: 300),
+    () {
+      if (mounted) _sequence.relist();
+    },
+  );
 
   late Axis _scrollDirection = _cachedReaderMode == ReaderMode.vertical
       ? Axis.vertical
       : Axis.horizontal;
-  late bool _isReverseHorizontal = _cachedReaderMode.isRTL;
+  @override
+  late bool isReverseHorizontal = _cachedReaderMode.isRTL;
 
   Color _backgroundColor(BuildContext context) =>
       readerChromeColorGlitch(context); // GLITCH
@@ -502,17 +460,13 @@ class _MangaChapterPageGalleryState
   ///
   /// If the reader is already at the first or last chapter (depending on
   /// the direction), the method returns without navigating.
-  @override
-  Future<void> triggerNextChapterPreload() => _previousChapterGlitch.prefetchNext(); // GLITCH
-
-  Future<void> _goToChapter(bool next) => _previousChapterGlitch.turn(next); // GLITCH
+  Future<void> _goToChapter(bool next) => _sequence.turnChapter(next);
 
   @override
-  Widget build(BuildContext context) => ReaderChapterTurnGlitch(turn: _goToChapter, select: _previousChapterGlitch.select, boundary: _previousChapterGlitch.boundary, child: _buildGlitch(context)); // GLITCH
+  Widget build(BuildContext context) => ReaderChapterTurnGlitch(turn: _goToChapter, select: _sequence.select, child: _buildGlitch(context)); // GLITCH
 
   int? _pendingPageGlitch; // GLITCH
 
-  void _onContinuousPageImageLoaded(int index) => _onContinuousPageImageLoadedGlitch(index); // GLITCH
 
   /// Handles page changes in PageView mode (discrete pages).
   Future<void> _onPageChanged(int index) => _onPageChangedGlitch(index); // GLITCH
@@ -520,9 +474,6 @@ class _MangaChapterPageGalleryState
   /// Updates the active chapter when the user scrolls or swipes into a page
   /// belonging to a different chapter.
   void _updateChapterIfNeeded(int actualIndex) {
-    if (pages[actualIndex].isTransitionPage) {
-      return; // GLITCH
-    }
     final newChapter = pages[actualIndex].chapter!;
     if (_readerController.chapter.id == newChapter.id) return;
 
@@ -552,7 +503,6 @@ class _MangaChapterPageGalleryState
     // dispose() only closes the last controller, so this releases every chapter crossed during continuous scrolling.
     previousController.keepAliveLink?.close();
     ++_prefetchSessionIdGlitch; // GLITCH
-    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _releaseDistantChaptersGlitch(); }); // GLITCH
   }
 
   /// Updates the user-facing page index (e.g., "Page 5 of 32") and syncs
@@ -596,7 +546,7 @@ class _MangaChapterPageGalleryState
       _autoScroll.value = true;
     }
 
-    _failedPageIndexes.value = {};
+    _failedPages.value = {};
     if (fromUser) { // GLITCH
       _readerController.setReaderMode(value);
     }
@@ -604,11 +554,12 @@ class _MangaChapterPageGalleryState
     // Cache the reader mode for safe access in dispose
     _cachedReaderMode = value;
 
-    final int actualIndex = forceIndex ?? getCurrentPagesActualIndex();
+    var actualIndex = forceIndex ?? getCurrentPagesActualIndex();
+    final target = pages.elementAtOrNull(actualIndex);
     ref.read(_currentReaderMode.notifier).state = value;
     if (!mounted) return;
     setState(() {
-      _isReverseHorizontal = value.isRTL;
+      isReverseHorizontal = value.isRTL;
 
       if (value == ReaderMode.vertical) {
         _scrollDirection = Axis.vertical;
@@ -629,6 +580,9 @@ class _MangaChapterPageGalleryState
     }
     // Wait for the next frame so the scroll view rebuilds
     await WidgetsBinding.instance.endOfFrame;
+    // A chapter may have joined before this one during the frame: the page is found again.
+    final moved = target == null ? -1 : pages.indexOf(target);
+    if (moved >= 0) actualIndex = moved;
 
     final isDoubleInNewMode =
         effectivePageMode == PageMode.doublePage &&
@@ -639,20 +593,7 @@ class _MangaChapterPageGalleryState
     _currentIndex = targetIndex;
     _currentPageViewIndex.value = targetIndex;
 
-    if (value == ReaderMode.vertical || value.isHorizontalPaged) {
-      if (_extendedController.hasClients) {
-        _extendedController.jumpToPage(targetIndex);
-      }
-    } else {
-      if (_listController.isAttached &&
-          _continuousScrollController.hasClients) {
-        _listController.jumpToItem(
-          index: targetIndex,
-          scrollController: _continuousScrollController,
-          alignment: 0.0,
-        );
-      }
-    }
+    _sequence.show(targetIndex);
   }
 
   void _goBack(BuildContext context) {

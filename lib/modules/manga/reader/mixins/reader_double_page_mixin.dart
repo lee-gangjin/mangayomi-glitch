@@ -57,7 +57,6 @@ mixin ReaderDoublePageMixin<T extends ConsumerStatefulWidget>
   /// -1 if it is not loaded.
   int actualIndexOfChapterPage(int pageInChapter) => pages.indexWhere(
     (p) =>
-        !p.isTransitionPage &&
         p.chapter?.id == activeChapterForDoublePage.id &&
         p.index == pageInChapter,
   );

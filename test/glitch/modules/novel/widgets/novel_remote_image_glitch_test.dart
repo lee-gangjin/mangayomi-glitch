@@ -33,6 +33,47 @@ void main() {
     expect(novelRemoteImageGlitch(local, headers: const {}), isNull);
   });
 
+  test(
+    'inline measurement agrees with decoding for padding and invalid bytes',
+    () {
+      const valid = ['AQ==', 'AQ%3d=', 'AQI=', '-_8=', 'AAAB'];
+      for (final payload in [
+        ...valid,
+        '***',
+        'AB==',
+        'AAB=',
+        'A=',
+        'AA',
+        'AAA=A',
+      ]) {
+        final data = parser
+            .parse('<img src="DATA:image/png;BASE64,$payload">')
+            .querySelector('img')!;
+        final measured = novelRemoteImageGlitch(
+          data,
+          headers: const {},
+          pageHeight: 500,
+          measureOnly: true,
+        ) as SizedBox?;
+        final shown = novelRemoteImageGlitch(
+          data,
+          headers: const {},
+          pageHeight: 500,
+        ) as SizedBox?;
+        expect(
+          shown?.height,
+          valid.contains(payload) ? 500 : null,
+          reason: payload,
+        );
+        expect(measured?.height, shown?.height, reason: payload);
+        expect(measured?.child, isNull);
+        if (shown != null) {
+          expect((shown.child as Image).image, isA<MemoryImage>());
+        }
+      }
+    },
+  );
+
   test('a paged illustration fills its page and measures without loading', () {
     final measured = novelRemoteImageGlitch(
       remote,

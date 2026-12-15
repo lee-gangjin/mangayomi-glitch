@@ -14,7 +14,6 @@ Future<Size?> prepareReaderPageSizeGlitch(
   ImageProvider provider, {
   required bool cropBorders,
 }) async {
-  if (page.isTransitionPage) return null;
   final prepared = _preparedSizes[page];
   if (prepared?.cropBorders == cropBorders) return prepared!.size;
   final path =

@@ -812,9 +812,12 @@ void main() {
     await account.ready;
     expect(await account.beginLegacy(), isTrue);
     expect(await account.beginLegacy(), isFalse);
-    await account.selectLive(true);
-    expect(container.read(liveSyncAccountProviderGlitch).error, 'sync_running');
+    final selecting = account.selectLive(true);
+    await pumpEventQueue();
+    expect(container.read(liveSyncAccountProviderGlitch).error, isNull);
     account.endLegacy();
+    await selecting;
+    expect(container.read(liveSyncAccountProviderGlitch).error, 'unauthorized');
     await account.login(
       'https://sync.example/',
       'a@example.com',
@@ -1428,7 +1431,7 @@ void main() {
       expect(find.text('Administrator'), findsOneWidget);
       expect(find.text('Test phone with a long device name'), findsNothing);
       expect(find.text('Other tablet'), findsNothing);
-      expect(find.byType(TextFormField), findsOneWidget);
+      expect(find.byType(TextFormField), findsNothing);
       final refresh = find.descendant(
         of: find.byTooltip('Refresh statistics'),
         matching: find.byType(Icon),

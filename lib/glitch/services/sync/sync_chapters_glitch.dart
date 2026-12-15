@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/repositories/db.dart';
+import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';
@@ -175,18 +176,29 @@ void mergeSyncChaptersGlitch(Chapter keep, Chapter drop) {
     isar.updates.putSync(update);
     update.chapter.saveSync();
   }
-  final settings = isar.settings.getSync(227);
-  final pages = settings?.chapterPageIndexList;
-  if (pages != null && pages.any((p) => p.chapterId == drop.id)) {
-    final kept = pages.where((p) => p.chapterId == keep.id).firstOrNull;
-    settings!.chapterPageIndexList = [
-      for (final page in pages)
-        if (page.chapterId != drop.id)
-          page
-        else if (kept == null)
-          ChapterPageIndex(chapterId: keep.id, index: page.index),
-    ];
-    isar.settings.putSync(settings);
+  final page = int.tryParse(keep.lastPageRead ?? '');
+  if (keep.isRead != true &&
+      page != null &&
+      page > 0 &&
+      isar.mangas.getSync(keep.mangaId ?? -1)?.itemType == ItemType.manga) {
+    liveSyncReaderPageIndexesGlitch(isar, {
+      keep.id!: page - 1,
+      drop.id!: 0,
+    }, markUpdated: false);
+  } else {
+    final settings = isar.settings.getSync(227);
+    final pages = settings?.chapterPageIndexList;
+    if (pages != null && pages.any((p) => p.chapterId == drop.id)) {
+      final kept = pages.where((p) => p.chapterId == keep.id).firstOrNull;
+      settings!.chapterPageIndexList = [
+        for (final page in pages)
+          if (page.chapterId != drop.id)
+            page
+          else if (kept == null)
+            ChapterPageIndex(chapterId: keep.id, index: page.index),
+      ];
+      isar.settings.putSync(settings);
+    }
   }
   isar.chapters.deleteSync(drop.id!);
 }

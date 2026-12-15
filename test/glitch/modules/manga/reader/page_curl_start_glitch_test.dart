@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
 
 void main() {
   for (final reverse in [false, true]) {

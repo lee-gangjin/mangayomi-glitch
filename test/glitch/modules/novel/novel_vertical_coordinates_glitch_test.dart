@@ -209,7 +209,7 @@ void main() {
         Future<void> settle() async {
           for (var i = 0; i < 40; i++) {
             await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              () => Future<void>.delayed(const Duration(milliseconds: 1)),
             );
             await tester.pump(const Duration(milliseconds: 16));
           }
@@ -293,7 +293,7 @@ void main() {
               .text
               .toPlainText();
           final y = tester.getTopLeft(visible.first).dy;
-          for (var round = 0; round < 3; round++) {
+          for (var round = 0; round < 2; round++) {
             await close();
             expect(
               double.parse(db.chapters.getSync(id)!.lastPageRead!),

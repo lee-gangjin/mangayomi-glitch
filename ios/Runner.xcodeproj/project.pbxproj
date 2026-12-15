@@ -48,6 +48,10 @@
 		A33AA3042B62949C00A19BF1 /* libresolv.9.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = A33AA3032B62949C00A19BF1 /* libresolv.9.tbd */; };
 		A59500000000000000000011 /* AppleIntelligenceGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59500000000000000000012 /* AppleIntelligenceGlitch.swift */; };
 		A59500000000000000000021 /* AppleIntelligenceChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */; };
+		A64300000000000000000011 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */; };
+		A64300000000000000000012 /* LibraryUpdateActivityChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64300000000000000000002 /* LibraryUpdateActivityChannelGlitch.swift */; };
+		A64300000000000000000013 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */; };
+		A64300000000000000000014 /* LibraryUpdateWidgetGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64300000000000000000003 /* LibraryUpdateWidgetGlitch.swift */; };
 		BD6B77269478430A78AA58DF /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5E2094F599D0B1CB916B8786 /* Pods_RunnerTests.framework */; };
 		D081C25C294826C0006EB10B /* libc++.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = D081C25B294826C0006EB10B /* libc++.tbd */; };
 /* End PBXBuildFile section */
@@ -147,6 +151,9 @@
 		A33AA3032B62949C00A19BF1 /* libresolv.9.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.9.tbd; path = usr/lib/libresolv.9.tbd; sourceTree = SDKROOT; };
 		A59500000000000000000012 /* AppleIntelligenceGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/AppleIntelligenceGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/AppleIntelligenceChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
+		A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryUpdateActivityAttributesGlitch.swift; sourceTree = "<group>"; };
+		A64300000000000000000002 /* LibraryUpdateActivityChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/LibraryUpdateActivityChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
+		A64300000000000000000003 /* LibraryUpdateWidgetGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryUpdateWidgetGlitch.swift; sourceTree = "<group>"; };
 		D081C25B294826C0006EB10B /* libc++.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = "libc++.tbd"; path = "usr/lib/libc++.tbd"; sourceTree = SDKROOT; };
 		D8DD1C19F61FEEC41B693519 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -281,6 +288,8 @@
 				A14100000000000000000003 /* DownloadLiveActivityGlitch.swift */,
 				A1A100000000000000000001 /* CastActivityAttributesGlitch.swift */,
 				A1A100000000000000000002 /* CastActivityChannelGlitch.swift */,
+				A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */,
+				A64300000000000000000002 /* LibraryUpdateActivityChannelGlitch.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -292,6 +301,7 @@
 				A14100000000000000000004 /* DownloadWidgetGlitch.swift */,
 				A14400000000000000000004 /* DownloadActivityContentGlitch.swift */,
 				A1A100000000000000000003 /* CastWidgetGlitch.swift */,
+				A64300000000000000000003 /* LibraryUpdateWidgetGlitch.swift */,
 				A14100000000000000000005 /* InfoGlitch.plist */,
 			);
 			path = DownloadWidgetGlitch;
@@ -569,6 +579,8 @@
 				A1410000000000000000000D /* DownloadLiveActivityGlitch.swift in Sources */,
 				A1A100000000000000000011 /* CastActivityAttributesGlitch.swift in Sources */,
 				A1A100000000000000000012 /* CastActivityChannelGlitch.swift in Sources */,
+				A64300000000000000000011 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */,
+				A64300000000000000000012 /* LibraryUpdateActivityChannelGlitch.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -583,6 +595,8 @@
 				A14400000000000000000003 /* DownloadActivityContentGlitch.swift in Sources */,
 				A1A100000000000000000013 /* CastActivityAttributesGlitch.swift in Sources */,
 				A1A100000000000000000014 /* CastWidgetGlitch.swift in Sources */,
+				A64300000000000000000013 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */,
+				A64300000000000000000014 /* LibraryUpdateWidgetGlitch.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

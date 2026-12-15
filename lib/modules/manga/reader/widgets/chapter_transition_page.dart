@@ -5,7 +5,7 @@ import 'package:mangayomi/modules/reader_common/reader_chapter_navigation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/reader_common/providers/chapter_display.dart';
 import 'package:mangayomi/router/push_router.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/reader_interactive_region.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_interactive_region.dart';
 import 'package:mangayomi/utils/chapter_gaps.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/models/chapter.dart';
@@ -40,8 +40,6 @@ class ChapterTransitionPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final preparationGlitch = ReaderChapterTurnGlitch.of(context)?.boundary?.call(currentChapter, nextChapter); // GLITCH
-    if (preparationGlitch != null) return ReaderInteractiveRegion(child: preparationGlitch); // GLITCH
     // Rebuilt when the series switches between titles and numbers; the
     // names below read the choice.
     ref.watch(chapterNumberDisplayProvider);
@@ -62,9 +60,9 @@ class ChapterTransitionPage extends ConsumerWidget {
           return FittedBox(
             fit: BoxFit.scaleDown,
             child: ConstrainedBox(
+              // No height limit: a page too tall for a short screen is scaled down, not cut.
               constraints: BoxConstraints(
                 maxWidth: constraints.maxWidth.clamp(100.0, 480.0),
-                maxHeight: constraints.maxHeight.clamp(100.0, double.infinity),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(ShioriSpace.s24),
@@ -149,22 +147,12 @@ class ChapterTransitionPage extends ConsumerWidget {
             ),
             const SizedBox(height: ShioriSpace.s24),
             _action(context),
-            const SizedBox(height: ShioriSpace.s12),
-            Text(
-              onPreviousGlitch != null ? l10n.previous_chapter : l10n.continue_to_next_chapter, // GLITCH
-              style: context.shiori.caption,
-              textAlign: TextAlign.center,
-            ),
+            ?_hint(context, l10n.continue_to_next_chapter),
           ] else ...[
             _buildEndOfMangaCard(context),
             const SizedBox(height: ShioriSpace.s24),
             _action(context),
-            const SizedBox(height: ShioriSpace.s12),
-            Text(
-              l10n.return_to_the_list_of_chapters,
-              style: context.shiori.caption,
-              textAlign: TextAlign.center,
-            ),
+            ?_hint(context, l10n.return_to_the_list_of_chapters),
           ],
         ],
       ),
@@ -253,17 +241,28 @@ class ChapterTransitionPage extends ConsumerWidget {
         ),
         const SizedBox(height: ShioriSpace.s24),
         _action(context),
-        const SizedBox(height: ShioriSpace.s12),
-        Text(
+        ?_hint(
+          context,
           nextChapter != null
-              ? (onPreviousGlitch != null ? l10n.previous_chapter : l10n.continue_to_next_chapter) // GLITCH
+              ? l10n.continue_to_next_chapter
               : l10n.return_to_the_list_of_chapters,
-          style: context.shiori.caption,
-          textAlign: TextAlign.center,
         ),
       ],
     );
   }
+
+  /// The line under the button. A page that is turned needs none: the button already says where it goes.
+  Widget? _hint(BuildContext context, String text) =>
+      nextChapter != null && (onPreviousGlitch != null || !readerMode.isContinuous)
+      ? null
+      : Padding(
+          padding: const EdgeInsets.only(top: ShioriSpace.s12),
+          child: Text(
+            text,
+            style: context.shiori.caption,
+            textAlign: TextAlign.center,
+          ),
+        );
 
   // ── Shared card widgets ────────────────────────────────────────────────────
 

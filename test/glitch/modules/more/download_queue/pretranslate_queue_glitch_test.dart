@@ -278,19 +278,21 @@ void main() {
       expect(downloadTranslateStatesGlitch.value, isEmpty);
       expect(bodies, hasLength(2));
       expect(find.text('No downloads'), findsOneWidget);
-      expect(pretranslateRequestsGlitch, isEmpty);
+      expect(downloadTranslateOwnersGlitch, isEmpty);
       hold = false;
       secondPage.complete();
 
       await tester.runAsync(request);
       expect(bodies, hasLength(3), reason: 'the cancelled page is sent again');
       final marker = await tester.runAsync(
-        () => downloadTranslationMarkerGlitch(
+        () async => downloadTranslationMarkerGlitch(
           3,
           source: 'ja',
           target: 'en',
           ocr: 'assistant:nova',
-          assistant: 'http://127.0.0.1:${server.port}',
+          assistant: await downloadTranslationContextGlitch(
+            const PageTranslateSettingGlitch(ocr: 'assistant:nova'),
+          ),
         ),
       );
       expect(marker!.existsSync(), isTrue);

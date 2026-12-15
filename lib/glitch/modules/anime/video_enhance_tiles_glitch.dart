@@ -35,27 +35,27 @@ class VideoEnhanceTileGlitch extends ConsumerWidget {
   }
 }
 
-class VideoModeTileGlitch<T extends Enum> extends ConsumerWidget {
+class VideoModeTileGlitch<T extends UpscaleChoiceGlitch>
+    extends ConsumerWidget {
   const VideoModeTileGlitch({
     super.key,
     required this.provider,
     required this.title,
     required this.choices,
-    required this.titleOf,
   });
   final AsyncNotifierProvider<VideoModeSettingGlitch<T>, T> provider;
   final String Function(bool ko) title;
   final List<T> choices;
-  final String Function(T mode, bool ko) titleOf;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ko = context.koGlitch;
     final setting = ref.watch(provider);
-    final current = setting.asData?.value ?? choices.first;
+    final saved = setting.asData?.value;
+    final current = choices.contains(saved) ? saved! : choices.first;
     return ShioriSettingRow(
       title: title(ko),
-      trailing: Text(titleOf(current, ko)),
+      trailing: Text(current.title(ko)),
       enabled: setting.hasValue,
       onTap: () async {
         final picked = await showShioriChoice<T>(
@@ -63,7 +63,7 @@ class VideoModeTileGlitch<T extends Enum> extends ConsumerWidget {
           title: title(ko),
           selected: current,
           options: [
-            for (final mode in choices) ShioriChoice(mode, titleOf(mode, ko)),
+            for (final mode in choices) ShioriChoice(mode, mode.title(ko)),
           ],
         );
         if (picked == null || picked == current) return;
@@ -96,11 +96,11 @@ class VideoEnhanceSectionGlitch extends StatelessWidget {
   }
 }
 
-class VideoUpscaleTilesGlitch extends StatelessWidget {
+class VideoUpscaleTilesGlitch extends ConsumerWidget {
   const VideoUpscaleTilesGlitch({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final interpolation = VideoInterpolationModeGlitch.choices();
     return Column(
       children: [
@@ -109,13 +109,11 @@ class VideoUpscaleTilesGlitch extends StatelessWidget {
             provider: videoInterpolationModeProviderGlitch,
             title: (ko) => ko ? '프레임 보간' : 'Frame interpolation',
             choices: interpolation,
-            titleOf: (mode, ko) => mode.title(ko),
           ),
         VideoModeTileGlitch(
           provider: videoUpscaleModeProviderGlitch,
           title: (ko) => ko ? '기본 업스케일' : 'Default upscale',
-          choices: VideoUpscaleModeGlitch.choices(),
-          titleOf: (mode, ko) => mode.title(ko),
+          choices: ref.watch(videoUpscaleChoicesProviderGlitch),
         ),
       ],
     );

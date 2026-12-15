@@ -1,6 +1,9 @@
 import 'package:mangayomi/services/http/hls_proxy.dart';
 
-const playbackNetworkOptionsGlitch = {'network-timeout': '35'};
+const playbackNetworkOptionsGlitch = {
+  'network-timeout': '35',
+  'tls-verify': 'no',
+};
 
 void stopPlaybackPrefetchGlitch() =>
     HlsProxyService.instance.stopPrefetchGlitch();

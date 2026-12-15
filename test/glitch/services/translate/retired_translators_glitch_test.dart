@@ -98,19 +98,6 @@ void main() {
           ),
           unavailable,
         );
-        await expectLater(
-          aiApiPageSummaryGlitch(
-            provider,
-            key: '',
-            model: '',
-            source: 'en',
-            target: 'ko',
-            pairs: [
-              {'text': 'Synthetic passage.', 'translation': '합성 문장.'},
-            ],
-          ),
-          unavailable,
-        );
         expect(nativeCalls, 0);
         expect(httpCalls, 0);
       },

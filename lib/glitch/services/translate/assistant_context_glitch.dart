@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:crypto/crypto.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -7,6 +10,7 @@ import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
 
+final assistantModelChangedGlitch = ValueNotifier<int>(0);
 (String, String, DateTime, Future<Map<String, dynamic>>)? _health;
 (String, String, Map<String, dynamic>)? _lastHealth;
 Map<String, dynamic> cachedAssistantContextHealthGlitch(
@@ -35,6 +39,29 @@ Future<Map<String, dynamic>> assistantContextHealthGlitch(
   return result;
 }
 
+Future<File> _identityFile(String url, String token) async {
+  final id = sha256.convert(utf8.encode(jsonEncode([url.trim(), token])));
+  return File(
+    '${(await getApplicationSupportDirectory()).path}/glitch_translate/assistant-$id.json',
+  );
+}
+
+Future<Map<String, dynamic>> assistantCacheHealthGlitch(
+  String url,
+  String token,
+) async {
+  final cached = cachedAssistantContextHealthGlitch(url, token);
+  if (cached.isNotEmpty) return cached;
+  try {
+    final file = await _identityFile(url, token);
+    final value = jsonDecode(await file.readAsString());
+    if (value is Map<String, dynamic> && value['translate_model'] is String) {
+      return value;
+    }
+  } catch (_) {}
+  return {};
+}
+
 Future<Map<String, dynamic>> _readHealth(String url, String token) async {
   try {
     final body = await assistantHealthGlitch(
@@ -42,9 +69,28 @@ Future<Map<String, dynamic>> _readHealth(String url, String token) async {
       token,
       timeout: const Duration(seconds: 3),
     );
-    final value = body['ok'] == true ? body : <String, dynamic>{};
-    _lastHealth = (url, token, value);
-    return value;
+    if (body['ok'] != true) return {};
+    final previous = cachedAssistantContextHealthGlitch(url, token);
+    _lastHealth = (url, token, body);
+    if (previous['translate_model'] != body['translate_model'] ||
+        assistantExplicitContextGlitch(previous) !=
+            assistantExplicitContextGlitch(body) ||
+        assistantSummaryModelGlitch(previous) !=
+            assistantSummaryModelGlitch(body)) {
+      assistantModelChangedGlitch.value++;
+    }
+    try {
+      await writeJsonFileGlitch(await _identityFile(url, token), {
+        for (final field in const [
+          'translate_model',
+          'translate_context_policies',
+          'translate_context_snapshot_versions',
+          'translate_context_summary',
+        ])
+          field: body[field],
+      });
+    } catch (_) {}
+    return body;
   } catch (_) {
     return {};
   }

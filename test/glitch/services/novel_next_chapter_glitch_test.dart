@@ -119,7 +119,7 @@ void main() {
   });
 
   testWidgets(
-    'adjacent chapters are prepared and backward entry restores the last page',
+    'the chapter after is prepared at the chapter page and a replaced reader keeps the window',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -197,46 +197,31 @@ void main() {
       Object? keyFor(int id) => prepared.paginations.keys
           .where((key) => (key as (int?, String, Object)).$1 == id)
           .firstOrNull;
-      for (
-        var i = 0;
-        i < 500 && (keyFor(next.id!) == null || keyFor(previous.id!) == null);
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
+      Future<void> until(bool Function() done) async {
+        for (var i = 0; i < 500 && !done(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
       }
+
+      await until(() => db.historys.where().findFirstSync() != null);
+      expect(db.historys.where().findFirstSync()?.chapterId, chapter.id);
+      final dynamic current = tester.state(find.byType(NovelWebView));
+      await until(() => current.scrolled);
+      expect(current.scrolled, true);
+      expect(loads, isEmpty);
+      current.spreadController.jumpToPage(current.cachedPagination.pageCount);
+      await tester.pump();
+      await until(() => keyFor(next.id!) != null);
       expect(tester.takeException(), isNull);
-      expect(loads[next.id], 1);
-      expect(loads[previous.id], 1);
+      expect(loads, {next.id: 1});
       expect(prepared.paginations.length, 2);
-      expect(db.chapters.getSync(previous.id!)!.lastPageRead, '');
       final pages = prepared.pagesFor(keyFor(next.id!)!);
       expect(pages, isNotNull);
       expect(pages!.pageCount, greaterThan(1));
       expect(db.chapters.getSync(next.id!)!.lastPageRead, '');
-      for (
-        var i = 0;
-        i < 500 && db.historys.where().findFirstSync() == null;
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(db.historys.where().findFirstSync()?.chapterId, chapter.id);
-      final dynamic current = tester.state(find.byType(NovelWebView));
-      for (var i = 0; i < 300 && !current.scrolled; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(current.scrolled, true);
-      current.spreadController.jumpToPage(current.cachedPagination.pageCount);
-      await tester.pump();
       final background = parseNovelColor(
         container.read(novelReaderThemeStateProvider),
         fallback: const Color(0xff292832),
@@ -283,12 +268,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       dynamic state = tester.state(find.byType(NovelWebView).last);
-      for (var i = 0; i < 300 && !state.scrolled; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
+      await until(() => state.scrolled);
       expect(state.scrolled, true);
       expect(state.cachedPagination, same(pages));
       expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -307,53 +287,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       final dynamic middle = tester.state(find.byType(NovelWebView).last);
-      for (
-        var i = 0;
-        i < 500 && (!middle.scrolled || keyFor(previous.id!) == null);
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      final previousPages = prepared.pagesFor(keyFor(previous.id!)!);
-      NovelChapterBoundaryGlitch.openAtBoundary(previous, next: false);
-      navigator.currentState!.pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => NovelReaderView(chapterId: previous.id!),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-      state = tester.state(find.byType(NovelWebView).last);
-      for (var i = 0; i < 300 && !state.scrolled; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(state.scrolled, true);
-      expect(state.cachedPagination, same(previousPages));
-      expect(state.currentSpreadIndex, previousPages!.pageCount - 1);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      await tester.pump(const Duration(seconds: 1));
-      container.read(novelFontSizeStateProvider.notifier).set(24);
-      await tester.pump();
-      expect(state.cachedPagination, same(previousPages));
-      for (
-        var i = 0;
-        i < 300 && identical(state.cachedPagination, previousPages);
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(state.scrolled, true);
-      expect(state.cachedPagination, isNot(same(previousPages)));
-      expect(prepared.paginations.length, lessThanOrEqualTo(2));
+      await until(() => middle.scrolled);
       await tester.pumpWidget(const SizedBox());
       expect(fullscreenChanges, [false]);
       lease.close();

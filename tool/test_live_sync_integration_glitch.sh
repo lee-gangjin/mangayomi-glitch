@@ -30,6 +30,7 @@ flutter test --no-pub --concurrency=1 --dart-define="LIVE_SYNC_TEST_URL=$PUBLIC_
   test/glitch/services/live_sync/local_settings_glitch_test.dart \
   test/glitch/services/live_sync/live_sync_migration_glitch_test.dart \
   test/glitch/services/live_sync/live_sync_library_replace_glitch_test.dart \
+  test/glitch/services/live_sync/live_sync_repo_twins_server_glitch_test.dart \
   test/glitch/services/live_sync/live_sync_settings_replace_glitch_test.dart \
   test/glitch/services/live_sync/live_sync_v3_upgrade_glitch_test.dart
 

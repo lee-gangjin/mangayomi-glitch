@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
+
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
 
@@ -79,6 +81,7 @@ void main() {
   late bool completeOnPoll;
   late int statusInFlight, statusPeak;
   late Duration statusDelay;
+  Completer<void>? lateMissing;
   late RemoteUpscaleConfigGlitch config;
   late AssistantDownloadTransportGlitch assistant;
   late List<DownloadTransportGlitch> transports;
@@ -311,6 +314,9 @@ void main() {
                 'post': post,
                 if (networkSupported) 'network': true,
               },
+            'ok': healthy,
+            'translate_model': 'gemma4-e4b',
+            'translate_context_policies': ['explicit_previous_v1'],
             'page_ocr': ?pageOcr,
             'translate': ?translateReady,
           });
@@ -358,7 +364,7 @@ void main() {
           'page': page,
           'total': 2,
           'prefix_end': page + 1,
-          'page_hash': 'a' * 64,
+          'page_hash': sha256.convert(page == 0 ? png : jpeg).toString(),
           'cached': true,
           'expires_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 86400,
           for (final field in [
@@ -443,6 +449,11 @@ void main() {
             },
           );
         case 'GET':
+          if (lateMissing case final hold?) {
+            lateMissing = null;
+            await hold.future;
+            return json(404, {});
+          }
           statusInFlight++;
           statusPeak = max(statusPeak, statusInFlight);
           await Future<void>.delayed(statusDelay);
@@ -556,6 +567,55 @@ void main() {
     await untilGlitch(() => assistant.delegated.value.isEmpty);
   });
 
+  test('a delayed 404 cannot remove or requeue the next generation', () async {
+    await add(1);
+    final running = build(video);
+    await running.start();
+    await running.idle();
+    final first = running.store.row(1)!.generation;
+    final hold = lateMissing = Completer<void>();
+    final poll = assistant.poll();
+    await untilGlitch(() => lateMissing == null);
+    await downloadRepository.delete(1);
+    jobs.clear();
+    await add(1);
+    running.wake();
+    await running.idle();
+    expect(stage(1), DownloadStageGlitch.handed);
+    expect(running.store.row(1)!.generation, isNot(first));
+    expect(await running.store.returned(1, first), isFalse);
+    hold.complete();
+    await poll;
+    await running.idle();
+    expect(assistant.delegated.value, {1});
+    expect(stage(1), DownloadStageGlitch.handed);
+    expect(puts, hasLength(2));
+    expect(deletes, 0);
+  });
+
+  test(
+    'unchanged polls do not notify rows and completion notifies once',
+    () async {
+      await add(1);
+      final running = build(video);
+      await running.start();
+      await running.idle();
+      assistant.detach();
+      await untilGlitch(() => statusInFlight == 0);
+      assistant.attach(running);
+      var notifications = 0;
+      assistant.delegated.addListener(() => notifications++);
+      for (var i = 0; i < 20; i++) {
+        await assistant.poll();
+      }
+      expect(notifications, 0);
+      jobs[puts.single['key']]!['state'] = 'complete';
+      await assistant.poll();
+      await untilGlitch(() => stage(1) == DownloadStageGlitch.complete);
+      expect(notifications, 1);
+    },
+  );
+
   test('a status response after detach cannot return the handed job', () async {
     await add(1);
     final running = build(hls);
@@ -654,7 +714,15 @@ void main() {
     expect(File(output(2)).readAsBytesSync(), originBytes);
     expect(puts.length, 1);
     expect(deletes, 1);
-    expect(assistant.accepts(video(2, 0)), false);
+    final generation = downloadRepository.getById(2)!.generation;
+    expect(assistant.accepts(video(2, generation)), false);
+    expect(assistant.accepts(video(2, generation + 1)), true);
+    final original = config;
+    config = const RemoteUpscaleConfigGlitch(url: 'https://other.example');
+    expect(assistant.accepts(video(2, generation)), true);
+    config = original;
+    assistant.retainPending({});
+    expect(assistant.accepts(video(2, generation)), true);
     expect(assistant.accepts(video(3, 0)), true);
     expect(logs, [
       'Glitch Assistant declined Episode 2: origin_http_403 (HTTP 403)',
@@ -846,7 +914,7 @@ void main() {
     expect(system.kinds, ['file']);
     final chapter = Directory('${root.path}/Series/Chapter 16');
     expect(File('${chapter.path}/.glitch-assistant.zip').existsSync(), true);
-    await running.returned(16);
+    await running.returned(16, downloadRepository.getById(16)!.generation);
     await untilGlitch(() => stage(16) == DownloadStageGlitch.complete);
     await running.idle();
     expect(File('${chapter.path}/000.png').readAsBytesSync(), png);
@@ -917,7 +985,7 @@ void main() {
   });
 
   test(
-    'new image contract persists results before deleting a completed ZIP job',
+    'delegated ZIP pages remain readable offline after job deletion',
     () async {
       zipBytes = zip(['source', 'source']);
       await add(12);
@@ -925,7 +993,10 @@ void main() {
       final chapter = database.isar.chapters.getSync(12)!;
       final delegated = DelegatedImageGlitch(
         chapter,
-        const PageTranslateSettingGlitch(translator: 'assistant'),
+        const PageTranslateSettingGlitch(
+          translator: 'assistant',
+          ocr: 'assistant:nova',
+        ),
         'ja',
         'ko',
         's/Series',
@@ -970,6 +1041,38 @@ void main() {
       imageTranslationsReady!.complete();
       await untilGlitch(() => !jobs.containsKey(put['key']));
       expect((await delegated.read())!['pages'], hasLength(2));
+      final oldConfig = RemoteUpscaleConfigStoreGlitch.current;
+      RemoteUpscaleConfigStoreGlitch.current = config;
+      addTearDown(() {
+        RemoteUpscaleConfigStoreGlitch.current = oldConfig;
+        resetAssistantContextHealthGlitch();
+      });
+      await assistantContextHealthGlitch(config.url, config.token);
+      healthy = false;
+      resetAssistantContextHealthGlitch();
+      Future<String> lookup(int page) async {
+        final file = page == 0 ? '000.png' : '001.jpg';
+        final result = await translatePageGlitch(
+          '${root.path}/Series/Chapter 12/$file',
+          source: 'ja',
+          target: 'ko',
+          ocr: 'assistant:nova',
+          translator: 'assistant',
+          series: 's/Series',
+          chapter: 'Chapter 12',
+          contextChapter: chapter,
+          page: page,
+          pageCount: 2,
+          cacheOwner: delegated.owner,
+        );
+        return result.single.target;
+      }
+
+      expect(await Future.wait([lookup(1), lookup(0), lookup(1)]), [
+        'target',
+        'target',
+        'target',
+      ]);
     },
   );
 

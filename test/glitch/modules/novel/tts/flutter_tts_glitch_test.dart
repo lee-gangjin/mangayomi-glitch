@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/novel/tts/flutter_tts_glitch.dart';
 import 'package:mangayomi/glitch/providers/tts_engine_glitch.dart';
+import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +55,30 @@ void main() {
     await tts.speak('a');
     await tts.stop();
     expect(calls, ['speak', 'stop']);
+  });
+
+  test('the background session is taken once per change while on', () async {
+    addTearDown(
+      () => NovelDefaultsGlitch.current = NovelDefaultsConfigGlitch.defaults,
+    );
+    final tts = FlutterTtsGlitch();
+    await tts.backgroundSessionGlitch(platform: 'ios');
+    await tts.backgroundSessionGlitch(force: true, platform: 'ios');
+    expect(calls, isEmpty);
+    NovelDefaultsGlitch.current = const NovelDefaultsConfigGlitch(
+      ttsBackground: true,
+    );
+    await tts.backgroundSessionGlitch(platform: 'android');
+    expect(calls, isEmpty);
+    await tts.backgroundSessionGlitch(platform: 'ios');
+    await tts.backgroundSessionGlitch(platform: 'ios');
+    expect(calls, ['setSharedInstance']);
+    await tts.backgroundSessionGlitch(force: true, platform: 'ios');
+    expect(calls, ['setSharedInstance', 'setSharedInstance']);
+    NovelDefaultsGlitch.current = NovelDefaultsConfigGlitch.defaults;
+    await tts.backgroundSessionGlitch(platform: 'ios');
+    await tts.backgroundSessionGlitch(force: true, platform: 'ios');
+    expect(calls, hasLength(2));
   });
 
   group('engine', () {

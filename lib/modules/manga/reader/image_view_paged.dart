@@ -2,7 +2,7 @@ import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart'; // G
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/modules/manga/reader/utils/reader_motion.dart';
+import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';

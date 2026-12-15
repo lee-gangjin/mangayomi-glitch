@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -116,6 +117,7 @@ void main() {
           late Map<String, dynamic> health;
           final gets = <int>[];
           var deletes = 0;
+          var offline = false;
           final deleted = Completer<void>();
           final snapshots = [
             for (var i = 0; i < 3; i++)
@@ -133,7 +135,17 @@ void main() {
           final server = await serveGlitch((request) async {
             expect(request.headers.value('authorization'), 'Bearer fixture');
             if (request.uri.path == '/v1/health') {
-              request.response.write(jsonEncode({'ok': true, ...health}));
+              request.response.write(jsonEncode({'ok': !offline, ...health}));
+              await request.response.close();
+              return;
+            }
+            if (request.uri.path == '/v1/ocr/page') {
+              request.response.statusCode = 503;
+              request.response.write(
+                jsonEncode({
+                  'error': {'code': 'offline'},
+                }),
+              );
               await request.response.close();
               return;
             }
@@ -156,7 +168,7 @@ void main() {
                 'cached': true,
                 'expires_at':
                     DateTime.now().millisecondsSinceEpoch ~/ 1000 + 86400,
-                'page_hash': 'a' * 64,
+                'page_hash': sha256.convert([1, 2, 3]).toString(),
                 for (final key in [
                   'source',
                   'target',
@@ -194,6 +206,7 @@ void main() {
           });
           final chapter = Chapter(id: 2, mangaId: 1, name: 'one');
           final setting = PageTranslateSettingGlitch(
+            ocr: 'assistant:nova',
             translator: 'assistant',
             consistencySummary: summary,
             compatible: compatible,
@@ -224,7 +237,15 @@ void main() {
             health,
           );
           state = await job.prepare('transfer', 1, ['url0', 'url1', 'url2']);
-          await job.importPage(state, 0, GlitchRequestCancellation());
+          await Future.wait([
+            for (var i = 0; i < 4; i++)
+              job.importPage(state, 0, GlitchRequestCancellation()),
+          ]);
+          expect(gets, [0]);
+          final first = await job.read();
+          expect(first!['pages'], hasLength(1));
+          final legacy = Map.of(first)..remove('count');
+          await (await job.file).writeAsString(jsonEncode(legacy));
           pageTranslationCacheGlitch = PageTranslationCacheGlitch(
             () async => dir,
           );
@@ -251,6 +272,18 @@ void main() {
             ),
             texts.first,
           );
+          final progress = (await job.file).parent
+              .listSync()
+              .whereType<File>()
+              .singleWhere(
+                (file) => jsonDecode(file.readAsStringSync())['count'] == 3,
+              );
+          await progress.writeAsString(
+            jsonEncode({'fingerprint': state['fingerprint'], 'count': 2}),
+          );
+          await job.importPage(state, 2, GlitchRequestCancellation());
+          expect((await job.read(includePages: false))!['count'], 3);
+          expect(gets, [0, 1, 2]);
           final replay = await delegatedPageGlitch(
             chapter,
             setting,
@@ -266,30 +299,61 @@ void main() {
           expect(replay!.map((b) => b.source), ['A', 'B', 'A']);
           final oldConfig = RemoteUpscaleConfigStoreGlitch.current;
           RemoteUpscaleConfigStoreGlitch.current = config;
+          await assistantContextHealthGlitch(config.url, config.token);
+          offline = true;
           resetAssistantContextHealthGlitch();
-          final file = File('${dir.path}/reencoded-image')
+          final file = File('${dir.path}/downloaded-image')
             ..writeAsBytesSync([1, 2, 3]);
           try {
-            final actual = await translatePageGlitch(
+            Future<List<TranslatedBlockGlitch>> lookup({
+              int count = 3,
+              String ocr = 'assistant:nova',
+            }) => translatePageGlitch(
               file.path,
               source: 'ja',
               target: 'ko',
-              ocr: 'assistant:nova',
+              ocr: ocr,
               translator: 'assistant',
               compatible: compatible,
               consistencySummary: summary,
               contextChapter: chapter,
-              pageCount: 3,
+              pageCount: count,
               cacheOwner: '1:2',
               series: 'work',
               chapter: 'one',
               page: 0,
             );
+            final actual = await lookup();
             expect(actual.map((b) => b.target), [
               'translated A',
               'translated B',
               'translated A',
             ]);
+            if (!summary && !compatible) {
+              await expectLater(
+                lookup(count: 4),
+                throwsA(isA<HttpException>()),
+              );
+              const channel = MethodChannel('glitch/page_translate');
+              final messenger = TestDefaultBinaryMessengerBinding
+                  .instance
+                  .defaultBinaryMessenger;
+              messenger.setMockMethodCallHandler(channel, (call) async {
+                expect(call.method, 'recognize');
+                return [];
+              });
+              addTearDown(
+                () => messenger.setMockMethodCallHandler(channel, null),
+              );
+              expect(
+                await lookup(ocr: PageTranslateSettingGlitch.ocrDevice),
+                isEmpty,
+              );
+              await file.writeAsBytes([1, 2, 4]);
+              await expectLater(lookup(), throwsA(isA<HttpException>()));
+              await file.writeAsBytes([1, 2, 3]);
+              expect((await lookup()).first.target, 'translated A');
+            }
           } finally {
             RemoteUpscaleConfigStoreGlitch.current = oldConfig;
             resetAssistantContextHealthGlitch();
@@ -335,6 +399,79 @@ void main() {
       );
     }
   }
+  test(
+    '1000 applied jobs retain bounded progress and restore an evicted chapter',
+    () async {
+      DelegatedImageGlitch job(int id, {bool summary = false}) =>
+          DelegatedImageGlitch(
+            Chapter(id: id, mangaId: 1, name: 'one'),
+            PageTranslateSettingGlitch(
+              translator: 'assistant',
+              consistencySummary: summary,
+            ),
+            'ja',
+            'ko',
+            'work',
+            'one',
+            const RemoteUpscaleConfigGlitch(),
+            {'translate_model': 'm'},
+          );
+      Future<Map<String, dynamic>> apply(
+        DelegatedImageGlitch current,
+        int generation,
+        int count,
+      ) async {
+        final state = await current.prepare(
+          'test',
+          generation,
+          List.generate(count, (i) => '$i'),
+        );
+        state['pages'] = [
+          for (var i = 0; i < count; i++)
+            {
+              'job_key': state['key'],
+              'version': 'image_translation_v1',
+              'descriptor_fingerprint': state['fingerprint'],
+              'page': i,
+              'prefix_end': i + 1,
+              'cached': true,
+              'page_hash': 'a' * 64,
+              'total': count,
+              'blocks': [
+                {'text': 'source $i', 'translation': 'target $i'},
+              ],
+              if (count > 1)
+                'context_snapshot': {
+                  'character_profiles': 'A',
+                  'speech_style': 'formal',
+                  'past_story': 'page $i',
+                },
+            },
+        ];
+        await current.save(state, current.version);
+        await current.importPage(state, count - 1, GlitchRequestCancellation());
+        return state;
+      }
+
+      final first = job(1, summary: true);
+      final initial = await apply(first, 0, 3);
+      final next = job(2);
+      for (var i = 1; i < 1000; i++) {
+        await apply(next, i, 1);
+      }
+      expect(appliedImageJobCountGlitch, 64);
+      final root = Directory('${dir.path}/glitch_translate');
+      final contextFile = root.listSync().whereType<File>().singleWhere(
+        (f) => jsonDecode(f.readAsStringSync())['snapshots'] != null,
+      );
+      await contextFile.delete();
+      await first.importPage(initial, 2, GlitchRequestCancellation());
+      expect((await first.context(3)!.before(1))!['past_story'], 'page 0');
+      expect((await first.context(3)!.before(3))!['past_story'], 'page 2');
+      expect(appliedImageJobCountGlitch, 64);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
   test(
     'registration enforces serialized UTF8 body size before saving',
     () async {
@@ -446,7 +583,10 @@ void main() {
         await request.response.close();
       });
       final chapter = Chapter(id: 2, mangaId: 1, name: 'one');
-      const setting = PageTranslateSettingGlitch(translator: 'assistant');
+      const setting = PageTranslateSettingGlitch(
+        translator: 'assistant',
+        ocr: 'assistant:nova',
+      );
       final config = RemoteUpscaleConfigGlitch(
         url: 'http://127.0.0.1:${server.port}',
       );
@@ -492,63 +632,81 @@ void main() {
       expect((await job.read())!['pages'], isEmpty);
     });
   }
-  test(
-    'cancelled waiter detaches and cache clearing rejects pending success',
-    () async {
-      final entered = Completer<void>(), release = Completer<void>();
-      late Map<String, dynamic> state;
-      final server = await serveGlitch((request) async {
-        entered.complete();
-        await release.future;
-        request.response.write(
-          jsonEncode({
-            ...((state['descriptor'] as Map)['post'] as Map),
-            'version': 'image_translation_v1',
-            'job_key': state['key'],
-            'descriptor_fingerprint': state['fingerprint'],
-            'page': 0,
-            'total': 1,
-            'prefix_end': 1,
-            'cached': true,
-            'page_hash': 'a' * 64,
-            'expires_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
-            'blocks': [],
-            'previous': null,
-          }),
+  for (final replace in [true, false]) {
+    test(
+      'cancelled waiter detaches, late success rejected after replace=$replace',
+      () async {
+        final entered = Completer<void>(), release = Completer<void>();
+        late Map<String, dynamic> state;
+        final server = await serveGlitch((request) async {
+          entered.complete();
+          await release.future;
+          request.response.write(
+            jsonEncode({
+              ...((state['descriptor'] as Map)['post'] as Map),
+              'version': 'image_translation_v1',
+              'job_key': state['key'],
+              'descriptor_fingerprint': state['fingerprint'],
+              'page': 0,
+              'total': 1,
+              'prefix_end': 1,
+              'cached': true,
+              'page_hash': 'a' * 64,
+              'expires_at':
+                  DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+              'blocks': [],
+              'previous': null,
+            }),
+          );
+          await request.response.close();
+        });
+        final chapter = Chapter(id: 2, mangaId: 1, name: 'one');
+        const setting = PageTranslateSettingGlitch(translator: 'assistant');
+        final config = RemoteUpscaleConfigGlitch(
+          url: 'http://127.0.0.1:${server.port}',
         );
-        await request.response.close();
-      });
-      final chapter = Chapter(id: 2, mangaId: 1, name: 'one');
-      const setting = PageTranslateSettingGlitch(translator: 'assistant');
-      final config = RemoteUpscaleConfigGlitch(
-        url: 'http://127.0.0.1:${server.port}',
-      );
-      final job = DelegatedImageGlitch(
-        chapter,
-        setting,
-        'ja',
-        'ko',
-        'work',
-        'one',
-        config,
-        {'translate_model': 'gemma4-e4b'},
-      );
-      state = await job.prepare('cancel', 1, ['url0']);
-      final cancel = GlitchRequestCancellation();
-      final call = job.importPage(state, 0, cancel);
-      await entered.future;
-      final expectation = expectLater(
-        call,
-        throwsA(isA<GlitchRequestCancelled>()),
-      );
-      cancel.cancel();
-      await expectation.timeout(const Duration(seconds: 1));
-      await pageTranslationCacheGlitch.delete(job.owner);
-      release.complete();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(await job.read(), isNull);
-    },
-  );
+        final job = DelegatedImageGlitch(
+          chapter,
+          setting,
+          'ja',
+          'ko',
+          'work',
+          'one',
+          config,
+          {'translate_model': 'gemma4-e4b'},
+        );
+        state = await job.prepare('cancel', 1, ['url0']);
+        final cancel = GlitchRequestCancellation();
+        final call = job.importPage(state, 0, cancel);
+        await entered.future;
+        final pending = expectLater(
+          job.importPage(state, 0, GlitchRequestCancellation()),
+          throwsA(isA<GlitchRequestCancelled>()),
+        );
+        final expectation = expectLater(
+          call,
+          throwsA(isA<GlitchRequestCancelled>()),
+        );
+        cancel.cancel();
+        await expectation.timeout(const Duration(seconds: 1));
+        if (replace) {
+          await job.prepare('cancel', 2, ['url1']);
+        } else {
+          await pageTranslationCacheGlitch.delete(job.owner);
+        }
+        release.complete();
+        await pending;
+        if (replace) {
+          final current = await job.read();
+          expect(current!['pages'], isEmpty);
+          expect(current['key'], isNot(state['key']));
+        } else {
+          expect(await job.read(), isNull);
+          expect(await pageTranslationCacheGlitch.list(), isEmpty);
+        }
+      },
+    );
+  }
   test('replays server synthetic HTTP evidence for all four axes through result validator', () async {
     final fixture = jsonDecode(
       await File(

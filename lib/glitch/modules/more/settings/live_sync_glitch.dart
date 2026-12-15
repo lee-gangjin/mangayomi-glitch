@@ -6,15 +6,14 @@ import 'package:mangayomi/utils/platform_utils.dart';
 
 import 'live_sync_qr_glitch.dart';
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/live_sync_works_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/live_sync_traffic_glitch.dart';
@@ -25,7 +24,6 @@ import 'package:go_router/go_router.dart';
 import 'package:mangayomi/glitch/services/live_sync/device_name_glitch.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
-import 'package:mangayomi/models/manga.dart';
 
 part 'live_sync_devices_glitch.dart';
 part 'live_sync_unsynced_glitch.dart';
@@ -42,8 +40,7 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
-  final _minutes = TextEditingController(text: '5');
-  bool _register = false, _savingInterval = false;
+  bool _register = false;
   String? _notice;
   bool _passkeyWaiting = false;
   Uri? _passkeyUri;
@@ -61,11 +58,6 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
       await account.ready;
       if (!mounted) return;
       final session = ref.read(liveSyncAccountProviderGlitch).session;
-      final interval = await ref
-          .read(liveSyncIntervalProviderGlitch.future)
-          .catchError((_) => const LiveSyncIntervalGlitch());
-      if (!mounted) return;
-      _minutes.text = '${interval.minutes}';
       if (session != null) {
         _server.text = session.server;
         _email.text = session.email;
@@ -77,13 +69,7 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
   @override
   void dispose() {
     _passkeyAccount?.cancelPasskey();
-    for (final controller in [
-      _server,
-      _email,
-      _password,
-      _confirmation,
-      _minutes,
-    ]) {
+    for (final controller in [_server, _email, _password, _confirmation]) {
       controller.dispose();
     }
     super.dispose();
@@ -310,33 +296,6 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
     if (ref.read(liveSyncAccountProviderGlitch).session != null) {
       _password.clear();
       _confirmation.clear();
-    }
-  }
-
-  Future<void> _saveInterval(bool enabled, {bool input = false}) async {
-    final minutes = enabled
-        ? int.tryParse(_minutes.text)
-        : ref.read(liveSyncIntervalProviderGlitch).value?.minutes ?? 5;
-    if (minutes == null || minutes < 1 || minutes > 1440) {
-      if (input) return;
-      setState(
-        () => _notice = tr('1~1440분 정수.', 'Whole number, 1 to 1440 minutes.'),
-      );
-      return;
-    }
-    setState(() {
-      if (!enabled) _minutes.text = '$minutes';
-      _savingInterval = !input;
-      _notice = null;
-    });
-    try {
-      await ref
-          .read(liveSyncIntervalProviderGlitch.notifier)
-          .save(enabled: enabled, minutes: minutes);
-    } catch (_) {
-      if (mounted) setState(() => _notice = errorText('settings_unavailable'));
-    } finally {
-      if (mounted) setState(() => _savingInterval = false);
     }
   }
 
@@ -684,7 +643,6 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
     final state = ref.watch(liveSyncAccountProviderGlitch);
     final session = state.session;
     final sync = ref.watch(liveSyncRuntimeProviderGlitch);
-    final interval = ref.watch(liveSyncIntervalProviderGlitch);
     final deviceName = ref.watch(liveSyncDeviceNameProviderGlitch);
     final enabled =
         state.loaded &&
@@ -712,10 +670,7 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
                           : tr('연결 대기', 'Waiting for connection'))
                     : tr('기존 동기화 사용', 'Using existing sync settings'),
                 value: state.liveSelected,
-                onChanged:
-                    enabled &&
-                        !sync.busy &&
-                        (session != null || state.liveSelected)
+                onChanged: enabled && (session != null || state.liveSelected)
                     ? _selectLive
                     : null,
               ),
@@ -773,7 +728,7 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
                     icon: const Icon(Symbols.sync_rounded),
                     onPressed: sync.busy
                         ? null
-                        : () => runtime.wake(immediate: true, force: true),
+                        : () => runtime.wake(immediate: true),
                   ),
                 ),
                 if ((!runtime.initialized || runtime.conflictPolicy == null) &&
@@ -811,67 +766,6 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
                         : null,
                   ),
                 ],
-              ],
-              if (session != null) ...[
-                ShioriSwitchRow(
-                  title: tr('동기화 인터벌', 'Sync interval'),
-                  value: interval.value?.enabled ?? false,
-                  onChanged: enabled && !_savingInterval && interval.hasValue
-                      ? _saveInterval
-                      : null,
-                ),
-                TextFormField(
-                  controller: _minutes,
-                  enabled:
-                      enabled &&
-                      !_savingInterval &&
-                      interval.value?.enabled == true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(4),
-                  ],
-                  decoration: InputDecoration(
-                    labelText: tr('최대 대기 시간', 'Maximum wait'),
-                    suffixText: tr('분', 'minutes'),
-                  ),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  validator: (value) {
-                    final n = int.tryParse(value ?? '');
-                    return n == null || n < 1 || n > 1440
-                        ? tr('1~1440분을 입력하세요.', 'Enter 1–1440 minutes.')
-                        : null;
-                  },
-                  onChanged: (_) => _saveInterval(true, input: true),
-                  onFieldSubmitted: (_) => _saveInterval(true),
-                  onTapOutside: (_) {
-                    if (FocusScope.of(context).hasFocus) {
-                      FocusScope.of(context).unfocus();
-                      if (interval.value?.enabled == true && !_savingInterval) {
-                        _saveInterval(true);
-                      }
-                    }
-                  },
-                ),
-                if (interval.hasError) Text(errorText('settings_unavailable')),
-                const Divider(height: 32),
-                for (final type in ItemType.values)
-                  ShioriSwitchRow(
-                    title: switch (type) {
-                      ItemType.manga => tr('만화 동기화', 'Sync manga'),
-                      ItemType.anime => tr('애니 동기화', 'Sync anime'),
-                      ItemType.novel => tr('소설 동기화', 'Sync novels'),
-                    },
-                    value: !runtime.disabledItemTypesGlitch.contains(
-                      type.index,
-                    ),
-                    onChanged: enabled
-                        ? (value) async {
-                            await runtime.setItemTypeEnabledGlitch(type, value);
-                            if (mounted) setState(() {});
-                          }
-                        : null,
-                  ),
               ],
               const Divider(height: 32),
               if (state.error != null)

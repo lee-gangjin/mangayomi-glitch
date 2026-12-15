@@ -7,6 +7,7 @@ struct GlitchWidgetBundle: WidgetBundle {
   var body: some Widget {
     DownloadWidgetGlitch()
     CastWidgetGlitch()
+    LibraryUpdateWidgetGlitch()
   }
 }
 

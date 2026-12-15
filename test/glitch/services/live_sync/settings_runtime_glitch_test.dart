@@ -15,7 +15,6 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
@@ -191,6 +190,7 @@ class _Device {
       );
       journal.records.putAllSync([
         journal.row('control', 'initialized', true),
+        journal.row('control', 'twin_rule', 1),
         journal.row('control', 'sync_protocol', 3),
         journal.row('control', 'cursor', '0'),
         journal.row('control', 'conflict_policy', 'server'),
@@ -198,7 +198,6 @@ class _Device {
         journal.row('control', 'ghost_chapters_repaired', true),
       ]);
     });
-    file('interval.json').writeAsStringSync('{"enabled":false,"minutes":5}');
   }
 
   Map<String, dynamic> get _session {
@@ -267,13 +266,9 @@ class _Device {
         liveSyncApiProviderGlitch.overrideWithValue(
           LiveSyncApiGlitch(server.client),
         ),
-        liveSyncIntervalFileProviderGlitch.overrideWith(
-          (_) async => file('interval.json'),
-        ),
       ],
     );
     await container!.read(liveSyncAccountProviderGlitch.notifier).ready;
-    await container!.read(liveSyncIntervalProviderGlitch.future);
     return container!.read(liveSyncRuntimeProviderGlitch.notifier);
   }
 

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
+import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:flutter/services.dart';
 import 'package:mangayomi/services/background_work/background_work.dart';
 import 'package:mangayomi/services/background_work/foreground_service.dart';
@@ -40,7 +40,7 @@ class CastForegroundGlitch {
   };
 
   static void start(String title, {String? route}) {
-    final ko = PlatformDispatcher.instance.locale.languageCode == 'ko';
+    final ko = appKoGlitch;
     final label = route == null ? null : castRouteLabelGlitch(route, ko);
     unawaited(activity('start', {'title': title, 'route': label ?? ''}));
     if (!ForegroundService.isSupported) return;

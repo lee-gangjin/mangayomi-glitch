@@ -17,10 +17,8 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_chapter_boundary_glitch.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_bottom_bar.dart';
-import 'package:mangayomi/modules/reader_common/mixins/chapter_controller_mixin.dart';
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
@@ -31,12 +29,6 @@ class _Paths extends PathProviderPlatform {
   final String path;
   @override
   Future<String?> getApplicationSupportPath() async => path;
-}
-
-class _Controller with ChapterControllerMixin {
-  _Controller(this.chapter);
-  @override
-  final Chapter chapter;
 }
 
 class _LShapedDefaults extends NovelDefaultsNotifierGlitch {
@@ -154,7 +146,7 @@ void main() {
           if (scenario.$1.isContinuous) {
             tester
                 .widget<NovelBottomBar>(find.byType(NovelBottomBar))
-                .onProgressGlitch!(fraction);
+                .onProgress(fraction);
             return fraction;
           }
           expect(state.cachedPagination.pageCount, greaterThan(3));
@@ -509,42 +501,5 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 10));
     }
-  });
-
-  test('cached neighbours match the controller at every position', () {
-    final manga = db.mangas.getSync(chapter.mangaId!)!;
-    db.writeTxnSync(() {
-      for (final number in [2, 3]) {
-        final next = Chapter(
-          mangaId: manga.id,
-          name: 'Chapter $number',
-          url: '/novel/$number',
-        )..manga.value = manga;
-        db.chapters.putSync(next);
-        next.manga.saveSync();
-      }
-    });
-    for (final current in db.chapters.where().findAllSync()) {
-      final controller = _Controller(current);
-      final neighbours = NovelNeighboursGlitch();
-      final found = neighbours.read(controller);
-      expect(
-        found.$1?.id,
-        controller.hasPreviousChapter ? controller.getPrevChapter().id : null,
-      );
-      expect(
-        found.$2?.id,
-        controller.hasNextChapter ? controller.getNextChapter().id : null,
-      );
-      expect(identical(neighbours.read(controller), found), true);
-    }
-    expect(
-      db.chapters
-          .where()
-          .findAllSync()
-          .map((c) => NovelNeighboursGlitch().read(_Controller(c)))
-          .where((n) => n.$1 != null && n.$2 != null),
-      hasLength(1),
-    );
   });
 }

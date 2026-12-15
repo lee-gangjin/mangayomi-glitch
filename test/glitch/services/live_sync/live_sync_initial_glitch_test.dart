@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/reader_motion_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/main.dart' as app;
@@ -26,7 +26,6 @@ import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/extension_reading_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
@@ -215,7 +214,6 @@ void main() {
                   'hide_recommendations_and_related',
                   'client.hide_chapter_number_notice',
                   'smooth_page_transition',
-                  'sync_interval',
                   'general_settings',
                   'browse_settings',
                   'extension_reading',
@@ -234,12 +232,6 @@ void main() {
               );
           await File('${root.path}/$device/glitch_reader_motion.json')
               .writeAsString(jsonEncode({'smoothPageTurns': false}));
-          await File('${root.path}/$device/interval.json').writeAsString(
-            jsonEncode({
-              'enabled': device == 0,
-              'minutes': device == 0 ? 7 : 5,
-            }),
-          );
           databases[device].writeTxnSync(() {
             if (device == 0) {
               databases[device].sources.putSync(
@@ -298,13 +290,9 @@ void main() {
               ),
             ),
             liveSyncApiProviderGlitch.overrideWithValue(api),
-            liveSyncIntervalFileProviderGlitch.overrideWith(
-              (_) async => File('${root.path}/$device/interval.json'),
-            ),
           ],
         );
         await container.read(liveSyncAccountProviderGlitch.notifier).ready;
-        await container.read(liveSyncIntervalProviderGlitch.future);
         final runtime = container.read(liveSyncRuntimeProviderGlitch.notifier);
         client.counts.clear();
         client.requestMicros.clear();
@@ -443,22 +431,10 @@ void main() {
           );
           expect(shared.downloadLocation, '/device/1/downloads');
           expect(shared.cookiesList!.single.cookie, 'device-1');
-          expect(
-            container.read(liveSyncIntervalProviderGlitch).value!.enabled,
-            true,
-          );
-          expect(
-            container.read(liveSyncIntervalProviderGlitch).value!.minutes,
-            7,
-          );
-          final savedInterval = jsonDecode(
-            await File('${root.path}/1/interval.json').readAsString(),
-          );
-          expect(savedInterval, {'enabled': true, 'minutes': 7});
           await container
               .read(liveSyncSettingsProviderGlitch.notifier)
               .select('browse_settings', false);
-          runtime.wake(immediate: true, force: true);
+          runtime.wake(immediate: true);
           for (
             var i = 0;
             i < 300 &&
@@ -539,7 +515,7 @@ void main() {
             (settingsReply['acks'] as List).map((a) => a['status']),
             everyElement('accepted'),
           );
-          runtime.wake(immediate: true, force: true);
+          runtime.wake(immediate: true);
           for (
             var i = 0;
             i < 300 &&
@@ -571,14 +547,6 @@ void main() {
           }
           expect(container.read(autoLibraryUpdateIntervalStateProvider), 48);
           expect(
-            container.read(liveSyncIntervalProviderGlitch).value!.enabled,
-            false,
-          );
-          expect(
-            container.read(liveSyncIntervalProviderGlitch).value!.minutes,
-            12,
-          );
-          expect(
             container
                 .read(extensionsRepoStateProvider(ItemType.manga))
                 .single
@@ -589,10 +557,7 @@ void main() {
           await settingsRepository.update(
             (s) => s.userAgent = 'changed-locally',
           );
-          await container
-              .read(liveSyncIntervalProviderGlitch.notifier)
-              .save(enabled: true, minutes: 9);
-          runtime.wake(immediate: true, force: true);
+          runtime.wake(immediate: true);
           await Future<void>.delayed(const Duration(milliseconds: 100));
           for (
             var i = 0;
@@ -623,7 +588,7 @@ void main() {
           );
           expect(
             finalSettings['fields']['preference.sync_interval']['value']['value'],
-            {'enabled': true, 'minutes': 9},
+            {'enabled': false, 'minutes': 12},
           );
           expect(
             finalSettings['fields']['preference.browse.mangaExtensionsRepo']['value']['value'],

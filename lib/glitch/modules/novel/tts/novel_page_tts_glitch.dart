@@ -3,6 +3,11 @@ part of '../../../../modules/novel/tts/novel_tts_service.dart';
 (int, int)? Function(int? paused)? novelTtsStartGlitch;
 bool Function()? novelTtsCompletedGlitch;
 bool Function()? novelTtsCancelGlitch;
+bool novelTtsElsewhereGlitch = false;
+
+bool novelTtsDetachedGlitch() =>
+    novelTtsElsewhereGlitch ||
+    NovelTtsService.instance.state == TtsState.stopped;
 
 void novelTtsStateGlitch(TtsState state) {
   if (state != TtsState.playing) novelTtsCancelGlitch?.call();
@@ -45,6 +50,13 @@ extension NovelPageTtsGlitch on NovelTtsService {
       }
     }
     return doc.outerHtml;
+  }
+
+  void keepBackgroundSessionGlitch() {
+    final tts = _flutterTts;
+    if (tts is FlutterTtsGlitch && _state != TtsState.stopped) {
+      unawaited(tts.backgroundSessionGlitch(force: true));
+    }
   }
 
   Future<void> engineChangedGlitch() async {

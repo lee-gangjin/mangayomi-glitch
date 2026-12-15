@@ -1784,7 +1784,7 @@ void main() {
         retainedChapter.manga.value = retained;
         retainedChapter.manga.saveSync();
       });
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await until(
         () =>
             !container.read(liveSyncRuntimeProviderGlitch).busy &&
@@ -1807,7 +1807,7 @@ void main() {
         body: {'source_key': identity['source_key'], 'url': identity['url']},
       );
       expect(removal['removed'], 2);
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await until(
         () =>
             !container.read(liveSyncRuntimeProviderGlitch).busy &&
@@ -1839,7 +1839,7 @@ void main() {
         changed.lastPageRead = '13';
         a.chapters.liveGlitch.putSync(changed);
       });
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await until(
         () =>
             !container.read(liveSyncRuntimeProviderGlitch).busy &&
@@ -1924,7 +1924,7 @@ void main() {
           .read(liveSyncRuntimeProviderGlitch)
           .lastSync;
       a.writeTxnSync(() => a.sources.putSync(lateSource));
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await until(
         () =>
             container.read(liveSyncRuntimeProviderGlitch).lastSync !=

@@ -27,17 +27,19 @@ Future<({String key, PageContextGlitch? context})> novelContextGlitch(
   String token,
   bool enabled, {
   bool network = true,
+  Map<String, dynamic>? liveHealth,
 }) async {
   final cloud =
       provider != PageTranslateSettingGlitch.translatorAssistant &&
       provider != PageTranslateSettingGlitch.translatorPlatform;
   if (cloud) await aiApiSettingGlitch.load();
   final ai = aiApiSettingGlitch.current;
+  if (!cloud && network && liveHealth == null) {
+    await assistantContextHealthGlitch(url, token);
+  }
   final health = cloud
       ? <String, dynamic>{}
-      : network
-      ? await assistantContextHealthGlitch(url, token)
-      : cachedAssistantContextHealthGlitch(url, token);
+      : liveHealth ?? await assistantCacheHealthGlitch(url, token);
   final scope = <Object?>[
     'novel',
     source,
@@ -51,7 +53,9 @@ Future<({String key, PageContextGlitch? context})> novelContextGlitch(
         )
         .toString(),
   ];
-  final context = enabled
+  final summary =
+      enabled && (cloud || assistantSummaryModelGlitch(health) != null);
+  final context = summary
       ? PageContextGlitch.forChapter(
           chapter,
           scope,
@@ -63,7 +67,7 @@ Future<({String key, PageContextGlitch? context})> novelContextGlitch(
   return (
     key: jsonEncode([
       ...scope,
-      enabled,
+      summary,
       await context?.before(0),
       await context?.evidenceBefore(0),
     ]),
@@ -140,9 +144,7 @@ Future<String> translateNovelHtmlGlitch(
         ? <String, dynamic>{}
         : await assistantContextHealthGlitch(url, token);
     final summaryModel = assistantSummaryModelGlitch(health);
-    if (consistencySummary && !cloud && summaryModel == null) {
-      throw const HttpException('context_summary_unsupported');
-    }
+    consistencySummary = consistencySummary && (cloud || summaryModel != null);
     final translationContext = await novelContextGlitch(
       contextChapter,
       translator,
@@ -151,6 +153,7 @@ Future<String> translateNovelHtmlGlitch(
       url,
       token,
       consistencySummary,
+      liveHealth: health,
     );
     onContext?.call(translationContext.key);
     final context = translationContext.context;

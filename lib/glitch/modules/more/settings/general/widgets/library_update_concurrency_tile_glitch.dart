@@ -13,11 +13,16 @@ class LibraryUpdateConcurrencyTileGlitch extends ConsumerWidget {
     final ko = context.koGlitch;
     final config = ref.watch(libraryUpdateConfigGlitchProvider);
     final notifier = ref.read(libraryUpdateConfigGlitchProvider.notifier);
-    Future<void> save({int? concurrency, int? perSource}) async {
+    Future<void> save({
+      int? concurrency,
+      int? perSource,
+      bool? hideToast,
+    }) async {
       try {
         await notifier.updateValues(
           concurrency: concurrency,
           perSource: perSource,
+          hideToast: hideToast,
         );
       } catch (_) {
         if (context.mounted) {
@@ -28,25 +33,28 @@ class LibraryUpdateConcurrencyTileGlitch extends ConsumerWidget {
 
     return Column(
       children: [
-        ShioriValueRow<int>(
+        ShioriSliderRow(
           icon: Symbols.sync_rounded,
           title: ko ? '보관함 동시 갱신' : 'Parallel library updates',
-          value: config.concurrency,
-          options: [
-            for (final n in libraryUpdateConcurrencyChoicesGlitch)
-              ShioriChoice(n, '$n'),
-          ],
-          onChanged: (v) => save(concurrency: v),
+          value: config.concurrency.toDouble(),
+          min: libraryUpdateConcurrencyChoicesGlitch.first.toDouble(),
+          max: libraryUpdateConcurrencyChoicesGlitch.last.toDouble(),
+          divisions: libraryUpdateConcurrencyChoicesGlitch.length - 1,
+          onChanged: (v) => save(concurrency: v.round()),
         ),
-        ShioriValueRow<int>(
+        ShioriSliderRow(
           icon: Symbols.language_rounded,
           title: ko ? '소스당 동시 갱신' : 'Parallel updates per source',
-          value: config.perSource,
-          options: [
-            for (final n in libraryUpdatePerSourceChoicesGlitch)
-              ShioriChoice(n, '$n'),
-          ],
-          onChanged: (v) => save(perSource: v),
+          value: config.perSource.toDouble(),
+          min: libraryUpdatePerSourceChoicesGlitch.first.toDouble(),
+          max: libraryUpdatePerSourceChoicesGlitch.last.toDouble(),
+          divisions: libraryUpdatePerSourceChoicesGlitch.length - 1,
+          onChanged: (v) => save(perSource: v.round()),
+        ),
+        ShioriSwitchRow(
+          title: ko ? '보관함 갱신 알림 끄기' : 'Hide library update toast',
+          value: config.hideToast,
+          onChanged: (v) => save(hideToast: v),
         ),
       ],
     );

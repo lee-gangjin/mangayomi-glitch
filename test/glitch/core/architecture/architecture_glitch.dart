@@ -20,6 +20,14 @@ const architectureImportsGlitch = <(String, String)>{
     'package:mangayomi/modules/manga/reader/widgets/reader_gesture_handler.dart',
   ),
   (
+    'lib/glitch/modules/reader_common/page_curl_glitch.dart',
+    'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/subsampling_image_painter.dart',
+  ),
+  (
+    'lib/glitch/modules/reader_common/page_curl_glitch.dart',
+    'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/source_rect_image_glitch.dart',
+  ),
+  (
     'lib/glitch/modules/history/providers/history_data_glitch.dart',
     'package:mangayomi/main.dart',
   ),

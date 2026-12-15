@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/reader_interactive_region.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_interactive_region.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:shiori/shiori.dart';
 

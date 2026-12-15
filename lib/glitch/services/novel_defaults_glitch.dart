@@ -19,6 +19,7 @@ class NovelDefaultsConfigGlitch {
     this.paragraphSpacing = 8,
     this.ttsAutoNext = false,
     this.ttsNextDelaySeconds = 0,
+    this.ttsBackground = false,
   });
 
   final bool ltrByDefault;
@@ -29,11 +30,13 @@ class NovelDefaultsConfigGlitch {
   final int paragraphSpacing;
   final bool ttsAutoNext;
   final int ttsNextDelaySeconds;
+  final bool ttsBackground;
 
   static const defaults = NovelDefaultsConfigGlitch();
 
   factory NovelDefaultsConfigGlitch.fromJson(Map<String, dynamic> json) =>
       NovelDefaultsConfigGlitch(
+        ttsBackground: json['tts_background'] == true,
         ttsAutoNext: json["tts_auto_next"] == true,
         ttsNextDelaySeconds: switch (json["tts_next_delay_seconds"]) {
           int value when value >= 0 && value <= 10 => value,
@@ -66,6 +69,7 @@ class NovelDefaultsConfigGlitch {
     'paragraph_spacing': paragraphSpacing,
     'tts_auto_next': ttsAutoNext,
     'tts_next_delay_seconds': ttsNextDelaySeconds,
+    'tts_background': ttsBackground,
   };
 
   NovelDefaultsConfigGlitch copyWith({
@@ -77,6 +81,7 @@ class NovelDefaultsConfigGlitch {
     int? paragraphSpacing,
     bool? ttsAutoNext,
     int? ttsNextDelaySeconds,
+    bool? ttsBackground,
   }) => NovelDefaultsConfigGlitch(
     ltrByDefault: ltrByDefault ?? this.ltrByDefault,
     navigationLayout: navigationLayout ?? this.navigationLayout,
@@ -87,6 +92,7 @@ class NovelDefaultsConfigGlitch {
     paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
     ttsAutoNext: ttsAutoNext ?? this.ttsAutoNext,
     ttsNextDelaySeconds: ttsNextDelaySeconds ?? this.ttsNextDelaySeconds,
+    ttsBackground: ttsBackground ?? this.ttsBackground,
   );
 
   ReaderMode get readerMode =>
@@ -102,7 +108,8 @@ class NovelDefaultsConfigGlitch {
       other.skipChapterPage == skipChapterPage &&
       other.paragraphSpacing == paragraphSpacing &&
       other.ttsAutoNext == ttsAutoNext &&
-      other.ttsNextDelaySeconds == ttsNextDelaySeconds;
+      other.ttsNextDelaySeconds == ttsNextDelaySeconds &&
+      other.ttsBackground == ttsBackground;
 
   @override
   int get hashCode => Object.hash(
@@ -114,6 +121,7 @@ class NovelDefaultsConfigGlitch {
     paragraphSpacing,
     ttsAutoNext,
     ttsNextDelaySeconds,
+    ttsBackground,
   );
 }
 
@@ -213,6 +221,9 @@ class NovelDefaultsNotifierGlitch extends Notifier<NovelDefaultsConfigGlitch> {
 
   Future<void> setTtsAutoNext(bool value) =>
       _update((current) => current.copyWith(ttsAutoNext: value));
+
+  Future<void> setTtsBackground(bool value) =>
+      _update((current) => current.copyWith(ttsBackground: value));
 
   Future<void> setTtsNextDelaySeconds(int value) {
     RangeError.checkValueInInterval(value, 0, 10, 'ttsNextDelaySeconds');

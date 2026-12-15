@@ -9,7 +9,6 @@ import 'package:isar_community/isar.dart';
 import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/diagnostics_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
@@ -33,8 +32,6 @@ void main() {
     LiveSyncDiagnosticsGlitch.sink = logs.add;
     addTearDown(() => LiveSyncDiagnosticsGlitch.sink = sink);
     final directory = Directory.systemTemp.createTempSync('live_lenient');
-    final file = File('${directory.path}/interval.json')
-      ..writeAsStringSync('{"enabled":false,"minutes":5}');
     final overrides = HttpOverrides.current;
     HttpOverrides.global = null;
     try {
@@ -100,6 +97,7 @@ void main() {
       db.mangas.putSync(odd);
       journal.records.putAllSync([
         journal.row('control', 'initialized', true),
+        journal.row('control', 'twin_rule', 1),
         journal.row('control', 'sync_protocol', 3),
         journal.row('control', 'cursor', 'cursor'),
         journal.row('control', 'conflict_policy', 'server'),
@@ -229,9 +227,6 @@ void main() {
     );
     ProviderContainer create() => ProviderContainer(
       overrides: [
-        liveSyncIntervalFileProviderGlitch.overrideWith(
-          (ref) => Future.value(file),
-        ),
         liveSyncStoreProviderGlitch.overrideWithValue(
           LiveSyncStoreGlitch(
             read: () async => jsonEncode({'server': server, 'session': data}),
@@ -252,7 +247,6 @@ void main() {
     });
     Future<void> run(bool Function() done) async {
       await container.read(liveSyncAccountProviderGlitch.notifier).ready;
-      await container.read(liveSyncIntervalProviderGlitch.future);
       container.read(liveSyncRuntimeProviderGlitch);
       final deadline = DateTime.now().add(const Duration(seconds: 30));
       while (DateTime.now().isBefore(deadline)) {
@@ -329,8 +323,6 @@ void main() {
 
   test('restore pause drops the unacknowledged batch with its rows', () async {
     final directory = Directory.systemTemp.createTempSync('live_restore');
-    final file = File('${directory.path}/interval.json')
-      ..writeAsStringSync('{"enabled":false,"minutes":5}');
     final overrides = HttpOverrides.current;
     HttpOverrides.global = null;
     try {
@@ -395,6 +387,7 @@ void main() {
       db.mangas.putSync(work);
       journal.records.putAllSync([
         journal.row('control', 'initialized', true),
+        journal.row('control', 'twin_rule', 1),
         journal.row('control', 'sync_protocol', 3),
         journal.row('control', 'cursor', 'cursor'),
         journal.row('control', 'conflict_policy', 'server'),
@@ -406,9 +399,6 @@ void main() {
     var pushes = 0;
     final container = ProviderContainer(
       overrides: [
-        liveSyncIntervalFileProviderGlitch.overrideWith(
-          (ref) => Future.value(file),
-        ),
         liveSyncStoreProviderGlitch.overrideWithValue(
           LiveSyncStoreGlitch(
             read: () async => jsonEncode({'server': server, 'session': data}),
@@ -447,7 +437,6 @@ void main() {
       directory.deleteSync(recursive: true);
     });
     await container.read(liveSyncAccountProviderGlitch.notifier).ready;
-    await container.read(liveSyncIntervalProviderGlitch.future);
     final runtime = container.read(liveSyncRuntimeProviderGlitch.notifier);
     final deadline = DateTime.now().add(const Duration(seconds: 30));
     while (pushes == 0 || container.read(liveSyncRuntimeProviderGlitch).busy) {

@@ -19,12 +19,11 @@ void main() {
         code: 'guardrail',
         message: 'private source',
         details: {
-          'mode': 'guided',
+          'mode': 'plain',
           'stage': 'generate',
           'os': '27.2.1',
           'inputTokens': 20,
           'instructionsTokens': 40,
-          'schemaTokens': 110,
           'contextTokens': 8192,
           'reservedTokens': 1024,
           'rawmetadata': 'private source',
@@ -34,7 +33,7 @@ void main() {
       ),
     );
     expect(error.code, 'guardrail');
-    expect(error.diagnostic, hasLength(8));
+    expect(error.diagnostic, hasLength(7));
     expect(error.diagnostic['inputTokens'], 20);
     expect(error.toString(), isNot(contains('private')));
     expect(error.toString(), isNot(contains('guardrailDirection')));
@@ -47,7 +46,7 @@ void main() {
             'stage': 'input',
             'os': 'private source',
             'inputTokens': 'private source',
-            'schemaTokens': -1,
+            'contextTokens': -1,
           },
         ),
       ).diagnostic,
@@ -87,7 +86,6 @@ void main() {
           expect(call.arguments['instructions'], 'Summarize');
           expect(call.arguments['input'], 'Synthetic text');
           expect(call.arguments['languages'], ['en']);
-          expect(call.arguments['schema'], isNull);
           return 'A summary';
         });
         expect(await AppleIntelligenceGlitch.availability(), 'model_not_ready');

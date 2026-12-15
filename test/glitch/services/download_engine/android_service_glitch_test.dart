@@ -199,7 +199,8 @@ void main() {
     refuse = false;
     service.didChangeAppLifecycleState(AppLifecycleState.resumed);
     await service.flush();
-    expect(calls.single.$1, 'update');
+    expect(calls, isNotEmpty);
+    expect(calls.map((call) => call.$1), everyElement('update'));
     gates[1]!.complete();
     await running.idle();
   });

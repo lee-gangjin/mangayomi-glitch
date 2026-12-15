@@ -1,72 +1,43 @@
 import Foundation
 import Security
 
-struct SecretStorageErrorGlitch: Error {
-  let status: OSStatus
-}
+struct HelperSecretStoreGlitch: SecretStoreGlitch {
+  static let name = "Mangayomi Glitch Secrets"
+  let url: URL
 
-protocol SecretStoreGlitch {
-  func read(_ key: String, protected: Bool) throws -> String?
-  func write(_ key: String, value: String) throws
-  func nodeKeys() throws -> [String]
-}
-
-struct KeychainSecretStoreGlitch: SecretStoreGlitch {
-  var keychain: SecKeychain?
-
-  private func query(_ key: String? = nil, protected: Bool = false) -> [String: Any] {
-    var query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: "flutter_secure_storage_service",
-      kSecAttrSynchronizable as String: false,
-      kSecUseDataProtectionKeychain as String: protected,
-    ]
-    if let keychain { query[kSecMatchSearchList as String] = [keychain] }
-    if let key { query[kSecAttrAccount as String] = key }
-    return query
+  init?() {
+    guard let url = Foundation.Bundle.main.url(forAuxiliaryExecutable: Self.name) else { return nil }
+    self.url = url
+    guard (try? run(["check"])) != nil else { return nil }
   }
 
-  func read(_ key: String, protected: Bool = false) throws -> String? {
-    var query = query(key, protected: protected)
-    query[kSecReturnData as String] = true
-    query[kSecMatchLimit as String] = kSecMatchLimitOne
-    var result: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &result)
-    if status == errSecItemNotFound { return nil }
-    guard status == errSecSuccess else { throw SecretStorageErrorGlitch(status: status) }
-    guard let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
-      throw SecretStorageErrorGlitch(status: errSecDecode)
+  private func run(_ arguments: [String], input: String = "") throws -> String? {
+    let process = Process()
+    let stdin = Pipe(), output = Pipe()
+    process.executableURL = url
+    process.arguments = arguments
+    process.standardInput = stdin
+    process.standardOutput = output
+    try process.run()
+    try stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+    try stdin.fileHandleForWriting.close()
+    let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    process.waitUntilExit()
+    switch (process.terminationReason, process.terminationStatus) {
+    case (.exit, 0): return text
+    case (.exit, 2): return nil
+    default: throw SecretStorageErrorGlitch(status: OSStatus(text) ?? errSecNotAvailable)
     }
-    return value
   }
 
-  func write(_ key: String, value: String) throws {
-    var query = query(key)
-    let data = Data(value.utf8)
-    var status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-    if status == errSecItemNotFound {
-      query.removeValue(forKey: kSecMatchSearchList as String)
-      if let keychain { query[kSecUseKeychain as String] = keychain }
-      query[kSecValueData as String] = data
-      query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
-      status = SecItemAdd(query as CFDictionary, nil)
-    }
-    guard status == errSecSuccess else { throw SecretStorageErrorGlitch(status: status) }
+  func read(_ key: String, protected: Bool) throws -> String? {
+    try run(["read", key, protected ? "1" : "0"])
   }
+
+  func write(_ key: String, value: String) throws { _ = try run(["write", key], input: value) }
 
   func nodeKeys() throws -> [String] {
-    var query = query()
-    query[kSecReturnAttributes as String] = true
-    query[kSecMatchLimit as String] = kSecMatchLimitAll
-    var result: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &result)
-    if status == errSecItemNotFound { return [] }
-    guard status == errSecSuccess else { throw SecretStorageErrorGlitch(status: status) }
-    guard let items = result as? [[String: Any]] else {
-      throw SecretStorageErrorGlitch(status: errSecDecode)
-    }
-    return items.compactMap { $0[kSecAttrAccount as String] as? String }
-      .filter { $0.hasPrefix("glitch_exit_node_") }
+    (try run(["list"]) ?? "").split(separator: "\n").map(String.init)
   }
 }
 
@@ -94,7 +65,7 @@ final class SecretBundleGlitch {
   private var failures: [String: Error] = [:]
   private var bundle = Bundle()
 
-  init(store: SecretStoreGlitch = KeychainSecretStoreGlitch()) { self.store = store }
+  init(store: SecretStoreGlitch = HelperSecretStoreGlitch() as SecretStoreGlitch? ?? KeychainSecretStoreGlitch()) { self.store = store }
 
   func read(_ key: String) throws -> String? {
     lock.lock(); defer { lock.unlock() }

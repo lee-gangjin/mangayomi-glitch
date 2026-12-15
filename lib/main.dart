@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/main_view/post_launch_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/sni_webview_proxy_glitch.dart'; // GLITCH
@@ -337,6 +338,7 @@ class _MyAppState extends ConsumerState<MyApp>
     _initBackgroundWork();
     customDns = ref.read(customDnsStateProvider);
     GlitchSniProxy.initFromStore(fresh: !ref.read(onboardingCompletedStateProvider)); // GLITCH
+    shaderUpscaleWantedGlitch(ref.read, 0); // GLITCH
     _initDeepLinks();
     _setupMpvConfig();
 

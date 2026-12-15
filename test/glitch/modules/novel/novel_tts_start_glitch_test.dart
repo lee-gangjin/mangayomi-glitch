@@ -144,6 +144,106 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
+  testWidgets(
+    'background playback reads on without frames and the reader follows',
+    (tester) async {
+      File('${directory.path}/${NovelDefaultsStoreGlitch.fileName}')
+          .writeAsStringSync('{"tts_auto_next":true,"tts_background":true}');
+      NovelDefaultsGlitch.current = const NovelDefaultsConfigGlitch(
+        ttsAutoNext: true,
+        ttsBackground: true,
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      void lifecycle(Iterable<AppLifecycleState> states) =>
+          states.forEach(tester.binding.handleAppLifecycleStateChanged);
+      const background = [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ];
+      var away = false;
+      addTearDown(() {
+        if (away) lifecycle(background.reversed);
+        lifecycle([AppLifecycleState.resumed]);
+      });
+      Future<void> settle() async {
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 15)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      }
+
+      Future<void> complete() =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'flutter_tts',
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('speak.onComplete'),
+            ),
+            (_) {},
+          );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            novelChapterContentProviderGlitch.overrideWith(
+              (ref, id) async => ('<p>Text of $id.</p>', null),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NovelReaderView(chapterId: chapter.id!),
+          ),
+        ),
+      );
+      await settle();
+      final dynamic state = tester.state(find.byType(NovelWebView));
+      state.setState(() => state.showTts = true);
+      await settle();
+      expect(spoken, ['Text of ${chapter.id}.']);
+
+      lifecycle(background);
+      away = true;
+      expect(tester.binding.framesEnabled, isFalse);
+      await complete();
+      await settle();
+      expect(spoken.last, 'Text of ${chapters[1].id}.');
+      await complete();
+      await settle();
+      expect(spoken, [for (final c in chapters.take(3)) 'Text of ${c.id}.']);
+      expect(NovelTtsService.instance.state, TtsState.playing);
+      expect(state.chapter.id, chapter.id);
+      expect(novelTtsElsewhereGlitch, isTrue);
+      expect(db.chapters.getSync(chapter.id!)!.isRead, isTrue);
+      expect(db.chapters.getSync(chapters[1].id!)!.isRead, isTrue);
+      expect(db.chapters.getSync(chapters[2].id!)!.isRead, isNot(true));
+
+      lifecycle([...background.reversed.skip(1), AppLifecycleState.resumed]);
+      away = false;
+      await settle();
+      expect(state.chapter.id, chapters[2].id);
+      expect(novelTtsElsewhereGlitch, isFalse);
+      expect(NovelTtsService.instance.state, TtsState.playing);
+      expect(spoken, hasLength(3));
+      expect(db.chapters.getSync(chapter.id!)!.isRead, isTrue);
+      expect(db.chapters.getSync(chapters[1].id!)!.isRead, isTrue);
+
+      await complete();
+      await settle();
+      expect(spoken.last, 'Text of ${chapters[3].id}.');
+      expect(state.chapter.id, chapters[3].id);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+    },
+    skip: Platform.isLinux,
+  );
+
   for (final (mode, action) in [
     (ReaderMode.verticalContinuous, 'continue'),
     (ReaderMode.ltr, 'continue'),

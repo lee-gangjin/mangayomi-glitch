@@ -5,18 +5,11 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
   void _disposeGlitch() {
     _saveNovelProgressGlitch();
     _sequenceGlitch.dispose();
+    _remoteProgress.dispose();
     _sequenceSubscriptionGlitch?.close();
     DuoReaderTurnGlitch.detach(this);
-    _readingStopwatch.stop();
     WidgetsBinding.instance.removeObserver(this);
-    final lastReaderGlitch =
-        --_NovelWebViewState._mountedReadersGlitch == 0; // GLITCH
-    if (lastReaderGlitch) {
-      // GLITCH
-      VolumeKeys.disable();
-      releaseReaderOrientation();
-      applyReaderScreenBrightness(-1);
-    }
+    closeSession();
     scrollController.removeListener(onScroll);
     scrollController.dispose();
     rebuildDetail.close();
@@ -30,55 +23,32 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
     if (novelTtsStartGlitch == _sequenceGlitch.ttsStart) {
       novelTtsStartGlitch = null;
     }
-    if (lastReaderGlitch) {
-      // GLITCH
-      if (isDesktop) {
-        setFullScreen(value: false);
-      } else {
-        restoreSystemUI();
-      }
-      WakelockPlus.disable();
-    }
-    final discordReaderSession = _discordReaderSession;
-    if (discordReaderSession != null) {
-      unawaited(discordRpc?.endReaderSession(discordReaderSession));
-    }
   }
 
   void _didChangeAppLifecycleStateGlitch(AppLifecycleState state) {
-    final keepOn = ref.read(keepScreenOnReaderStateProvider);
-    if (state == AppLifecycleState.inactive || // GLITCH
-        state == AppLifecycleState.hidden || // GLITCH
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      _readingStopwatch.stop();
-      if (!_novelSuspendedGlitch) _saveNovelProgressGlitch(); // GLITCH
-      _novelSuspendedGlitch = true; // GLITCH
-      if (keepOn) {
-        WakelockPlus.disable();
+    if (state == AppLifecycleState.resumed) {
+      resumeSession();
+      _sequenceGlitch.ttsForeground();
+      // Reading aloud keeps its own place.
+      if (NovelTtsService.instance.state == TtsState.stopped) {
+        unawaited(_remoteProgress.resumed());
       }
-      VolumeKeys.disable();
-      applyReaderScreenBrightness(-1);
-    } else if (state == AppLifecycleState.resumed) {
-      _novelSuspendedGlitch = false; // GLITCH
-      _readingStopwatch.start();
-      if (keepOn) {
-        WakelockPlus.enable();
-      }
-      _setVolumeKeys(ref.read(volumeKeysPagingStateProvider));
-      applyReaderScreenBrightness(
-        ref.read(readerScreenBrightnessStateProvider),
-      );
+      return;
+    }
+    if (!sessionSuspended) _saveNovelProgressGlitch();
+    suspendSession();
+    if (state == AppLifecycleState.inactive &&
+        ref.read(volumeKeysPagingStateProvider)) {
+      NovelTtsService.instance.keepBackgroundSessionGlitch();
     }
   }
 
   void _initStateGlitch() {
     DuoReaderTurnGlitch.attach(
       this,
-      (forward) => _onBtnTapped(forward ? 100 : -100),
+      (forward) => turnPage(forward: forward),
       _isViewFunction,
     );
-    _NovelWebViewState._mountedReadersGlitch++; // GLITCH
     _sequenceSubscriptionGlitch = ref.listenManual(
       novelReaderControllerProvider(chapter: chapter),
       (_, _) {},
@@ -87,22 +57,12 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
       novelReaderControllerProvider(chapter: chapter).notifier,
     );
     chapter = readerController.chapter; // GLITCH
-    _novelInitialProgressGlitch = NovelChapterBoundaryGlitch.initialProgress(
-      chapter,
-    ); // GLITCH
+    _novelInitialProgressGlitch = chapter.lastPageRead;
     readerController.setHistoryUpdate(); // GLITCH
     WidgetsBinding.instance.addObserver(this);
-    _readingStopwatch.start();
+    openSession();
     _autoScroll.addListener(onAutoScrollChanged);
-    _initWakelock();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _setVolumeKeys(ref.read(volumeKeysPagingStateProvider));
-        applyReaderOrientation(ref.read(readerOrientationStateProvider));
-        applyReaderScreenBrightness(
-          ref.read(readerScreenBrightnessStateProvider),
-        );
-      }
       scrollController.addListener(onScroll);
       final initFontSize = ref.read(novelFontSizeStateProvider);
       setState(() {
@@ -115,33 +75,19 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
     if (!isDesktop && ref.read(fullScreenReaderStateProvider)) {
       hideSystemBarsGlitch(SystemBarsSurfaceGlitch.novel); // GLITCH
     }
-    _discordReaderSession = discordRpc?.beginReaderSession();
-    discordRpc?.showChapterDetails(ref, chapter);
-
     initTtsSubscriptions();
     novelTtsStartGlitch = _sequenceGlitch.ttsStart;
     novelTtsCompletedGlitch = _sequenceGlitch.ttsCompleted;
     novelTtsCancelGlitch = _sequenceGlitch.cancelTts;
   }
 
+  Widget _novelScaffoldGlitch(BuildContext context, Widget body) =>
+      NovelReaderInsetGlitch(child: scaffoldWith(context, body));
+
   Widget _buildGlitch(BuildContext context) {
-    ref.listen<bool>(volumeKeysPagingStateProvider, (_, on) {
-      _setVolumeKeys(on);
-    });
-    ref.listen<int>(readerOrientationStateProvider, (_, value) {
-      applyReaderOrientation(value);
-    });
-    ref.listen<int>(readerScreenBrightnessStateProvider, (_, value) {
-      applyReaderScreenBrightness(value);
-    });
-    ref.listen(keepScreenOnReaderStateProvider, (_, next) {
-      if (next) {
-        WakelockPlus.enable();
-      } else {
-        WakelockPlus.disable();
-      }
-    });
+    listenSession();
     final backgroundColor = ref.watch(backgroundColorStateProvider);
+    final showProgress = ref.watch(novelShowScrollPercentageStateProvider);
     final doublePageAuto = ref.watch(doublePageAutoStateProvider);
     final orientation = MediaQuery.orientationOf(context);
     final effectivePageMode = doublePageAuto
@@ -154,7 +100,6 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
       _autoScroll.value = false;
       stopAutoScroll();
     }
-    lastEffectivePageMode = effectivePageMode;
     lastReaderMode = _readerMode;
 
     return ReaderChapterTurnGlitch(
@@ -239,229 +184,224 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
                                     initialData;
                                 return Stack(
                                   children: [
-                                    NovelReaderBodyGlitch(
-                                      // GLITCH
-                                      isUiVisible: _isView,
-                                      progress:
-                                          ref.watch(
-                                            novelShowScrollPercentageStateProvider,
-                                          )
-                                          ? _novelProgressBannerGlitch(
-                                              effectivePageMode,
-                                            )
-                                          : null,
-                                      child: Builder(
-                                        builder: (context) {
-                                          epubBook = data.$2;
-                                          currentHtmlContent = data.$1;
-                                          chapterMinutes ??= readingMinutes(
-                                            data.$1,
-                                          ); // GLITCH
+                                    Builder(
+                                      builder: (context) {
+                                        epubBook = data.$2;
+                                        currentHtmlContent = data.$1;
+                                        chapterMinutes ??= readingMinutes(
+                                          data.$1,
+                                        ); // GLITCH
 
-                                          final padding = ref.watch(
-                                            novelReaderPaddingStateProvider,
-                                          );
-                                          final lineHeight = ref.watch(
-                                            novelReaderLineHeightStateProvider,
-                                          );
-                                          final textAlign = ref.watch(
-                                            novelTextAlignStateProvider,
-                                          );
-                                          final removeExtraSpacing = ref.watch(
-                                            novelRemoveExtraParagraphSpacingStateProvider,
-                                          );
-                                          final paragraphSpacing = ref
-                                              .watch(
-                                                novelDefaultsGlitchProvider,
-                                              )
-                                              .paragraphSpacing;
-                                          final customBackgroundColor = ref
-                                              .watch(
-                                                novelReaderThemeStateProvider,
-                                              );
-                                          final customTextColor = ref.watch(
-                                            novelReaderTextColorStateProvider,
-                                          );
-                                          final fontFamily =
-                                              resolveNovelFontFamily(
-                                                ref.watch(
-                                                  novelFontFamilyStateProvider,
-                                                ),
-                                              ) ??
-                                              CustomFontsGlitch.familyFor(
-                                                ref.watch(
-                                                  novelFontFamilyStateProvider,
-                                                ),
-                                              ) ??
+                                        final padding = ref.watch(
+                                          novelReaderPaddingStateProvider,
+                                        );
+                                        final lineHeight = ref.watch(
+                                          novelReaderLineHeightStateProvider,
+                                        );
+                                        final textAlign = ref.watch(
+                                          novelTextAlignStateProvider,
+                                        );
+                                        final removeExtraSpacing = ref.watch(
+                                          novelRemoveExtraParagraphSpacingStateProvider,
+                                        );
+                                        final paragraphSpacing = ref
+                                            .watch(novelDefaultsGlitchProvider)
+                                            .paragraphSpacing;
+                                        final customBackgroundColor = ref.watch(
+                                          novelReaderThemeStateProvider,
+                                        );
+                                        final customTextColor = ref.watch(
+                                          novelReaderTextColorStateProvider,
+                                        );
+                                        final fontFamily =
+                                            resolveNovelFontFamily(
                                               ref.watch(
-                                                appFontFamilyProvider.select(
-                                                  (t) => t.$2,
-                                                ),
-                                              );
+                                                novelFontFamilyStateProvider,
+                                              ),
+                                            ) ??
+                                            CustomFontsGlitch.familyFor(
+                                              ref.watch(
+                                                novelFontFamilyStateProvider,
+                                              ),
+                                            ) ??
+                                            ref.watch(
+                                              appFontFamilyProvider.select(
+                                                (t) => t.$2,
+                                              ),
+                                            );
 
-                                          return Consumer(
-                                            builder: (context, ref, _) {
-                                              final fontSize = ref.watch(
-                                                novelFontSizeStateProvider,
-                                              );
-                                              return ValueListenableBuilder<
-                                                ({
-                                                  int paragraph,
-                                                  int wordStart,
-                                                  int wordEnd,
-                                                })
-                                              >(
-                                                valueListenable: ttsProgress,
-                                                builder: (context, tts, _) {
-                                                  final parsedTextColor =
-                                                      parseNovelColor(
-                                                        customTextColor,
-                                                        fallback: Colors.white,
-                                                      );
-                                                  final parsedBackgroundColor =
-                                                      parseNovelColor(
-                                                        customBackgroundColor,
-                                                        // shiori: the book's own styles, set against whatever page colour the reader chose
-                                                        fallback: const Color(
-                                                          0xFF292832,
-                                                        ),
-                                                      );
-                                                  final textAlignEnum =
-                                                      getNovelTextAlign(
-                                                        textAlign,
-                                                      );
+                                        return Consumer(
+                                          builder: (context, ref, _) {
+                                            final fontSize = ref.watch(
+                                              novelFontSizeStateProvider,
+                                            );
+                                            final parsedTextColor =
+                                                parseNovelColor(
+                                                  customTextColor,
+                                                  fallback: Colors.white,
+                                                );
+                                            final parsedBackgroundColor =
+                                                parseNovelColor(
+                                                  customBackgroundColor,
+                                                  // shiori: the book's own styles, set against whatever page colour the reader chose
+                                                  fallback: const Color(
+                                                    0xFF292832,
+                                                  ),
+                                                );
+                                            final textAlignEnum =
+                                                getNovelTextAlign(textAlign);
 
-                                                  return _sequenceGlitch.build(
-                                                    layoutRevision: (
-                                                      fontSize,
-                                                      lineHeight,
-                                                      padding,
-                                                      fontFamily,
-                                                      removeExtraSpacing,
-                                                      paragraphSpacing,
-                                                      textAlignEnum,
-                                                      parsedTextColor,
-                                                      parsedBackgroundColor,
+                                            return _sequenceGlitch.view(
+                                              layoutRevision: (
+                                                fontSize,
+                                                lineHeight,
+                                                padding,
+                                                fontFamily,
+                                                removeExtraSpacing,
+                                                paragraphSpacing,
+                                                textAlignEnum,
+                                              ),
+                                              paged: !_readerMode.isContinuous,
+                                              spread:
+                                                  effectivePageMode ==
+                                                  PageMode.doublePage,
+                                              sheet: (item, child) =>
+                                                  NovelReaderInsetGlitch(
+                                                    child: NovelReaderBodyGlitch(
+                                                      isUiVisible: _isView,
+                                                      progress: showProgress
+                                                          ? _novelProgressBannerGlitch(
+                                                              effectivePageMode,
+                                                              item,
+                                                            )
+                                                          : null,
+                                                      child: child,
                                                     ),
-                                                    paged: !_readerMode
-                                                        .isContinuous,
-                                                    spread:
-                                                        effectivePageMode ==
-                                                        PageMode.doublePage,
-                                                    builder:
-                                                        (
-                                                          sourceChapter,
-                                                          book,
-                                                          html,
-                                                          measure,
-                                                        ) => _buildNovelHtmlWidget(
-                                                          context: context,
-                                                          htmlData: html,
-                                                          fontFamily:
-                                                              fontFamily,
-                                                          fontSize: fontSize,
-                                                          lineHeight:
-                                                              lineHeight,
-                                                          padding: padding,
-                                                          textAlign:
-                                                              textAlignEnum,
-                                                          removeExtraSpacing:
-                                                              removeExtraSpacing,
-                                                          textColor:
-                                                              parsedTextColor,
-                                                          backgroundColor:
-                                                              parsedBackgroundColor,
-                                                          showTts:
-                                                              sourceChapter
-                                                                      .id ==
-                                                                  chapter.id &&
-                                                              showTts,
-                                                          tts: tts,
-                                                          measureOnlyGlitch:
-                                                              measure,
-                                                          measureBookGlitch:
-                                                              book,
-                                                          sequenceChapterGlitch:
-                                                              sourceChapter,
-                                                          scrollFragmentGlitch:
-                                                              _readerMode
-                                                                  .isContinuous,
-                                                        ),
-                                                  );
-                                                },
-                                              );
-                                            },
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                    IgnorePointer(
-                                      ignoring: _sequenceGlitch.boundaryVisible,
-                                      child: NovelTapZonesGlitch(
-                                        // GLITCH
-                                        isRTL: _readerMode.isRTL, // GLITCH
-                                        usePageTapZones: ref.watch(
-                                          novelTapToScrollStateProvider,
-                                        ),
-                                        isContinuousMode:
-                                            _readerMode.isContinuous,
-                                        onPageStep: _novelReaderTapGlitch,
-                                        onToggleUi: () =>
-                                            _novelReaderTapGlitch(),
-                                      ),
-                                    ),
-
-                                    _appBar(),
-                                    _bottomBar(
-                                      backgroundColor,
-                                      effectivePageMode,
-                                    ),
-                                    ReaderAutoScrollButton(
-                                      isContinuousMode:
-                                          _readerMode.isContinuous,
-                                      isUiVisible: _isView,
-                                      autoScrollPage: _autoScrollPage,
-                                      autoScroll: _autoScroll,
-                                      onToggle: () {
-                                        _autoScroll.value = !_autoScroll.value;
+                                                  ),
+                                              curl: pageCurlOnGlitch(
+                                                context,
+                                                ref,
+                                                _readerMode.isVertical
+                                                    ? Axis.vertical
+                                                    : Axis.horizontal,
+                                                false,
+                                              ),
+                                              builder:
+                                                  (
+                                                    sourceChapter,
+                                                    book,
+                                                    html,
+                                                    measure,
+                                                  ) => _buildNovelHtmlWidget(
+                                                    context: context,
+                                                    htmlData: html,
+                                                    fontFamily: fontFamily,
+                                                    fontSize: fontSize,
+                                                    lineHeight: lineHeight,
+                                                    padding: padding,
+                                                    textAlign: textAlignEnum,
+                                                    removeExtraSpacing:
+                                                        removeExtraSpacing,
+                                                    textColor: parsedTextColor,
+                                                    backgroundColor:
+                                                        parsedBackgroundColor,
+                                                    showTts:
+                                                        sourceChapter.id ==
+                                                            chapter.id &&
+                                                        showTts,
+                                                    measureOnlyGlitch: measure,
+                                                    measureBookGlitch: book,
+                                                    sequenceChapterGlitch:
+                                                        sourceChapter,
+                                                    scrollFragmentGlitch:
+                                                        _readerMode
+                                                            .isContinuous,
+                                                  ),
+                                            );
+                                          },
+                                        );
                                       },
                                     ),
-                                    if (ttsSupported &&
-                                        showTts &&
-                                        currentHtmlContent != null)
-                                      Positioned(
-                                        bottom: _isView
-                                            ? novelBottomBarHeightAbove(context)
-                                            : 0,
-                                        left: 0,
-                                        right: 0,
-                                        child: TtsPlayerBar(
-                                          htmlContent: currentHtmlContent!,
-                                          onClose: () {
-                                            if (mounted) {
-                                              setState(() => showTts = false);
-                                            }
-                                          },
+                                    Positioned.fill(
+                                      child: NovelReaderInsetGlitch(
+                                        child: Stack(
+                                          children: [
+                                            ReaderInteractiveHitTestBlocker(
+                                              child: NovelTapZonesGlitch(
+                                                // GLITCH
+                                                isRTL:
+                                                    _readerMode.isRTL, // GLITCH
+                                                usePageTapZones: ref.watch(
+                                                  novelTapToScrollStateProvider,
+                                                ),
+                                                isContinuousMode:
+                                                    _readerMode.isContinuous,
+                                                onPageStep:
+                                                    _novelReaderTapGlitch,
+                                                onToggleUi: () =>
+                                                    _novelReaderTapGlitch(),
+                                              ),
+                                            ),
+
+                                            _appBar(),
+                                            _bottomBar(
+                                              backgroundColor,
+                                              effectivePageMode,
+                                            ),
+                                            ReaderAutoScrollButton(
+                                              isContinuousMode:
+                                                  _readerMode.isContinuous,
+                                              isUiVisible: _isView,
+                                              autoScrollPage: _autoScrollPage,
+                                              autoScroll: _autoScroll,
+                                              onToggle: () {
+                                                _autoScroll.value =
+                                                    !_autoScroll.value;
+                                              },
+                                            ),
+                                            if (ttsSupported &&
+                                                showTts &&
+                                                currentHtmlContent != null)
+                                              Positioned(
+                                                bottom: _isView
+                                                    ? ReaderBottomPanel.heightAbove(
+                                                        context,
+                                                      )
+                                                    : 0,
+                                                left: 0,
+                                                right: 0,
+                                                child: TtsPlayerBar(
+                                                  htmlContent:
+                                                      currentHtmlContent!,
+                                                  onClose: () {
+                                                    if (mounted) {
+                                                      setState(
+                                                        () => showTts = false,
+                                                      );
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
+                                    ),
                                   ],
                                 );
                               },
-                              loading: () =>
-                                  scaffoldWith(context, const ShioriLoading()),
+                              loading: () => _novelScaffoldGlitch(
+                                context,
+                                const ShioriLoading(),
+                              ),
                               error: (err, stack) {
                                 if (widget.result.isRefreshing ||
                                     widget.result.isReloading) {
-                                  return scaffoldWith(
+                                  return _novelScaffoldGlitch(
                                     context,
                                     const ShioriLoading(),
                                   );
                                 }
-                                novelChapterReadyGlitch(
-                                  context,
-                                  chapter.id!,
-                                ); // GLITCH
-                                return scaffoldWith(
+                                return _novelScaffoldGlitch(
                                   context,
                                   ErrorState(
                                     detail: err.toString(),
@@ -487,16 +427,7 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
 
   void _onBtnTappedGlitch(double value) {
     if (!_readerMode.isContinuous) {
-      if (spreadController.hasClients) {
-        turnNovelPageGlitch(
-          // GLITCH
-          spreadController,
-          forward: value > 0,
-          mode: _readerMode,
-          duration: ShioriMotion.standard,
-          curve: Curves.easeOut,
-        );
-      }
+      _sequenceGlitch.turn(value > 0);
       return;
     }
     if (scrollController.hasClients) {

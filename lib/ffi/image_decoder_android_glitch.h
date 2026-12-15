@@ -1,20 +1,48 @@
 #ifndef IMAGE_DECODER_ANDROID_GLITCH_H
 #define IMAGE_DECODER_ANDROID_GLITCH_H
 
+extern "C++" {
+#include <atomic>
+}
+
+static constexpr size_t glitch_android_budget = 32 * 1024 * 1024;
+static std::atomic<size_t> glitch_android_bytes{0};
+
+static void glitch_android_free_pixels(ImageDecoderContext* ctx) {
+    free(ctx->android_mem.full_rgba);
+    glitch_android_bytes -= (size_t)ctx->android_mem.pre_w * ctx->android_mem.pre_h * 4;
+}
+
 static bool glitch_android_predecode(ImageDecoderContext* ctx, int sample) {
     int w = ctx->width, h = ctx->height;
     if (sample < 1) sample = 1;
     int pw = w / sample, ph = h / sample;
     if (pw <= 0 || ph <= 0) return false;
-    AImageDecoder* decoder = NULL;
-    if (pAImageDecoder_createFromBuffer(ctx->android_mem.file_bytes, ctx->android_mem.file_size, &decoder) != 0 || !decoder) return false;
-    pAImageDecoder_setAndroidBitmapFormat(decoder, 1);
     const unsigned char* b = ctx->android_mem.file_bytes;
     bool jpeg = ctx->android_mem.file_size >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
+    bool scaled = jpeg && sample > 1;
+    if ((size_t)pw > glitch_android_budget / 4 / ph) return false;
+    size_t temporary = 0;
+    if (!scaled && sample > 1) {
+        if ((size_t)w > glitch_android_budget / 4 / h) return false;
+        temporary = (size_t)w * h * 4;
+    }
+    size_t peak = temporary + (size_t)pw * ph * 4;
+    size_t used = glitch_android_bytes.load();
+    do {
+        if (peak > glitch_android_budget - used) return false;
+    } while (!glitch_android_bytes.compare_exchange_weak(used, used + peak));
+
+    AImageDecoder* decoder = NULL;
+    if (pAImageDecoder_createFromBuffer(ctx->android_mem.file_bytes, ctx->android_mem.file_size, &decoder) != 0 || !decoder) {
+        glitch_android_bytes -= peak;
+        return false;
+    }
+    pAImageDecoder_setAndroidBitmapFormat(decoder, 1);
     size_t pre_stride = (size_t)pw * 4;
     size_t pre_size = pre_stride * (size_t)ph;
     unsigned char* out = NULL;
-    if (jpeg && sample > 1) {
+    if (scaled) {
         if (pAImageDecoder_setTargetSize(decoder, pw, ph) == 0) {
             out = (unsigned char*)malloc(pre_size);
             if (out && pAImageDecoder_decodeImage(decoder, out, pre_stride, pre_size) != 0) {
@@ -38,6 +66,7 @@ static bool glitch_android_predecode(ImageDecoderContext* ctx, int sample) {
         free(full);
     }
     pAImageDecoder_delete(decoder);
+    glitch_android_bytes -= out ? temporary : peak;
     if (!out) return false;
     ctx->android_mem.full_rgba = out;
     ctx->android_mem.pre_sample = sample;

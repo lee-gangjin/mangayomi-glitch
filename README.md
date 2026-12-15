@@ -24,7 +24,3 @@ Get the app from our [releases page](https://mangayomi-99c143.espr.page/).
     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
     See the License for the specific language governing permissions and
     limitations under the License.
-    
-## Disclaimer
-
-Mangayomi is not hosting any kind of content and the developer(s) of this application does not have any affiliation with the content providers that are freely available in the internet.

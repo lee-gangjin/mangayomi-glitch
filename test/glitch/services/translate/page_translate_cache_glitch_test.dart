@@ -155,6 +155,39 @@ void main() {
     expect(marker(true), isNot(legacy));
   });
 
+  test('assistant OCR markers distinguish translator, model, prompt and credential without exposing them', () async {
+    addTearDown(RemoteUpscaleConfigStoreGlitch.reset);
+    await RemoteUpscaleConfigStoreGlitch.write(
+      const RemoteUpscaleConfigGlitch(url: 'http://127.0.0.1'),
+    );
+    aiApiPresetKeyGlitch('openai', 'fixture');
+    Future<String> context(String translator) =>
+        downloadTranslationContextGlitch(
+          PageTranslateSettingGlitch(
+            ocr: 'assistant:nova',
+            translator: translator,
+          ),
+        );
+    final original = await context('claude');
+    expect(original, matches(RegExp(r'^[a-f0-9]{64}$')));
+    expect(await context('openai'), isNot(original));
+    await aiApiSettingGlitch.save(
+      const AiApiSettingGlitch(models: {'claude': 'other'}),
+    );
+    final changed = await context('claude');
+    expect(changed, isNot(original));
+    await aiApiSettingGlitch.save(
+      const AiApiSettingGlitch(
+        models: {'claude': 'other'},
+        mangaInstructions: 'different',
+      ),
+    );
+    final prompted = await context('claude');
+    expect(prompted, isNot(changed));
+    aiApiPresetKeyGlitch('claude', 'new-fixture');
+    expect(await context('claude'), isNot(prompted));
+  });
+
   for (final provider in aiApiProvidersGlitch) {
     for (final summary in [false, true]) {
       test(
@@ -170,7 +203,7 @@ void main() {
                   jsonDecode(await utf8.decoder.bind(request).join()) as Map;
               expect(
                 body[provider == 'openai' ? 'max_output_tokens' : 'max_tokens'],
-                summary ? 4096 : 50000,
+                50000,
               );
               request.response.write(
                 jsonEncode(switch (provider) {
@@ -216,7 +249,7 @@ void main() {
               isA<AiApiOutputLimitGlitch>().having(
                 (e) => e.limit,
                 'limit',
-                summary ? 4096 : 50000,
+                50000,
               ),
             ),
           );

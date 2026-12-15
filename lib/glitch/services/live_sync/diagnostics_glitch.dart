@@ -32,13 +32,11 @@ class LiveSyncDiagnosticsGlitch {
 
   static const reasons = {
     'no_session',
-    'settings_loading',
     'initializing',
     'background',
     'conflict_policy_required',
     'initial_sync_required',
     'pumping',
-    'interval',
     'retry',
     'ready',
     'changed',
@@ -46,7 +44,6 @@ class LiveSyncDiagnosticsGlitch {
     'reading',
     'pending_local',
     'pending_children',
-    'disabled_type',
     'missing_work',
     'missing_work_mapping',
     'duplicate',

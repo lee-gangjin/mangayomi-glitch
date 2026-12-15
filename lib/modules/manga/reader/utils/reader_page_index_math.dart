@@ -3,7 +3,7 @@ import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 /// Represents a single on-screen spread in double-page mode.
 /// [firstIndex] is the primary page's index in the `pages` array.
 /// [secondIndex] is the optional paired page's index in the `pages` array.
-/// For a transition page or an isolated single page, [secondIndex] is `null`.
+/// For an isolated single page, [secondIndex] is `null`.
 class DoublePageSpread {
   final int firstIndex;
   final int? secondIndex;
@@ -33,8 +33,7 @@ class DoublePageSpread {
 /// entry per image).
 ///
 /// When [pages] is supplied, spread grouping is chapter-aware:
-/// - Transition pages are always placed on their own spread.
-/// - A chapter's pages never pair across chapters or across transition pages.
+/// - A chapter's pages never pair across chapters.
 /// - If [singleFirst] is true, the first page of each chapter is shown solo.
 ///
 /// When [pages] is omitted, falls back to the classic index math for a single
@@ -60,8 +59,7 @@ class ReaderPageIndexMath {
   /// Number of pages currently loaded (`pages.length`).
   final int pageCount;
 
-  /// Optional full list of loaded pages. Enables chapter-boundary &
-  /// transition-aware spread grouping.
+  /// Optional full list of loaded pages. Enables chapter-aware spread grouping.
   final List<UChapDataPreload>? pages;
 
   List<DoublePageSpread>? _cachedSpreads;
@@ -80,7 +78,7 @@ class ReaderPageIndexMath {
     return _buildSyntheticSpreads(pageCount, singleFirst: singleFirst);
   }
 
-  /// Builds chapter-aware and transition-aware double page spreads.
+  /// Builds chapter-aware double page spreads.
   static List<DoublePageSpread> buildSpreads(
     List<UChapDataPreload> pages, {
     bool singleFirst = false,
@@ -94,19 +92,10 @@ class ReaderPageIndexMath {
     while (i < n) {
       final current = pages[i];
 
-      // Transition pages always stand alone
-      if (current.isTransitionPage) {
-        result.add(DoublePageSpread(i));
-        i++;
-        continue;
-      }
-
       // We are in a chapter run. Gather all consecutive content pages of the same chapter.
       final chapterId = current.chapter?.id;
       final int runStart = i;
-      while (i < n &&
-          !pages[i].isTransitionPage &&
-          pages[i].chapter?.id == chapterId) {
+      while (i < n && pages[i].chapter?.id == chapterId) {
         i++;
       }
       final int runEnd = i; // exclusive
@@ -147,7 +136,6 @@ class ReaderPageIndexMath {
 
   /// Checks if a page is a wide / landscape image (two-page spread).
   static bool _isPageWide(UChapDataPreload page) {
-    if (page.isTransitionPage) return false;
     final w = page.loadedWidth;
     final h = page.loadedHeight;
     if (w != null && h != null && h > 0) {
@@ -226,14 +214,13 @@ class ReaderPageIndexMath {
   /// [currentIndexLabel] for a page given by its number within its chapter
   /// ([UChapDataPreload.index]), which is what the reader tracks as the
   /// current page. It differs from the position in [pages] once a previous
-  /// chapter or a transition page sits before it, or a wide page was split.
+  /// chapter sits before it, or a wide page was split.
   String chapterPageLabel(int pageInChapter, int? chapterId, int totalPages) {
     if (!isDoublePageActive || pages == null) {
       return currentIndexLabel(pageInChapter, totalPages);
     }
     final actual = pages!.indexWhere(
       (p) =>
-          !p.isTransitionPage &&
           p.chapter?.id == chapterId &&
           p.index == pageInChapter,
     );
@@ -263,16 +250,10 @@ class ReaderPageIndexMath {
             ? pages![spread.secondIndex!]
             : null;
 
-        if (p1Obj != null && p1Obj.isTransitionPage) {
-          return "";
-        }
-
         final p1Num = p1Obj?.index != null
             ? p1Obj!.index! + 1
             : spread.firstIndex + 1;
-        if (p2Obj == null ||
-            p2Obj.isTransitionPage ||
-            p2Obj.chapter?.id != p1Obj?.chapter?.id) {
+        if (p2Obj == null || p2Obj.chapter?.id != p1Obj?.chapter?.id) {
           return "$p1Num";
         }
         final p2Num = p2Obj.index != null

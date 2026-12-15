@@ -10,7 +10,6 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
   void _disposeGlitch() {
     // GLITCH
     DuoReaderTurnGlitch.detach(this);
-    _previousChapterGlitch.dispose();
     _remoteProgressGlitch.dispose();
     _upscalePrefetchGlitch.reset();
     _translatePrefetchGlitch.reset();
@@ -18,16 +17,13 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
       'manga/${identityHashCode(this)}/${chapter.id}',
     );
     WidgetsBinding.instance.removeObserver(this);
-    VolumeKeys.disable();
-    releaseReaderOrientation();
-    applyReaderScreenBrightness(-1);
-    _readingStopwatch.stop();
+    closeSession(keepFullScreen: ReaderChapterNavigation.consume());
     _readerController.setHistoryUpdate(
-      elapsedSeconds: _readingStopwatch.elapsed.inSeconds,
+      elapsedSeconds: readingStopwatch.elapsed.inSeconds,
     );
 
     disposePrefetchMixin();
-    _failedPageIndexes.dispose();
+    _failedPages.dispose();
     _hasCurrentPageImageError.dispose();
     _currentPageViewIndex.dispose();
     disposeZoomControl();
@@ -39,27 +35,14 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
     _currentPageDisplayIndex.dispose();
     _sliderPreviewIndex.dispose();
     _keyboardFocusNode.dispose();
-    _continuousScrollController.removeListener(_scheduleReadProgressListener);
-    _listController.removeListener(_scheduleReadProgressListener);
     _continuousScrollController.dispose();
-    _listController.dispose();
 
+    _sequence.dispose();
     _extendedController.dispose();
-    if (ReaderChapterNavigation.consume()) {
-    } else if (isDesktop) {
-      setFullScreen(value: false);
-    } else {
-      restoreSystemUI();
-    }
-    final discordReaderSession = _discordReaderSession;
-    if (discordReaderSession != null) {
-      unawaited(discordRpc?.endReaderSession(discordReaderSession));
-    }
     _saveCurrentPage(pageViewToActualIndexSync(_currentIndex ?? 0));
     unawaited(PendingDownloadDeletions.flush());
-    disposePreloadManager();
+    preloadManager.dispose();
     _readerController.keepAliveLink?.close();
-    WakelockPlus.disable();
   }
 
   void _didChangeAppLifecycleStateGlitch(AppLifecycleState state) {
@@ -71,26 +54,13 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
       _translatePrefetchGlitch.reset();
       ++_prefetchSessionIdGlitch;
     }
-    final keepOn = ref.read(keepScreenOnReaderStateProvider);
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      _readingStopwatch.stop();
-      if (keepOn) {
-        WakelockPlus.disable();
-      }
+      suspendSession();
       _saveCurrentPage(pageViewToActualIndex(_currentIndex ?? 0));
-      VolumeKeys.disable();
-      applyReaderScreenBrightness(-1);
     } else if (state == AppLifecycleState.resumed) {
-      unawaited(_remoteProgressGlitch.resumed()); // GLITCH
-      _readingStopwatch.start();
-      if (keepOn) {
-        WakelockPlus.enable();
-      }
-      setVolumeKeys(ref.read(volumeKeysPagingStateProvider));
-      applyReaderScreenBrightness(
-        ref.read(readerScreenBrightnessStateProvider),
-      );
+      unawaited(_remoteProgressGlitch.resumed());
+      resumeSession();
     }
   }
 
@@ -112,43 +82,23 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
       prefetchPagesInOrder,
     );
     _castControllerGlitch = ref.read(castControllerProviderGlitch);
-    _readingStopwatch.start();
+    openSession();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Future.delayed(const Duration(milliseconds: 1800), () {
         if (mounted) setState(() => _showModeHint = false);
       });
-      setVolumeKeys(ref.read(volumeKeysPagingStateProvider));
-      applyReaderOrientation(ref.read(readerOrientationStateProvider));
-      applyReaderScreenBrightness(
-        ref.read(readerScreenBrightnessStateProvider),
-      );
       downloadAhead(ref, chapter);
     });
 
-    initializePreloadManager(_chapterUrlModel, onPagesUpdated: () {});
-    _previousChapterGlitch.stageInitial();
-    if (_currentIndex! > 0 && _cachedReaderMode.isContinuous) {
-      _initialContinuousJumpPending = true;
-      _initialContinuousTargetIndex = _currentIndex;
-    }
-
-    _continuousScrollController.addListener(_scheduleReadProgressListener);
-    _listController.addListener(_scheduleReadProgressListener);
-    initPageNavigation(
-      listController: _listController,
-      continuousScrollController: _continuousScrollController,
-      extendedController: _extendedController,
-    );
+    preloadManager.initialize(_chapterUrlModel.uChapDataPreload);
+    initPageNavigation(showPage: _sequence.show, turnPage: _sequence.turn);
     _initCurrentIndex();
-    _discordReaderSession = discordRpc?.beginReaderSession();
-    discordRpc?.showChapterDetails(ref, chapter);
     WidgetsBinding.instance.addObserver(this);
     _autoScroll.addListener(onAutoScrollChanged);
     if (_autoScroll.value && isContinuousMode()) {
       startAutoScroll();
     }
-    _initWakelock();
   }
 
   Widget _buildGlitch(BuildContext context) {
@@ -156,15 +106,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
     final fullScreenReader = ref.watch(fullScreenReaderStateProvider);
     final readerMode = ref.watch(_currentReaderMode);
     if (readerMode == null) return const SizedBox.shrink();
-    ref.listen<bool>(volumeKeysPagingStateProvider, (_, on) {
-      setVolumeKeys(on);
-    });
-    ref.listen<int>(readerOrientationStateProvider, (_, value) {
-      applyReaderOrientation(value);
-    });
-    ref.listen<int>(readerScreenBrightnessStateProvider, (_, value) {
-      applyReaderScreenBrightness(value);
-    });
+    listenSession();
 
     final thresholdIdx = ref.watch(readerHideThresholdStateProvider);
     final double scrollHideThreshold = switch (thresholdIdx) {
@@ -193,15 +135,9 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
               pages: pages,
             ).actualToPageViewIndex(currentActual)
           : currentActual;
+      // The engine puts the page on show back; only its index is counted anew.
       _currentIndex = targetIndex;
       _currentPageViewIndex.value = targetIndex;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final mode = ref.read(_currentReaderMode);
-        if (mode != null) {
-          navigationService.jumpToPage(index: targetIndex, readerMode: mode);
-        }
-      });
     }
     _lastOrientation = orientation;
     _lastEffectivePageMode = currentEffectivePageMode;
@@ -220,28 +156,19 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
         ).actualToPageViewIndex(currentActual);
         _currentIndex = newPvIndex;
         setState(() {});
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          navigationService.jumpToPage(
-            index: newPvIndex,
-            readerMode: ref.read(_currentReaderMode)!,
-          );
-        });
       }
     });
 
     return ReaderKeyboardHandler(
           onPreviousPage: () {
-            if (isCurrentPageZoomed &&
-                doublePageControllers[_currentIndex] != null) {
+            if (isCurrentPageZoomed && currentSpreadController != null) {
               handlePreviousPageZoomed();
             } else {
               handlePageNavigation(forward: false);
             }
           },
           onNextPage: () {
-            if (isCurrentPageZoomed &&
-                doublePageControllers[_currentIndex] != null) {
+            if (isCurrentPageZoomed && currentSpreadController != null) {
               handleNextPageZoomed();
             } else {
               handlePageNavigation(forward: true);
@@ -257,24 +184,27 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
           onZoomReset: zoomReset,
           onShowShortcuts: () => showReaderShortcuts(
             context,
-            isReverseHorizontal: _isReverseHorizontal,
+            isReverseHorizontal: isReverseHorizontal,
             bindings: ref.read(keyBindingsStateProvider),
           ),
           bindings: ref.watch(keyBindingsStateProvider),
         )
         .wrapWithKeyboardListener(
-          isReverseHorizontal: _isReverseHorizontal,
+          isReverseHorizontal: isReverseHorizontal,
           focusNode: _keyboardFocusNode,
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
-              _previousChapterGlitch.onScroll(notification); // GLITCH
+              _onScrollGlitch(notification);
               if (notification is ScrollStartNotification) {
                 if (notification.dragDetails != null) {
                   isUserDragging = true;
                 }
               } else if (notification is ScrollEndNotification) {
                 isUserDragging = false;
-                if (notification.depth == 0) _settlePendingPageGlitch();
+                if (notification.depth == 0) {
+                  _settlePendingPageGlitch();
+                  _sequence.settled();
+                }
               }
               if (notification is ScrollUpdateNotification) {
                 final delta = notification.scrollDelta ?? 0.0;
@@ -291,7 +221,10 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                   : null,
               onPage: (forward) => handlePageNavigation(forward: forward),
               child: UpscaleReaderSurfaceGlitch(
-                backgroundColor: readerBackgroundColorGlitch(context, backgroundColor),
+                backgroundColor: readerBackgroundColorGlitch(
+                  context,
+                  backgroundColor,
+                ),
                 child: SafeArea(
                   top: readerPageTopSafeGlitch(
                     context,
@@ -307,94 +240,29 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                         onPointerSignal: isDesktop && !readerMode.isContinuous
                             ? onPointerSignal
                             : null,
-                        child: ReaderPageContent(
-                          pages: pages,
-                          chapter: widget.chapter,
-                          readerMode: readerMode,
-                          pageMode: currentEffectivePageMode,
-                          backgroundColor: backgroundColor,
-                          pagePreloadAmount: pagePreloadAmount,
-                          initialScrollIndex: _currentIndex!,
-                          currentPageViewIndex: _currentPageViewIndex, // GLITCH
-                          pageViewPageCount: pageViewPageCount,
-                          isReverseHorizontal: _isReverseHorizontal,
-                          isCurrentPageZoomed: isCurrentPageZoomed,
-                          listController: _listController,
-                          continuousScrollController:
-                              _continuousScrollController,
-                          extendedController: _extendedController,
-                          scrollDirection: _scrollDirection,
-                          pageControllerFor: (index) =>
-                              pageControllers.putIfAbsent(
-                                index,
-                                () => ssiv.SubsamplingScaleImageViewController()
-                                  ..addListener(
-                                    () => updateZoomStateForIndex(index),
-                                  ),
+                        child:
+                            ReaderPageContent(
+                              pages: pages,
+                              chapter: widget.chapter,
+                              readerMode: readerMode,
+                              pageMode: currentEffectivePageMode,
+                              backgroundColor: backgroundColor,
+                              isCurrentPageZoomed: isCurrentPageZoomed,
+                              continuousScrollController:
+                                  _continuousScrollController,
+                              scrollDirection: _scrollDirection,
+                              sequence: (curl) => _sequence.build(
+                                layoutRevision: readerMode,
+                                paged: !readerMode.isContinuous,
+                                spread: isDoublePageActive,
+                                curl: curl,
                               ),
-                          onFailedToLoadImage: _onFailedToLoadImage,
-                          onWidePage: splitWidePage,
-                          onTallPage: splitTallPage,
-                          onPageImageLoaded: _onContinuousPageImageLoaded,
-                          onWideSinglePageLoaded: (index) {
-                            Future.delayed(
-                              const Duration(milliseconds: 300),
-                              () {
-                                if (!mounted) return;
-                                final currentActual =
-                                    getCurrentPagesActualIndex();
-                                final targetIndex = isDoublePageActive
-                                    ? actualToPageViewIndex(currentActual)
-                                    : currentActual;
-
-                                setState(() {
-                                  if (_currentIndex != targetIndex) {
-                                    _currentIndex = targetIndex;
-                                    _currentPageViewIndex.value = targetIndex;
-                                    if (_extendedController.hasClients) {
-                                      _extendedController.jumpToPage(
-                                        targetIndex,
-                                      );
-                                    }
-                                  }
-                                });
-                              },
-                            );
-                          },
-                          onDoublePageZoomChanged: (index, zoomed) {
-                            if (index == _currentIndex) {
-                              if (mounted && isCurrentPageZoomed != zoomed) {
-                                setState(() {
-                                  isCurrentPageZoomed = zoomed;
-                                });
-                              }
-                            }
-                          },
-                          onDoublePageControllerChanged:
-                              (index, controller, attached) {
-                                if (attached) {
-                                  doublePageControllers[index] = controller;
-                                } else if (identical(
-                                  doublePageControllers[index],
-                                  controller,
-                                )) {
-                                  doublePageControllers.remove(index);
-                                }
-                              },
-                          onPageChanged: _onPageChanged,
-                        ).wrapGlitch(
-                          (child) => ReaderBackgroundGlitch(
-                            child: SizedBox.expand(
-                              child: Offstage(
-                                // Lay out the restored strip before showing it.
-                                offstage: readerMode.isContinuous &&
-                                    _initialContinuousJumpPending &&
-                                    _previousChapterGlitch.hasInitialBoundary,
-                                child: child,
+                              onFailedToLoadImage: _onFailedToLoadImage,
+                            ).wrapGlitch(
+                              (child) => ReaderBackgroundGlitch(
+                                child: SizedBox.expand(child: child),
                               ),
                             ),
-                          ),
-                        ),
                       ),
                       ValueListenableBuilder<bool>(
                         valueListenable: _hasCurrentPageImageError,
@@ -403,14 +271,13 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                             scrollControllerGlitch: readerMode.isContinuous
                                 ? _continuousScrollController
                                 : null, // GLITCH
-                            isReverseHorizontal: _isReverseHorizontal,
+                            isReverseHorizontal: isReverseHorizontal,
                             hasCurrentPageImageError: hasCurrentError,
                             isContinuousMode: readerMode.isContinuous,
                             onToggleUI: _isViewFunction,
                             onPreviousPage: () {
                               if (isCurrentPageZoomed &&
-                                  doublePageControllers[_currentIndex] !=
-                                      null) {
+                                  currentSpreadController != null) {
                                 handlePreviousPageZoomed();
                               } else {
                                 handlePageNavigation(forward: false);
@@ -418,8 +285,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                             },
                             onNextPage: () {
                               if (isCurrentPageZoomed &&
-                                  doublePageControllers[_currentIndex] !=
-                                      null) {
+                                  currentSpreadController != null) {
                                 handleNextPageZoomed();
                               } else {
                                 handlePageNavigation(forward: true);
@@ -614,14 +480,6 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                                 _lastEffectivePageMode = newPageMode;
                               });
                             }
-
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (!mounted) return;
-                              navigationService.jumpToPage(
-                                index: targetIndex,
-                                readerMode: ref.read(_currentReaderMode)!,
-                              );
-                            });
                           }
                         },
                         onSettingsPressed: () => ReaderSettingsModal.show(
@@ -663,7 +521,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                         currentReaderModeProvider: _currentReaderMode,
                         currentPageListenable: _currentPageDisplayIndex,
                         currentPageMode: currentEffectivePageMode,
-                        isReverseHorizontal: _isReverseHorizontal,
+                        isReverseHorizontal: isReverseHorizontal,
                         totalPages: _readerController.getCachedPageLength(
                           _chapterUrlModel.pageUrls,
                         ),
@@ -679,7 +537,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                         totalPages: _readerController.getCachedPageLength(
                           _chapterUrlModel.pageUrls,
                         ),
-                        isReverseHorizontal: _isReverseHorizontal,
+                        isReverseHorizontal: isReverseHorizontal,
                         actualIndexOfChapterPage: actualIndexOfChapterPage,
                         currentIndexLabel: currentIndexLabel,
                       ),
@@ -734,27 +592,26 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
         ); // GLITCH
   }
 
-  ReaderRemoteProgressGlitch _remoteProgressGlitchOf() =>
-      ReaderRemoteProgressGlitch(
-        ref: ref,
-        chapter: () => _readerController.chapter,
-        currentPage: () => _currentPageDisplayIndex.value,
-        jumpToPage: (page) {
-          var index = actualIndexOfChapterPage(page);
-          if (index == -1 || !mounted) return;
-          if (isDoublePageActive) index = actualToPageViewIndex(index);
-          _currentIndex = index;
-          _currentPageViewIndex.value = index;
-          navigationService.jumpToPage(
-            index: index,
-            readerMode: ref.read(_currentReaderMode)!,
-          );
-        },
-        save: (page) => _readerController.setPageIndex(
-          page,
-          true,
-          _chapterUrlModel.pageUrls,
-        ),
-        finish: () => _goBack(context),
+  ReaderRemoteProgress _remoteProgressGlitchOf() => ReaderRemoteProgress(
+    ref: ref,
+    chapter: () => _readerController.chapter,
+    current: () => _currentPageDisplayIndex.value,
+    jump: (page) {
+      var index = actualIndexOfChapterPage(page.toInt());
+      if (index == -1 || !mounted) return;
+      if (isDoublePageActive) index = actualToPageViewIndex(index);
+      _currentIndex = index;
+      _currentPageViewIndex.value = index;
+      navigationService.jumpToPage(
+        index: index,
+        readerMode: ref.read(_currentReaderMode)!,
       );
+    },
+    save: (page) => _readerController.setPageIndex(
+      page.toInt(),
+      true,
+      _chapterUrlModel.pageUrls,
+    ),
+    finish: () => _goBack(context),
+  );
 }

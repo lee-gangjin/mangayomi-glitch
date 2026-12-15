@@ -217,7 +217,19 @@ void main() {
         'ko',
       );
       expect(
-        await store.read(job, '<p>original 1</p>', context: (await novelContextGlitch(chapters.first, 'assistant', 'ja', 'ko', 'http://127.0.0.1:${server.port}', '', false)).key),
+        await store.read(
+          job,
+          '<p>original 1</p>',
+          context: (await novelContextGlitch(
+            chapters.first,
+            'assistant',
+            'ja',
+            'ko',
+            'http://127.0.0.1:${server.port}',
+            '',
+            false,
+          )).key,
+        ),
         contains('translated original 1'),
       );
       container.dispose();

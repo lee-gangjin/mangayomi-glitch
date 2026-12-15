@@ -256,6 +256,7 @@ class DownloadRunnerGlitch {
         run,
         DownloadTransferGlitch(
           kind: 'images',
+          identity: identity,
           id: chapter.id!,
           generation: run.job.generation,
           title: chapter.name!,

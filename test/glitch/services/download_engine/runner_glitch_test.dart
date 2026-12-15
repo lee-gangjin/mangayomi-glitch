@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
+import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/engine_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/runner_glitch.dart';
@@ -65,7 +67,7 @@ void main() {
           name: 'Series',
           status: Status.ongoing,
           description: '',
-          sourceId: 1,
+          sourceId: id,
           itemType: type,
         ),
       );
@@ -78,7 +80,7 @@ void main() {
     await downloadRepository.enqueue(isar.chapters.getSync(id)!);
   }
 
-  DownloadEngineGlitch build() {
+  DownloadEngineGlitch build([DownloadTransportGlitch? transport]) {
     final env = DownloadEnvironmentGlitch(
       chapter: (id) {
         final chapter = database.isar.chapters.getSync(id);
@@ -108,11 +110,13 @@ void main() {
         hls: false,
       ),
       novel: (chapter) => novelHold?.future ?? Future.value('<p>text</p>'),
-      headers: (_) => {'Referer': 'r'},
+      headers: (manga) => {
+        'Referer': transport == null ? 'r' : 'r/${manga.sourceId}',
+      },
       cookies: (_) => const {},
       userAgent: () => 'UA',
       client: () => client,
-      transports: const [DartDownloadTransportGlitch(workers: 2)],
+      transports: [?transport, const DartDownloadTransportGlitch(workers: 2)],
       archive: () => archive,
       writeArchive: (chapter, folders, pages) async {
         events.add('archive $pages');
@@ -222,6 +226,54 @@ void main() {
             .length,
         3,
       );
+    },
+  );
+
+  test(
+    'image jobs with identical page URLs retain distinct stable keys',
+    () async {
+      final api = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => api.close(force: true));
+      final keys = <String, List<String>>{};
+      api.listen((request) async {
+        final response = request.response;
+        response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/v1/health') {
+          response.write('{"download_jobs":{"kinds":["images"]}}');
+        } else if (request.method == 'PUT') {
+          final body =
+              jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+          keys
+              .putIfAbsent(body['title'] as String, () => [])
+              .add(request.uri.pathSegments.last);
+          response.write('{"state":"queued"}');
+        } else {
+          response.statusCode = 404;
+          response.write('{}');
+        }
+        await response.close();
+      });
+      final assistant = AssistantDownloadTransportGlitch(
+        fallbacks: () => const [],
+        enabled: () => true,
+        loopback: (_) => false,
+        config: () =>
+            RemoteUpscaleConfigGlitch(url: 'http://127.0.0.1:${api.port}'),
+        network: () => null,
+      );
+      addTearDown(assistant.detach);
+      await add(1, ItemType.manga);
+      await add(2, ItemType.manga);
+      final second = database.isar.chapters.getSync(2)!..url = '/c/1';
+      database.isar.writeTxnSync(() => database.isar.chapters.putSync(second));
+      final running = build(assistant);
+      await running.start();
+      await running.idle();
+      await running.returned(1, running.store.row(1)!.generation);
+      await running.idle();
+      expect(keys['Chapter 1'], hasLength(2));
+      expect(keys['Chapter 1']!.toSet(), hasLength(1));
+      expect(keys['Chapter 2']!.single, isNot(keys['Chapter 1']!.first));
     },
   );
 

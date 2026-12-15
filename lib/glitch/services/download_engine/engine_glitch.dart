@@ -39,7 +39,7 @@ class DownloadRunGlitch {
   bool get advanced => _first != null && _fraction > _first!;
 
   bool get cancelled =>
-      _aborted || !_engine.store.current(job.id, job.generation);
+      _aborted || _engine.store.currentRow(job.id, job.generation) == null;
 
   void check() {
     if (cancelled) throw const DownloadCancelledGlitch();
@@ -191,8 +191,8 @@ class DownloadEngineGlitch {
     if (!_pumping) unawaited(_pump());
   }
 
-  Future<void> returned(int id) async {
-    if (await store.returned(id)) wake();
+  Future<void> returned(int id, int generation) async {
+    if (!_closed && await store.returned(id, generation)) wake();
   }
 
   void cancel(int id) {
@@ -352,8 +352,11 @@ class DownloadEngineGlitch {
         : jobs;
     for (final job in order) {
       if (_active.containsKey(job.id)) continue;
-      if (job.stage == DownloadStageGlitch.handed ||
-          !store.current(job.id, job.generation)) {
+      final current = job.stage == DownloadStageGlitch.handed
+          ? null
+          : store.currentRow(job.id, job.generation);
+      if (current == null ||
+          DownloadStageGlitch.of(current) == DownloadStageGlitch.handed) {
         idleCount++;
         continue;
       }
@@ -386,7 +389,7 @@ class DownloadEngineGlitch {
         _settle(job.id);
         continue;
       }
-      final planned = store.row(job.id)?.transferPlan != null;
+      final planned = current.transferPlan != null;
       final prepare = split && !planned && !job.direct;
       if (prepare) {
         if (preparing >= _prepareLimit * 2 || ready + preparing >= ahead) {

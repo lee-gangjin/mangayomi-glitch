@@ -7,7 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/page_curl_glitch.dart';
+import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
 import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
@@ -17,7 +18,6 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/manga/reader/reader_view.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/reader_page_content.dart';
 import 'package:mangayomi/modules/reader_common/reader_chapter_navigation.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/repositories/db.dart';
@@ -205,10 +205,9 @@ void main() {
         ),
       );
       await wait(tester);
-      final content = tester.widget<ReaderPageContent>(
-        find.byType(ReaderPageContent),
-      );
-      final controller = content.extendedController;
+      final controller =
+          tester.widget<PageView>(find.byType(PageView)).controller
+              as ReaderPageController;
       final curl = PageCurlGlitch.of(controller);
       expect(curl.on, true);
       expect(find.byType(PageCurlItemGlitch), findsWidgets);
@@ -286,7 +285,6 @@ void main() {
       if (!spread) {
         controller.jumpToPage(3);
         await wait(tester);
-        expect(content.pageControllerFor(3).isReady, isTrue);
         var sequence = 0;
         for (final previous in [false, true]) {
           final direction = rtl != previous ? 1.0 : -1.0;

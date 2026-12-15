@@ -32,6 +32,7 @@ class _BothOnSetting extends PageTranslateNotifierGlitch {
   @override
   Future<PageTranslateSettingGlitch> build() async =>
       const PageTranslateSettingGlitch(
+        translator: 'openai',
         compatible: true,
         consistencySummary: true,
       );
@@ -79,6 +80,7 @@ void main() {
     'legacy both-on preferences remain stored and restore after compatibility',
     () {
       final setting = PageTranslateSettingGlitch.fromJson({
+        'translator': 'openai',
         'compatible': true,
         'consistencySummary': true,
       });
@@ -113,6 +115,7 @@ void main() {
               2,
               const PageTranslateSettingGlitch(
                 enabled: true,
+                translator: 'openai',
                 compatible: true,
                 consistencySummary: true,
               ),
@@ -146,6 +149,7 @@ void main() {
           .set(
             const PageTranslateSettingGlitch(
               enabled: true,
+              translator: 'openai',
               compatible: false,
               consistencySummary: true,
             ),
@@ -153,6 +157,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(row().value, true);
       expect(row().onChanged, isNotNull);
+      await container
+          .read(pageTranslateOverrideProviderGlitch(2).notifier)
+          .set(
+            const PageTranslateSettingGlitch(
+              enabled: true,
+              consistencySummary: true,
+            ),
+          );
+      await tester.pumpAndSettle();
+      expect(row().value, false);
+      expect(row().onChanged, isNull);
+      expect(
+        container
+            .read(pageTranslateOverrideProviderGlitch(2))
+            .requireValue!
+            .consistencySummary,
+        true,
+      );
     });
   }
   for (final provider in [

@@ -123,25 +123,6 @@ void main() {
     expect(queue.submitted, ['/page-2', '/page-3']);
   });
 
-  test('transition pages do not consume the image count or break order', () {
-    final queue = _Prefetch();
-    addTearDown(queue.reset);
-    final list = pages();
-    list[2].isTransitionPage = true;
-    queue.prepareQueue(list, 0, mode);
-    queue.maybeAdd(index: 0, startIdx: 0, path: null, mode: mode);
-    expect(queue.aheadFor(1, mode), 4);
-    for (final index in [4, 3, 2, 1]) {
-      queue.maybeAdd(
-        index: index,
-        startIdx: 0,
-        path: '/page-$index',
-        mode: mode,
-      );
-    }
-    expect(queue.submitted, ['/page-1', '/page-3', '/page-4']);
-  });
-
   test('reset and shifted page identities reject late network results', () {
     final queue = _Prefetch();
     addTearDown(queue.reset);

@@ -36,11 +36,27 @@ String? novelRemoteImageSrcGlitch(dom.Element element) {
   return src;
 }
 
+final _dataScheme = RegExp(r'^data:', caseSensitive: false);
+final _base64Body = RegExp(r'[a-zA-Z0-9+/_-]*');
+final _singlePadding = RegExp(r'[AEIMQUYcgkosw048](?:=|%3[Dd])$');
+final _doublePadding = RegExp(r'[AQgw](?:=|%3[Dd]){2}$');
+
+bool _validInlineImage(String src) {
+  final start = src.indexOf(',') + 1;
+  final end = _base64Body.matchAsPrefix(src, start)!.end;
+  return switch ((end - start) % 4) {
+    0 => end == src.length,
+    2 => _doublePadding.matchAsPrefix(src, end - 1) != null,
+    3 => _singlePadding.matchAsPrefix(src, end - 1) != null,
+    _ => false,
+  };
+}
+
 ImageProvider? novelRemoteImageProviderGlitch(
   String src,
   Map<String, String> headers,
 ) {
-  if (!src.startsWith('data:')) {
+  if (!_dataScheme.hasMatch(src)) {
     return CustomExtendedNetworkImageProvider(src, headers: headers);
   }
   try {
@@ -58,11 +74,15 @@ Widget? novelRemoteImageGlitch(
   Object? owner,
 }) {
   final src = novelRemoteImageSrcGlitch(element);
-  final provider = src == null
+  if (src == null) return null;
+  if (measureOnly && _dataScheme.hasMatch(src) && !_validInlineImage(src)) {
+    return null;
+  }
+  final provider = measureOnly
       ? null
       : novelRemoteImageProviderGlitch(src, headers);
-  if (src == null || provider == null) return null;
-  final image = measureOnly
+  if (!measureOnly && provider == null) return null;
+  final image = provider == null
       ? null
       : Image(
           image: owner == null

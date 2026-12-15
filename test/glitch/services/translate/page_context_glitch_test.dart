@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
@@ -62,6 +63,44 @@ void main() {
     PathProviderPlatform.instance = old;
     await directory.delete(recursive: true);
   });
+
+  test(
+    'legacy evidence hashes survive gaps, resume and a middle edit',
+    () async {
+      await record(0);
+      await record(2);
+      final file = Directory('${directory.path}/glitch_translate')
+          .listSync()
+          .whereType<File>()
+          .single;
+      final state = jsonDecode(await file.readAsString()) as Map;
+      final snapshots = state['snapshots'] as List;
+      snapshots.first['evidence'] = [0];
+      snapshots.last['evidence'] = [0, 2];
+      final hash = sha256
+          .convert(utf8.encode(jsonEncode(snapshots.last)))
+          .toString();
+      await file.writeAsString(jsonEncode(state));
+      expect(await context.evidenceBefore(3), hash);
+      await record(3);
+      final saved = jsonDecode(await file.readAsString())['snapshots'] as List;
+      expect(saved.last['basedOn'], hash);
+      expect(saved.last['evidence'], [
+        [0, 0],
+        [2, 3],
+      ]);
+      expect(await context.evidenceBefore(3), hash);
+      await context.prepare(2, ['changed'], cancellation);
+      expect(await context.before(4), await context.before(1));
+      await record(1);
+      expect(
+        jsonDecode(await file.readAsString())['snapshots'].last['evidence'],
+        [
+          [0, 1],
+        ],
+      );
+    },
+  );
 
   test('non-object cache roots are discarded and regenerated', () async {
     await record(0);
@@ -150,36 +189,25 @@ void main() {
     },
   );
 
-  test('only complete chapter evidence crosses the chapter boundary', () async {
-    context = PageContextGlitch(
-      'chapter-one',
-      '1:2',
-      context.version,
-      pageCount: 3,
-    );
-    final next = PageContextGlitch(
-      'chapter-two',
-      '1:3',
-      0,
-      priorChapter: context,
-    );
+  test('next chapter inherits the nearest earlier summary', () async {
+    final two = PageContextGlitch('two', '1:3', 0, priorChapter: context);
+    final three = PageContextGlitch('three', '1:4', 0, priorChapter: two);
+    expect(await three.before(0), isNull);
     await record(0);
+    expect((await two.before(0))!['past_story'], 'batch 1');
+    expect((await three.before(0))!['past_story'], 'batch 1');
     await record(2);
-    expect(await next.before(0), isNull);
-    await record(1);
-    expect(await next.before(0), isNull);
-    context = PageContextGlitch(
-      'complete',
-      '1:2',
-      context.version,
-      pageCount: 3,
-    );
-    for (var i = 0; i < 3; i++) {
-      await record(i);
-    }
-    final after = PageContextGlitch('next', '1:3', 0, priorChapter: context);
-    expect(await after.before(0), isNotNull);
+    expect((await three.before(0))!['past_story'], 'batch 2');
+    await two.record(0, ['source'], ['target'], summarize, cancellation);
+    expect((await three.before(0))!['past_story'], 'batch 3');
+    expect((await two.before(0))!['past_story'], 'batch 2');
     expect(await context.before(0), isNull);
+    await three.record(0, ['source'], ['target'], summarize, cancellation);
+    expect((await three.before(1))!['past_story'], 'batch 4');
+    await record(1);
+    expect((await two.before(0))!['past_story'], 'batch 2');
+    await two.prepare(0, ['changed'], cancellation);
+    expect((await three.before(1))!['past_story'], 'batch 2');
   });
 
   test('failed or cancelled summary keeps valid previous evidence', () async {
@@ -278,7 +306,7 @@ void main() {
       hasLength(60),
     );
   });
-  test('empty pages complete without generation; changed source invalidates stale completion', () async {
+  test('empty pages need no generation; changed source invalidates the inherited summary', () async {
     context = PageContextGlitch(
       'empty-complete',
       '1:2',
@@ -300,31 +328,28 @@ void main() {
     expect(await context.before(2), isNull);
   });
 
-  test(
-    'changed completed prior chapter invalidates dependent snapshots',
-    () async {
-      context = PageContextGlitch(
-        'prior-change',
-        '1:2',
-        context.version,
-        pageCount: 1,
-      );
-      await record(0);
-      final next = PageContextGlitch(
-        'dependent',
-        '1:3',
-        0,
-        priorChapter: context,
-        pageCount: 1,
-      );
-      await next.record(0, ['source'], ['target'], summarize, cancellation);
-      expect((await next.before(1))!['past_story'], 'batch 2');
-      await context.prepare(0, ['changed'], cancellation);
-      expect(await next.before(1), isNull);
-      await context.record(0, ['changed'], ['target'], summarize, cancellation);
-      expect((await next.before(1))!['past_story'], 'batch 3');
-    },
-  );
+  test('changed prior chapter invalidates dependent snapshots', () async {
+    context = PageContextGlitch(
+      'prior-change',
+      '1:2',
+      context.version,
+      pageCount: 1,
+    );
+    await record(0);
+    final next = PageContextGlitch(
+      'dependent',
+      '1:3',
+      0,
+      priorChapter: context,
+      pageCount: 1,
+    );
+    await next.record(0, ['source'], ['target'], summarize, cancellation);
+    expect((await next.before(1))!['past_story'], 'batch 2');
+    await context.prepare(0, ['changed'], cancellation);
+    expect(await next.before(1), isNull);
+    await context.record(0, ['changed'], ['target'], summarize, cancellation);
+    expect((await next.before(1))!['past_story'], 'batch 3');
+  });
   test(
     'previous is the last nonblank bubble and survives empty pages',
     () async {

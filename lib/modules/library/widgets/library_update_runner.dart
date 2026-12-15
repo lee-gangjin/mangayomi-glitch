@@ -1,7 +1,7 @@
+import 'package:mangayomi/glitch/modules/library/widgets/library_update_toast_glitch.dart'; // GLITCH
 import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/manga/download/providers/download_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
@@ -27,7 +27,7 @@ Future<void> updateLibrary({
   // Don't start a second concurrent run.
   if (ref.read(libraryUpdateProvider).running) return;
   ref.read(libraryUpdateProvider.notifier).begin();
-  botToast(
+  ref.libraryUpdateToastGlitch( // GLITCH
     context.l10n.updating_library("0", "0", "0"),
     fontSize: 13, // shiori: compact toast typography for library update HUD
     second: 30,
@@ -41,7 +41,7 @@ Future<void> updateLibrary({
         wholeLibrary: wholeLibrary,
         onProgress: (done, failed, total) {
           if (!context.mounted) return;
-          botToast(
+          ref.libraryUpdateToastGlitch( // GLITCH
             context.l10n.updating_library(done, failed, total),
             fontSize:
                 13, // shiori: compact toast typography for library update HUD
@@ -66,7 +66,7 @@ Future<void> updateLibrary({
   // can be reviewed and migrated away later from the Updates tab's error
   // screen, in addition to the dialog below.
   ref.read(updateErrorsProvider.notifier).set(failures);
-  if (context.mounted && failures.isNotEmpty) {
+  if (context.mounted && failures.isNotEmpty && ref.libraryUpdateDialogGlitch) { // GLITCH
     // Show the failures in a dismissible dialog rather than a transient toast,
     // so the list can be reviewed at the user's pace and isn't missed when many
     // entries fail. See #623.

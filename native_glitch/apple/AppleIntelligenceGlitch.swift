@@ -40,8 +40,8 @@ enum AppleIntelligenceGlitch {
     }
   }
 
-  static func generate(instructions: String, input: String, languages: [String],
-                       schema: [String: Any]?, responseTokenReserve: Int) async throws -> String {
+  static func generate(instructions: String, input: String, languages: [String]) async throws -> String {
+    let responseTokenReserve = 1024
     var stage = "availability"
     var counts: [String: Int] = [:]
     do {
@@ -52,64 +52,28 @@ enum AppleIntelligenceGlitch {
       stage = "preflight"
       counts["contextTokens"] = model.contextSize
       counts["reservedTokens"] = responseTokenReserve
-      guard responseTokenReserve > 0, responseTokenReserve < model.contextSize else {
+      guard responseTokenReserve < model.contextSize else {
         throw AppleIntelligenceFailureGlitch.failure("context_budget")
       }
-      stage = "schema"
-      let outputSchema = try schema.map {
-        try GenerationSchema(root: dynamicSchema($0), dependencies: [])
-      }
       let session = LanguageModelSession(model: model, instructions: instructions)
-      stage = "preflight"
       if #available(iOS 26.4, macOS 26.4, *) {
         let instructionsTokens = try await model.tokenCount(for: Instructions(instructions))
         counts["instructionsTokens"] = instructionsTokens
         let inputTokens = try await model.tokenCount(for: Prompt(input))
         counts["inputTokens"] = inputTokens
-        var schemaTokens = 0
-        if let outputSchema { schemaTokens = try await model.tokenCount(for: outputSchema) }
-        counts["schemaTokens"] = schemaTokens
-        guard instructionsTokens + inputTokens + schemaTokens + responseTokenReserve + 64 <= model.contextSize else {
+        guard instructionsTokens + inputTokens + responseTokenReserve + 64 <= model.contextSize else {
           throw AppleIntelligenceFailureGlitch.failure("context_budget")
         }
       }
       let options = GenerationOptions(samplingMode: .greedy)
       stage = "generate"
-      let output: String
-      if let outputSchema {
-        output = try await session.respond(to: input, schema: outputSchema, options: options).content.jsonString
-      } else {
-        output = try await session.respond(to: input, options: options).content
-      }
+      let output = try await session.respond(to: input, options: options).content
       try Task.checkCancellation()
       return output
     } catch {
       throw AppleIntelligenceDiagnosticGlitch(code: errorCode(error),
-        mode: schema == nil ? "plain" : "guided", stage: stage, counts: counts)
+        mode: "plain", stage: stage, counts: counts)
     }
-  }
-
-  static func dynamicSchema(_ value: [String: Any], depth: Int = 0) throws -> DynamicGenerationSchema {
-    guard depth < 8 else { throw AppleIntelligenceFailureGlitch.failure("invalid_schema") }
-    switch value["type"] as? String {
-    case "string": return DynamicGenerationSchema(type: String.self)
-    case "integer": return DynamicGenerationSchema(type: Int.self)
-    case "array":
-      guard let item = value["items"] as? [String: Any] else { break }
-      return try DynamicGenerationSchema(arrayOf: dynamicSchema(item, depth: depth + 1))
-    case "object":
-      guard let name = value["name"] as? String,
-            let fields = value["properties"] as? [[String: Any]], !fields.isEmpty, fields.count <= 32 else { break }
-      return try DynamicGenerationSchema(name: name, properties: fields.map { field in
-        guard let key = field["name"] as? String,
-              let schema = field["schema"] as? [String: Any] else {
-          throw AppleIntelligenceFailureGlitch.failure("invalid_schema")
-        }
-        return try DynamicGenerationSchema.Property(name: key, schema: dynamicSchema(schema, depth: depth + 1))
-      })
-    default: break
-    }
-    throw AppleIntelligenceFailureGlitch.failure("invalid_schema")
   }
 
   static func errorCode(_ error: Error) -> String {

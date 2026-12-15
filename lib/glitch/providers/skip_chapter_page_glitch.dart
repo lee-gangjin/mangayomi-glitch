@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
-import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 
 class SkipChapterPageGlitch {
   SkipChapterPageGlitch._();
@@ -15,9 +14,6 @@ class SkipChapterPageGlitch {
   static set current(bool value) => store.current = value;
   static Future<void> load() => store.load();
 }
-
-List<UChapDataPreload> chapterTransitionPagesGlitch(UChapDataPreload page) =>
-    SkipChapterPageGlitch.current ? const [] : [page];
 
 final skipChapterPageProviderGlitch =
     AsyncNotifierProvider<SkipChapterPageNotifierGlitch, bool>(

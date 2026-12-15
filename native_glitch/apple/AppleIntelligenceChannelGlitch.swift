@@ -35,7 +35,6 @@ final class AppleIntelligenceChannelGlitch {
         guard let id = args["id"] as? String, tasks[id] == nil,
               let instructions = args["instructions"] as? String,
               let input = args["input"] as? String,
-              let limit = args["responseTokenReserve"] as? Int,
               instructions.utf8.count <= 65536, input.utf8.count <= 131072 else {
           result(FlutterError(code: "invalid_request", message: nil, details: nil))
           return
@@ -50,8 +49,7 @@ final class AppleIntelligenceChannelGlitch {
           do {
             try Task.checkCancellation()
             let output = try await AppleIntelligenceGlitch.generate(
-              instructions: instructions, input: input, languages: languages,
-              schema: args["schema"] as? [String: Any], responseTokenReserve: limit)
+              instructions: instructions, input: input, languages: languages)
             result(output)
           } catch {
             result(FlutterError(code: AppleIntelligenceGlitch.errorCode(error), message: nil,

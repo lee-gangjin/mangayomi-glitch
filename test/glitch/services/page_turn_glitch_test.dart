@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/reader_motion_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_page_turn_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
 import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
 
@@ -18,11 +17,6 @@ void main() {
     expect(pageTurnAnimatedGlitch(ReaderMode.ltr), isFalse);
     expect(pageTurnAnimatedGlitch(ReaderMode.rtl), isTrue);
     expect(pageTurnAnimatedGlitch(ReaderMode.vertical), isTrue);
-    expect(
-      novelPagePhysicsGlitch(ReaderMode.ltr),
-      isA<GlitchSmoothPagePhysics>(),
-    );
-    expect(novelPagePhysicsGlitch(ReaderMode.rtl), isNull);
   });
 
   test('instant page physics settle within a millisecond', () {
@@ -50,7 +44,7 @@ void main() {
     );
   });
 
-  testWidgets('novel page turn jumps when the animation is off', (
+  testWidgets('a tapped page turn slides, or jumps when the animation is off', (
     tester,
   ) async {
     final controller = PageController();
@@ -66,13 +60,16 @@ void main() {
         ),
       ),
     );
-    void turn(bool forward) => turnNovelPageGlitch(
-      controller,
-      forward: forward,
-      mode: ReaderMode.ltr,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-    );
+    void turn(bool forward) {
+      final index = controller.page!.round() + (forward ? 1 : -1);
+      if (index < 0) return;
+      GlitchReaderMotion.turnPage(
+        controller,
+        index,
+        animate: pageTurnAnimatedGlitch(ReaderMode.ltr),
+      );
+    }
+
     turn(true);
     await tester.pump(const Duration(milliseconds: 16));
     expect(controller.page, lessThan(1));

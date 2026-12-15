@@ -54,7 +54,7 @@ Future<Map<String, String>?> storedTranslationSummaryGlitch(
           .toString(),
     ]);
   } else {
-    final health = cachedAssistantContextHealthGlitch(
+    final health = await assistantCacheHealthGlitch(
       assistant.url,
       assistant.token,
     );

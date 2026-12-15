@@ -1,3 +1,7 @@
+import 'package:crypto/crypto.dart';
+
+import 'serve_glitch.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -162,6 +166,176 @@ void main() {
     [0xFF, 0xD8, 0xFF, 2],
   ];
 
+  test('delegated recovery with local translation off resumes a completed download and retries only the missing page', () async {
+    final directory = await Directory.systemTemp.createTemp('delegated-resume');
+    final oldPaths = PathProviderPlatform.instance;
+    final oldHttp = HttpOverrides.current;
+    final oldConfigFile = RemoteUpscaleConfigStoreGlitch.fileProvider;
+    final oldSettingFile = PageTranslateSettingGlitch.file;
+    PathProviderPlatform.instance = _Paths(directory.path);
+    HttpOverrides.global = null;
+    RemoteUpscaleConfigStoreGlitch.fileProvider = () async =>
+        File('${directory.path}/assistant');
+    PageTranslateSettingGlitch.file = () async =>
+        File('${directory.path}/setting');
+    final database = await Isar.open(
+      [
+        MangaSchema,
+        ChapterSchema,
+        DownloadSchema,
+        SettingsSchema,
+        SourceSchema,
+      ],
+      directory: directory.path,
+      name: 'delegated-resume',
+    );
+    db.isar = database;
+    final container = ProviderContainer();
+    addTearDown(() async {
+      container.dispose();
+      await database.close();
+      assistantClientResetGlitch();
+      RemoteUpscaleConfigStoreGlitch.reset();
+      RemoteUpscaleConfigStoreGlitch.fileProvider = oldConfigFile;
+      PageTranslateSettingGlitch.file = oldSettingFile;
+      PathProviderPlatform.instance = oldPaths;
+      HttpOverrides.global = oldHttp;
+      await directory.delete(recursive: true);
+    });
+    late Map<String, dynamic> state;
+    var online = false;
+    final gets = <int>[];
+    final server = await serveGlitch((request) async {
+      final response = request.response;
+      if (request.uri.path == '/v1/health') {
+        response.write(
+          jsonEncode({
+            'ok': true,
+            'translate_model': 'test',
+            'download_image_translation': {
+              'version': 'image_translation_v1',
+              'available': true,
+              'model': 'test',
+              'compatibility': [false],
+            },
+          }),
+        );
+      } else if (request.method == 'DELETE') {
+        response.statusCode = 204;
+      } else {
+        final page = int.parse(request.uri.pathSegments.last);
+        gets.add(page);
+        if (page == 1 && !online) {
+          response.statusCode = 409;
+          response.write('{"error":{"code":"pending"}}');
+        } else {
+          response.write(
+            jsonEncode({
+              ...state['descriptor']['post'] as Map,
+              'version': 'image_translation_v1',
+              'job_key': state['key'],
+              'descriptor_fingerprint': state['fingerprint'],
+              'page': page,
+              'total': 2,
+              'prefix_end': page + 1,
+              'cached': true,
+              'blocks': [],
+              'expires_at':
+                  DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+              'page_hash': sha256.convert(pages[page]).toString(),
+            }),
+          );
+        }
+      }
+      await response.close();
+    });
+    await RemoteUpscaleConfigStoreGlitch.write(
+      RemoteUpscaleConfigGlitch(url: 'http://127.0.0.1:${server.port}'),
+    );
+    const setting = PageTranslateSettingGlitch(
+      enabled: true,
+      ocr: 'assistant:nova',
+      target: 'ko',
+    );
+    await container
+        .read(pageTranslateOverrideProviderGlitch(7).notifier)
+        .set(setting);
+    final manga = Manga.fromJson({
+      'id': 7,
+      'favorite': true,
+      'name': 'Work',
+      'source': 'Src',
+      'lang': 'ja',
+      'status': 0,
+      'itemType': 0,
+    });
+    final chapter = Chapter(id: 3, mangaId: 7, name: 'Ch 1')
+      ..manga.value = manga;
+    database.writeTxnSync(() {
+      database.settings.putSync(Settings(id: 227));
+      database.mangas.putSync(manga);
+      database.chapters.putSync(chapter);
+      chapter.manga.saveSync();
+    });
+    final folder = (await StorageProvider().getMangaMainDirectory(chapter))!;
+    await folder.create(recursive: true);
+    await File('${folder.path}/Ch 1.cbz').writeAsBytes(
+      ZipEncoder().encode(
+        Archive()
+          ..addFile(ArchiveFile('000.jpg', 4, pages[0]))
+          ..addFile(ArchiveFile('001.jpg', 4, pages[1])),
+      ),
+    );
+    await downloadRepository.enqueue(chapter);
+    final generation = downloadRepository.getById(3)!.generation;
+    final job = (await downloadTranslateRequestGlitch(
+      container,
+      chapter,
+      manga,
+    ))!.delegated!;
+    state = await job.prepare('fixture', generation, ['first', 'second']);
+    await job.importAll(state);
+    expect((await job.read())!['count'], 1);
+    await const DownloadStoreGlitch().complete(3, generation);
+    final marker = await downloadTranslationMarkerGlitch(
+      3,
+      source: 'ja',
+      target: 'ko',
+      ocr: setting.ocr,
+      assistant: await downloadTranslationContextGlitch(setting),
+    );
+    expect(
+      await container.read(downloadTranslateSettingProviderGlitch.future),
+      false,
+    );
+    await container.read(remoteUpscaleConfigProviderGlitch.future);
+    final runner = container.read(downloadTranslateRunnerProviderGlitch)!;
+    Future<void> until(bool Function() check) async {
+      for (var i = 0; i < 400 && !check(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      expect(check(), true);
+    }
+
+    await until(
+      () =>
+          downloadTranslateStatesGlitch.value[3]?.state ==
+          DownloadTranslateStateGlitch.failed,
+    );
+    expect(marker.existsSync(), false);
+    expect(downloadTranslateStatesGlitch.value[3]?.done, 1);
+    expect(downloadTranslateStatesGlitch.value[3]?.total, 2);
+    online = true;
+    runner.reconnected();
+    await until(
+      () =>
+          marker.existsSync() && downloadTranslateStatesGlitch.value[3] == null,
+    );
+    expect((await job.read())!['count'], 2);
+    expect(gets.where((page) => page == 0), hasLength(1));
+    expect(gets.last, 1);
+  });
+
   for (final ocr in PageTranslateSettingGlitch.ocrs) {
     for (final translator in [
       'assistant',
@@ -310,7 +484,7 @@ void main() {
             3,
             downloadRepository.getById(3)!.generation,
           );
-          final assistant = setting.usesAssistant ? base : translator;
+          final assistant = await downloadTranslationContextGlitch(setting);
           final marker = await downloadTranslationMarkerGlitch(
             3,
             source: 'ja',

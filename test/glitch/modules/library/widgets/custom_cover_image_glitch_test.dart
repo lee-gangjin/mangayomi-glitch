@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart';
+import 'package:mangayomi/glitch/utils/thumbnail_provider_glitch.dart';
 
 import '../../../utils/thumbnail_provider_glitch_test.dart' show png, decoded;
 
@@ -164,8 +165,8 @@ void main() {
     final provider = glitchCustomCoverProvider(manga(bytes(1)));
     expect(provider, isA<ResizeImage>());
     final resize = provider as ResizeImage;
-    expect(resize.width, glitchCustomCoverMaxWidth);
-    expect(resize.height, glitchCustomCoverMaxHeight);
+    expect(resize.width, thumbnailWidthGlitch);
+    expect(resize.height, thumbnailHeightGlitch);
     expect(resize.policy, ResizeImagePolicy.fit);
     expect(resize.allowUpscaling, isFalse);
     expect(resize.imageProvider, isA<CustomCoverMemoryImage>());

@@ -51,7 +51,6 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
             ref.read(pageTranslateProviderGlitch.future),
             ref.read(aiApiProviderGlitch.future),
             ref.read(liveSyncSettingsProviderGlitch.future),
-            ref.read(liveSyncIntervalProviderGlitch.future),
           ])
             required.then<void>((_) {}, onError: (Object _) {}),
         ]).then((_) {
@@ -71,8 +70,7 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
 
   bool get _settingsFailed =>
       ref.read(pageTranslateProviderGlitch).hasError ||
-      ref.read(liveSyncSettingsProviderGlitch).hasError ||
-      ref.read(liveSyncIntervalProviderGlitch).hasError;
+      ref.read(liveSyncSettingsProviderGlitch).hasError;
 
   LiveSyncSettingsGlitch _settingsValue() {
     final selected =
@@ -110,6 +108,9 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
       'client.hide_chapter_number_notice': ref
           .read(hideChapterNumberNoticeProviderGlitch)
           .value,
+      'client.library_update_hide_toast': ref
+          .read(libraryUpdateConfigGlitchProvider)
+          .hideToast,
       'client.novel_tts_auto_next': ref
           .read(novelDefaultsGlitchProvider)
           .ttsAutoNext,
@@ -159,15 +160,10 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
             .read(pageTranslateProviderGlitch)
             .requireValue
             .toJson(),
-      if (account.supportsSettingsGroups) ...{
-        'sync_interval': {
-          'enabled': _interval!.enabled,
-          'minutes': _interval!.minutes,
-        },
+      if (account.supportsSettingsGroups)
         ...liveSyncAppSettingsGlitch(
           journal?.db.settings.getSync(227) ?? Settings(),
         ),
-      },
     };
     final sent = {
       for (final entry in values.entries)
@@ -453,14 +449,25 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
       }
       final libraryUpdate = value('library_update');
       if (libraryUpdate != null && account.supportsLibraryUpdate) {
-        final incoming = LibraryUpdateConfigGlitch.fromJson(
-          liveSyncMapGlitch(libraryUpdate),
-        );
+        final incoming =
+            LibraryUpdateConfigGlitch.fromJson(
+              liveSyncMapGlitch(libraryUpdate),
+            ).copyWith(
+              hideToast: ref.read(libraryUpdateConfigGlitchProvider).hideToast,
+            );
         if (ref.read(libraryUpdateConfigGlitchProvider) != incoming) {
           await ref
               .read(libraryUpdateConfigGlitchProvider.notifier)
               .update(incoming);
         }
+      }
+      final hideUpdateToast = value('client.library_update_hide_toast');
+      if (hideUpdateToast != null &&
+          ref.read(libraryUpdateConfigGlitchProvider).hideToast !=
+              hideUpdateToast) {
+        await ref
+            .read(libraryUpdateConfigGlitchProvider.notifier)
+            .updateValues(hideToast: hideUpdateToast as bool);
       }
       final pageTranslate = value('page_translate');
       final translator = value('client.page_translate_translator');
@@ -534,17 +541,6 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
             );
       }
       if (account.supportsSettingsGroups) {
-        final interval = value('sync_interval');
-        if (interval != null &&
-            (interval['enabled'] != _interval?.enabled ||
-                interval['minutes'] != _interval?.minutes)) {
-          await ref
-              .read(liveSyncIntervalProviderGlitch.notifier)
-              .save(
-                enabled: interval['enabled'] as bool,
-                minutes: interval['minutes'] as int,
-              );
-        }
         final changedSources = <int>{};
         final changed = await dbWriteQueue.run(
           () => j.db.writeTxnSync(() {

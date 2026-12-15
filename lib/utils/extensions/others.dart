@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
-import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/log/logger.dart';
@@ -82,7 +81,6 @@ extension ImageProviderExtension on ImageProvider {
 
 extension UChapDataPreloadExtensions on UChapDataPreload {
   Future<String?> get getLocalFilePath async {
-    if (isTransitionPage) return null;
     if (resolvedFilePath != null) return resolvedFilePath;
     if (localImagePath != null) {
       // Local image-folder page: this already IS a real file on disk, so
@@ -148,10 +146,6 @@ extension UChapDataPreloadExtensions on UChapDataPreload {
     bool showCloudFlareError,
   ) {
     final data = this;
-
-    if (data.isTransitionPage) {
-      return const AssetImage(transparentAsset) as ImageProvider<Object>;
-    }
 
     final isLocale = data.isLocale!;
     final archiveImage = data.archiveImage;

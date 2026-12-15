@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/reader_motion_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/page_drag_glitch.dart';
 
 void main() {

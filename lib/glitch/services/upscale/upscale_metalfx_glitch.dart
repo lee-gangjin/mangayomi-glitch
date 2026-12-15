@@ -5,28 +5,25 @@ import 'package:flutter/services.dart';
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 
 import 'model_store_glitch.dart';
+import 'upscale_glitch.dart';
 
 const _channel = MethodChannel('glitch/image_metalfx');
 const _npuChannel = MethodChannel('glitch/image_npu');
 int _nextId = 0;
 bool get metalFXPlatformGlitch => Platform.isIOS || Platform.isMacOS;
 
-const coreMLModelsGlitch = {
-  1: 'waifu2x',
-  3: 'realcugan',
-  4: 'realesrgan',
-  8: 'janai-span',
-};
+String? neuralModelGlitch(int mode) =>
+    MangaUpscaleModeGlitch.fromNative(mode).neural;
 
 bool neuralEngineAppliesGlitch(int mode) =>
     NeuralEngineGlitch.current &&
     NeuralEngineGlitch.platform &&
     NeuralEngineGlitch.ready &&
-    coreMLModelsGlitch.containsKey(mode);
+    neuralModelGlitch(mode) != null;
 
 bool coreMLAppliesGlitch(int mode) => NeuralEngineGlitch.android
     ? neuralEngineAppliesGlitch(mode)
-    : NeuralEngineGlitch.platform && coreMLModelsGlitch.containsKey(mode);
+    : NeuralEngineGlitch.platform && neuralModelGlitch(mode) != null;
 
 void pauseMetalFXGlitch(bool paused) {
   if (!metalFXPlatformGlitch && !NeuralEngineGlitch.android) return;
@@ -59,7 +56,7 @@ Future<int> upscaleNpuGlitch(
   target,
   limit,
   cancelled,
-  coreMLModelsGlitch[mode],
+  neuralModelGlitch(mode),
   dir: NeuralEngineGlitch.npuDir,
 );
 
@@ -77,7 +74,7 @@ Future<int> upscaleCoreMLGlitch(
     target,
     limit,
     cancelled,
-    model: coreMLModelsGlitch[mode],
+    model: neuralModelGlitch(mode),
     ane: NeuralEngineGlitch.current,
     dir: '$directory/neural',
   );

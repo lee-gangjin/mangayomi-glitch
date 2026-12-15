@@ -4,7 +4,7 @@ import 'package:mangayomi/glitch/modules/anime/utils/player_orientation_glitch.d
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/up_next_prefetch_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/media_remote_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/media_remote_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/cast/controller_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/always_on_top_glitch.dart'; // GLITCH
@@ -467,8 +467,8 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
       eventHandler: handleMpvEvents,
     ),
   );
-  late final hwdecMode = ref.read(hwdecModeStateProvider());
-  late final enableHardwareAccel = ref.read(enableHardwareAccelStateProvider);
+  late final hwdecMode = planarHwdecWantedGlitch(ref.read, widget.episode.manga.value?.sourceId) ?? ref.read(hwdecModeStateProvider()); // GLITCH
+  late final enableHardwareAccel = ref.read(enableHardwareAccelStateProvider) || shaderUpscaleWantedGlitch(ref.read, widget.episode.manga.value?.sourceId); // GLITCH
   late final softwareVideoOutput = isSoftwareVideoOutput(
     isAndroid: Platform.isAndroid,
     hardwareAcceleration: shouldUseHardwareAcceleratedVideoOutput(

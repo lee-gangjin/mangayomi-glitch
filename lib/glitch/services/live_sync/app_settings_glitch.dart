@@ -41,7 +41,6 @@ const liveSyncSettingGroupsGlitch = {
   ...liveSyncExtendedSettingGroupsGlitch,
   ...liveSyncSettings2GroupsGlitch,
   'extension_preferences',
-  'sync_interval',
   'general_settings',
   'browse_settings',
 };
@@ -198,6 +197,7 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
     case 'client.ai_api':
       return validAiApiSettingGlitch(value);
     case 'client.hide_chapter_number_notice':
+    case 'client.library_update_hide_toast':
     case 'client.browse_swap_popular_latest':
     case 'hide_recommendations_and_related':
     case 'smooth_page_transition':
@@ -217,11 +217,6 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
     case 'browse.onlyIncludePinnedSources':
     case 'browse.showNSFW':
       return value is bool;
-    case 'sync_interval':
-      return value is Map &&
-          value.length == 2 &&
-          value['enabled'] is bool &&
-          integer(value['minutes'], 1, 1440);
     case 'library_update':
       return value is Map &&
           value.length == 2 &&

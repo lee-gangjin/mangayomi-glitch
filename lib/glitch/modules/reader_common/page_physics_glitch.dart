@@ -25,7 +25,7 @@ class GlitchSmoothPagePhysics extends PageScrollPhysics {
 
   @override
   bool shouldUpdate(covariant GlitchSmoothPagePhysics old) =>
-      old.curl != curl || super.shouldUpdate(old);
+      old.curl != curl || old.instant != instant || super.shouldUpdate(old);
 
   @override
   double get maxFlingVelocity => flingVelocityCap;

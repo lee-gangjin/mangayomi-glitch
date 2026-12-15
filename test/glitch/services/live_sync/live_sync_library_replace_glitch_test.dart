@@ -19,7 +19,6 @@ import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
 
 class _LostCommitClient extends http.BaseClient {
@@ -160,13 +159,9 @@ void main() {
               ),
             ),
             liveSyncApiProviderGlitch.overrideWithValue(api),
-            liveSyncIntervalFileProviderGlitch.overrideWith(
-              (_) async => File('${root.path}/$device/interval.json'),
-            ),
           ],
         );
         await container!.read(liveSyncAccountProviderGlitch.notifier).ready;
-        await container!.read(liveSyncIntervalProviderGlitch.future);
         return container!.read(liveSyncRuntimeProviderGlitch.notifier);
       }
 
@@ -318,7 +313,7 @@ void main() {
       await container!
           .read(liveSyncAccountProviderGlitch.notifier)
           .selectLive(true);
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await settled(runtime);
       expect(favorites(databases[0]), {'new'});
       expect(
@@ -353,7 +348,7 @@ void main() {
         databases[0].chapters.putSync(chapter);
         runtime.journal!.captureSync(chapter);
       });
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await settled(runtime);
       final snapshot = await api.request(
         server,
@@ -389,7 +384,7 @@ void main() {
       await container!
           .read(liveSyncAccountProviderGlitch.notifier)
           .selectLive(true);
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await settled(runtime);
       expect(favorites(databases[1]), {'archive'});
       expect(

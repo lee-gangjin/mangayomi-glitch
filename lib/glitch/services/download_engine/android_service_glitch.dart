@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -118,8 +119,7 @@ class DownloadServiceGlitch with WidgetsBindingObserver {
 
   Map<String, Object>? _notice() {
     final engine = _engine;
-    final ko =
-        WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ko';
+    final ko = appKoGlitch;
     final queue = engine?.queue.value;
     final pending = queue?.pending ?? const <int>{};
     final working =

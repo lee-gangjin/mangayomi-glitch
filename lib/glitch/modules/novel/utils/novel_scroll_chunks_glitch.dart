@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as parser;
 
-bool useNovelLazyScrollGlitch(String html) => html.length > 24000;
-
 List<String> novelScrollChunksGlitch(String html, {int limit = 6000}) {
   final document = parser.parse(html);
   final css = document.querySelectorAll('style').map((e) => e.text).join('\n');

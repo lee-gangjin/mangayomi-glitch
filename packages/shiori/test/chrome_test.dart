@@ -75,7 +75,9 @@ void main() {
     tester,
   ) async {
     tester.view.padding = const FakeViewPadding(top: 120, bottom: 144);
+    tester.view.viewPadding = const FakeViewPadding(top: 120, bottom: 180);
     addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
     await tester.pumpWidget(
       MaterialApp(
         theme: _theme(),
@@ -87,7 +89,10 @@ void main() {
               builder: (context) => SizedBox(
                 key: const ValueKey('body'),
                 height: 20,
-                child: Text('${MediaQuery.viewPaddingOf(context).bottom}'),
+                child: Builder(
+                  builder: (context) =>
+                      Text('${MediaQuery.viewPaddingOf(context).bottom}'),
+                ),
               ),
             ),
             child: const Text('open'),

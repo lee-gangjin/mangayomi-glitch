@@ -1,15 +1,12 @@
 import 'package:mangayomi/glitch/modules/manga/reader/double_page_zoom_glitch.dart'; // GLITCH
 import 'dart:async';
 
-import 'package:collection/collection.dart';
 import 'package:mangayomi/modules/manga/reader/image_view_vertical.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/modules/manga/reader/utils/reader_motion.dart';
+import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/transition_view_paged.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/transition_view_vertical.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_states.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
@@ -216,28 +213,7 @@ class _DoublePageViewState extends State<DoublePageView>
 
   @override
   Widget build(BuildContext context) {
-    // Check for transition pages
-    if (_isTransitionPage()) {
-      return _buildTransitionPage();
-    }
-
     return widget.isPagedMode ? _buildPagedMode() : _buildVerticalMode();
-  }
-
-  bool _isTransitionPage() {
-    return widget.pages.any((p) => p?.isTransitionPage ?? false);
-  }
-
-  Widget _buildTransitionPage() {
-    final transitionPage = widget.pages.firstWhereOrNull(
-      (p) => p?.isTransitionPage ?? false,
-    );
-
-    if (transitionPage == null) return const SizedBox.shrink();
-
-    return widget.isPagedMode
-        ? TransitionViewPaged(data: transitionPage)
-        : TransitionViewVertical(data: transitionPage);
   }
 
   Widget _buildPagedMode() {

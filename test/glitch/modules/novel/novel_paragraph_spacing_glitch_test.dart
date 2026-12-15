@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
@@ -15,7 +14,6 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
-import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -61,40 +59,6 @@ void main() {
     for (final value in [null, -1, 41, 8.0, '8', {}, []]) {
       expect(validLiveSyncSettingGlitch(key, value), isFalse);
     }
-  });
-
-  testWidgets('continuous content keeps the upstream margin until changed', (
-    tester,
-  ) async {
-    Widget content() => MaterialApp(
-      home: SingleChildScrollView(
-        child: NovelHtmlContent(
-          htmlData: '<p>하나</p><p>둘</p><p>셋</p>',
-          fontFamily: null,
-          fontSize: 16,
-          lineHeight: 1.5,
-          padding: 0,
-          textAlign: TextAlign.left,
-          removeExtraSpacing: false,
-          textColor: Colors.black,
-          backgroundColor: Colors.white,
-          showTts: false,
-          tts: (paragraph: -1, wordStart: -1, wordEnd: -1),
-          epubBook: null,
-        ),
-      ),
-    );
-    Margins margins() =>
-        tester.widget<Html>(find.byType(Html)).style['p']!.margin!;
-    await tester.pumpWidget(content());
-    expect(margins().bottom!.value, 8);
-    final before = tester.getSize(find.byType(Html)).height;
-    NovelDefaultsGlitch.current = const NovelDefaultsConfigGlitch(
-      paragraphSpacing: 28,
-    );
-    await tester.pumpWidget(content());
-    expect(margins().bottom!.value, 28);
-    expect(tester.getSize(find.byType(Html)).height, greaterThan(before + 20));
   });
 
   group('paged reader', () {

@@ -32,6 +32,7 @@ List<Chapter> liveSyncBrokenLinksGlitch(LiveSyncJournalGlitch journal) {
 
 void repairLiveSyncCatalogGlitch(LiveSyncJournalGlitch journal) {
   final db = journal.db;
+  final replacements = <String, String>{};
   for (final broken in liveSyncBrokenLinksGlitch(journal)) {
     final chapter = db.chapters.getSync(broken.id!);
     if (chapter == null) continue;
@@ -64,13 +65,7 @@ void repairLiveSyncCatalogGlitch(LiveSyncJournalGlitch journal) {
     for (final drop in copies.skip(1)) {
       final key = 'chapter/${drop.id}', target = 'chapter/${keep.id}';
       mergeSyncChaptersGlitch(keep, drop);
-      for (final row
-          in journal.records.filter().kindEqualTo('mapping').findAllSync()) {
-        if (jsonDecode(row.data) == key) {
-          row.data = jsonEncode(target);
-          journal.records.putSync(row);
-        }
-      }
+      replacements[key] = target;
       for (final row
           in journal.records.where().entityEqualTo(key).findAllSync()) {
         if (!['server', 'remote', 'apply'].contains(row.kind)) continue;
@@ -91,5 +86,13 @@ void repairLiveSyncCatalogGlitch(LiveSyncJournalGlitch journal) {
       liveSyncReaderPageIndexGlitch(db, keep);
     }
     if (copies.length > 1) journal.captureSync(keep, force: true);
+  }
+  if (replacements.isEmpty) return;
+  for (final row
+      in journal.records.filter().kindEqualTo('mapping').findAllSync()) {
+    final target = replacements[jsonDecode(row.data)];
+    if (target == null) continue;
+    row.data = jsonEncode(target);
+    journal.records.putSync(row);
   }
 }

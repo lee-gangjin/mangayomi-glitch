@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:http/io_client.dart';
 import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 
 void main() {
@@ -119,6 +121,30 @@ void main() {
     expect(File('${directory.path}/chapter/001.jpg').existsSync(), true);
   });
 
+  test(
+    'a receipt selects the published extension even with a stale sibling',
+    () async {
+      final page = pages(['/png1']).single;
+      final image = await storeDownloadedPageGlitch(page, png);
+      final old = File('${page.fileName}.jpg')
+        ..writeAsBytesSync(List.filled(png.length, 1));
+      expect(verifiedDownloadImageGlitch(page)?.path, image.path);
+      expect(verifiedDownloadFile(page, old), isFalse);
+      image.deleteSync();
+      expect(verifiedDownloadImageGlitch(page), isNull);
+      await writeDownloadReceipt(page, old);
+      expect(verifiedDownloadImageGlitch(page)?.path, old.path);
+      File('${page.fileName}.complete-glitch').writeAsStringSync(
+        jsonEncode({
+          'url': page.url,
+          'size': png.length,
+          'extension': '../bad',
+        }),
+      );
+      expect(verifiedDownloadImageGlitch(page), isNull);
+    },
+  );
+
   test('a page that is not an image asks for a fresh plan', () async {
     await expectLater(
       transport.transfer(
@@ -134,6 +160,14 @@ void main() {
       ),
     );
     expect(File('${directory.path}/chapter/001.html').existsSync(), false);
+  });
+
+  test('a native file receipt can have an empty extension', () async {
+    final file = File('${directory.path}/episode.mp4')..writeAsBytesSync([1]);
+    final page = PageUrl('https://h/video', fileName: file.path);
+    await writeDownloadReceipt(page, file, extension: '');
+    expect(verifiedDownloadFile(page, file), isTrue);
+    expect(verifiedDownloadImageGlitch(page), isNull);
   });
 
   test('a finished video is kept and not fetched twice', () async {

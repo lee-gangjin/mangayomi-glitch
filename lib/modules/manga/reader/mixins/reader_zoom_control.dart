@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart'
     as ssiv;
+import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/manga/reader/utils/double_page_zoom_pan.dart';
 import 'package:photo_view/photo_view.dart';
 
@@ -9,22 +10,28 @@ import 'package:photo_view/photo_view.dart';
 /// and pan navigation across zoomed double-page spreads.
 mixin ReaderZoomControl<T extends ConsumerStatefulWidget>
     on ConsumerState<T>, TickerProviderStateMixin<T> {
-  final Map<int, ssiv.SubsamplingScaleImageViewController> pageControllers = {};
-  final Map<int, PhotoViewController> doublePageControllers = {};
+  // Keyed by the page itself (a spread by its first page): a place in the list moves when pages join before it.
+  final Map<UChapDataPreload, ssiv.SubsamplingScaleImageViewController>
+  pageControllers = {};
+  final Map<UChapDataPreload, PhotoViewController> doublePageControllers = {};
 
   /// The scale a double spread had before the keyboard zoomed it, so
   /// zooming back out stops there.
-  final Map<int, double> _doublePageBaseScale = {};
+  final Map<UChapDataPreload, double> _doublePageBaseScale = {};
 
   late final DoublePagePanAnimator panAnimator = DoublePagePanAnimator(this);
   static const DoublePageZoomNavigation _zoomNav = DoublePageZoomNavigation();
 
   bool isCurrentPageZoomed = false;
 
-  int? get currentZoomPageViewIndex;
-  bool get isReverseHorizontalForZoom;
-  bool get isDoublePageActiveForZoom;
-  int pageViewToActualIndexForZoom(int pageViewIndex);
+  /// The page on show; of a spread, its first page.
+  UChapDataPreload? get currentZoomPage;
+  PhotoViewController? get currentSpreadController =>
+      doublePageControllers[currentZoomPage];
+  ssiv.SubsamplingScaleImageViewController? get currentPageController =>
+      pageControllers[currentZoomPage];
+  bool get isReverseHorizontal;
+  bool get isDoublePageActive;
   void handlePageNavigationFromZoom({required bool forward});
 
   void disposeZoomControl() {
@@ -36,7 +43,7 @@ mixin ReaderZoomControl<T extends ConsumerStatefulWidget>
   }
 
   void handleNextPageZoomed() {
-    final controller = doublePageControllers[currentZoomPageViewIndex];
+    final controller = currentSpreadController;
     if (controller == null) return;
 
     final screenWidth = MediaQuery.of(context).size.width;
@@ -47,20 +54,20 @@ mixin ReaderZoomControl<T extends ConsumerStatefulWidget>
       dx: controller.position.dx,
       maxX: maxX,
       step: screenWidth * 0.4,
-      isReverseHorizontal: isReverseHorizontalForZoom,
+      isReverseHorizontal: isReverseHorizontal,
     );
     if (targetDx == null) {
       handlePageNavigationFromZoom(forward: true);
     } else {
       panAnimator.animateTo(
-        controllerLookup: () => doublePageControllers[currentZoomPageViewIndex],
+        controllerLookup: () => currentSpreadController,
         targetDx: targetDx,
       );
     }
   }
 
   void handlePreviousPageZoomed() {
-    final controller = doublePageControllers[currentZoomPageViewIndex];
+    final controller = currentSpreadController;
     if (controller == null) return;
 
     final screenWidth = MediaQuery.of(context).size.width;
@@ -71,13 +78,13 @@ mixin ReaderZoomControl<T extends ConsumerStatefulWidget>
       dx: controller.position.dx,
       maxX: maxX,
       step: screenWidth * 0.4,
-      isReverseHorizontal: isReverseHorizontalForZoom,
+      isReverseHorizontal: isReverseHorizontal,
     );
     if (targetDx == null) {
       handlePageNavigationFromZoom(forward: false);
     } else {
       panAnimator.animateTo(
-        controllerLookup: () => doublePageControllers[currentZoomPageViewIndex],
+        controllerLookup: () => currentSpreadController,
         targetDx: targetDx,
       );
     }
@@ -87,9 +94,9 @@ mixin ReaderZoomControl<T extends ConsumerStatefulWidget>
   /// the single page through its image view, a double spread through its
   /// photo view. The continuous modes zoom with the pointer only.
   void zoomBy(double factor) {
-    final index = currentZoomPageViewIndex ?? 0;
-    final spread = doublePageControllers[index];
-    if (isDoublePageActiveForZoom && spread != null) {
+    final index = currentZoomPage;
+    final spread = currentSpreadController;
+    if (isDoublePageActive && index != null && spread != null) {
       final current = spread.scale ?? 1.0;
       final base = _doublePageBaseScale[index] ??= current;
       final next = (current * factor).clamp(base, base * 8);
@@ -101,7 +108,7 @@ mixin ReaderZoomControl<T extends ConsumerStatefulWidget>
       }
       return;
     }
-    final page = pageControllers[pageViewToActualIndexForZoom(index)];
+    final page = currentPageController;
     if (page == null || !page.isReady) return;
     final next = (page.scale * factor).clamp(page.minScale, page.minScale * 8);
     page.animateScaleAndCenter(
@@ -112,22 +119,18 @@ mixin ReaderZoomControl<T extends ConsumerStatefulWidget>
 
   /// Fits the page on show again, as it opened.
   void zoomReset() {
-    final index = currentZoomPageViewIndex ?? 0;
-    final spread = doublePageControllers[index];
-    if (isDoublePageActiveForZoom && spread != null) {
-      _doublePageBaseScale.remove(index);
+    final spread = currentSpreadController;
+    if (isDoublePageActive && spread != null) {
+      _doublePageBaseScale.remove(currentZoomPage);
       spread.reset();
       return;
     }
-    pageControllers[pageViewToActualIndexForZoom(index)]?.resetScaleAndCenter();
+    currentPageController?.resetScaleAndCenter();
   }
 
-  void updateZoomStateForIndex(int index) {
-    if (!mounted) return;
-    if (index != pageViewToActualIndexForZoom(currentZoomPageViewIndex ?? 0)) {
-      return;
-    }
-    final controller = pageControllers[index];
+  void updateZoomStateFor(UChapDataPreload page) {
+    if (!mounted || !identical(page, currentZoomPage)) return;
+    final controller = pageControllers[page];
     if (controller == null) return;
     final bool isZoomed = controller.scale > controller.minScale * 1.01;
     if (isCurrentPageZoomed != isZoomed) {

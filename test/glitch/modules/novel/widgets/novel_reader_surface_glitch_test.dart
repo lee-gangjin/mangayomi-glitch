@@ -154,20 +154,22 @@ void main() {
               child: SizedBox.fromSize(
                 size: size.value,
                 child: NovelReaderSafeAreaGlitch(
-                  child: Stack(
-                    children: [
-                      const SizedBox.expand(key: bodyKey),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: ReaderBarPaddingGlitch(
-                          isVisible: true,
-                          fullScreen: true,
-                          child: const SizedBox(key: barKey, height: 48),
+                  child: NovelReaderInsetGlitch(
+                    child: Stack(
+                      children: [
+                        const SizedBox.expand(key: bodyKey),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: ReaderBarPaddingGlitch(
+                            isVisible: true,
+                            fullScreen: true,
+                            child: const SizedBox(key: barKey, height: 48),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

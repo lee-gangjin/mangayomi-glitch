@@ -350,7 +350,7 @@ final liveSyncOverviewProviderGlitch = FutureProvider.autoDispose
 
 class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
   late Future<void> ready;
-  bool _legacyActive = false;
+  Completer<void>? _legacy;
   bool _storageFailed = false;
   bool _modeFailed = false;
   Timer? _storageRetry;
@@ -406,8 +406,6 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
       supportsExtendedSettings && _capabilities.contains('reader_both_edges');
   bool get supportsExtensionReading =>
       supportsSettings2 && _capabilities.contains('extension_reading');
-  bool get supportsNeuralEngine =>
-      supportsSettings2 && _capabilities.contains('neural_engine');
   bool get supportsExtensionExit =>
       supportsSettings2 && _capabilities.contains('extension_exit');
   bool get supportsSettingEntries =>
@@ -980,8 +978,12 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     }
   });
 
-  Future<void> selectLive(bool live) => _run(() async {
-    if (_legacyActive) throw const LiveSyncErrorGlitch('sync_running');
+  Future<void> selectLive(bool live) async {
+    await _legacy?.future;
+    await _selectLive(live);
+  }
+
+  Future<void> _selectLive(bool live) => _run(() async {
     if (live && state.session == null) {
       throw const LiveSyncErrorGlitch('unauthorized');
     }
@@ -994,13 +996,16 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     if (!ref.mounted ||
         _modeFailed ||
         state.liveSelected ||
-        _legacyActive ||
+        _legacy != null ||
         state.busy) {
       return false;
     }
-    _legacyActive = true;
+    _legacy = Completer();
     return true;
   }
 
-  void endLegacy() => _legacyActive = false;
+  void endLegacy() {
+    _legacy?.complete();
+    _legacy = null;
+  }
 }

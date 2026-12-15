@@ -239,23 +239,23 @@ fn upscale_cpu(
     let model = &guard.as_ref().unwrap().2;
     let mut state = SimpleState::new(model)?;
     let mut output = RgbImage::new(w * 2, h * 2);
-    let mut input = tract_ndarray::Array4::<f32>::zeros((1, 3, INPUT, INPUT));
     let clamp = |index: isize, length: usize| index.clamp(0, length as isize - 1) as usize;
     for y in (0..h as usize).step_by(TILE) {
         for x in (0..w as usize).step_by(TILE) {
             if interrupted(generation) {
                 return Ok(None);
             }
+            let mut input = Tensor::zero::<f32>(&[1, 3, INPUT, INPUT])?;
             extract_tile(
                 image,
                 x as isize - BORDER as isize,
                 y as isize - BORDER as isize,
                 INPUT,
                 INPUT,
-                input.as_slice_mut().expect("contiguous input tensor"),
+                input.as_slice_mut::<f32>()?,
                 clamp,
             );
-            let results = state.run(tvec!(input.clone().into_tensor().into()))?;
+            let results = state.run(tvec!(input.into()))?;
             let tile = results[0].to_array_view::<f32>()?;
             let tile = tile.as_standard_layout();
             store_tile(

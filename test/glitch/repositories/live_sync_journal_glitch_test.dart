@@ -29,7 +29,6 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/remote_progress_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
@@ -1017,6 +1016,65 @@ void main() {
       expect(db.mangas.getSync(manga.id!)!.chapters.single.id, chapter.id);
     });
   });
+
+  test(
+    'catalog repair remaps each scope and skips groups with pending writes',
+    () {
+      final manga = work();
+      final other = LiveSyncJournalGlitch(db, 'other');
+      final pairs = <(String, String)>[];
+      db.writeTxnSync(() {
+        db.mangas.putSync(manga);
+        for (var i = 0; i < 3; i++) {
+          final keep = Chapter(
+            mangaId: manga.id,
+            name: '$i',
+            url: '/$i',
+            updatedAt: 20,
+          )..manga.value = manga;
+          final drop = Chapter(
+            mangaId: manga.id,
+            name: '$i',
+            url: '/$i',
+            updatedAt: 10,
+          );
+          db.chapters.putAllSync([keep, drop]);
+          keep.manga.saveSync();
+          final from = 'chapter/${drop.id}', to = 'chapter/${keep.id}';
+          pairs.add((from, to));
+          for (final scope in [journal, other]) {
+            scope.records.putAllSync([
+              scope.row('mapping', 'id$i', from),
+              scope.row('server', from, {'revision': '20'}),
+              scope.row('server', to, {
+                'revision': scope == journal ? '10' : '30',
+              }),
+            ]);
+          }
+          if (i == 2) other.records.putSync(other.row('outbox', from, {}));
+        }
+        repairLiveSyncCatalogGlitch(journal);
+      });
+      expect(db.chapters.countSync(), 4);
+      for (final (i, (from, to)) in pairs.indexed) {
+        for (final scope in [journal, other]) {
+          expect(
+            jsonDecode(scope.getSync('mapping', 'id$i')!.data),
+            i == 2 ? from : to,
+          );
+          expect(
+            jsonDecode(scope.getSync('server', to)!.data)['revision'],
+            scope == other
+                ? '30'
+                : i == 2
+                ? '10'
+                : '20',
+          );
+        }
+      }
+      expect(other.getSync('outbox', pairs.last.$1), isNotNull);
+    },
+  );
 
   test(
     'catalog repair retains bookmark, reading state and stale cleanup counts',
@@ -2031,41 +2089,6 @@ void main() {
         true,
       );
       expect(db.categorys.where().findAllSync().length, 2);
-    });
-  });
-
-  test('disabled item types are neither captured nor offered as progress', () {
-    db.writeTxnSync(() {
-      journal.records.putSync(
-        journal.row('control', 'disabled_item_types', [ItemType.novel.index]),
-      );
-      final novel = work()..itemType = ItemType.novel;
-      novel.id = db.mangas.putSync(novel);
-      final manga = work()..link = '/work/2';
-      manga.id = db.mangas.putSync(manga);
-      journal.captureSync(novel);
-      journal.captureSync(manga);
-      expect(journal.getSync('local', 'work/${novel.id}'), isNull);
-      expect(journal.getSync('local', 'work/${manga.id}'), isNotNull);
-      final chapter = Chapter(mangaId: novel.id, name: 'c', url: '/n/1')
-        ..manga.value = novel;
-      chapter.id = db.chapters.putSync(chapter);
-      expect(journal.itemTypeDisabled(chapter), isTrue);
-      journal.records.putSync(
-        journal.row('apply', 'chapter/${chapter.id}', {
-          'fields': {
-            'read_state': {
-              'value': {'read': true},
-            },
-          },
-        }),
-      );
-      expect(pendingChapterProgressGlitch(journal, chapter.id!), isNull);
-      journal.records.putSync(
-        journal.row('control', 'disabled_item_types', <int>[]),
-      );
-      expect(journal.itemTypeDisabled(chapter), isFalse);
-      expect(pendingChapterProgressGlitch(journal, chapter.id!)?.read, isTrue);
     });
   });
 }

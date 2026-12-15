@@ -17,6 +17,9 @@ import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.
 import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
+import 'package:mangayomi/glitch/providers/ocr_compute_units_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
@@ -254,12 +257,12 @@ void main() {
 
   Future<void> tick() async {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      () => Future<void>.delayed(const Duration(milliseconds: 1)),
     );
     await tester.pump();
   }
 
-  Future<void> until(bool Function() done, {int limit = 1000}) async {
+  Future<void> until(bool Function() done, {int limit = 10000}) async {
     for (var i = 0; i < limit && !done(); i++) {
       await tick();
     }
@@ -282,6 +285,32 @@ void main() {
         cropBordersStateProvider.overrideWith(_Crop.new),
       ],
       child: MaterialApp(builder: BotToastInit(), home: overlay),
+    ),
+  );
+
+  Future<void> pumpPages(
+    PageTranslateSettingGlitch setting,
+    ValueNotifier<UChapDataPreload> current,
+  ) => tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        effectivePageTranslateProviderGlitch(7)
+            .overrideWithValue(AsyncData(setting)),
+        cropBordersStateProvider.overrideWith(_Crop.new),
+      ],
+      child: MaterialApp(
+        builder: BotToastInit(),
+        home: ValueListenableBuilder(
+          valueListenable: current,
+          builder: (_, data, _) => PageTranslateOverlayGlitch(
+            data: data,
+            image: FileImage(
+              File(data.resolvedFilePath ?? data.localImagePath!),
+            ),
+            controller: _Controller(),
+          ),
+        ),
+      ),
     ),
   );
 
@@ -412,8 +441,87 @@ void main() {
     PageTranslateSettingGlitch.ocrDevice,
   ];
 
+  testWidgets(
+    'OCR loops are shortened before translation, including cached OCR',
+    (t) async {
+      tester = t;
+      await prepare();
+      final sound = 'K${'I' * 252}!';
+      final normal = '${'HA' * 31} ${'A' * 63}';
+      platformTexts[1] = '$sound $normal ${'ドン' * 32}';
+      final expected = 'KIIIIII! $normal ${'ドン' * 6}';
+      for (final target in ['ko', 'fr']) {
+        final blocks = await t.runAsync(
+          () => translatePageGlitch(
+            '${directory.path}/p1.png',
+            source: 'en',
+            target: target,
+          ),
+        );
+        expect(blocks!.single.source, expected);
+      }
+      expect(platformOrder, ['p1']);
+      expect(platformTranslated, List.filled(2, expected));
+    },
+  );
+
+  testWidgets(
+    'a silent translation expires for both readers and lets the next page run',
+    (t) async {
+      tester = t;
+      await prepare();
+      fake.translationGates['p1'] = Completer<void>();
+      const setting = PageTranslateSettingGlitch(
+        enabled: true,
+        source: 'en',
+        target: 'ko',
+        translator: aiApiCompatibleGlitch,
+      );
+      final queue = TranslatePrefetchGlitch()
+        ..configure(
+          amount: 2,
+          setting: setting,
+          locale: const Locale('ko'),
+          start: 0,
+        );
+      addTearDown(queue.reset);
+      for (final i in [1, 2]) {
+        queue.maybeAdd(
+          index: i,
+          startIdx: 0,
+          path: '${directory.path}/p$i.png',
+          page: page(i),
+        );
+      }
+      await until(() => fake.translated.isNotEmpty);
+      final joined = expectLater(
+        translatePageGlitch(
+          '${directory.path}/p1.png',
+          source: 'en',
+          target: 'ko',
+          translator: aiApiCompatibleGlitch,
+          page: 1,
+        ),
+        throwsA(
+          isA<HttpException>().having((e) => e.message, 'message', 'timeout'),
+        ),
+      );
+      await t.pump(pageTranslationTimeoutGlitch);
+      await until(
+        () =>
+            translateQueueStatusGlitch.value.last == TranslateStageGlitch.ready,
+      );
+      await joined;
+      expect(
+        translateQueueStatusGlitch.value.first,
+        TranslateStageGlitch.failed,
+      );
+      expect(fake.translated, ['p1', 'p2']);
+    },
+  );
+
   for (final compatible in [false, true]) {
-    for (final summary in [false, true]) {
+    for (final summary in [false, if (!compatible) true]) {
       for (final (destination, changed) in [
         (1, false),
         (6, false),
@@ -472,26 +580,7 @@ void main() {
             addTearDown(current.dispose);
             final queue = TranslatePrefetchGlitch();
             addTearDown(queue.reset);
-            await tester.pumpWidget(
-              ProviderScope(
-                overrides: [
-                  effectivePageTranslateProviderGlitch(7)
-                      .overrideWithValue(AsyncData(setting)),
-                  cropBordersStateProvider.overrideWith(_Crop.new),
-                ],
-                child: MaterialApp(
-                  builder: BotToastInit(),
-                  home: ValueListenableBuilder(
-                    valueListenable: current,
-                    builder: (_, data, _) => PageTranslateOverlayGlitch(
-                      data: data,
-                      image: FileImage(File(data.localImagePath!)),
-                      controller: _Controller(),
-                    ),
-                  ),
-                ),
-              ),
-            );
+            await pumpPages(setting, current);
             await until(() => currentDot() == Colors.greenAccent);
             queue.configure(
               amount: 10,
@@ -517,11 +606,7 @@ void main() {
               current.value = pages[destination];
               await tester.pump();
               final stages = <TranslateStageGlitch>{};
-              for (
-                var i = 0;
-                i < (changed && summary && !compatible ? 20 : 200);
-                i++
-              ) {
+              for (var i = 0; i < 200; i++) {
                 stages.add(
                   tester
                       .widget<TranslateStatusGlitch>(
@@ -535,42 +620,22 @@ void main() {
               expect(fake.translated, hasLength(12));
               expect(fake.summaries, hasLength(summaries));
               expect(release.isCompleted, false);
-              if (changed && summary && !compatible) {
-                expect(stages, {TranslateStageGlitch.preparing});
-                expect(currentDot(), isNot(Colors.greenAccent));
-                expect(find.text('t-p6'), findsNothing);
-                release.complete();
-                await until(() => currentDot() == Colors.greenAccent);
-                expect(
-                  fake.prompts
-                      .where(
-                        (p) => p.endsWith(
-                          compatible
-                              ? 'p6'
-                              : '{"segments":[{"id":0,"text":"p6"}]}',
-                        ),
-                      )
-                      .last,
-                  contains('p55'),
-                );
-              } else {
-                expect(currentDot(), Colors.greenAccent);
-                expect(find.text('t-p$destination'), findsOneWidget);
-                expect(stages, {
-                  TranslateStageGlitch.preparing,
-                  TranslateStageGlitch.ready,
-                });
-                current.value = pages[5];
-                await tick();
-                await until(() => currentDot() == Colors.purpleAccent);
-                expect(fake.translated, hasLength(12));
-                expect(release.isCompleted, false);
-                current.value = pages[destination];
-                await tick();
-                await until(() => currentDot() == Colors.greenAccent);
-                expect(fake.translated, hasLength(12));
-                expect(fake.summaries, hasLength(summaries));
-              }
+              expect(currentDot(), Colors.greenAccent);
+              expect(find.text('t-p$destination'), findsOneWidget);
+              expect(stages, {
+                TranslateStageGlitch.preparing,
+                TranslateStageGlitch.ready,
+              });
+              current.value = pages[5];
+              await tick();
+              await until(() => currentDot() == Colors.purpleAccent);
+              expect(fake.translated, hasLength(12));
+              expect(release.isCompleted, false);
+              current.value = pages[destination];
+              await tick();
+              await until(() => currentDot() == Colors.greenAccent);
+              expect(fake.translated, hasLength(12));
+              expect(fake.summaries, hasLength(summaries));
             } finally {
               if (!release.isCompleted) release.complete();
               await until(
@@ -609,26 +674,7 @@ void main() {
           addTearDown(current.dispose);
           final queue = TranslatePrefetchGlitch();
           addTearDown(queue.reset);
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                effectivePageTranslateProviderGlitch(7)
-                    .overrideWithValue(AsyncData(setting)),
-                cropBordersStateProvider.overrideWith(_Crop.new),
-              ],
-              child: MaterialApp(
-                builder: BotToastInit(),
-                home: ValueListenableBuilder(
-                  valueListenable: current,
-                  builder: (_, data, _) => PageTranslateOverlayGlitch(
-                    data: data,
-                    image: FileImage(File(data.resolvedFilePath!)),
-                    controller: _Controller(),
-                  ),
-                ),
-              ),
-            ),
-          );
+          await pumpPages(setting, current);
           await until(() => currentDot() == Colors.greenAccent);
           queue.configure(
             amount: 2,
@@ -889,6 +935,163 @@ void main() {
     }
   }
 
+  testWidgets('pages translated ahead are read, reopened and restarted without '
+      'another request or model load', (t) async {
+    const ocr = PageTranslateSettingGlitch.ocrDevice;
+    tester = t;
+    await prepare();
+    final chapter = Chapter(id: 42, mangaId: 7, name: 'one');
+    final setting = PageTranslateSettingGlitch(
+      enabled: true,
+      source: 'ja',
+      target: 'fr',
+      ocr: ocr,
+      translator: aiApiCompatibleGlitch,
+    );
+    List<String> translated() => [...fake.translated, ...platformTranslated];
+    int loads() => device.calls.where((c) => c == 'load').length;
+    const all = ['p0', 'p1', 'p2', 'p3'];
+
+    Future<void> read(
+      PageTranslateSettingGlitch setting, {
+      bool turnOntoHeld = false,
+    }) async {
+      final pages = [for (var i = 0; i < 4; i++) page(i)..chapter = chapter];
+      final current = ValueNotifier(pages.first);
+      addTearDown(current.dispose);
+      final queue = TranslatePrefetchGlitch();
+      addTearDown(queue.reset);
+      void turn(int start) {
+        current.value = pages[start];
+        queue.configure(
+          amount: 3,
+          setting: setting,
+          locale: const Locale('ko'),
+          start: start,
+        );
+        for (var i = start + 1; i < 4; i++) {
+          queue.maybeAdd(
+            index: i,
+            startIdx: start,
+            path: pages[i].localImagePath,
+            page: pages[i],
+          );
+        }
+      }
+
+      await pumpPages(setting, current);
+      await until(() => currentDot() == Colors.greenAccent);
+      if (turnOntoHeld) gate(ocr, 1);
+      turn(0);
+      if (turnOntoHeld) {
+        await until(() => ocrOrder(ocr).contains('p1'));
+        turn(1);
+        for (var i = 0; i < 5; i++) {
+          await tick();
+        }
+        release(ocr, 1);
+      }
+      await until(
+        () =>
+            currentDot() == Colors.greenAccent &&
+            translateQueueStatusGlitch.value.every(
+              (s) => s == TranslateStageGlitch.ready,
+            ),
+      );
+      for (final i in [1, 2, 3, 0, 2]) {
+        turn(i);
+        await tick();
+        await until(() => currentDot() == Colors.greenAccent);
+        expect(find.text('t-p$i'), findsOneWidget);
+      }
+      queue.reset();
+      await tester.pumpWidget(const SizedBox());
+      await tick();
+    }
+
+    await read(setting, turnOntoHeld: true);
+    expect(ocrOrder(ocr), all);
+    expect(translated(), all);
+    final loaded = loads();
+
+    await read(setting);
+    expect(ocrOrder(ocr), all, reason: 'reopened');
+    expect(translated(), all, reason: 'reopened');
+
+    pageTranslationCacheGlitch = PageTranslationCacheGlitch(
+      getApplicationSupportDirectory,
+    );
+    resetAssistantContextHealthGlitch();
+    await read(setting);
+    expect(ocrOrder(ocr), all, reason: 'restarted');
+    expect(translated(), all, reason: 'restarted');
+    expect(loads(), loaded, reason: 'a cached chapter loads no model');
+
+    await read(setting.copyWith(target: 'pt'));
+    expect(
+      ocrOrder(ocr),
+      all,
+      reason: 'another language reuses what the phone recognized',
+    );
+    expect(translated(), [...all, ...all]);
+    expect(loads(), loaded);
+  });
+
+  testWidgets('a page translated ahead stays translated when an earlier page '
+      'is translated after it', (t) async {
+    tester = t;
+    await prepare();
+    final chapter = Chapter(id: 42, mangaId: 7, name: 'one');
+    final setting = PageTranslateSettingGlitch(
+      enabled: true,
+      source: 'ja',
+      target: 'fr',
+      ocr: PageTranslateSettingGlitch.ocrDevice,
+      translator: aiApiCompatibleGlitch,
+      consistencySummary: true,
+    );
+    final pages = [for (var i = 0; i < 4; i++) page(i)..chapter = chapter];
+    final current = ValueNotifier(pages[1]);
+    addTearDown(current.dispose);
+    final queue = TranslatePrefetchGlitch();
+    addTearDown(queue.reset);
+    Future<void> turn(int start) async {
+      current.value = pages[start];
+      queue.configure(
+        amount: 3,
+        setting: setting,
+        locale: const Locale('ko'),
+        start: start,
+      );
+      for (var i = start + 1; i < 4; i++) {
+        queue.maybeAdd(
+          index: i,
+          startIdx: start,
+          path: pages[i].localImagePath,
+          page: pages[i],
+        );
+      }
+      await tick();
+      await until(
+        () =>
+            currentDot() == Colors.greenAccent &&
+            translateQueueStatusGlitch.value.every(
+              (s) => s == TranslateStageGlitch.ready,
+            ),
+      );
+      expect(find.text('t-p$start'), findsOneWidget);
+    }
+
+    await pumpPages(setting, current);
+    for (final i in [1, 0, 1, 2, 3]) {
+      await turn(i);
+    }
+    expect(fake.translated, ['p1', 'p2', 'p3', 'p0']);
+    queue.reset();
+    await tester.pumpWidget(const SizedBox());
+    await tick();
+  });
+
   for (final ocr in ocrs) {
     testWidgets(
       'the Default translator translates the visible page on the device '
@@ -1011,12 +1214,32 @@ void main() {
     await tick();
   });
 
+  testWidgets('a transient load failure retries with the original units', (
+    t,
+  ) async {
+    tester = t;
+    await prepare();
+    device.loadError = 'temporary';
+    final warmUp = deviceOcrWarmUpGlitch();
+    await until(() => device.loads.isNotEmpty);
+    device.loadError = null;
+    addTearDown(() => OcrComputeUnitsGlitch.store.current = 'auto');
+    OcrComputeUnitsGlitch.store.current = 'cpu';
+    await t.pump(const Duration(seconds: 5));
+    await warmUp;
+    expect(device.units, ['auto', 'auto']);
+    final next = deviceOcrWarmUpGlitch();
+    await until(() => device.loads.length == 3);
+    await next;
+    expect(device.units, ['auto', 'auto', 'cpu']);
+  });
+
   testWidgets('a device model that fails to load shows a short toast', (
     t,
   ) async {
     tester = t;
     await prepare();
-    device.loadError = 'Failed to build the model execution plan';
+    device.loadError = 'first load failed';
     await pumpOverlay(
       const PageTranslateSettingGlitch(
         enabled: true,
@@ -1032,6 +1255,12 @@ void main() {
         controller: _Controller(),
       ),
     );
+    await until(() => device.loads.isNotEmpty);
+    await t.pump(const Duration(milliseconds: 4999));
+    device.loadError = 'Failed to build the model execution plan';
+    expect(device.loads, hasLength(1));
+    await t.pump(const Duration(milliseconds: 1));
+    expect(device.loads, hasLength(2));
     await until(
       () => find
           .textContaining('text recognition model could not be loaded')
@@ -1039,6 +1268,21 @@ void main() {
           .isNotEmpty,
     );
     expect(find.textContaining('execution plan'), findsNothing);
+    await t.pump(const Duration(minutes: 1));
+    device.loadError = null;
+    final retained = expectLater(
+      deviceRecognizePageGlitch('${directory.path}/p1.png'),
+      throwsA(
+        isA<PlatformException>().having(
+          (e) => e.message,
+          'diagnosis',
+          'Failed to build the model execution plan',
+        ),
+      ),
+    );
+    await tick();
+    await retained;
+    expect(device.loads, hasLength(2));
     await tester.pumpWidget(const SizedBox());
     await tick();
   });

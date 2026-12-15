@@ -31,7 +31,6 @@ object PageOcrGlitch {
     private var units = "auto"
     private var decode = "auto"
     private val reports = ArrayList<String>()
-    private var failure: Pair<String, String>? = null
     private var kv: OrtSession.Result? = null
     private var kCache: OnnxTensor? = null
     private var vCache: OnnxTensor? = null
@@ -142,7 +141,6 @@ object PageOcrGlitch {
 
     internal fun load(dir: String, npu: String, htp: Boolean, units: String = "auto", decode: String = "auto") {
         if (directory == dir && this.htp == htp && this.units == units && this.decode == decode && sessions.size == 3) return
-        failure?.let { if (it.first == dir) throw IllegalStateException(it.second) }
         sessions.values.forEach { it.close() }
         sessions.clear()
         reports.clear()
@@ -188,7 +186,6 @@ object PageOcrGlitch {
         } catch (e: Throwable) {
             sessions.values.forEach { it.close() }
             sessions.clear()
-            failure = dir to e.toString()
             throw e
         }
         directory = dir
@@ -197,11 +194,13 @@ object PageOcrGlitch {
         this.decode = decode
     }
 
-    private fun image(source: String): Bitmap {
-        page?.let { if (pagePath == source) return it }
+    private fun image(source: String, fresh: Boolean = false): Bitmap {
+        page?.let { if (!fresh && pagePath == source) return it }
+        page?.recycle()
+        page = null
+        pagePath = null
         val bitmap = BitmapFactory.decodeFile(source, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
             ?: throw IllegalStateException("decode")
-        page?.recycle()
         page = bitmap
         pagePath = source
         return bitmap
@@ -220,7 +219,7 @@ object PageOcrGlitch {
 
     internal fun detect(source: String, width: Int, height: Int): Map<String, Any> {
         val session = sessions["det"] ?: throw IllegalStateException("not_loaded")
-        val image = image(source)
+        val image = image(source, fresh = true)
         val scale = minOf(width.toDouble() / image.width, height.toDouble() / image.height)
         val rw = maxOf(32, (image.width * scale).toInt() / 32 * 32)
         val rh = maxOf(32, (image.height * scale).toInt() / 32 * 32)

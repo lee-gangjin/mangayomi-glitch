@@ -44,7 +44,8 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
           let value = try self.handle(call.method, args)
           DispatchQueue.main.async { result(value) }
         } catch {
-          DispatchQueue.main.async { result(FlutterError(code: call.method, message: "\(error)", details: nil)) }
+          let text = call.method == "load" || self.diagnosis.isEmpty ? "\(error)" : "\(error)\n\(self.diagnosis)\ngap now=\(Self.vmSnapshot("failure").gap) MiB"
+          DispatchQueue.main.async { result(FlutterError(code: call.method, message: text, details: nil)) }
         }
       }
     }
@@ -93,7 +94,6 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
     choice == "cpu" ? [("cpuOnly", .cpuOnly)] : [("cpuAndGPU", .cpuAndGPU), ("cpuOnly", .cpuOnly)]
   }
 
-  private var failure: (dir: String, choice: String, report: String)?
   private var choice = "auto"
   private var decodeChoice = "auto"
   private var loaded: [(String, URL, String, MLComputeUnits)] = []
@@ -122,6 +122,7 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
   }
 
   private var startup = ""
+  private var diagnosis = ""
   private var state = "coreml"
 
   static func vmSnapshot(_ label: String) -> (line: String, jumbo: Bool, gap: UInt64) {
@@ -179,7 +180,6 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
 
   private func load(_ dir: String, _ choice: String, _ decodeChoice: String) throws -> String {
     if directory == dir, self.choice == choice, self.decodeChoice == decodeChoice, detector != nil { return state }
-    if let failure, failure.dir == dir, failure.choice == "\(choice)/\(decodeChoice)" { throw Failure(failure.report) }
     unload()
     self.choice = choice
     self.decodeChoice = decodeChoice
@@ -210,7 +210,6 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
     let det = model("det"), prefill = model("nova_prefill"), decode = model("nova_decode")
     guard let det, let prefill, let decode else {
       let text = (report + [startup, before.line, Self.vmSnapshot("after failure").line]).joined(separator: "\n")
-      failure = (dir, "\(choice)/\(decodeChoice)", text)
       loaded = []
       throw Failure(text)
     }
@@ -220,6 +219,7 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
     directory = dir
     let units = loaded.map { $0.2 }
     state = "coreml units=\(Set(units).count == 1 ? units[0] : zip(loaded.map { $0.0 }, units).map { "\($0):\($1)" }.joined(separator: ","))"
+    diagnosis = ([report[0], state] + report.dropFirst().filter { !$0.contains(": ok ") }).joined(separator: "\n")
     report.append("loaded \(Int(Date().timeIntervalSince(started) * 1000)) ms, \(Self.vmSnapshot("after load").line)")
     pending = report
     return state
@@ -282,8 +282,10 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
     loaded = []
   }
 
-  private func image(_ source: String) throws -> CGImage {
-    if pageURL == source, let page { return page }
+  private func image(_ source: String, fresh: Bool = false) throws -> CGImage {
+    if !fresh, pageURL == source, let page { return page }
+    page = nil
+    pageURL = nil
     guard let input = CGImageSourceCreateWithURL(URL(fileURLWithPath: source) as CFURL, nil),
           let decoded = CGImageSourceCreateImageAtIndex(input, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
           let bitmap = UpscaleBitmapGlitch.context(width: decoded.width, height: decoded.height) else { throw Failure("decode") }
@@ -312,7 +314,7 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
 
   private func detect(_ source: String, width: Int, height: Int) throws -> [String: Any] {
     guard let detector else { throw Failure("not_loaded") }
-    let image = try image(source)
+    let image = try image(source, fresh: true)
     let scale = min(Double(width) / Double(image.width), Double(height) / Double(image.height))
     let rw = max(32, Int(Double(image.width) * scale) / 32 * 32)
     let rh = max(32, Int(Double(image.height) * scale) / 32 * 32)

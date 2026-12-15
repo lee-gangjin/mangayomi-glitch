@@ -2,7 +2,7 @@ import 'package:mangayomi/glitch/modules/manga/reader/decoded_page_cache_glitch.
 import 'package:mangayomi/glitch/utils/reader_image_residency_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/modules/manga/reader/managers/chapter_preload_manager.dart';
+import 'package:mangayomi/modules/manga/reader/reader_pages.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
 import 'package:mangayomi/services/reader/decoded_image_budget.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
@@ -197,45 +197,27 @@ void main() {
     }
 
     final first = chapter(1);
-    final manager = ChapterPreloadManager()..initialize(first);
+    final manager = ReaderPages()..initialize(first);
     final later = [
-      for (final id in [2, 3, 4]) chapter(id),
+      for (final id in [2, 3]) chapter(id),
     ];
     for (final pages in later) {
-      await manager.preloadNextChapter(
-        pages.first.chapterUrlModel!,
-        first.first.chapter!,
-      );
+      manager.join(pages, before: false);
     }
-    manager.evictOldChapters(later[1].first.chapter!);
+    manager.remove(1);
     expect(first.first.chapterUrlModel!.archiveImages, isEmpty);
     expect(first.every((page) => page.archiveImage == null), true);
     expect(later.first.first.chapterUrlModel!.archiveImages, hasLength(2));
-
-    manager.evictOldChapters(
-      later.last.first.chapter!,
-      readingOrderGlitch: [
-        first.first.chapter!,
-        later.first.first.chapter!,
-        Chapter(id: 30, mangaId: 1, name: '30', url: '/30'),
-        later.last.first.chapter!,
-        Chapter(id: 50, mangaId: 1, name: '50', url: '/50'),
-      ],
-    );
-    expect(later.first.first.chapterUrlModel!.archiveImages, isEmpty);
-    expect(later[1].first.chapterUrlModel!.archiveImages, isEmpty);
-    expect(later.last.first.chapterUrlModel!.archiveImages, hasLength(2));
-    expect(manager.loadedChapterCount, 1);
-    expect(manager.pages.where((p) => !p.isTransitionPage), hasLength(8));
-    await manager.dispose();
+    expect(manager.pages, hasLength(4));
+    manager.dispose();
     expect(later.last.first.chapterUrlModel!.archiveImages, isEmpty);
     final shared = chapter(7);
-    final firstReader = ChapterPreloadManager()..initialize(shared);
-    final secondReader = ChapterPreloadManager()..initialize(shared);
-    await firstReader.dispose();
+    final firstReader = ReaderPages()..initialize(shared);
+    final secondReader = ReaderPages()..initialize(shared);
+    firstReader.dispose();
     expect(shared.first.archiveImage, isNotNull);
     expect(shared.first.chapterUrlModel!.archiveImages, hasLength(2));
-    await secondReader.dispose();
+    secondReader.dispose();
     expect(shared.first.archiveImage, isNull);
     expect(shared.first.chapterUrlModel!.archiveImages, isEmpty);
   });

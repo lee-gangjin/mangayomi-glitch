@@ -448,7 +448,11 @@ void main() {
         ),
       );
       expect(find.text('3'), findsOneWidget);
-      expect(tester.widget<ListTile>(find.byType(ListTile)).subtitle, isNull);
+      expect(
+        tester.widget<ShioriSliderRow>(find.byType(ShioriSliderRow)).subtitle,
+        isNull,
+      );
+      expect(tester.widget<Slider>(find.byType(Slider)).divisions, 10);
       final prefetch = RecordingPrefetch();
       void check(int amount) {
         prefetch.paths.clear();
@@ -478,10 +482,9 @@ void main() {
       }
 
       check(3);
-      await tester.tap(find.text('Upscale ahead'));
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(5);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('5'));
-      await tester.pumpAndSettle();
+      expect(find.text('5'), findsOneWidget);
       check(5);
       await container.read(upscalePrefetchAmountProviderGlitch.notifier).set(0);
       check(0);
@@ -651,7 +654,7 @@ void main() {
         if (Platform.isIOS || Platform.isMacOS) 7,
         8,
       ]);
-      expect(MangaUpscaleModeGlitch.parse('remote').label(true), '글리치 어시스턴트');
+      expect(MangaUpscaleModeGlitch.parse('remote').title(true), '글리치 어시스턴트');
       const server = RemoteUpscaleConfigGlitch(enabled: true, url: 'http://s');
       expect(
         resolveRemoteDownloadModeGlitch(
@@ -693,11 +696,11 @@ void main() {
         MangaUpscaleModeGlitch.off,
       );
       expect(
-        MangaUpscaleModeGlitch.parse('illustrationjanai').label(true),
+        MangaUpscaleModeGlitch.parse('illustrationjanai').title(true),
         'JaNai',
       );
       expect(
-        MangaUpscaleModeGlitch.parse('realesrgan').label(false),
+        MangaUpscaleModeGlitch.parse('realesrgan').title(false),
         'Real-ESRGAN',
       );
     },

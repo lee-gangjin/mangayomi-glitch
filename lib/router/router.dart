@@ -1,6 +1,7 @@
 // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/model_settings_glitch.dart';
 import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/main_view/duo_chrome_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/exit_sources_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/wireguard_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
@@ -465,7 +466,7 @@ Widget routeChild<T>({
 /// shared axis) everywhere but Apple, which keeps Cupertino's and its edge
 /// swipe back. A MaterialPage and a MaterialPageRoute both follow it.
 Page transitionPage({required LocalKey key, required child}) {
-  return MaterialPage(key: key, child: menuPageGlitch(child)); // GLITCH
+  return MaterialPage(key: key, child: DuoLeavingPageGlitch(child: menuPageGlitch(child))); // GLITCH
 }
 
 Route createRoute({required Widget page}) {

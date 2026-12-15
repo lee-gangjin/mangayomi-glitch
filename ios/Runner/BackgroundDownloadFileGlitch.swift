@@ -73,6 +73,17 @@ enum BackgroundDownloadFileGlitch {
     return true
   }
 
+  static func archivePages(_ paths: [String], skipped: Int) throws -> [URL] {
+    let files = paths.compactMap { publishedImage($0) }
+    guard files.count == paths.count else {
+      throw NSError(domain: "GlitchDownload", code: 4, userInfo: [NSLocalizedDescriptionKey: "Page file missing"])
+    }
+    guard skipped == 0, !files.isEmpty, Set(files.map { $0.lastPathComponent }).count == files.count else {
+      throw NSError(domain: "GlitchDownload", code: 4, userInfo: [NSLocalizedDescriptionKey: "Page list incomplete"])
+    }
+    return files
+  }
+
   static func publishedImage(_ path: String, url: String? = nil) -> URL? {
     let receiptURL = URL(fileURLWithPath: path + ".complete-glitch")
     let receiptData = try? Data(contentsOf: receiptURL)

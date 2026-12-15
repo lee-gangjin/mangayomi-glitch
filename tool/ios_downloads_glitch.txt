@@ -91,10 +91,15 @@ Invariants
   retry policy fails the chapter: received files and the record stay; an
   explicit retry re-enqueues and reuses finished files. A task reported
   .completed is still owned until didComplete is consumed.
+  A CBZ chapter is enqueued with every page in order, never only the pages
+  still to fetch: native marks the pages already on disk done, transfers the
+  rest and archives the whole list. An archive record with a nonzero
+  alreadyDone fails instead of archiving a partial chapter.
   The archive is written to <path>.glitch-part, fsynced and renamed; a missing
-  page or ZIP32 overflow fails the chapter and keeps the page directory. The
-  episode file is merged the same way (<output>.glitch-part, fsync, rename)
-  with a receipt beside it, and the segment directory is removed afterwards.
+  or repeated page or ZIP32 overflow fails the chapter and keeps the page
+  directory and any archive already there. The episode file is merged the same
+  way (<output>.glitch-part, fsync, rename) with a receipt beside it, and the
+  segment directory is removed afterwards.
   Only the engine marks the database; native completion alone never does.
   Dart never polls: progress and completion arrive with `changed`. A failed
   record is cancelled natively by the transport (files kept) so the retry can

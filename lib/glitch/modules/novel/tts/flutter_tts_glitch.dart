@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:mangayomi/glitch/providers/tts_engine_glitch.dart';
+import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 
 double ttsEngineRateGlitch(double rate, {String? platform}) {
   platform ??= Platform.operatingSystem;
@@ -22,9 +23,29 @@ class FlutterTtsGlitch extends FlutterTts {
   bool _spokeGlitch = false;
 
   @override
-  Future<dynamic> speak(String text, {bool focus = false}) {
+  Future<dynamic> speak(String text, {bool focus = false}) async {
     _spokeGlitch = true;
+    await backgroundSessionGlitch();
     return super.speak(text, focus: focus);
+  }
+
+  static bool _backgroundGlitch = false;
+
+  Future<void> backgroundSessionGlitch({
+    bool force = false,
+    String? platform,
+  }) async {
+    if ((platform ?? Platform.operatingSystem) != 'ios') return;
+    final on = NovelDefaultsGlitch.current.ttsBackground;
+    if (on == _backgroundGlitch && !(force && on)) return;
+    _backgroundGlitch = on;
+    await setIosAudioCategory(
+      on
+          ? IosTextToSpeechAudioCategory.playback
+          : IosTextToSpeechAudioCategory.ambientSolo,
+      const [],
+    );
+    if (on) await setSharedInstance(true);
   }
 
   @override

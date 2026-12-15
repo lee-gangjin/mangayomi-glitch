@@ -38,7 +38,9 @@ class IosDownloadTransportGlitch
   bool get detached => true;
 
   void attach(DownloadEngineGlitch engine, {bool? foreground}) {
-    if (!supported || _engine != null) return;
+    if (!supported || identical(_engine, engine)) return;
+    if (_engine case final previous?) detach(previous);
+    WidgetsBinding.instance.addObserver(this);
     _engine = engine;
     _foreground = foreground ?? _foreground;
     channel.setMethodCallHandler((call) async {
@@ -52,8 +54,21 @@ class IosDownloadTransportGlitch
           unawaited(_report());
       }
     });
-    engine.queue.addListener(() => unawaited(_report()));
+    engine.queue.addListener(_queueChanged);
     unawaited(reconcile());
+  }
+
+  void _queueChanged() => unawaited(_report());
+
+  void detach(DownloadEngineGlitch owner) {
+    if (!identical(owner, _engine)) return;
+    owner.queue.removeListener(_queueChanged);
+    channel.setMethodCallHandler(null);
+    WidgetsBinding.instance.removeObserver(this);
+    _engine = null;
+    _reported = null;
+    _runtime = false;
+    _foreground = true;
   }
 
   @override
@@ -87,9 +102,21 @@ class IosDownloadTransportGlitch
   ) async {
     switch (transfer.kind) {
       case 'images':
+        if (transfer.archive != null) {
+          final pages = transfer.files;
+          return _hand(
+            transfer,
+            pages.every((page) => verifiedDownloadImageGlitch(page) != null)
+                ? const []
+                : pages,
+            'image',
+            0,
+            progress,
+          );
+        }
         final pending = [
           for (final page in transfer.files)
-            if (!_received(page)) page,
+            if (verifiedDownloadImageGlitch(page) == null) page,
         ];
         await _hand(
           transfer,
@@ -110,11 +137,6 @@ class IosDownloadTransportGlitch
     }
   }
 
-  static bool _received(PageUrl page) {
-    final existing = downloadedImageGlitch(page.fileName!);
-    return existing != null && verifiedDownloadFile(page, existing);
-  }
-
   Future<Map<String, dynamic>?> _status(DownloadTransferGlitch transfer) async {
     final status = await channel.invokeMapMethod<String, dynamic>('status', {
       'id': '${transfer.id}',
@@ -123,7 +145,10 @@ class IosDownloadTransportGlitch
     if ((status['generation'] as int? ?? 0) == transfer.generation) {
       return status;
     }
-    await channel.invokeMethod<void>('cancel', {'id': '${transfer.id}'});
+    await channel.invokeMethod<void>('cancel', {
+      'id': '${transfer.id}',
+      'generation': status['generation'] ?? 0,
+    });
     return null;
   }
 
@@ -196,29 +221,18 @@ class IosDownloadTransportGlitch
     if (await _status(transfer) == null || !manifest.existsSync()) {
       final overrides = HlsKeyGlitch(page.headers ?? const {});
       final plain = page.headers == null ? null : overrides.headers;
-      final playlist = await loadHlsGlitch(fetch, page.url, plain);
-      if (playlist.segments.isEmpty) {
-        throw const DownloadRetryGlitch(
-          'The playlist has no segments',
-          refresh: true,
-        );
-      }
-      await temp.create(recursive: true);
-      final keys = <String, Uint8List>{};
+      final playlist = await prepareHlsGlitch(
+        fetch,
+        page.url,
+        plain,
+        overrides,
+      );
+      await bindHlsSegmentsGlitch(temp, playlist.fingerprint);
       final entries = <Map<String, String?>>[];
       final pending = <PageUrl>[];
       for (var index = 0; index < playlist.segments.length; index++) {
         final segment = playlist.segments[index];
-        final keyUrl = segment.keyUrl;
-        Uint8List? key;
-        if (keyUrl != null) {
-          key =
-              overrides.of(keyUrl) ??
-              (keys[keyUrl] ??= await fetch.bytes(keyUrl, plain));
-          if (key.length != 16) {
-            throw const DownloadRetryGlitch('Invalid HLS key', refresh: true);
-          }
-        }
+        final key = playlist.keys[segment.keyUrl];
         entries.add({
           'key': key == null ? null : base64Encode(key),
           'iv': key == null ? null : base64Encode(hlsSegmentIvGlitch(segment)),
@@ -300,10 +314,13 @@ class IosDownloadTransportGlitch
 
   Future<void> resumeAll() => _each('resume');
 
-  Future<void> _send(String method, int id) async {
+  Future<void> _send(String method, int id, [int? generation]) async {
     if (!supported) return;
     try {
-      await channel.invokeMethod<void>(method, {'id': '$id'});
+      await channel.invokeMethod<void>(method, {
+        'id': '$id',
+        'generation': ?generation,
+      });
     } on PlatformException {
       return;
     } on MissingPluginException {
@@ -344,19 +361,21 @@ class IosDownloadTransportGlitch
       do {
         _again = false;
         for (final record in await _snapshot()) {
+          if (!identical(engine, _engine)) return;
           final id = int.tryParse('${record['id']}');
           if (id == null) continue;
+          final generation = record['generation'] as int? ?? 0;
           final row = engine.store.row(id);
           if (row == null) {
-            await _send('cancel', id);
+            await _send('cancel', id, generation);
             continue;
           }
           if (row.isDownload == true) {
-            await _send('ack', id);
+            await _send('ack', id, generation);
             continue;
           }
           if (DownloadStageGlitch.of(row) != DownloadStageGlitch.handed ||
-              (record['generation'] as int? ?? 0) != row.generation) {
+              generation != row.generation) {
             continue;
           }
           final total = record['total'] as int? ?? 0;
@@ -369,12 +388,14 @@ class IosDownloadTransportGlitch
             );
           }
           if (record['state'] != 'transferring' || record['error'] != null) {
-            await engine.returned(id);
+            if (!identical(engine, _engine)) return;
+            await engine.returned(id, row.generation);
           }
         }
-      } while (_again);
+      } while (_again && identical(engine, _engine));
     } finally {
       _reconciling = false;
+      if (_again) unawaited(reconcile());
     }
   }
 
@@ -383,23 +404,33 @@ class IosDownloadTransportGlitch
     if (engine == null || (!_foreground && !_runtime)) return;
     final pending = engine.queue.value.pending;
     final remaining = pending.length - engine.queue.value.idle;
-    final waiting = [
-      for (final id in pending)
-        if (engine.store.row(id) case final row?
-            when DownloadStageGlitch.of(row) != DownloadStageGlitch.handed)
-          '$id',
-    ];
-    final signature = '${waiting.join(',')}/$remaining/${pending.length}';
+    final waiting = <String>[], handed = <String>[];
+    for (final id in pending) {
+      if (engine.store.row(id) case final row?) {
+        (DownloadStageGlitch.of(row) == DownloadStageGlitch.handed
+                ? handed
+                : waiting)
+            .add('$id');
+      }
+    }
+    final signature =
+        '${waiting.join(',')}/$remaining/${pending.length}/${handed.join(',')}';
     if (signature == _reported) return;
     _reported = signature;
     try {
       await channel.invokeMethod<void>('queue', {'ids': waiting});
-      _runtime =
+      if (!identical(engine, _engine)) return;
+      if (handed.length > 1) {
+        await channel.invokeMethod<void>('reorder', {'ids': handed});
+      }
+      if (!identical(engine, _engine)) return;
+      final runtime =
           await channel.invokeMethod<bool>('preparation', {
             'remaining': remaining,
             'total': pending.length,
           }) ==
           true;
+      if (identical(engine, _engine)) _runtime = runtime;
     } on PlatformException {
       return;
     } on MissingPluginException {

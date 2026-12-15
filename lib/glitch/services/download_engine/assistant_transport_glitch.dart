@@ -66,7 +66,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
   final bool Function(String host) loopback;
   final Duration interval;
   final delegated = ValueNotifier<Set<int>>(const {});
-  final _declined = <int>{};
+  final _declined = <int, (int, String, String)>{};
   final _watch = <int, (String, int)>{};
   final _jobs =
       <
@@ -98,7 +98,13 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
 
   void attach(DownloadEngineGlitch engine) => _engine = engine;
 
-  void detach() {
+  void retainPending(Set<int> ids) {
+    _declined.removeWhere((id, _) => !ids.contains(id));
+  }
+
+  void detach([DownloadEngineGlitch? owner]) {
+    if (owner != null && !identical(owner, _engine)) return;
+    _declined.clear();
     _timer?.cancel();
     _timer = null;
     _engine = null;
@@ -108,9 +114,12 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
 
   @override
   bool accepts(DownloadTransferGlitch transfer) {
-    if (!delegating ||
+    final settings = config();
+    if (!enabled() ||
+        settings.url.trim().isEmpty ||
         transfer.id == 0 ||
-        _declined.contains(transfer.id) ||
+        _declined[transfer.id] ==
+            (transfer.generation, settings.url, settings.token) ||
         !const {'video', 'hls', 'images'}.contains(transfer.kind) ||
         transfer.files.isEmpty) {
       return false;
@@ -149,7 +158,11 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
           ? p.join(p.dirname(page.fileName!), '.glitch-assistant.zip')
           : page.fileName!,
     );
-    if (images ? transfer.files.every(_received) : _verified(page, output)) {
+    if (images
+        ? transfer.files.every(
+            (page) => verifiedDownloadImageGlitch(page) != null,
+          )
+        : _verified(page, output)) {
       return;
     }
     final settings = config();
@@ -243,7 +256,12 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
           );
     } on _DeclinedGlitch catch (declined) {
       log('Glitch Assistant declined ${transfer.title}: ${declined.reason}');
-      _declined.add(transfer.id);
+      if (fetch.cancelled()) throw const DownloadCancelledGlitch();
+      _declined[transfer.id] = (
+        transfer.generation,
+        settings.url,
+        settings.token,
+      );
       return _forward(transfer, fetch, progress);
     }
     if (status['state'] == 'complete') {
@@ -270,10 +288,19 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
       return;
     }
     progress(_fraction(status) * 0.9);
+    if (fetch.cancelled()) throw const DownloadCancelledGlitch();
     _watch[transfer.id] = (key, transfer.generation);
-    delegated.value = {..._watch.keys};
+    _publish();
     _timer ??= Timer.periodic(interval, (_) => unawaited(poll()));
     throw const DownloadHandedGlitch();
+  }
+
+  void _publish() {
+    final previous = delegated.value;
+    if (previous.length != _watch.length ||
+        !previous.every(_watch.containsKey)) {
+      delegated.value = {..._watch.keys};
+    }
   }
 
   Future<void> poll() async {
@@ -293,7 +320,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
       }
     } finally {
       _polling = false;
-      delegated.value = {..._watch.keys};
+      _publish();
       if (_watch.isEmpty) {
         _timer?.cancel();
         _timer = null;
@@ -307,14 +334,16 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     MapEntry<int, (String, int)> entry,
   ) async {
     final MapEntry(key: id, value: (key, generation)) = entry;
-    if (!identical(_engine, engine)) return;
+    if (!identical(_engine, engine) || _watch[id] != entry.value) return;
     final row = engine.store.row(id);
     if (row == null || row.generation != generation) {
       _watch.remove(id);
-      await _delete(settings, key);
+      if (row == null) await _delete(settings, key);
       return;
     }
-    if (DownloadStageGlitch.of(row) != DownloadStageGlitch.handed) {
+    final stage = DownloadStageGlitch.of(row);
+    if (stage == DownloadStageGlitch.transferring) return;
+    if (stage != DownloadStageGlitch.handed) {
       _watch.remove(id);
       return;
     }
@@ -324,11 +353,11 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     } catch (_) {
       status = null;
     }
-    if (!identical(_engine, engine)) return;
+    if (!identical(_engine, engine) || _watch[id] != entry.value) return;
     final state = status?['state'];
     if (status == null || state == 'complete' || state == 'failed') {
       _watch.remove(id);
-      await engine.returned(id);
+      await engine.returned(id, generation);
       return;
     }
     final percent = (_fraction(status) * 90).floor();
@@ -443,11 +472,6 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
         if (file.existsSync()) file.deleteSync();
       } catch (_) {}
     }
-  }
-
-  static bool _received(PageUrl page) {
-    final existing = downloadedImageGlitch(page.fileName!);
-    return existing != null && verifiedDownloadFile(page, existing);
   }
 
   void _networkLog(RemoteUpscaleConfigGlitch settings) {

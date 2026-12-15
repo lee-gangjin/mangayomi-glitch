@@ -95,7 +95,7 @@ class DownloadTest(unittest.TestCase):
             self.assertEqual(len(list((self.root / 'build/media_kit_libs_android_video/v1.1.5').glob('*.jar'))), 4)
             dependency.prepare_media('windows', self.root)
             self.assertEqual(request.call_count, 6)
-            self.assertEqual(len(list((self.root / 'build/windows/x64').glob('*.7z'))), 2)
+            self.assertEqual(len(list((self.root / 'build/windows/x64').iterdir())), 2)
 
 
 if __name__ == '__main__':

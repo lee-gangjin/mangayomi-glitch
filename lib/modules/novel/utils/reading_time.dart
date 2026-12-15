@@ -25,7 +25,3 @@ int minutesLeft(double total, double progress) {
   final left = total * (1 - progress.clamp(0.0, 1.0));
   return left <= 0 ? 0 : left.ceil();
 }
-
-/// [minutesLeft] of a chapter's [html].
-int readingMinutesLeft(String html, double progress) =>
-    minutesLeft(readingMinutes(html), progress);

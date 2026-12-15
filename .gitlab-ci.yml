@@ -33,7 +33,6 @@ workflow:
 
 .setup_flutter:
   script:
-    - apt-get update -qq && apt-get install -y -qq git curl xz-utils clang cmake ninja-build pkg-config python3 jq libgtk-3-dev liblzma-dev libgl1 libpng-dev > /dev/null
     - !reference [.install_flutter_linux, script]
 
 .install_flutter_linux:
@@ -53,7 +52,7 @@ workflow:
 
 .flutter:
   image:
-    name: golang:1.27.2-trixie
+    name: registry.codeflation.com/april/mangayomi/ci:1
     docker:
       platform: linux/amd64
   cache:
@@ -80,7 +79,7 @@ test:
     - dart run tool/prepare_test_database_glitch.dart "$CI_PROJECT_DIR/build/test-native/libisar.so"
     - clang++ -std=c++17 -shared -fPIC -DHAVE_LIBPNG lib/ffi/image_decoder.cpp -ldl -o build/test-native/libsubsampling_scale_image_view.so
     - export LD_LIBRARY_PATH="$CI_PROJECT_DIR/build/test-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-    - flutter test --no-pub --concurrency=2
+    - flutter test --no-pub --concurrency=4
     - cd packages/shiori && flutter pub get && flutter test --no-pub && cd ../..
     - python3 tool/test_source_archive_glitch.py
     - python3 tool/test_feather_source_glitch.py
@@ -344,6 +343,8 @@ build-macos:
     - !reference [.cargo-target-cache, script]
     - lipo macos/Frameworks/libmtorrentserver.dylib -thin arm64 -output macos/Frameworks/libmtorrentserver.dylib
     - FLUTTER_XCODE_ARCHS=arm64 flutter build macos --release
+    - sh tool/strip_apple_glitch.sh "build/macos/Build/Products/Release/Mangayomi Glitch.app"
+    - python3 rust_builder/exported_symbols_glitch.py build/macos/Build/Products/Release/rust_lib_mangayomi/librust_lib_mangayomi.a --check "build/macos/Build/Products/Release/Mangayomi Glitch.app/Contents/Frameworks/rust_lib_mangayomi.framework/rust_lib_mangayomi"
     - sh tool/sign_macos_glitch.sh "build/macos/Build/Products/Release/Mangayomi Glitch.app"
     - ditto -c -k --keepParent "build/macos/Build/Products/Release/Mangayomi Glitch.app" "mangayomi-glitch-$REF-macos.zip"
     - sh tool/package_macos_glitch.sh "build/macos/Build/Products/Release/Mangayomi Glitch.app" "mangayomi-glitch-$REF-macos.dmg"
@@ -373,6 +374,8 @@ build-ios:
     - !reference [.cargo-target-cache, script]
     - rm -rf "$RUSTUP_HOME/downloads" && rustup target add aarch64-apple-ios
     - flutter build ios --release --no-codesign --build-name="$DISPLAY_VERSION" --build-number="$BUILD_NUMBER"
+    - sh tool/strip_apple_glitch.sh build/ios/iphoneos/Runner.app
+    - python3 rust_builder/exported_symbols_glitch.py build/ios/Release-iphoneos/rust_lib_mangayomi/librust_lib_mangayomi.a --check build/ios/iphoneos/Runner.app/Frameworks/rust_lib_mangayomi.framework/rust_lib_mangayomi
     - |
       (
         cd build/ios/iphoneos
@@ -584,6 +587,21 @@ build-windows:
       - windows-build-glitch.log
       - mangayomi-glitch-*-windows-x64.zip
     expire_in: 30 days
+
+windows-libmpv-smoke: # GLITCH
+  stage: build
+  tags: [windows]
+  needs: [build-windows]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $BUILD_JOB == "build-windows"'
+      allow_failure: true
+  script:
+    - $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"
+    - Expand-Archive -Path (Get-ChildItem mangayomi-glitch-*-windows-x64.zip).FullName -DestinationPath smoke-app -Force
+    - Invoke-WebRequest -Uri "https://codeflation.com/api/v4/projects/335/packages/generic/libmpv-smoke-media/1/media.zip" -OutFile smoke-media.zip
+    - if ((Get-FileHash smoke-media.zip -Algorithm SHA256).Hash -ne "dd7388c2e8a1809dca855bb2c9541bf1156ea3fbd57c9096d0f87c96204d8f8a") { throw "smoke media checksum mismatch" }
+    - Expand-Archive -Path smoke-media.zip -DestinationPath smoke-media -Force
+    - '& "C:\flutter-ci\python-3.13.7\python.exe" tool/libmpv_smoke_glitch.py smoke-app\libmpv-2.dll smoke-app\libEGL.dll smoke-app\libGLESv2.dll smoke-media'
 
 windows-update-check:
   stage: test

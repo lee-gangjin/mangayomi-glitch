@@ -20,7 +20,6 @@ extension _MinSubsamplingImageGlitch on _MinSubsamplingImageState {
 
   Future<void> _loadImageTailGlitch() async {
     final data = widget.data;
-    // A prepared file can resolve synchronously during initState.
     await Future<void>.value();
     if (!mounted || widget.data != data) return;
     String? path = data.resolvedFilePath ?? await data.getLocalFilePath;

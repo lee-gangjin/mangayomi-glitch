@@ -1,4 +1,5 @@
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/glitch/services/library_update_activity_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
@@ -23,6 +24,7 @@ Future<LibraryUpdateResult?> runLibraryUpdateWithDownloadsGlitch({
   var queued = 0;
   Manga? last;
   BackgroundWork.begin(BackgroundWorkKind.libraryUpdate);
+  LibraryUpdateActivityGlitch.report(0, 0, mangaList.length);
   try {
     final failures = await runLibraryUpdateGlitch(
       mangaList: mangaList,
@@ -33,6 +35,7 @@ Future<LibraryUpdateResult?> runLibraryUpdateWithDownloadsGlitch({
       onDone: (manga) => last = manga,
       onProgress: (done, failed, total) {
         onProgress?.call(done, failed, total);
+        LibraryUpdateActivityGlitch.report(done, failed, total);
         BackgroundWork.report(
           BackgroundWorkKind.libraryUpdate,
           BackgroundWorkProgress(done: done, total: total, detail: last?.name),
@@ -71,5 +74,6 @@ Future<LibraryUpdateResult?> runLibraryUpdateWithDownloadsGlitch({
     return LibraryUpdateResult(failures: failures, queued: queued);
   } finally {
     BackgroundWork.end(BackgroundWorkKind.libraryUpdate);
+    LibraryUpdateActivityGlitch.end();
   }
 }

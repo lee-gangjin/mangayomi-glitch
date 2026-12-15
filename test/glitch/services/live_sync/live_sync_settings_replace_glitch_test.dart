@@ -13,7 +13,6 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/extension_reading_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/protocol_v3_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart';
@@ -222,19 +221,15 @@ class _DevicesGlitch {
           ),
         ),
         liveSyncApiProviderGlitch.overrideWithValue(api),
-        liveSyncIntervalFileProviderGlitch.overrideWith(
-          (_) async => File('${root.path}/$device/interval.json'),
-        ),
       ],
     );
     await container!.read(liveSyncAccountProviderGlitch.notifier).ready;
-    await container!.read(liveSyncIntervalProviderGlitch.future);
     final runtime = container!.read(liveSyncRuntimeProviderGlitch.notifier);
     if (live) {
       await container!
           .read(liveSyncAccountProviderGlitch.notifier)
           .selectLive(true);
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
     }
     return runtime;
   }
@@ -329,7 +324,7 @@ void main() {
       expect(devices.client.pushes.where((push) => push.settings > 0), isEmpty);
 
       readingSessionActiveGlitch = false;
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await devices.settled(runtime);
       expect(devices.client.pushes.where((push) => push.settings > 0), isEmpty);
       expect(ExtensionReadingGlitch.current.containsKey(5), isFalse);
@@ -338,7 +333,7 @@ void main() {
 
       await devices.setMode(7, null);
       await devices.setMode(700, ReaderMode.ltr);
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await devices.settled(runtime);
       expect(
         devices.client.pushes.fold(0, (total, push) => total + push.settings),
@@ -396,7 +391,7 @@ void main() {
           .replaceModes(
             {...ExtensionReadingGlitch.current, 777: ReaderMode.ltr}..remove(3),
           );
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       await devices.settled(runtime);
       expect(
         devices.client.pushes.fold(0, (total, push) => total + push.settings),

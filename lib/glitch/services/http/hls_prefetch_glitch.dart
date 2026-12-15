@@ -65,9 +65,6 @@ class HlsPrefetchGlitch {
 
   int get _disk => _entries.values.fold(0, (sum, e) => sum + e.size);
 
-  static List<Uri> segments(String body, Uri base) =>
-      playlist(body, base).segments;
-
   static ({List<Uri> segments, List<double> durations}) playlist(
     String body,
     Uri base,
@@ -217,40 +214,6 @@ class HlsPrefetchGlitch {
     }
     await response.close();
     return true;
-  }
-
-  Future<Uint8List?> take(String session, Uri uri) async {
-    final entry = _entries[_key(session, uri)];
-    if (entry == null) return null;
-    await entry.completed.future;
-    if (entry.file case final file?) {
-      try {
-        return await file.readAsBytes();
-      } on FileSystemException {
-        return null;
-      }
-    }
-    _entries.remove(_key(session, uri));
-    if (_sessions[session] case final state? when state.cursor < entry.index) {
-      _advance(session, entry.index);
-    }
-    _schedule(session);
-    return entry.failed ? null : entry.received.toBytes();
-  }
-
-  void next(
-    String session,
-    Uri current,
-    List<Uri> segments,
-    Map<String, String> headers,
-  ) {
-    if (!_sessions.containsKey(session)) {
-      remember(session, segments, const [], headers);
-    }
-    final index = _sessions[session]?.segments.indexOf(current) ?? -1;
-    if (index < 0) return;
-    _advance(session, index);
-    _schedule(session);
   }
 
   String _key(String session, Uri uri) => '$session:$uri';

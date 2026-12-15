@@ -2,7 +2,7 @@ name: mangayomi
 description: Free and open source manga reader and anime streaming
   cross-plateform app inspired by Tachiyomi and Aniyomi.
 publish_to: "none"
-version: 0.9.571+13317 # GLITCH
+version: 0.9.604+13351 # GLITCH
 
 environment:
   sdk: ^3.14.0
@@ -57,17 +57,18 @@ dependencies:
   pointycastle: ^3.9.1 # GLITCH
   media_kit:
     git:
-      url: https://github.com/kodjodevf/media-kit.git
+      url: https://codeflation.com/april/media-kit.git # GLITCH
+      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c # GLITCH
       path: media_kit
   media_kit_video: # GLITCH
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: ae9fc26d
+      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c
       path: media_kit_video
   media_kit_libs_video:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 0596bb4a94017a7c380f068a1cf6eb6ac7b3199a
+      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c # GLITCH
       path: libs/universal/media_kit_libs_video
   crypto: ^3.0.7
   cupertino_icons: ^1.0.9
@@ -115,7 +116,7 @@ dependencies:
   m_extension_server:
     git:
       url: https://codeflation.com/april/m_extension_server.git # GLITCH
-      ref: d4f732ff5d1a4a55a07a92c6a64def9a9bdcb2be
+      ref: a29368ad65bddb2961ab6f4cc3ca584d7476da60
   flutter_tts: ^4.2.5
   code_assets: ^2.0.0
   hooks: ^2.2.0
@@ -135,7 +136,7 @@ dependency_overrides:
   media_kit:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: ae9fc26d
+      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c
       path: media_kit
   protobuf: ^5.0.0
   ffi: ^2.1.3
@@ -188,6 +189,7 @@ flutter:
       platforms: [ios, macos]
     - path: assets/ocr_spec_glitch/nova_prefill.mlpackage/Data/com.apple.CoreML/
       platforms: [ios, macos]
+    - assets/video_shaders_glitch/
     # GLITCH
     - assets/trackers_icons/
     - assets/app_icons/

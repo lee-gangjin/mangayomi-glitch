@@ -553,6 +553,28 @@ void main() {
       await failure;
       expect(measures, firstPageMeasures);
     });
+    var turning = true;
+    measures = 0;
+    await tester.runAsync(() async {
+      final task = paginateNovelMeasuredGlitch(
+        context: context,
+        html: '<p>${'long text ' * 200}</p>',
+        width: 200,
+        height: 300,
+        pageBuilder: (html) {
+          measures++;
+          return Html(data: html);
+        },
+        busy: () => turning,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(measures, 0, reason: 'measuring waits for the page turn');
+      turning = false;
+      tester.binding
+        ..handleBeginFrame(null)
+        ..handleDrawFrame();
+      expect((await task).pages.length, greaterThan(1));
+    });
     controller.dispose();
     expect(tester.takeException(), isNull);
   });
@@ -571,6 +593,8 @@ void main() {
     );
     const source =
         '<h2>제목</h2><p>앞 문단</p><p><img src="https://komga.test/a.jpg"></p><p>뒤 문단</p>';
+    final prose =
+        '<p>${List.filled(40, 'whole words never split').join(' ')}</p><p>${'가' * 300}</p>';
     const padding = 8.0;
     Widget page(String html) => Html(
       data: html,
@@ -612,5 +636,33 @@ void main() {
     expect(pages[1], contains('<img'));
     expect(parser.parse(pages[1]).body!.text.trim(), isEmpty);
     expect(pages[2], contains('뒤 문단'));
+    final texts = [
+      for (final html in (await tester.runAsync(
+        () => paginateNovelMeasuredGlitch(
+          html: prose,
+          width: 300,
+          height: 400,
+          context: context,
+          pageBuilder: page,
+        ),
+      ))!.pages)
+        parser.parse(html).body!.text,
+    ];
+    expect(texts.length, greaterThan(3));
+    expect(texts.join(), parser.parse(prose).body!.text);
+    final letter = RegExp('[a-z]');
+    for (var i = 1; i < texts.length; i++) {
+      expect(
+        letter.hasMatch(texts[i - 1].characters.last) &&
+            letter.hasMatch(texts[i].characters.first),
+        isFalse,
+        reason: 'page $i starts inside a word',
+      );
+    }
+    expect(
+      texts.where((t) => t.startsWith('가') && t.endsWith('가')),
+      isNotEmpty,
+      reason: 'unspaced scripts still fill the page',
+    );
   });
 }

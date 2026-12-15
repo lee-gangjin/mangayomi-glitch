@@ -16,9 +16,9 @@ class LiveSyncShareGroupGlitch {
 }
 
 const liveSyncShareGroupsGlitch = [
-  LiveSyncShareGroupGlitch('sync', '라이브싱크', 'Live Sync', ['sync_interval']),
   LiveSyncShareGroupGlitch('library', '글리치 보관함', 'Glitch library', [
     'library_update',
+    'client.library_update_hide_toast',
     'client.hide_chapter_number_notice',
     'hide_recommendations_and_related',
   ]),

@@ -10,6 +10,7 @@ import 'package:mangayomi/utils/log/logger.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'model_catalog_glitch.dart';
+import 'upscale_glitch.dart';
 
 class UpscaleModelStoreGlitch extends ChangeNotifier {
   UpscaleModelStoreGlitch({
@@ -74,7 +75,12 @@ class UpscaleModelStoreGlitch extends ChangeNotifier {
       '${(await directory()).path}/glitch_models/$upscaleModelRevisionGlitch/$platform',
     );
     await _root!.create(recursive: true);
-    for (final mode in [1, 2, 3, 4, 8, 20, 21]) {
+    for (final mode in [
+      for (final mode in MangaUpscaleModeGlitch.values)
+        if (mode.hasModel) mode.nativeMode,
+      20,
+      21,
+    ]) {
       if (!catalog.containsKey(bundleName(mode))) {
         final stale = Directory('${_root!.path}/$mode');
         if (await stale.exists()) await stale.delete(recursive: true);

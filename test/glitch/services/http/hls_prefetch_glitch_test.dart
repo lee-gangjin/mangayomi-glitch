@@ -13,6 +13,39 @@ import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dar
 List<Uri> _uris(Iterable<String> names) =>
     names.map((s) => Uri.parse('https://cdn.example/$s')).toList();
 
+Future<List<int>?> _play(
+  HlsPrefetchGlitch cache,
+  Uri uri, {
+  String session = 's',
+}) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  final client = HttpClient();
+  try {
+    server.listen((request) async {
+      if (!await cache.serve(
+        request,
+        session,
+        uri,
+        path: uri.path,
+        headers: {},
+        contentTypeForPath: (_) => ContentType.binary,
+      )) {
+        request.response.statusCode = HttpStatus.notFound;
+        await request.response.close();
+      }
+    });
+    final request = await client.getUrl(
+      Uri.http('127.0.0.1:${server.port}', uri.path),
+    );
+    final response = await request.close();
+    final bytes = await response.expand((chunk) => chunk).toList();
+    return response.statusCode == HttpStatus.ok ? bytes : null;
+  } finally {
+    client.close(force: true);
+    await server.close(force: true);
+  }
+}
+
 class _CountedUris extends ListBase<Uri> {
   _CountedUris(this.values);
   final List<Uri> values;
@@ -60,7 +93,14 @@ void main() {
       cache.remember('large', segments, const [], {});
       await full.future.timeout(const Duration(seconds: 10));
       segments.reads = 0;
-      cache.next('large', Uri.parse('https://cdn.example/0'), segments, {});
+      expect(
+        await _play(
+          cache,
+          Uri.parse('https://cdn.example/0'),
+          session: 'large',
+        ),
+        [1],
+      );
       expect(requests, 1006);
       expect(segments.reads, lessThan(10));
     },
@@ -235,7 +275,7 @@ void main() {
       for (var i = 0; i < 8; i++) {
         await Future<void>.delayed(Duration.zero);
       }
-      cache.next('s', urls[10], urls, {});
+      await _play(cache, urls[10]);
       for (var i = 0; i < 8; i++) {
         await Future<void>.delayed(Duration.zero);
       }
@@ -245,14 +285,19 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       }
       expect(requested, isEmpty);
-      expect(await cache.take('s', urls[11]), [1]);
+      expect(await _play(cache, urls[11]), [1]);
+      expect(requested, isNot(contains(urls[11])));
     },
   );
 
   test(
     'a short backward seek releases cached segments outside the new window',
     () async {
-      final source = MockClient((_) async => http.Response.bytes([1], 200));
+      final requested = <Uri>[];
+      final source = MockClient((request) async {
+        requested.add(request.url);
+        return http.Response.bytes([1], 200);
+      });
       final cache = HlsPrefetchGlitch(source, aheadSeconds: 4);
       final urls = _uris(List.generate(20, (i) => 's$i'));
       addTearDown(() {
@@ -260,13 +305,15 @@ void main() {
         source.close();
       });
       cache.remember('s', urls, List.filled(20, 1.0), {});
-      cache.next('s', urls[6], urls, {});
+      await _play(cache, urls[6]);
       for (var i = 0; i < 8; i++) {
         await Future<void>.delayed(Duration.zero);
       }
-      cache.next('s', urls[5], urls, {});
-      expect(await cache.take('s', urls[10]), isNull);
-      expect(await cache.take('s', urls[8]), [1]);
+      await _play(cache, urls[5]);
+      expect(requested.where((u) => u == urls[10]), hasLength(1));
+      expect(await _play(cache, urls[8]), [1]);
+      expect(requested.where((u) => u == urls[8]), hasLength(1));
+      expect(requested.where((u) => u == urls[10]), hasLength(2));
     },
   );
 
@@ -297,12 +344,14 @@ void main() {
       expect(maxActive, 3);
       gate.complete();
       await Future<void>.delayed(Duration.zero);
-      cache.next('s', segments[1], segments, {});
+      await _play(cache, segments[1]);
       await Future<void>.delayed(Duration.zero);
       expect(requested, ['a', 'b', 'c', 'd', 'e']);
-      expect(await cache.take('s', segments[0]), isNull);
-      expect(await cache.take('s', segments[2]), List.filled(4, 1));
-      expect(await cache.take('other', segments[3]), isNull);
+
+      expect(await _play(cache, segments[2]), List.filled(4, 1));
+      expect(await _play(cache, segments[3], session: 'other'), isNull);
+      expect(await _play(cache, segments[0]), List.filled(4, 1));
+      expect(requested.where((s) => s == 'a'), hasLength(2));
     },
   );
 
@@ -312,6 +361,7 @@ void main() {
     final client = MockClient.streaming((request, body) async {
       final name = request.url.pathSegments.last;
       started.add(name);
+      if (name == 's20') return http.StreamedResponse(Stream.value([1]), 200);
       final controller = StreamController<List<int>>();
       (request as http.AbortableRequest).abortTrigger?.then((_) {
         aborted.add(name);
@@ -326,18 +376,21 @@ void main() {
     cache.remember('s', segments, const [], {});
     await Future<void>.delayed(Duration.zero);
     expect(started, ['s0', 's1']);
-    cache.next('s', segments[20], segments, {});
+    await _play(cache, segments[20]);
     await Future<void>.delayed(Duration.zero);
     expect(aborted, ['s0', 's1']);
-    expect(started.sublist(2), ['s21', 's22']);
+    expect(started.sublist(2), ['s20', 's21', 's22']);
+    cache.forgetAll();
   });
 
   test(
     'byte budget stops new fetches instead of growing without bound',
     () async {
-      final client = MockClient(
-        (request) async => http.Response.bytes(List.filled(8, 1), 200),
-      );
+      final requested = <Uri>[];
+      final client = MockClient((request) async {
+        requested.add(request.url);
+        return http.Response.bytes(List.filled(8, 1), 200);
+      });
       final cache = HlsPrefetchGlitch(
         client,
         maxBytes: 12,
@@ -349,10 +402,12 @@ void main() {
       for (var i = 0; i < 6; i++) {
         await Future<void>.delayed(Duration.zero);
       }
-      expect(await cache.take('s', segments[0]), hasLength(8));
-      expect(await cache.take('s', segments[1]), hasLength(8));
+      expect(requested, segments.take(2));
+      expect(await _play(cache, segments[0]), hasLength(8));
+      expect(await _play(cache, segments[1]), hasLength(8));
       await Future<void>.delayed(Duration.zero);
-      expect(await cache.take('s', segments[2]), hasLength(8));
+      expect(await _play(cache, segments[2]), hasLength(8));
+      expect(requested, segments);
     },
   );
 
@@ -360,19 +415,24 @@ void main() {
     'failed, truncated and oversized responses cannot become cached media',
     () async {
       for (final status in [403, 200]) {
+        final requested = <Uri>[];
         final cache = HlsPrefetchGlitch(
-          MockClient.streaming(
-            (request, body) async => http.StreamedResponse(
+          MockClient.streaming((request, body) async {
+            final retry = requested.contains(request.url);
+            requested.add(request.url);
+            if (retry) return http.StreamedResponse(Stream.value([1]), 200);
+            return http.StreamedResponse(
               Stream.value(utf8.encode('bad')),
               status,
               contentLength: 99,
-            ),
-          ),
+            );
+          }),
         );
         final urls = _uris(['1', '2']);
         cache.remember('s', urls, const [], {});
-        expect(await cache.take('s', urls[0]), isNull);
-        expect(await cache.take('s', urls[1]), isNull);
+        expect(await _play(cache, urls[0]), [1]);
+        expect(await _play(cache, urls[1]), [1]);
+        expect(requested, [...urls, ...urls]);
       }
     },
   );
@@ -395,7 +455,7 @@ void main() {
       );
       final urls = _uris(['rejected']);
       cache.remember('s', urls, const [], {});
-      expect(await cache.take('s', urls.single), isNull);
+
       await cancelled.future.timeout(const Duration(seconds: 2));
       await controller.close();
     }
@@ -421,39 +481,46 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     }
     expect(requested, urls);
-    expect(await cache.take('s', urls.last), hasLength(8));
+    expect(await _play(cache, urls.last), hasLength(8));
+    expect(requested, urls);
     cache.forget('s');
   });
 
   test('a seek releases completed segments outside the new window', () async {
     final urls = _uris(List.generate(30, (i) => 's$i'));
+    final requested = <Uri>[];
     final cache = HlsPrefetchGlitch(
-      MockClient((_) async => http.Response.bytes([1, 2], 200)),
+      MockClient((request) async {
+        requested.add(request.url);
+        return http.Response.bytes([1, 2], 200);
+      }),
       aheadSeconds: 4,
     );
     cache.remember('s', urls, const [], {});
     for (var i = 0; i < 6; i++) {
       await Future<void>.delayed(Duration.zero);
     }
-    cache.next('s', urls[20], urls, {});
+    await _play(cache, urls[20]);
     for (var i = 0; i < 6; i++) {
       await Future<void>.delayed(Duration.zero);
     }
-    cache.next('s', urls[0], urls, {});
-    expect(await cache.take('s', urls[21]), isNull);
-    expect(await cache.take('s', urls[1]), [1, 2]);
+    await _play(cache, urls[0]);
+    expect(await _play(cache, urls[1]), [1, 2]);
+    expect(requested.where((u) => u == urls[21]), hasLength(1));
+    expect(await _play(cache, urls[21]), [1, 2]);
+    expect(requested.where((u) => u == urls[21]), hasLength(2));
     cache.forget('s');
   });
 
   test('only complete non-byte-range VOD playlists are prefetched', () {
     final base = Uri.parse('https://cdn.example/path/index.m3u8');
     const media = '#EXTM3U\n#EXTINF:4,\n1.ts\n#EXTINF:2.5,\n2.ts\n';
-    expect(HlsPrefetchGlitch.segments(media, base), isEmpty);
+    expect(HlsPrefetchGlitch.playlist(media, base).segments, isEmpty);
     expect(
-      HlsPrefetchGlitch.segments(
+      HlsPrefetchGlitch.playlist(
         '$media#EXT-X-BYTERANGE:12\n#EXT-X-ENDLIST',
         base,
-      ),
+      ).segments,
       isEmpty,
     );
     final parsed = HlsPrefetchGlitch.playlist('$media#EXT-X-ENDLIST', base);
@@ -587,13 +654,15 @@ void main() {
           yield [5, 6, 7, 8, 9];
         }
 
-        final source = MockClient.streaming(
-          (request, _) async => http.StreamedResponse(
+        var transfers = 0;
+        final source = MockClient.streaming((request, _) async {
+          transfers++;
+          return http.StreamedResponse(
             chunks(),
             200,
             contentLength: knownLength ? 9 : null,
-          ),
-        );
+          );
+        });
         final cache = HlsPrefetchGlitch(source, maxSegmentBytes: 8);
         final uri = _uris(['large.ts']).single;
         cache.remember('s', [uri], [10], {});
@@ -642,7 +711,9 @@ void main() {
         await done;
         expect(bytes, List.generate(9, (i) => i + 1));
         expect(handled, [false, true]);
-        expect(await cache.take('s', uri), isNull);
+        final before = transfers;
+        expect(await _play(cache, uri), List.generate(9, (i) => i + 1));
+        expect(transfers, before + 1);
       },
     );
   }
@@ -730,13 +801,14 @@ void diskTests() {
           requested.length == 40 &&
           store.listSync(recursive: true).whereType<File>().length == 40,
     );
-    cache.next('s', urls[30], urls, {});
-    cache.next('s', urls[5], urls, {});
+    await _play(cache, urls[30]);
+    await _play(cache, urls[5]);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(requested.length, 40);
-    expect(await cache.take('s', urls[6]), [1, 2, 3]);
-    expect(await cache.take('s', urls[6]), [1, 2, 3]);
-    expect(await cache.take('s', urls[39]), [1, 2, 3]);
+    expect(await _play(cache, urls[6]), [1, 2, 3]);
+    expect(await _play(cache, urls[6]), [1, 2, 3]);
+    expect(await _play(cache, urls[39]), [1, 2, 3]);
+    expect(requested.length, 40);
     cache.forgetAll();
     await _settle(() => store.listSync().isEmpty);
   });
@@ -750,6 +822,7 @@ void diskTests() {
       MockClient.streaming((request, body) async {
         final name = request.url.pathSegments.last;
         started.add(name);
+        if (name == 's40') return http.StreamedResponse(Stream.value([1]), 200);
         final controller = gates[name] = StreamController<List<int>>();
         (request as http.AbortableRequest).abortTrigger?.then((_) {
           aborted.add(name);
@@ -774,11 +847,11 @@ void diskTests() {
       await gates[name]!.close();
     }
     await _settle(() => started.contains('s5'));
-    cache.next('s', urls[0], urls, {});
-    cache.next('s', urls[1], urls, {});
+    await _play(cache, urls[0]);
+    await _play(cache, urls[1]);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(aborted, isNot(anyOf(contains('s4'), contains('s5'))));
-    cache.next('s', urls[40], urls, {});
+    await _play(cache, urls[40]);
     await _settle(() => started.contains('s42'));
     expect(aborted, containsAll(['s4', 's5']));
     expect(started.sublist(started.length - 2), ['s41', 's42']);
@@ -792,19 +865,19 @@ void diskTests() {
         MockClient((_) async => http.Response.bytes(List.filled(10, 7), 200)),
         concurrency: 1,
         store: store,
-        diskBytes: 50,
+        diskBytes: 60,
       );
       final urls = _uris(List.generate(20, (i) => 's$i'));
       cache.remember('s', urls, const [], {});
       Directory dir() => store.listSync().whereType<Directory>().single;
       await _settle(
-        () => store.listSync().isNotEmpty && dir().listSync().length == 5,
+        () => store.listSync().isNotEmpty && dir().listSync().length == 6,
       );
-      cache.next('s', urls[4], urls, {});
-      await _settle(() => File('${dir().path}/8').existsSync());
+      await _play(cache, urls[4]);
+      await _settle(() => File('${dir().path}/9').existsSync());
       expect(File('${dir().path}/3').existsSync(), isFalse);
       expect(File('${dir().path}/4').existsSync(), isTrue);
-      expect(await cache.take('s', urls[5]), List.filled(10, 7));
+      expect(await _play(cache, urls[5]), List.filled(10, 7));
       cache.forgetAll();
     },
   );

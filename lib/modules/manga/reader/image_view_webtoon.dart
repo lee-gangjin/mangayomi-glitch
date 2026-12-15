@@ -1,17 +1,14 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/modules/manga/reader/utils/reader_motion.dart';
+import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
 import 'package:mangayomi/modules/manga/reader/utils/webtoon_scroll_physics.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/double_page_view.dart';
 import 'package:mangayomi/modules/manga/reader/image_view_vertical.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/transition_view_vertical.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
-import 'package:mangayomi/modules/manga/reader/utils/reader_page_index_math.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:super_sliver_list/super_sliver_list.dart';
 
 /// A specialized [ScaleGestureRecognizer] for the webtoon reader.
 ///
@@ -82,52 +79,22 @@ class WebtoonScaleGestureRecognizer extends ScaleGestureRecognizer {
 }
 
 /// Main widget for virtual reading using SuperListView from super_sliver_list
+/// Pinch, double-tap and quick-scale zoom around the scrolling view of the reader.
 class ImageViewWebtoon extends ConsumerStatefulWidget {
-  final List<UChapDataPreload> pages;
-  final ListController listController;
   final ScrollController scrollController;
   final Axis scrollDirection;
-  final double minCacheExtent;
-  final int initialScrollIndex;
-  final ScrollPhysics physics;
-  final Function(UChapDataPreload data) onLongPressData;
-  final Function(int index, bool failed) onFailedToLoadImage;
-  final BackgroundColor backgroundColor;
-  final bool isDoublePageMode;
-  final bool isHorizontalContinuous;
-  final ReaderMode readerMode;
-  final int webtoonSidePadding;
-  final bool showPageGaps;
-  final bool reverse;
   final bool zoomOutDisabled;
   final bool doubleTapZoomEnabled;
-  final void Function(int index)? onPageImageLoaded;
+  final Widget child;
 
   const ImageViewWebtoon({
     super.key,
-    required this.pages,
-    required this.listController,
     required this.scrollController,
     required this.scrollDirection,
-    required this.minCacheExtent,
-    required this.initialScrollIndex,
-    required this.physics,
-    required this.onLongPressData,
-    required this.onFailedToLoadImage,
-    required this.backgroundColor,
-    required this.isDoublePageMode,
-    required this.isHorizontalContinuous,
-    required this.readerMode,
-    this.webtoonSidePadding = 0,
-    this.showPageGaps = true,
-    this.reverse = false,
+    required this.child,
     this.zoomOutDisabled = false,
     this.doubleTapZoomEnabled = true,
-    this.onImageLoaded,
-    this.onPageImageLoaded,
   });
-
-  final Function(int index, double width, double height)? onImageLoaded;
 
   @override
   ConsumerState<ImageViewWebtoon> createState() => _ImageViewWebtoonState();
@@ -163,37 +130,6 @@ class _ImageViewWebtoonState extends ConsumerState<ImageViewWebtoon>
   @override
   void initState() {
     super.initState();
-    if (widget.initialScrollIndex > 0) {
-      void jump([int attempt = 0]) {
-        if (!mounted) return;
-        if (widget.listController.isAttached &&
-            widget.scrollController.hasClients) {
-          // Keep restoration index-based, like ScrollablePositionedList. The
-          // controller accounts for reverse/RTL and estimated item extents.
-          widget.listController.jumpToItem(
-            index: widget.initialScrollIndex,
-            scrollController: widget.scrollController,
-            alignment: 0.0,
-          );
-          if (attempt < 5) {
-            final range = widget.listController.visibleRange;
-            if (range == null ||
-                widget.initialScrollIndex < range.$1 ||
-                widget.initialScrollIndex > range.$2) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                jump(attempt + 1);
-              });
-            }
-          }
-        } else if (attempt < 5) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            jump(attempt + 1);
-          });
-        }
-      }
-
-      WidgetsBinding.instance.addPostFrameCallback((_) => jump());
-    }
     _transformNotifier = ValueNotifier(Matrix4.identity());
     final doubleTapAnimationValue = ref.read(
       doubleTapAnimationSpeedStateProvider,
@@ -468,26 +404,8 @@ class _ImageViewWebtoonState extends ConsumerState<ImageViewWebtoon>
     super.dispose();
   }
 
-  int _calculateItemCount(bool singleFirst) {
-    if (widget.isDoublePageMode && !widget.isHorizontalContinuous) {
-      if (widget.pages.isEmpty) return 0;
-      return ReaderPageIndexMath.buildSpreads(
-        widget.pages,
-        singleFirst: singleFirst,
-      ).length;
-    }
-    return widget.pages.length;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final singleFirst = ref.watch(doublePageSingleFirstPageStateProvider);
-    final dualPageRotateToFit = ref.watch(dualPageRotateToFitStateProvider);
-    final dualPageRotateToFitInvert = ref.watch(
-      dualPageRotateToFitInvertStateProvider,
-    );
-    final itemCount = _calculateItemCount(singleFirst);
-
     return RawGestureDetector(
       behavior: HitTestBehavior.translucent,
       gestures: <Type, GestureRecognizerFactory>{
@@ -520,24 +438,7 @@ class _ImageViewWebtoonState extends ConsumerState<ImageViewWebtoon>
       },
       child: ValueListenableBuilder<Matrix4>(
         valueListenable: _transformNotifier,
-        child: SuperListView.builder(
-          scrollDirection: widget.scrollDirection,
-          reverse: widget.reverse,
-          cacheExtent: widget.minCacheExtent,
-          itemCount: itemCount,
-          physics: widget.physics,
-          controller: widget.scrollController,
-          listController: widget.listController,
-          extentEstimation: _estimateExtent,
-          itemBuilder: (context, index) => _buildItem(
-            context,
-            index,
-            itemCount,
-            singleFirst,
-            dualPageRotateToFit,
-            dualPageRotateToFitInvert,
-          ),
-        ),
+        child: widget.child,
         builder: (context, matrix, child) {
           return Transform(
             transform: matrix,
@@ -548,173 +449,80 @@ class _ImageViewWebtoonState extends ConsumerState<ImageViewWebtoon>
       ),
     );
   }
+}
 
-  double _estimateExtent(int? index, double crossAxisExtent) {
-    if (index != null && index >= 0 && index < widget.pages.length) {
-      final page = widget.pages[index];
-      if (page.loadedWidth != null &&
-          page.loadedHeight != null &&
-          page.loadedWidth! > 0) {
-        if (widget.isHorizontalContinuous) {
-          return crossAxisExtent * (page.loadedWidth! / page.loadedHeight!);
-        } else {
-          return crossAxisExtent * (page.loadedHeight! / page.loadedWidth!);
-        }
-      }
-    }
+/// One item of the scrolling view: a page, or the two pages of a spread.
+class WebtoonItem extends ConsumerWidget {
+  const WebtoonItem({
+    super.key,
+    required this.unit,
+    required this.index,
+    required this.spread,
+    required this.horizontal,
+    required this.gap,
+    required this.backgroundColor,
+    required this.onLongPressData,
+    required this.onFailedToLoadImage,
+    required this.onImageLoaded,
+  });
 
-    // Look for any loaded page in the chapter to use as aspect ratio heuristic
-    double? sampleAspect;
-    for (final p in widget.pages) {
-      if (p.loadedWidth != null &&
-          p.loadedHeight != null &&
-          p.loadedWidth! > 0) {
-        sampleAspect = p.loadedHeight! / p.loadedWidth!;
-        break;
-      }
-    }
+  final List<UChapDataPreload> unit;
 
-    if (widget.isHorizontalContinuous) {
-      return crossAxisExtent *
-          (sampleAspect != null ? (1.0 / sampleAspect) : 0.7);
-    } else {
-      if (sampleAspect != null) {
-        return crossAxisExtent * sampleAspect;
-      }
-      return widget.readerMode == ReaderMode.webtoon
-          ? crossAxisExtent * 2.5
-          : crossAxisExtent * 1.4;
-    }
-  }
+  /// Place of the first page in the reader's list of pages.
+  final int index;
+  final bool spread, horizontal, gap;
+  final BackgroundColor backgroundColor;
+  final Function(UChapDataPreload data) onLongPressData;
+  final void Function(UChapDataPreload page, bool failed) onFailedToLoadImage;
+  final void Function(int index, double width, double height) onImageLoaded;
 
-  Widget _buildItem(
-    BuildContext context,
-    int index,
-    int itemCount,
-    bool singleFirst,
-    bool dualPageRotateToFit,
-    bool dualPageRotateToFitInvert,
-  ) {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = unit.first;
     Widget item;
-    if (widget.isDoublePageMode && !widget.isHorizontalContinuous) {
-      item = _buildDoublePageItem(context, index, singleFirst);
+    if (spread) {
+      item = DoublePageView.vertical(
+        key: ValueKey(
+          'double-${page.widgetKey(index)}-${unit.elementAtOrNull(1)?.widgetKey(index + 1) ?? "none"}',
+        ),
+        pages: [page, unit.elementAtOrNull(1)],
+        backgroundColor: backgroundColor,
+        onFailedToLoadImage: (failed) => onFailedToLoadImage(page, failed),
+        onLongPressData: onLongPressData,
+      );
     } else {
-      final currentPage = widget.pages[index];
-      final uniqueKey = ValueKey(currentPage.widgetKey(index));
-
-      item = KeyedSubtree(
-        key: uniqueKey,
-        child: _buildSinglePageItem(
-          context,
-          index,
-          dualPageRotateToFit,
-          dualPageRotateToFitInvert,
+      final side = ref.watch(webtoonSidePaddingStateProvider);
+      final rotate =
+          ref.watch(dualPageRotateToFitStateProvider) &&
+          page.loadedHeight != null &&
+          (page.loadedWidth ?? 0) > page.loadedHeight!;
+      item = Padding(
+        key: ValueKey('single-${page.widgetKey(index)}'),
+        padding: horizontal
+            ? EdgeInsets.zero
+            : EdgeInsets.symmetric(
+                horizontal: MediaQuery.sizeOf(context).width * side / 100,
+              ),
+        child: ImageViewVertical(
+          data: page,
+          failedToLoadImage: (failed) => onFailedToLoadImage(page, failed),
+          onLongPressData: onLongPressData,
+          isHorizontal: horizontal,
+          rotation: !rotate
+              ? 0
+              : ref.watch(dualPageRotateToFitInvertStateProvider)
+              ? 270
+              : 90,
+          onImageLoaded: (width, height) => onImageLoaded(index, width, height),
         ),
       );
     }
-
-    if (widget.showPageGaps &&
-        widget.readerMode != ReaderMode.webtoon &&
-        index < itemCount - 1) {
-      item = Padding(
-        padding: widget.isHorizontalContinuous
-            ? const EdgeInsets.only(right: ShioriSpace.s8)
-            : const EdgeInsets.only(bottom: ShioriSpace.s8),
-        child: item,
-      );
-    }
-
-    return item;
-  }
-
-  Widget _buildSinglePageItem(
-    BuildContext context,
-    int index,
-    bool dualPageRotateToFit,
-    bool dualPageRotateToFitInvert,
-  ) {
-    final currentPage = widget.pages[index];
-    final double sidePad = widget.webtoonSidePadding > 0
-        ? MediaQuery.of(context).size.width * widget.webtoonSidePadding / 100
-        : 0;
-
-    if (currentPage.isTransitionPage) {
-      return TransitionViewVertical(data: currentPage);
-    }
-
-    int rotation = 0;
-    if (dualPageRotateToFit &&
-        currentPage.loadedWidth != null &&
-        currentPage.loadedHeight != null &&
-        currentPage.loadedWidth! > currentPage.loadedHeight!) {
-      rotation = dualPageRotateToFitInvert ? 270 : 90;
-    }
-
-    final uniqueKey = ValueKey('single-${currentPage.widgetKey(index)}');
-
+    if (!gap) return item;
     return Padding(
-      key: uniqueKey,
-      padding: widget.isHorizontalContinuous
-          ? EdgeInsets.zero
-          : EdgeInsets.symmetric(horizontal: sidePad),
-      child: ImageViewVertical(
-        data: currentPage,
-        failedToLoadImage: (failed) =>
-            widget.onFailedToLoadImage(index, failed),
-        onLongPressData: widget.onLongPressData,
-        isHorizontal: widget.isHorizontalContinuous,
-        rotation: rotation,
-        onImageLoaded: (width, height) {
-          widget.onImageLoaded?.call(index, width, height);
-          widget.onPageImageLoaded?.call(index);
-        },
-      ),
-    );
-  }
-
-  Widget _buildDoublePageItem(
-    BuildContext context,
-    int index,
-    bool singleFirst,
-  ) {
-    final pageLength = widget.pages.length;
-    final spreads = ReaderPageIndexMath.buildSpreads(
-      widget.pages,
-      singleFirst: singleFirst,
-    );
-
-    if (index >= spreads.length) {
-      return const SizedBox.shrink();
-    }
-
-    final spread = spreads[index];
-    final index1 = spread.firstIndex;
-    final index2 = spread.secondIndex;
-
-    if (index1 >= pageLength) {
-      return const SizedBox.shrink();
-    }
-
-    final page1 = widget.pages[index1];
-    final page2 = (index2 != null && index2 < pageLength)
-        ? widget.pages[index2]
-        : null;
-
-    final List<UChapDataPreload?> datas = [page1, page2];
-
-    final uniqueKey = ValueKey(
-      'double-${page1.widgetKey(index1)}-${page2?.widgetKey(index1 + 1) ?? "none"}',
-    );
-
-    return KeyedSubtree(
-      key: uniqueKey,
-      child: DoublePageView.vertical(
-        pages: datas,
-        backgroundColor: widget.backgroundColor,
-        onFailedToLoadImage: (failed) =>
-            widget.onFailedToLoadImage(index1, failed),
-        onLongPressData: widget.onLongPressData,
-      ),
+      padding: horizontal
+          ? const EdgeInsets.only(right: ShioriSpace.s8)
+          : const EdgeInsets.only(bottom: ShioriSpace.s8),
+      child: item,
     );
   }
 }

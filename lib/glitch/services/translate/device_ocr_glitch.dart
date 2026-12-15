@@ -37,6 +37,17 @@ UpscaleModelStoreGlitch deviceOcrStoreGlitch = UpscaleModelStoreGlitch.instance;
 
 DbWriteQueue deviceOcrTurnGlitch = DbWriteQueue();
 
+bool _runningGlitch = false;
+
+Future<T> _ocrTurnGlitch<T>(Future<T> Function() body, T Function() stalled) =>
+    deviceOcrTurnGlitch.run(() {
+      if (_runningGlitch) return stalled();
+      _runningGlitch = true;
+      return Future.sync(body)
+          .whenComplete(() => _runningGlitch = false)
+          .timeout(pageTranslationTimeoutGlitch, onTimeout: stalled);
+    });
+
 final deviceOcrBackendGlitch = ValueNotifier<String?>(null);
 
 void Function(String line) deviceOcrLogGlitch = AppLogger.log;
@@ -115,6 +126,9 @@ Future<String> _loadGlitch(
   return _invokeLoadGlitch(channel, dir, npu, false);
 }
 
+final _loadFailuresGlitch =
+    <(String, String, bool, String, String), PlatformException>{};
+
 Future<String> _invokeLoadGlitch(
   MethodChannel channel,
   String dir,
@@ -122,15 +136,32 @@ Future<String> _invokeLoadGlitch(
   bool htp,
 ) async {
   await OcrComputeUnitsGlitch.load();
-  final backend =
-      await channel.invokeMethod<String?>('load', {
-        'dir': dir,
-        'npu': npu,
-        'htp': htp,
-        'units': OcrComputeUnitsGlitch.current,
-        'decode': OcrComputeUnitsGlitch.decode,
-      }) ??
-      'coreml';
+  final units = OcrComputeUnitsGlitch.current;
+  final decode = OcrComputeUnitsGlitch.decode;
+  final key = (dir, npu, htp, units, decode);
+  final failure = _loadFailuresGlitch[key];
+  if (failure != null) throw failure;
+  final args = {
+    'dir': dir,
+    'npu': npu,
+    'htp': htp,
+    'units': units,
+    'decode': decode,
+  };
+  String backend;
+  for (var attempt = 0; ; attempt++) {
+    try {
+      backend = await channel.invokeMethod<String?>('load', args) ?? 'coreml';
+      break;
+    } on PlatformException catch (error) {
+      if (error.code != 'load') rethrow;
+      if (attempt == 1) {
+        _loadFailuresGlitch[key] = error;
+        rethrow;
+      }
+      await Future<void>.delayed(const Duration(seconds: 5));
+    }
+  }
   deviceOcrBackendGlitch.value = backend;
   deviceOcrReportGlitch = _reportGlitch(channel);
   return backend;
@@ -196,7 +227,7 @@ class DeviceOcrBundleGlitch {
       );
 }
 
-Future<void> deviceOcrWarmUpGlitch() => deviceOcrTurnGlitch.run(() async {
+Future<void> deviceOcrWarmUpGlitch() => _ocrTurnGlitch<void>(() async {
   if (!await deviceOcrSupportedGlitch()) return;
   final store = deviceOcrStoreGlitch;
   final dir = await store.acquire(deviceOcrModelModeGlitch);
@@ -214,15 +245,15 @@ Future<void> deviceOcrWarmUpGlitch() => deviceOcrTurnGlitch.run(() async {
   } finally {
     store.release(deviceOcrModelModeGlitch);
   }
-});
+}, () {});
 
 Future<List<TextBlockGlitch>> deviceRecognizePageGlitch(
   String path, {
   GlitchRequestCancellation? cancellation,
-}) => deviceOcrTurnGlitch.run(() {
+}) => _ocrTurnGlitch(() {
   cancellation?.throwIfCancelled();
   return _recognizePageGlitch(path, cancellation);
-});
+}, () => throw const HttpException('timeout'));
 
 Future<List<TextBlockGlitch>> _recognizePageGlitch(
   String path,
@@ -379,6 +410,7 @@ Future<List<(String, int)>> _readCropsGlitch(
     ));
     stages['inputs'] = (stages['inputs'] ?? 0) + _sinceGlitch(mark);
     mark = DateTime.now();
+    cancellation?.throwIfCancelled();
     var token = await channel.invokeMethod<int>('prefill', {
       ...inputs,
       'bos': bundle.bos,
@@ -394,6 +426,7 @@ Future<List<(String, int)>> _readCropsGlitch(
     mask[deviceOcrVisTokensGlitch] = 1;
     var steps = 0;
     for (var step = 1; step < deviceOcrMaxTokensGlitch; step++) {
+      cancellation?.throwIfCancelled();
       if (token == null || token == bundle.eos || token == bundle.pad) {
         break;
       }

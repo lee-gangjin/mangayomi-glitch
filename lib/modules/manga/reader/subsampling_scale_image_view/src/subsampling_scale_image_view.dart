@@ -25,7 +25,7 @@ import '../../u_chap_data_preload.dart';
 
 import 'package:mangayomi/utils/error_toast.dart';
 
-import '../../utils/reader_motion.dart';
+import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
 
 export 'subsampling_types.dart';
 
@@ -113,52 +113,6 @@ class SubsamplingScaleImageViewController extends ChangeNotifier {
     Duration duration = ShioriMotion.enter,
   }) {
     _state?._animateScaleAndTranslation(targetScale, targetTranslate, duration);
-  }
-
-  // ── Coordinate Conversion ────────────────────────────────────────────────
-
-  /// Converts a view (screen) point to image source coordinates.
-  ui.Offset? viewToSourceCoord(ui.Offset viewPoint) {
-    final s = _state;
-    if (s == null || !s._isInitialized) return null;
-    return CoordinateTransformer(
-      scale: s._scale,
-      vTranslate: s._vTranslate,
-      rotation: s.widget.rotation,
-      sWidth: s._sWidth,
-      sHeight: s._sHeight,
-    ).vCoordToSCoord(viewPoint);
-  }
-
-  /// Converts an image source point to view (screen) coordinates.
-  ui.Offset? sourceToViewCoord(ui.Offset sourcePoint) {
-    final s = _state;
-    if (s == null || !s._isInitialized) return null;
-    return CoordinateTransformer(
-      scale: s._scale,
-      vTranslate: s._vTranslate,
-      rotation: s.widget.rotation,
-      sWidth: s._sWidth,
-      sHeight: s._sHeight,
-    ).sCoordToVCoord(sourcePoint);
-  }
-
-  /// Returns the visible rectangle of the source (in source coordinates).
-  ui.Rect? visibleSourceRect() {
-    final s = _state;
-    if (s == null || !s._isInitialized) return null;
-    final transformer = CoordinateTransformer(
-      scale: s._scale,
-      vTranslate: s._vTranslate,
-      rotation: s.widget.rotation,
-      sWidth: s._sWidth,
-      sHeight: s._sHeight,
-    );
-    final topLeft = transformer.vCoordToSCoord(ui.Offset.zero);
-    final bottomRight = transformer.vCoordToSCoord(
-      ui.Offset(s._viewSize.width, s._viewSize.height),
-    );
-    return ui.Rect.fromPoints(topLeft, bottomRight);
   }
 }
 

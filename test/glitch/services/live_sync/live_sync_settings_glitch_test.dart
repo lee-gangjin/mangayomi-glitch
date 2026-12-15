@@ -408,11 +408,16 @@ void main() {
           BotToast.cleanAll();
           await tester.pump(const Duration(milliseconds: 300));
         } else {
-          await tester.tap(find.byKey(const ValueKey('live-sync-share-sync')));
+          await tester.tap(find.byKey(const ValueKey('live-sync-share-app')));
           await tester.pumpAndSettle();
           expect(
             container.read(liveSyncSettingsProviderGlitch).value,
-            all.difference({'sync_interval'}),
+            all.difference({
+              'video_enhance',
+              'sni_fragmentation',
+              'ignore_certificate_errors',
+              'extension_exit',
+            }),
           );
         }
         await tester.pumpWidget(const SizedBox());
@@ -444,7 +449,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(ExpansionTile), findsNothing);
-    expect(find.byType(ShioriSwitchRow), findsNWidgets(9));
+    expect(find.byType(ShioriSwitchRow), findsNWidgets(8));
     final reader = find.byKey(const ValueKey('live-sync-share-reader'));
     expect(tester.widget<ShioriSwitchRow>(reader).value, isFalse);
     for (final key
@@ -614,7 +619,6 @@ void main() {
       isEmpty,
     );
     for (final entry in {
-      'sync_interval': {'enabled': true, 'minutes': 0},
       'general.userAgent': 'agent\r\nInjected: header',
       'general.customDohUrl': 'http://dns.example/query',
       'general.cfProxyUrl': 'https://user:password@proxy.example',
@@ -638,7 +642,7 @@ void main() {
         'enabled': true,
         'minutes': 1440,
       }),
-      true,
+      false,
     );
   });
 

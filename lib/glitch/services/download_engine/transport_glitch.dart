@@ -35,7 +35,6 @@ class DownloadTransferGlitch {
     required this.files,
     this.temp,
     this.state,
-    this.saveState,
     this.id = 0,
     this.generation = 0,
     this.title = '',
@@ -61,7 +60,6 @@ class DownloadTransferGlitch {
   final DownloadArchiveGlitch? archive;
   final DownloadTranslateRequestGlitch? translate;
   final String? state;
-  final Future<void> Function(String?)? saveState;
 }
 
 abstract interface class DownloadTransportGlitch {
@@ -143,8 +141,7 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
     var done = 0;
     final queue = Queue<PageUrl>();
     for (final page in pages) {
-      final existing = downloadedImageGlitch(page.fileName!);
-      if (existing != null && verifiedDownloadFile(page, existing)) {
+      if (verifiedDownloadImageGlitch(page) != null) {
         done++;
       } else {
         queue.add(page);
@@ -192,12 +189,4 @@ Future<File> storeDownloadedPageGlitch(PageUrl page, Uint8List bytes) async {
     if (stale.existsSync()) stale.deleteSync();
   }
   return target;
-}
-
-File? downloadedImageGlitch(String base) {
-  for (final extension in knownPageImageExtensions) {
-    final file = File(p.setExtension(base, extension));
-    if (file.existsSync()) return file;
-  }
-  return null;
 }

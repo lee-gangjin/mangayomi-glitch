@@ -249,11 +249,11 @@ void main() {
       VideoUpscaleModeGlitch.anime4k,
     );
     await obstruction.delete();
-    await notifier.setMode(43, VideoUpscaleModeGlitch.artcnn);
+    await notifier.setMode(43, VideoUpscaleModeGlitch.videoToolbox);
     container.invalidate(extensionVideoUpscaleProviderGlitch);
     expect(await container.read(extensionVideoUpscaleProviderGlitch.future), {
       42: VideoUpscaleModeGlitch.anime4k,
-      43: VideoUpscaleModeGlitch.artcnn,
+      43: VideoUpscaleModeGlitch.videoToolbox,
     });
   });
 
@@ -310,6 +310,149 @@ void main() {
       );
     },
   );
+
+  test('choices that drop the saved value read as off at once, the saved value comes back with the choice', () async {
+    final file = File('${directory.path}/${VideoUpscaleModeGlitch.file}');
+    final extensions = File(
+      '${directory.path}/glitch_extension_video_upscale.json',
+    );
+    await file.writeAsString('artcnn');
+    await extensions.writeAsString('{"42":"artcnn"}');
+    var next = true;
+    final android = ProviderContainer(
+      overrides: [
+        videoUpscaleChoicesProviderGlitch.overrideWith(
+          (ref) => [
+            for (final mode in VideoUpscaleModeGlitch.choices(.android))
+              if (next || mode != VideoUpscaleModeGlitch.artcnn) mode,
+          ],
+        ),
+      ],
+    );
+    addTearDown(android.dispose);
+    List<VideoUpscaleModeGlitch> now() => [
+      android.read(effectiveVideoUpscaleProviderGlitch(null)).requireValue,
+      android.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
+    ];
+    String? planar() => planarHwdecWantedGlitch(
+      android.read,
+      null,
+      VideoPlatformGlitch.android,
+    );
+    Future<List<VideoUpscaleModeGlitch>> applied() async {
+      await android.read(extensionVideoUpscaleProviderGlitch.future);
+      await android.read(videoUpscaleModeProviderGlitch.future);
+      return now();
+    }
+
+    expect(android.read(videoUpscaleChoicesProviderGlitch), [
+      VideoUpscaleModeGlitch.off,
+      VideoUpscaleModeGlitch.anime4k,
+      VideoUpscaleModeGlitch.fsr,
+      VideoUpscaleModeGlitch.artcnn,
+    ]);
+    expect(await applied(), [
+      VideoUpscaleModeGlitch.artcnn,
+      VideoUpscaleModeGlitch.artcnn,
+    ]);
+    expect(
+      planarHwdecWantedGlitch(android.read, 42, VideoPlatformGlitch.android),
+      'mediacodec-copy',
+    );
+    next = false;
+    android.invalidate(videoUpscaleChoicesProviderGlitch);
+    expect(now(), [VideoUpscaleModeGlitch.off, VideoUpscaleModeGlitch.off]);
+    expect(planar(), isNull);
+    next = true;
+    android.invalidate(videoUpscaleChoicesProviderGlitch);
+    expect(now(), [
+      VideoUpscaleModeGlitch.artcnn,
+      VideoUpscaleModeGlitch.artcnn,
+    ]);
+    expect(planar(), 'mediacodec-copy');
+    next = false;
+    android.invalidate(videoUpscaleChoicesProviderGlitch);
+    expect(android.read(videoUpscaleChoicesProviderGlitch), [
+      VideoUpscaleModeGlitch.off,
+      VideoUpscaleModeGlitch.anime4k,
+      VideoUpscaleModeGlitch.fsr,
+    ]);
+    expect(await applied(), [
+      VideoUpscaleModeGlitch.off,
+      VideoUpscaleModeGlitch.off,
+    ]);
+    expect(await file.readAsString(), 'artcnn');
+    expect(await extensions.readAsString(), '{"42":"artcnn"}');
+  });
+
+  test('saved ArtCNN follows the default where it is not offered, shader upscale asks for hardware output', () async {
+    final container = ProviderContainer(
+      overrides: [
+        videoUpscaleChoicesProviderGlitch.overrideWithValue(const [
+          VideoUpscaleModeGlitch.off,
+          VideoUpscaleModeGlitch.anime4k,
+          VideoUpscaleModeGlitch.fsr,
+        ]),
+      ],
+    );
+    addTearDown(container.dispose);
+    final file = File('${directory.path}/${VideoUpscaleModeGlitch.file}');
+    await file.writeAsString('artcnn');
+    expect(
+      await container.read(videoUpscaleModeProviderGlitch.future),
+      VideoUpscaleModeGlitch.artcnn,
+    );
+    expect(
+      container.read(effectiveVideoUpscaleProviderGlitch(null)).requireValue,
+      VideoUpscaleModeGlitch.off,
+    );
+    expect(await file.readAsString(), 'artcnn');
+    await File('${directory.path}/glitch_extension_video_upscale.json')
+        .writeAsString('{"42":"artcnn","43":"anime4k"}');
+    container.invalidate(extensionVideoUpscaleProviderGlitch);
+    expect(await container.read(extensionVideoUpscaleProviderGlitch.future), {
+      42: VideoUpscaleModeGlitch.artcnn,
+      43: VideoUpscaleModeGlitch.anime4k,
+    });
+    expect(
+      validLiveSyncGlitchOptionGlitch('extension_upscale', {
+        'manga': <String, dynamic>{},
+        'video': {'42': 'artcnn'},
+      }),
+      isTrue,
+    );
+    expect(
+      container.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
+      VideoUpscaleModeGlitch.off,
+    );
+    expect(shaderUpscaleWantedGlitch(container.read, 42), isFalse);
+    await container
+        .read(videoUpscaleModeProviderGlitch.notifier)
+        .set(VideoUpscaleModeGlitch.anime4k);
+    expect(
+      container.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
+      VideoUpscaleModeGlitch.anime4k,
+    );
+    expect(shaderUpscaleWantedGlitch(container.read, null), isTrue);
+    for (final platform in VideoPlatformGlitch.values) {
+      expect(
+        shaderUpscaleWantedGlitch(container.read, null, platform),
+        platform == VideoPlatformGlitch.apple ||
+            platform == VideoPlatformGlitch.linux,
+      );
+      expect(planarHwdecWantedGlitch(container.read, null, platform), isNull);
+    }
+    await container
+        .read(videoUpscaleModeProviderGlitch.notifier)
+        .set(VideoUpscaleModeGlitch.fsr);
+    for (final platform in VideoPlatformGlitch.values) {
+      expect(
+        planarHwdecWantedGlitch(container.read, null, platform),
+        platform == VideoPlatformGlitch.android ? 'mediacodec-copy' : null,
+      );
+    }
+    expect(planarHwdecWantedGlitch(container.read, 43, .android), isNull);
+  });
 
   test('video extension overrides global, resets and rejects unsupported modes at playback', () async {
     await container

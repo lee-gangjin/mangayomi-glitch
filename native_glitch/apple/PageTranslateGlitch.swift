@@ -86,27 +86,41 @@ final class PageTranslateChannelGlitch {
 final class TranslationHostGlitch: ObservableObject {
   static let shared = TranslationHostGlitch()
   @Published var configuration: TranslationSession.Configuration?
-  private var pending: [(texts: [String], done: ([String]?, Error?) -> Void)] = []
+  private var pending: [(source: Locale.Language?, target: Locale.Language, texts: [String], done: ([String]?, Error?) -> Void)] = []
   private var installed = false
+  private var running = false
 
   func translate(texts: [String], source: String?, target: String, done: @escaping ([String]?, Error?) -> Void) {
     DispatchQueue.main.async { [self] in
       install()
-      pending.append((texts, done))
+      guard installed else { return done(nil, CocoaError(.featureUnsupported)) }
       let targetLanguage = Locale.Language(identifier: target == "zh" ? "zh-Hans" : target)
       let sourceLanguage = source.map { Locale.Language(identifier: $0 == "zh" ? "zh-Hans" : $0) }
-      if configuration?.target == targetLanguage && configuration?.source == sourceLanguage {
-        configuration?.invalidate()
-      } else {
-        configuration = .init(source: sourceLanguage, target: targetLanguage)
-      }
+      pending.append((sourceLanguage, targetLanguage, texts, done))
+      if pending.count == 1 { startNext() }
+    }
+  }
+
+  private func startNext() {
+    guard let job = pending.first else { return }
+    if configuration?.target == job.target && configuration?.source == job.source {
+      configuration?.invalidate()
+    } else {
+      configuration = .init(source: job.source, target: job.target)
     }
   }
 
   @MainActor
   func run(_ session: TranslationSession) async {
-    while !pending.isEmpty {
-      let job = pending.removeFirst()
+    guard !running else { return }
+    running = true
+    defer { running = false }
+    while let job = pending.first {
+      guard job.source == session.sourceLanguage && job.target == session.targetLanguage else {
+        startNext()
+        return
+      }
+      defer { pending.removeFirst() }
       do {
         try await session.prepareTranslation()
         if job.texts.isEmpty { job.done([], nil); continue }

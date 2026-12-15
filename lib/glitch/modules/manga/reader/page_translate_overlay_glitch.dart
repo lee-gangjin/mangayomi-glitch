@@ -5,7 +5,7 @@ import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 
 import 'dart:async';
 
-import 'page_curl_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
 
 import 'dart:io';
 import 'dart:math' as math;

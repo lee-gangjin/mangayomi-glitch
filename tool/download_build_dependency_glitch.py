@@ -53,18 +53,18 @@ def download(url, destination, digest, algorithm='sha256', *, headers=None, size
 
 def prepare_media(platform, root):
     if platform == 'android':
-        base = 'https://github.com/Schnitzel5/libmpv-android-video-build/releases/download/0.39.0/'
+        base = 'https://codeflation.com/api/v4/projects/335/packages/generic/libmpv-android-video-build/0.42.0-glitch.1/'
         directory = root / 'build/media_kit_libs_android_video/v1.1.5'
         files = [(base + f'default-{arch}.jar', digest) for arch, digest in [
-            ('arm64-v8a', 'fa551194ff736b0a583e47cbfd852b95'),
-            ('armeabi-v7a', '12fa59f5f8f402f8f9589f9b5d5499af'),
-            ('x86_64', '23509af7af1b6a827dcb6aaf200a1622'),
-            ('x86', '663308fd48a2d3da61b1802985db390f'),
+            ('arm64-v8a', '5ac98c964f8a0179440db3fcece026de'),
+            ('armeabi-v7a', '7ee70040982ac9e1eb4005b0c524ae81'),
+            ('x86_64', 'a46f9fe7fcb5a66ac9853cb0ba10e5d0'),
+            ('x86', 'eae4790efa7f1eb25544d564e0285883'),
         ]]
     elif platform == 'windows':
         directory = root / 'build/windows/x64'
         files = [
-            ('https://github.com/Schnitzel5/mpv-winbuild-cmake/releases/download/20250727/mpv-dev-x86_64-20250827-git-9f153e2.7z', '4a8cfd9d174a2309da6e1f6da19244d3'),
+            ('https://codeflation.com/api/v4/projects/335/packages/generic/libmpv-windows/0.42.0/libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip', 'c6f44ecefba91098e1c94fd0ce665060'),
             ('https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES/releases/download/v1.0.1/ANGLE.7z', 'e866f13e8d552348058afaafe869b1ed'),
         ]
     else:

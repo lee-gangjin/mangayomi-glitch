@@ -27,21 +27,26 @@ enum BackgroundDownloadArchiveGlitch {
     var offset: UInt64 = 0
     for entry in entries {
       let name = Data(entry.name.utf8)
-      let (crc, size) = try measure(entry)
-      guard size < zip32, offset < zip32, name.count < Int(UInt16.max) else { throw failure("Archive exceeds ZIP32 limits") }
+      guard offset < zip32, name.count < Int(UInt16.max) else { throw failure("Archive exceeds ZIP32 limits") }
       var local = Data()
       local.append(le32(0x04034b50))
       local.append(le16(20)); local.append(le16(0x0800)); local.append(le16(0))
       local.append(le16(stamp.time)); local.append(le16(stamp.date))
-      local.append(le32(crc)); local.append(le32(UInt32(size))); local.append(le32(UInt32(size)))
+      let fields = offset + UInt64(local.count)
+      local.append(Data(count: 12))
       local.append(le16(UInt16(name.count))); local.append(le16(0))
       local.append(name)
       try handle.write(contentsOf: local)
-      try copy(entry, to: handle)
+      let (crc, size) = try copy(entry, to: handle)
+      var measured = le32(crc)
+      measured.append(le32(UInt32(size))); measured.append(le32(UInt32(size)))
+      try handle.seek(toOffset: fields)
+      try handle.write(contentsOf: measured)
+      try handle.seek(toOffset: offset + UInt64(local.count) + size)
       central.append(le32(0x02014b50))
       central.append(le16(20)); central.append(le16(20)); central.append(le16(0x0800)); central.append(le16(0))
       central.append(le16(stamp.time)); central.append(le16(stamp.date))
-      central.append(le32(crc)); central.append(le32(UInt32(size))); central.append(le32(UInt32(size)))
+      central.append(measured)
       central.append(le16(UInt16(name.count))); central.append(le16(0)); central.append(le16(0))
       central.append(le16(0)); central.append(le16(0)); central.append(le32(0))
       central.append(le32(UInt32(offset)))
@@ -60,29 +65,26 @@ enum BackgroundDownloadArchiveGlitch {
     try handle.synchronize()
     try handle.close()
     closed = true
-    if FileManager.default.fileExists(atPath: destination.path) {
-      try FileManager.default.removeItem(at: destination)
+    guard rename(temporary.path, destination.path) == 0 else {
+      throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
     }
-    try FileManager.default.moveItem(at: temporary, to: destination)
     published = true
     try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
       ofItemAtPath: destination.path)
   }
 
-  private static func measure(_ entry: Entry) throws -> (UInt32, UInt64) {
+  private static func copy(_ entry: Entry, to handle: FileHandle) throws -> (UInt32, UInt64) {
     var crc = crc32(0, nil, 0)
     var size: UInt64 = 0
     try read(entry) { data in
       size += UInt64(data.count)
+      guard size < zip32 else { throw failure("Archive exceeds ZIP32 limits") }
+      try handle.write(contentsOf: data)
       data.withUnsafeBytes { bytes in
         crc = crc32(crc, bytes.baseAddress?.assumingMemoryBound(to: Bytef.self), uInt(bytes.count))
       }
     }
     return (UInt32(truncatingIfNeeded: crc), size)
-  }
-
-  private static func copy(_ entry: Entry, to handle: FileHandle) throws {
-    try read(entry) { data in try handle.write(contentsOf: data) }
   }
 
   private static func read(_ entry: Entry, _ consume: (Data) throws -> Void) throws {
@@ -93,9 +95,7 @@ enum BackgroundDownloadArchiveGlitch {
     guard let file = entry.file else { throw failure("Entry has no content") }
     let input = try FileHandle(forReadingFrom: file)
     defer { try? input.close() }
-    while true {
-      let data = input.readData(ofLength: chunk)
-      if data.isEmpty { break }
+    while let data = try input.read(upToCount: chunk), !data.isEmpty {
       try consume(data)
     }
   }

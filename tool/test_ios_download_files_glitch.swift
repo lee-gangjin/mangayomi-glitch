@@ -48,6 +48,13 @@ struct DownloadFileTestsGlitch {
     precondition(!BackgroundDownloadFileGlitch.completedFileExists(path: image, url: url, kind: "image"))
     try publish(Array(png), image, "image")
     precondition(BackgroundDownloadFileGlitch.completedFileExists(path: image, url: url, kind: "image"))
+    for (paths, skipped) in [([image, image + "-missing"], 0), ([image], 3), ([image, image], 0)] {
+      do {
+        _ = try BackgroundDownloadFileGlitch.archivePages(paths, skipped: skipped)
+        preconditionFailure("A missing, skipped or repeated page cannot be archived")
+      } catch {}
+      precondition(fm.fileExists(atPath: image + ".png"))
+    }
     let segment = root.appendingPathComponent("TS_1.ts.raw").path
     do {
       try publish(Array("  <!DOCTYPE html><html>blocked</html>".utf8), segment, "file")

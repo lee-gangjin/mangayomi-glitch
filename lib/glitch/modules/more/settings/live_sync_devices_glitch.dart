@@ -324,9 +324,8 @@ class _LiveSyncSettingsScreenGlitchState
   Widget build(BuildContext context) {
     final ko = context.koGlitch;
     final selection = ref.watch(liveSyncSettingsProviderGlitch);
-    final account = e2eeAccountGlitch(
-      ref.read(liveSyncRuntimeProviderGlitch.notifier).journal,
-    );
+    final runtime = ref.read(liveSyncRuntimeProviderGlitch.notifier);
+    final account = e2eeAccountGlitch(runtime.journal);
     return Scaffold(
       appBar: AppBar(title: Text(ko ? '설정 동기화' : 'Sync settings')),
       body: selection.when(
@@ -337,19 +336,24 @@ class _LiveSyncSettingsScreenGlitchState
         data: (selected) => ListView(
           children: [
             for (final group in liveSyncShareGroupsGlitch)
-              ShioriSwitchRow(
-                key: ValueKey('live-sync-share-${group.id}'),
-                icon: group.e2ee ? Symbols.lock_rounded : null,
-                title: group.label(ko),
-                subtitle: group.id == 'reader'
-                    ? (ko
-                          ? '만화·영상 업스케일과 영상 보간은 기기별로 유지합니다.'
-                          : 'Manga/video upscaling and video interpolation stay on each device.')
-                    : null,
-                value: group.keys.every(selected.contains),
-                onChanged: _saving
-                    ? null
-                    : (value) => _toggle(context, ko, group, value),
+              ValueListenableBuilder(
+                valueListenable: runtime.settingStartsGlitch,
+                builder: (context, starts, _) => ShioriSwitchRow(
+                  key: ValueKey('live-sync-share-${group.id}'),
+                  icon: group.e2ee ? Symbols.lock_rounded : null,
+                  title: group.label(ko),
+                  subtitle: group.id == 'reader'
+                      ? (ko
+                            ? '만화·영상 업스케일과 영상 보간은 기기별로 유지합니다.'
+                            : 'Manga/video upscaling and video interpolation stay on each device.')
+                      : null,
+                  value: group.keys.every(
+                    (key) => selected.contains(key) || starts.containsKey(key),
+                  ),
+                  onChanged: _saving
+                      ? null
+                      : (value) => _toggle(context, ko, group, value),
+                ),
               ),
             const Divider(height: 32),
             ValueListenableBuilder(
@@ -475,15 +479,13 @@ class _LiveSyncSettingsScreenGlitchState
     bool value,
   ) async {
     if (_saving) return;
-    if (ref.read(liveSyncRuntimeProviderGlitch).busy) {
-      botToast(_liveSyncErrorTextGlitch('sync_running', ko), second: 4);
-      return;
-    }
     setState(() => _saving = true);
     try {
       final settings = ref.read(liveSyncSettingsProviderGlitch.notifier);
+      final runtime = ref.read(liveSyncRuntimeProviderGlitch.notifier);
       if (!value) {
         for (final key in group.keys) {
+          await runtime.cancelSettingStart(key);
           await settings.select(key, false);
         }
         return;
@@ -496,10 +498,17 @@ class _LiveSyncSettingsScreenGlitchState
       if (!context.mounted) return;
       final side = await _chooseSettingSideGlitch(context, ko, group.label(ko));
       if (side == null) return;
-      final runtime = ref.read(liveSyncRuntimeProviderGlitch.notifier);
       for (final key in group.keys) {
         if (selectedKeys().contains(key)) continue;
-        await runtime.enableSetting(key, preferServer: side == 'server');
+        unawaited(
+          runtime.enableSetting(key, preferServer: side == 'server').catchError(
+            (Object error) {
+              if (context.mounted) {
+                botToast(_settingsErrorTextGlitch(error, ko), second: 5);
+              }
+            },
+          ),
+        );
       }
     } catch (error) {
       if (context.mounted) {

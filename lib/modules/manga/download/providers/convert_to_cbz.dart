@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 
@@ -108,7 +109,7 @@ List<String> _convertToCBZ(
   final imagesPaths = <String>[];
   for (var index = 0; index < pageList.length; index++) {
     final file = findDownloadedPageFile(chapterDirectory, index);
-    if (file != null) imagesPaths.add(file.path);
+    if (file != null) imagesPaths.add(archiveDownloadImageGlitch(file).path); // GLITCH
   }
   imagesPaths.sort();
 

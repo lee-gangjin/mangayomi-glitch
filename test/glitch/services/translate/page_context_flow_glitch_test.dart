@@ -6,6 +6,7 @@ import 'package:isar_community/isar.dart';
 import 'dart:ui';
 
 import 'package:mangayomi/models/chapter.dart';
+import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/glitch/modules/reader_common/translation_summary_glitch.dart';
 
@@ -101,6 +102,158 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test(
+    'health failure keeps completed pages and novels scoped to the account',
+    () async {
+      var model = 'm1';
+      var requests = 0;
+      final server = await serveGlitch((request) async {
+        if (request.uri.path == '/v1/health') {
+          if (model.isEmpty) {
+            request.response.statusCode = 503;
+          } else {
+            request.response.write(
+              jsonEncode({'ok': true, 'translate_model': model}),
+            );
+          }
+        } else {
+          requests++;
+          request.response.write(
+            jsonEncode({
+              'texts': ['one', 'two'],
+              'model': model,
+            }),
+          );
+        }
+        await request.response.close();
+      });
+      final url = 'http://127.0.0.1:${server.port}';
+      RemoteUpscaleConfigStoreGlitch.current = RemoteUpscaleConfigGlitch(
+        url: url,
+        token: 'fixture',
+      );
+      Future<String> key(String token) async => (await novelContextGlitch(
+        null,
+        'assistant',
+        'ja',
+        'ko',
+        url,
+        token,
+        false,
+      )).key;
+      Future<List<TranslatedBlockGlitch>> read() => translatePageGlitch(
+        file.path,
+        source: 'ja',
+        target: 'ko',
+        translator: 'assistant',
+      );
+      final original = await key('fixture');
+      const job = NovelTranslationJobGlitch(
+        chapterId: 1,
+        mangaId: 2,
+        identity: 'novel',
+        source: 'ja',
+        target: 'ko',
+      );
+      await novelTranslationStoreGlitch.save(
+        job,
+        'original',
+        'saved',
+        context: original,
+      );
+      await read();
+      model = '';
+      resetAssistantContextHealthGlitch();
+      await read();
+      final offline = await key('fixture');
+      expect(
+        await novelTranslationStoreGlitch.read(
+          job,
+          'original',
+          context: offline,
+        ),
+        'saved',
+      );
+      expect(await key('other'), isNot(original));
+      model = 'm2';
+      resetAssistantContextHealthGlitch();
+      expect(await key('fixture'), isNot(original));
+      expect([requests, offline], [1, original]);
+    },
+  );
+
+  test('empty history skips chapters with no cache entries', () async {
+    final manga = Manga.fromJson({
+      'id': 30,
+      'name': 'novel',
+      'favorite': true,
+      'source': 'test',
+      'lang': 'ja',
+      'status': 0,
+      'itemType': 2,
+    });
+    final list = [
+      for (var i = 1; i <= 20; i++)
+        Chapter(id: i, mangaId: 30, name: 'Chapter $i')..manga.value = manga,
+    ];
+    database = await Isar.open(
+      [MangaSchema, ChapterSchema],
+      directory: dir.path,
+      name: 'context-fixture',
+    );
+    await database!.writeTxn(() async {
+      await database!.mangas.put(manga);
+      await database!.chapters.putAll(list);
+      manga.chapters.addAll(list);
+      await manga.chapters.save();
+    });
+    await manga.chapters.load();
+    final visited = <int?>[];
+    final c = PageContextGlitch.forChapter(
+      list.last,
+      ['ja', 'ko', 'test'],
+      revision: (chapter) {
+        visited.add(chapter.id);
+        return 0;
+      },
+    )!;
+    expect(await c.before(0), isNull);
+    expect(await c.evidenceBefore(0), isNull);
+    expect(visited.length, lessThan(list.length));
+    final first = PageContextGlitch.forChapter(list.first, [
+      'ja',
+      'ko',
+      'test',
+    ], revision: (_) => 0)!;
+    final snapshot = {
+      for (final field in pageSnapshotFieldsGlitch) field: 'saved',
+    };
+    await first.record(
+      0,
+      ['a'],
+      ['b'],
+      (_, _) async => snapshot,
+      GlitchRequestCancellation(),
+    );
+    expect(await c.before(0), snapshot);
+  });
+
+  test('platform OCR follows the corrected source language', () async {
+    final languages = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'recognize') {
+            languages.add(call.arguments['lang'] as String);
+            return [];
+          }
+          return [];
+        });
+    for (final lang in ['ja', 'ko']) {
+      await translatePageGlitch(file.path, source: lang, target: 'en');
+    }
+    expect(languages, ['ja', 'ko']);
+  });
+
   for (final plain in [false, true]) {
     for (final summary in [false, true]) {
       test(
@@ -170,6 +323,7 @@ void main() {
         cacheOwner: '1:2',
         page: 0,
         compatible: compatible,
+        consistencySummary: true,
       );
       expect(out.map((b) => b.target), ['native-first', 'native-second']);
     }
@@ -315,7 +469,7 @@ void main() {
         setting,
         const Locale('ko'),
       ),
-      isNull,
+      snapshot,
     );
     expect(await context.before(24), snapshot);
     expect(noNetwork.calls, 0);
@@ -354,11 +508,7 @@ void main() {
             );
             expect(
               body['max_tokens'],
-              summaryOnly
-                  ? 2048
-                  : compatible
-                  ? aiApiDefaultOutputTokensGlitch
-                  : 4096,
+              summaryOnly ? 2048 : aiApiDefaultOutputTokensGlitch,
             );
             final summaryOutput = summaryOnly || !compatible;
             if (summaryOnly) {
@@ -676,10 +826,9 @@ void main() {
             snapshots[page]['snapshot']['past_story'],
             'event-${page + 1}',
           );
-          expect(
-            snapshots[page]['evidence'],
-            List.generate(page + 1, (i) => i),
-          );
+          expect(snapshots[page]['evidence'], [
+            [0, page],
+          ]);
         }
         await aiApiSettingGlitch.save(
           const AiApiSettingGlitch(mangaInstructions: 'changed rule'),

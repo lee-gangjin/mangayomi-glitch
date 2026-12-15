@@ -22,6 +22,38 @@ class PageTranslationCacheGlitch extends ChangeNotifier {
   final _entries = <String, Map<String, dynamic>?>{};
   int _allVersion = 0;
 
+  Future<Set<String>?> indexedOwners(int budget) => _writes.run(() async {
+    final root = await _root();
+    final owners = <String>{};
+    if (await root.exists()) {
+      if (await FileSystemEntity.isLink(root.path)) return null;
+      final files = <String>[];
+      await for (final file in root.list(followLinks: false)) {
+        final name = p.basename(file.path);
+        if (file is! File ||
+            name.length != 64 + '.json'.length ||
+            !validPath(name)) {
+          continue;
+        }
+        if (files.length >= budget) return null;
+        files.add(name);
+      }
+      for (final name in files) {
+        final Map<String, dynamic>? row;
+        try {
+          row = await _entry(root, name);
+        } on FormatException {
+          return null;
+        } on FileSystemException {
+          return null;
+        }
+        if (row == null || row['legacy'] == true) return null;
+        owners.addAll((row['owners'] as List).cast<String>());
+      }
+    }
+    return owners;
+  });
+
   int version(String? owner) =>
       _allVersion +
       (_versions[owner] ?? 0) +
@@ -126,13 +158,16 @@ class PageTranslationCacheGlitch extends ChangeNotifier {
     File file,
     String? owner,
     int expected,
-    Future<void> Function() write,
-  ) => _writes.run(() async {
+    Future<void> Function() write, {
+    Iterable<File> related = const [],
+  }) => _writes.run(() async {
     if (version(owner) != expected) throw const GlitchRequestCancelled();
     final root = await _root();
-    final path = _relative(root, file.path);
-    await _safe(root, path);
-    await _record(root, path, owner, legacy: await file.exists());
+    for (final target in [file, ...related]) {
+      final path = _relative(root, target.path);
+      await _safe(root, path);
+      await _record(root, path, owner, legacy: await target.exists());
+    }
     await write();
     if (version(owner) != expected) throw const GlitchRequestCancelled();
   });

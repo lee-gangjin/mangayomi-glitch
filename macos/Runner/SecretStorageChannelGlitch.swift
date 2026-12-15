@@ -3,7 +3,7 @@ import Foundation
 
 final class SecretStorageChannelGlitch {
   static let shared = SecretStorageChannelGlitch()
-  private let bundle = SecretBundleGlitch()
+  private lazy var bundle = SecretBundleGlitch()
   private let queue = DispatchQueue(label: "glitch.secure_storage")
 
   func attach(_ messenger: FlutterBinaryMessenger) {

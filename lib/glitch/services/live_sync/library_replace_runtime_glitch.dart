@@ -22,15 +22,18 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
   }
 
   Future<void> _replaceServerLibrary() async {
-    if (_initializing || _pumping) return;
-    if (readingSessionActiveGlitch) {
-      _status(error: 'reading_active');
-      return;
-    }
+    await _pumpIdle();
     // ignore: invalid_use_of_protected_member
     final session = ref.read(liveSyncAccountProviderGlitch).session;
-    if (session == null) {
-      _status(error: 'unauthorized');
+    final refused = _initializing || _pumping
+        ? 'sync_running'
+        : readingSessionActiveGlitch
+        ? 'reading_active'
+        : session == null
+        ? 'unauthorized'
+        : null;
+    if (refused != null || session == null) {
+      _status(error: _adoptError = refused);
       return;
     }
     _initializing = true;
@@ -46,6 +49,11 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
     var changed = false;
     var begun = false;
     var committing = false;
+    void failed(String code) {
+      if (!committing) _adoptError = code;
+      _status(busy: false, error: code);
+    }
+
     _status(busy: true, phase: 'backup');
     try {
       await account.negotiate(refresh: true);
@@ -219,11 +227,19 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
       if (epoch != _epoch) return;
       await _receiveReplacement(j, epoch);
       _status(busy: false, synced: _now());
-    } on LiveSyncErrorGlitch catch (error) {
-      if (epoch == _epoch) _status(busy: false, error: error.code);
+    } on LiveSyncErrorGlitch catch (error, st) {
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      final detail = begun ? state.phase : 'before begin';
+      recordError(
+        error,
+        stack: st,
+        source: 'live_sync replace',
+        detail: detail,
+      );
+      if (epoch == _epoch) failed(error.code);
     } catch (e, st) {
       recordError(e, stack: st, source: 'live_sync replace');
-      if (epoch == _epoch) _status(busy: false, error: 'sync_failed');
+      if (epoch == _epoch) failed('sync_failed');
     } finally {
       for (final watch in watches) {
         await watch.cancel();
@@ -253,7 +269,7 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
       if (epoch == _epoch) {
         // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
         _status(busy: false, phase: '', error: state.error);
-        wake(immediate: true, force: true);
+        wake(immediate: true);
       }
     }
   }
@@ -270,14 +286,11 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
     final report = replacementFailure;
     _status(busy: true, phase: 'reset_library');
     j.applying = true;
-    final disabledTypes = j.disabledItemTypes.toList()..sort();
     try {
       await dbWriteQueue.run(
         () => j.db.writeTxnSync(() {
           j.records.where().filter().scopeEqualTo(j.scope).deleteAllSync();
           j.records.putAllSync([
-            if (disabledTypes.isNotEmpty)
-              j.row('control', 'disabled_item_types', disabledTypes),
             if (report?['skipped'] == true)
               j.row('control', 'library_replace_failure', report!),
             j.row('control', 'library_replacement_pending', backup),
@@ -285,6 +298,7 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
             j.row('control', 'initialized', true),
             j.row('control', 'conflict_policy', 'server'),
             j.row('control', 'grouped_reader_settings', true),
+            j.row('control', 'twin_rule', 1),
             j.row(
               'control',
               'lenient_identity',

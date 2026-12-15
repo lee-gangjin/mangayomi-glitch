@@ -310,7 +310,10 @@ void main() {
         cancellation: cancellation,
         archivePages: (path) async {
           final opened = await zipPagesGlitch(path);
-          if (outcome == 'cancel') cancellation.cancel();
+          if (outcome == 'cancel') {
+            cancellation.cancel();
+            downloadTranslateStateGlitch(chapter.id!, null);
+          }
           return (
             pages: outcome == 'read failure'
                 ? <Uint8List? Function()>[
@@ -352,6 +355,9 @@ void main() {
         await expectLater(work, throwsA(anything));
       }
       expect(closed, isTrue);
+      if (outcome == 'cancel') {
+        expect(downloadTranslateStatesGlitch.value[chapter.id], isNull);
+      }
       if (translatedPath != null) {
         expect(File(translatedPath!).parent.existsSync(), isFalse);
       }

@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_page_controller_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_page_turn_glitch.dart';
+import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
 import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
-import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/modules/novel/widgets/novel_tap_zones.dart';
 
 void main() {
   tearDown(() => PageTurnGlitch.skipLtr = false);
@@ -14,7 +13,7 @@ void main() {
   testWidgets(
     'right tap advances to the page on the right and left tap returns',
     (tester) async {
-      final controller = NovelPageControllerGlitch()..lead = 1;
+      final controller = ReaderPageController()..lead = 1;
       addTearDown(controller.dispose);
       await tester.pumpWidget(
         Directionality(
@@ -27,16 +26,15 @@ void main() {
                   for (var i = 0; i < 4; i++) SizedBox.expand(key: ValueKey(i)),
                 ],
               ),
-              NovelTapZones(
-                usePageTapZones: true,
-                isContinuousMode: false,
-                onToggleUi: () {},
-                onPageStep: (step) => turnNovelPageGlitch(
-                  controller,
-                  forward: step > 0,
-                  mode: ReaderMode.ltr,
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.linear,
+              LayoutBuilder(
+                builder: (_, box) => GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTapUp: (tap) => GlitchReaderMotion.turnPage(
+                    controller,
+                    controller.page!.round() +
+                        (tap.localPosition.dx > box.maxWidth / 2 ? 1 : -1),
+                    animate: true,
+                  ),
                 ),
               ),
             ],
@@ -74,7 +72,7 @@ void main() {
   );
 
   testWidgets('content indexes hide the leading boundary page', (tester) async {
-    final controller = NovelPageControllerGlitch()..lead = 1;
+    final controller = ReaderPageController()..lead = 1;
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       Directionality(
@@ -94,28 +92,10 @@ void main() {
     await tester.pump();
     expect(controller.page, 2);
     expect(find.byKey(const ValueKey(3)), findsOneWidget);
-    PageTurnGlitch.skipLtr = true;
-    for (var i = 0; i < 3; i++) {
-      turnNovelPageGlitch(
-        controller,
-        forward: false,
-        mode: ReaderMode.ltr,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.linear,
-      );
-      await tester.pump();
-    }
+    GlitchReaderMotion.turnPage(controller, -1, animate: false);
+    await tester.pump();
     expect(controller.page, -1, reason: 'the lead page is one step before 0');
     expect(find.byKey(const ValueKey(0)), findsOneWidget);
-    turnNovelPageGlitch(
-      controller,
-      forward: false,
-      mode: ReaderMode.ltr,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.linear,
-    );
-    await tester.pump();
-    expect(controller.page, -1);
     unawaited(
       controller.animateToPage(
         1,
@@ -125,5 +105,41 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey(2)), findsOneWidget);
+  });
+
+  testWidgets('the flipbook reads raw pages behind a lead offset', (
+    tester,
+  ) async {
+    final controller = ReaderPageController()..lead = 1;
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: PageView.builder(
+          controller: controller,
+          itemCount: 4,
+          itemBuilder: (_, index) => PageCurlItemGlitch(
+            controller: controller,
+            index: index,
+            on: true,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    controller.jumpToPage(1);
+    await tester.pump();
+    unawaited(
+      controller.animateToPage(
+        0,
+        duration: const Duration(milliseconds: 100),
+        curve: Curves.linear,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final frame = PageCurlGlitch.of(controller).frame!;
+    expect((frame.sheet, frame.under), (2, 1));
+    await tester.pumpAndSettle();
   });
 }

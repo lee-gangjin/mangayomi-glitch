@@ -14,7 +14,7 @@ export 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 
 String _remoteModelLabel(int mode, bool ko) => mode == 0
     ? (ko ? '리더 설정과 같음' : 'Same as reader')
-    : MangaUpscaleModeGlitch.fromNative(mode).label(ko);
+    : MangaUpscaleModeGlitch.fromNative(mode).title(ko);
 
 Future<void> _save(
   BuildContext context,

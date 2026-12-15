@@ -1,3 +1,6 @@
+import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,15 +60,30 @@ final downloadTranslationMarksProviderGlitch = FutureProvider.autoDispose
           ?.value;
       if (setting == null) return null;
       final target = setting.resolvedTarget(ref.watch(l10nLocaleStateProvider));
-      final String? assistant = setting.usesAssistant
-          ? ref
-                .watch(remoteUpscaleConfigProviderGlitch)
-                .asData
-                ?.value
-                .url
-                .trim()
-          : setting.translator;
-      if (assistant == null) return null;
+      if (setting.usesAssistant) {
+        final config = ref
+            .watch(remoteUpscaleConfigProviderGlitch)
+            .asData
+            ?.value;
+        if (config == null || config.url.trim().isEmpty) return null;
+      }
+      if (setting.useAssistant) {
+        assistantModelChangedGlitch.addListener(ref.invalidateSelf);
+        ref.onDispose(
+          () => assistantModelChangedGlitch.removeListener(ref.invalidateSelf),
+        );
+      }
+      if (setting.cloudTranslator) {
+        ref.watch(aiApiProviderGlitch);
+        AiApiKeysGlitch.changed.addListener(ref.invalidateSelf);
+        ref.onDispose(
+          () => AiApiKeysGlitch.changed.removeListener(ref.invalidateSelf),
+        );
+      }
+      final assistant = await downloadTranslationContextGlitch(
+        setting,
+        cachedOnly: true,
+      );
       final dir = Directory(
         '${(await getApplicationSupportDirectory()).path}/glitch_translate/chapters-v2',
       );

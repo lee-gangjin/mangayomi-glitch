@@ -8,7 +8,6 @@ import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/modules/reader_common/mixins/chapter_reader_settings_mixin.dart';
 import 'package:mangayomi/modules/reader_common/mixins/chapter_controller_mixin.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/modules/more/providers/incognito_mode_state_provider.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/modules/more/settings/downloads/providers/downloads_state_provider.dart';
@@ -17,22 +16,6 @@ import 'package:mangayomi/services/download_manager/delete_after_reading.dart';
 import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'reader_controller_provider.g.dart';
-
-@riverpod
-class CurrentIndex extends _$CurrentIndex {
-  @override
-  int build(Chapter chapter) {
-    final incognitoMode = ref.watch(incognitoModeStateProvider);
-    if (incognitoMode) return 0;
-    return ref
-        .read(readerControllerProvider(chapter: chapter).notifier)
-        .getPageIndex();
-  }
-
-  void setCurrentIndex(int currentIndex) {
-    state = currentIndex;
-  }
-}
 
 BoxFit getBoxFit(ScaleType scaleType) {
   return switch (scaleType) {
@@ -86,21 +69,15 @@ class ReaderController extends _$ReaderController
   }
 
   void setReaderMode(ReaderMode newReaderMode) {
-    _cachedIsContinuousLike = null;
-    List<PersonalReaderMode>? personalReaderModeLists = [];
-    for (var personalReaderMode
-        in getIsarSetting().personalReaderModeList ?? []) {
-      if (personalReaderMode.mangaId != getManga().id) {
-        personalReaderModeLists.add(personalReaderMode);
-      }
-    }
-    personalReaderModeLists.add(
-      PersonalReaderMode()
-        ..mangaId = getManga().id
-        ..readerMode = newReaderMode,
-    );
-    settingsRepository.save(
-      getIsarSetting()..personalReaderModeList = personalReaderModeLists,
+    final id = getManga().id;
+    // Read inside the write: a setter called right after another must not save back what the first one changed.
+    settingsRepository.update(
+      (s) => s.personalReaderModeList = [
+        ...?s.personalReaderModeList?.where((e) => e.mangaId != id),
+        PersonalReaderMode()
+          ..mangaId = id
+          ..readerMode = newReaderMode,
+      ],
     );
     onSettingsMutated();
   }

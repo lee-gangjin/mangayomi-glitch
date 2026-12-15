@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/more/settings/browse/extension_server_release_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -18,6 +19,8 @@ class ExtensionServerReleaseService {
   static Future<ExtensionServerRelease?> fetchLatestRelease({
     http.Client? client,
   }) async {
+    return extensionServerReleaseGlitch(); // GLITCH
+    // ignore: dead_code
     final assetName = extensionServerAssetNameForCurrentPlatform();
     if (assetName == null) return null;
     final httpClient = client ?? http.Client();
@@ -83,6 +86,7 @@ class ExtensionServerReleaseService {
       }
       await sink.flush();
       await sink.close();
+      await verifyExtensionServerBundleGlitch(destinationZip, extensionServerBundleSha256Glitch[release.assetName]); // GLITCH
     } finally {
       if (client == null) httpClient.close();
     }

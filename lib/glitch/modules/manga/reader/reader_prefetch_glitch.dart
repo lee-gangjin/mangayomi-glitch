@@ -1,36 +1,21 @@
 part of '../../../../modules/manga/reader/reader_view.dart';
 
 extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
-  Set<int?> get _residentChapterIdsGlitch {
-    final order = _readerController.getManga().getChapterListForReading(
-      current: chapter,
-    );
-    final index = order.indexWhere((entry) => entry.id == chapter.id);
-    return index < 0
-        ? {chapter.id}
-        : {
-            for (
-              var i = max(0, index - 1);
-              i < min(order.length, index + 2);
-              i++
-            )
-              order[i].id,
-          };
+  /// The pages changed under a prefetch on its way: it starts over from where the reader is.
+  void _prefetchChangedGlitch() {
+    ++_prefetchSessionIdGlitch;
+    _upscalePrefetchGlitch.reset();
+    _translatePrefetchGlitch.reset();
+    schedulePrefetch();
   }
 
-  void _releaseDistantChaptersGlitch() {
-    final order = _readerController.getManga().getChapterListForReading(
-      current: chapter,
-    );
-    final evicted = preloadManager.evictOldChapters(
-      chapter,
-      readingOrderGlitch: order,
-    );
-    for (final index in evicted) {
-      cropBorderCheckList.remove(index);
-      pageControllers.remove(index)?.dispose();
+  void _onScrollGlitch(ScrollNotification notification) {
+    if (notification.depth == 0 &&
+        notification is ScrollUpdateNotification &&
+        notification.dragDetails != null &&
+        notification.scrollDelta != 0) {
+      _readingBackwardGlitch = (notification.scrollDelta ?? 0) < 0;
     }
-    _previousChapterGlitch.releaseOutside(_residentChapterIdsGlitch);
   }
 
   Future<void> _prefetchPagesInOrderGlitch() async {
@@ -40,11 +25,9 @@ extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
       chapter.mangaId,
     );
     final sessionId = ++_prefetchSessionIdGlitch;
-    final resident = _residentChapterIdsGlitch;
     if (pages.isEmpty) return;
     final actualIdx = pageViewToActualIndexSync(_currentIndex ?? 0);
     final startIdx = actualIdx.clamp(0, pages.length - 1);
-    _previousChapterGlitch.prefetchNearStart(startIdx);
     _upscalePrefetchGlitch.prepareQueue(pages, startIdx, upscaleMode); // GLITCH
     _translatePrefetchGlitch.beginSession(ref, startIdx, chapter.mangaId);
 
@@ -59,11 +42,14 @@ extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
       pages.length - 1,
     ); // GLITCH
 
-    final indices = _previousChapterGlitch.prefetchIndices(
+    final forward = [for (var i = startIdx + 1; i <= forwardLimit; i++) i];
+    final backward = [for (var i = startIdx - 1; i >= backwardLimit; i--) i];
+    final indices = [
       startIdx,
-      forwardLimit,
-      backwardLimit,
-    ); // GLITCH
+      if (_readingBackwardGlitch) ...backward,
+      ...forward,
+      if (!_readingBackwardGlitch) ...backward,
+    ];
 
     final queue = indices.iterator;
 
@@ -73,11 +59,6 @@ extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
         final i = queue.current;
         if (i >= pages.length) continue;
         final page = pages[i];
-        if (!resident.contains(page.chapter?.id)) continue;
-        if (page.isTransitionPage) {
-          _translatePrefetchGlitch.skip(i, startIdx: startIdx);
-          continue;
-        }
         try {
           if (page.resolvedFilePath == null) {
             final path = await page.getLocalFilePath;
@@ -98,7 +79,13 @@ extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
             }
           }
           if (mounted && sessionId == _prefetchSessionIdGlitch) {
-            await _previousChapterGlitch.preparePage(page, provider); // GLITCH
+            if (_cachedReaderMode.isContinuous) {
+              await prepareReaderPageSizeGlitch(
+                page,
+                provider,
+                cropBorders: ref.read(cropBordersStateProvider),
+              );
+            }
             if (!mounted || sessionId != _prefetchSessionIdGlitch) return;
             if (i >= pages.length || !identical(pages[i], page)) continue;
             _upscalePrefetchGlitch.maybeAdd(

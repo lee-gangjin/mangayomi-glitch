@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/manga/reader/mixins/reader_zoom_control.dart';
+import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/double_page_view.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_gestures.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
@@ -25,13 +26,20 @@ class _ReaderState extends ConsumerState<_Reader>
   final focus = FocusNode();
 
   @override
-  int get currentZoomPageViewIndex => 0;
+  final UChapDataPreload currentZoomPage = UChapDataPreload(
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    null,
+    0,
+  );
   @override
-  bool get isReverseHorizontalForZoom => false;
+  bool get isReverseHorizontal => false;
   @override
-  bool get isDoublePageActiveForZoom => true;
-  @override
-  int pageViewToActualIndexForZoom(int index) => index;
+  bool get isDoublePageActive => true;
   @override
   void handlePageNavigationFromZoom({required bool forward}) {}
 
@@ -56,9 +64,9 @@ class _ReaderState extends ConsumerState<_Reader>
           scrollDirection: Axis.horizontal,
           onControllerChanged: (controller, attached) {
             if (attached) {
-              doublePageControllers[0] = controller;
+              doublePageControllers[currentZoomPage] = controller;
             } else {
-              doublePageControllers.remove(0);
+              doublePageControllers.remove(currentZoomPage);
             }
           },
           onZoomChanged: (zoomed) => isCurrentPageZoomed = zoomed,
@@ -99,7 +107,7 @@ void main() {
       final reader = readerKey.currentState!;
       reader.focus.requestFocus();
       await tester.pump();
-      final controller = reader.doublePageControllers[0]!;
+      final controller = reader.currentSpreadController!;
       final initialScale = controller.scale;
       expect(initialScale, 1);
 

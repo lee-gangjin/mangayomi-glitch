@@ -13,20 +13,18 @@ import 'package:mangayomi/glitch/utils/custom_cover_glitch.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 
-void liveSyncReaderPageIndexGlitch(
-  Isar db,
-  Chapter chapter, {
-  bool removed = false,
-}) {
-  if (!removed && chapter.isRead == true) return;
+void liveSyncReaderPageIndexGlitch(Isar db, Chapter chapter) {
+  if (chapter.isRead == true) return;
   liveSyncReaderPageIndexesGlitch(db, {
-    chapter.id!: removed
-        ? 0
-        : (int.tryParse(chapter.lastPageRead ?? '') ?? 1) - 1,
+    chapter.id!: (int.tryParse(chapter.lastPageRead ?? '') ?? 1) - 1,
   });
 }
 
-void liveSyncReaderPageIndexesGlitch(Isar db, Map<int, int> updates) {
+void liveSyncReaderPageIndexesGlitch(
+  Isar db,
+  Map<int, int> updates, {
+  bool markUpdated = true,
+}) {
   if (updates.isEmpty) return;
   final settings = db.settings.getSync(227) ?? Settings();
   final pages = settings.chapterPageIndexList ?? [];
@@ -51,7 +49,7 @@ void liveSyncReaderPageIndexesGlitch(Isar db, Map<int, int> updates) {
       if (entry.value > 0)
         ChapterPageIndex(chapterId: entry.key, index: entry.value),
   ];
-  settings.updatedAt = DateTime.now().millisecondsSinceEpoch;
+  if (markUpdated) settings.updatedAt = DateTime.now().millisecondsSinceEpoch;
   db.settings.putSync(settings);
 }
 
@@ -201,6 +199,37 @@ class LiveSyncApplyGlitch {
     return null;
   }
 
+  bool _shadowed(Map<String, dynamic> state, String key) {
+    final held = liveSyncHeldGlitch(journal, key);
+    final entity = liveSyncMapGlitch(state['entity']);
+    final tied = liveSyncMapGlitch(held['entity']);
+    return liveSyncTwinsGlitch(tied, entity) &&
+        held['deleted'] != true &&
+        (state['deleted'] == true ||
+            (tied['source_key'] as String).compareTo(
+                  entity['source_key'] as String,
+                ) <
+                0);
+  }
+
+  String? _workKey(Map<String, dynamic> entity) {
+    final key = mapped(entity);
+    if (key != null) return key;
+    Object? source;
+    try {
+      source = jsonDecode(entity['source_key'] as String);
+    } catch (_) {}
+    final id = source is List && source.length == 4
+        ? int.tryParse('${source[2]}')
+        : null;
+    if (id == null) return null;
+    final index = _unmappedWorks;
+    final work = (index == null
+        ? _worksByURL(id)
+        : index[id] ??= _worksByURL(id))[entity['url']];
+    return work == null ? null : 'work/${work.id}';
+  }
+
   void map(Map<String, dynamic> entity, String local) {
     journal.records.putSync(
       journal.row('mapping', liveSyncIdentityKeyGlitch(entity), local),
@@ -265,25 +294,29 @@ class LiveSyncApplyGlitch {
         journal.groupedReaderSettings) {
       return true;
     }
-    var key = mapped(entity);
+    final deleted = state['deleted'] == true;
+    var key = kind == 'work' && !deleted ? _workKey(entity) : mapped(entity);
+    if (key != null && _shadowed(state, key)) return true;
     if (reading &&
         (['chapter', 'settings'].contains(kind) ||
             (kind == 'work' && state['deleted'] == true))) {
       return defer('reading');
     }
-    if (key != null && hasPending(key)) return defer('pending_local');
+    if (key != null && hasPending(key)) {
+      if (kind == 'work' && liveSyncHeldGlitch(journal, key).isEmpty) {
+        map(entity, key);
+        journal.records.putSync(journal.row('server', key, state));
+      }
+      return defer('pending_local');
+    }
     final fields = liveSyncMapGlitch(state['fields']);
     Object? field(String name) => liveSyncMapGlitch(fields[name])['value'];
     final meta = liveSyncMapGlitch(field('metadata'));
-    final deleted = state['deleted'] == true;
     final now = DateTime.now().millisecondsSinceEpoch;
     final localId = key == null ? null : int.tryParse(key.split('/').last);
     switch (kind) {
       case 'category':
         var category = localId == null ? null : db.categorys.getSync(localId);
-        if (_typeDisabled(meta['item_type'], category?.forItemType)) {
-          return defer('disabled_type');
-        }
         if (deleted) {
           if (category != null) {
             for (final work
@@ -314,9 +347,6 @@ class LiveSyncApplyGlitch {
         }
       case 'work':
         var work = localId == null ? null : db.mangas.getSync(localId);
-        if (_typeDisabled(meta['item_type'], work?.itemType)) {
-          return defer('disabled_type');
-        }
         if (deleted) {
           if (work != null) {
             final chapters = db.chapters
@@ -361,15 +391,6 @@ class LiveSyncApplyGlitch {
           }
         } else {
           final source = _source(entity, meta);
-          if (work == null && source != null) {
-            final index = _unmappedWorks;
-            work = index == null
-                ? _worksByURL(source)[entity['url']]
-                : (index[source] ??= _worksByURL(source))[entity['url']];
-          }
-          if (work != null && hasPending('work/${work.id}')) {
-            return defer('pending_local');
-          }
           work ??= Manga(
             source: meta['source_name'] as String? ?? '',
             author: '',
@@ -435,20 +456,24 @@ class LiveSyncApplyGlitch {
           }
           work.updatedAt = now;
           _put(db.mangas, work);
+          _unmappedWorks?[work.sourceId]?[entity['url'] as String] ??= work;
           remember(work);
           key = 'work/${work.id}';
         }
       case 'chapter':
-        final workKey = mapped({
+        final owner = {
           'kind': 'work',
           'source_key': entity['source_key'],
           'url': entity['work_url'],
-        });
+        };
+        final workKey = _workKey(owner);
         if (workKey == null) return defer('missing_work_mapping');
-        if (workKey.startsWith('tombstone/')) return true;
+        if (workKey.startsWith('tombstone/') ||
+            _shadowed({'entity': owner}, workKey)) {
+          return true;
+        }
         final work = db.mangas.getSync(int.parse(workKey.split('/').last));
         if (work == null) return defer('missing_work');
-        if (_typeDisabled(null, work.itemType)) return defer('disabled_type');
         final parent = journal.getSync('server', workKey);
         if (parent != null) {
           final stateParent = liveSyncMapGlitch(jsonDecode(parent.data));
@@ -488,6 +513,9 @@ class LiveSyncApplyGlitch {
             if (liveSyncMapGlitch(alias)['url'] case final String url) url,
         };
         chapter ??= _findChapter(work.id!, knownUrls);
+        if (chapter != null && _shadowed(state, 'chapter/${chapter.id}')) {
+          return true;
+        }
         if (chapter != null && hasPending('chapter/${chapter.id}')) {
           return defer('pending_local');
         }
@@ -736,13 +764,6 @@ class LiveSyncApplyGlitch {
           (row) =>
               jsonDecode(row.data)['reason'] == 'protocol_migration_review',
         );
-  }
-
-  bool _typeDisabled(Object? metaType, ItemType? local) {
-    final disabled = journal.disabledItemTypes;
-    if (disabled.isEmpty) return false;
-    final type = metaType == null ? local : _itemType(metaType);
-    return type != null && disabled.contains(type.index);
   }
 
   ItemType _itemType(Object? name) => switch (name) {

@@ -227,7 +227,7 @@ SPEC CHECKSUMS:
   permission_handler_apple: 92d754bbaa7361d436db2d6c3c1c2a0fdcec462e
   Protobuf: 2520aae1505ff88eabfd6a0687ad3feace61640f
   remote_webview_interceptor: 47be69add566bc79f0a637c97504f6e2f7ce62f7
-  rust_lib_mangayomi: 0d0fa7c34c8358c71e3df580b2f2ae1b09aa11ea
+  rust_lib_mangayomi: 440b2207baf1bbbd7a9319794d89f20a322d751c
   share_plus: eccd7beb7cea61271aeed1800e8ccb2b952c0c7f
   shared_preferences_foundation: a7c3904f2dedb3701dd1903cb152ef5e7df92422
   swift-collections: ba248ecaf44ef500b27d5cf94d304218c89892ff

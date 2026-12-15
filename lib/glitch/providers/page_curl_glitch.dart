@@ -9,8 +9,6 @@ class PageCurlSettingGlitch {
     false,
     decodeBoolFileGlitch,
   );
-
-  static Future<void> load() => store.load();
 }
 
 final pageCurlProviderGlitch =
@@ -22,7 +20,7 @@ class PageCurlNotifierGlitch extends AsyncNotifier<bool>
     with SerialWritesGlitch<bool> {
   @override
   Future<bool> build() async {
-    await PageCurlSettingGlitch.load();
+    await PageCurlSettingGlitch.store.load();
     return PageCurlSettingGlitch.store.current;
   }
 

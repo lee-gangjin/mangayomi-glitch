@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +63,7 @@ void main() {
     try {
       final binary = '${directory.path}/check';
       final compile = await Process.run('swiftc', [
+        'macos/Runner/KeychainSecretStoreGlitch.swift',
         'macos/Runner/SecretBundleGlitch.swift',
         'test/glitch/services/secure_storage_glitch_test.swift',
         '-o',
@@ -75,6 +77,59 @@ void main() {
       final check = await Process.run(binary, []);
       expect(check.exitCode, 0, reason: '${check.stdout}\n${check.stderr}');
       expect(check.stdout, contains('PASS: migration'));
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  }, skip: !Platform.isMacOS);
+
+  test('stored keychain helper matches its sources', () {
+    final sources = [
+      'macos/Runner/KeychainSecretStoreGlitch.swift',
+      'macos/SecretsHelperGlitch/main.swift',
+    ].expand((path) => File(path).readAsBytesSync()).toList();
+    final script = File('tool/sign_macos_glitch.sh').readAsStringSync();
+    expect(
+      script,
+      contains('helper_sources=${sha256.convert(sources)}\n'),
+      reason: 'sh tool/build_macos_secrets_helper_glitch.sh',
+    );
+    expect(
+      script,
+      contains(
+        'cp "\$root/macos/SecretsHelperGlitch/Mangayomi Glitch Secrets" "\$helper"',
+      ),
+    );
+    expect(script, isNot(contains('swiftc')));
+  });
+
+  test('keychain helper refuses a parent that is not the signed app', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'glitch-secrets-helper-test-',
+    );
+    try {
+      final binary = '${directory.path}/helper';
+      final compile = await Process.run('swiftc', [
+        'macos/Runner/KeychainSecretStoreGlitch.swift',
+        'macos/SecretsHelperGlitch/main.swift',
+        '-o',
+        binary,
+      ]);
+      expect(
+        compile.exitCode,
+        0,
+        reason: '${compile.stdout}\n${compile.stderr}',
+      );
+      final refused = await Process.run(binary, ['check']);
+      expect(refused.exitCode, 1);
+      expect(refused.stdout, '-25293');
+      expect(
+        File('tool/sign_macos_glitch.sh').readAsStringSync(),
+        contains(
+          RegExp(r'let leaf = "([0-9a-f]{40})"').firstMatch(
+            File('macos/SecretsHelperGlitch/main.swift').readAsStringSync(),
+          )![1]!,
+        ),
+      );
     } finally {
       await directory.delete(recursive: true);
     }

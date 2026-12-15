@@ -1,4 +1,6 @@
 import 'model_store_glitch.dart';
+import 'upscale_choice_glitch.dart';
+export 'upscale_choice_glitch.dart';
 
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 
@@ -24,55 +26,70 @@ final upscaleRunnerProviderGlitch =
       (ref) => UpscaleEngineGlitch.instance.run,
     );
 
-enum MangaUpscaleModeGlitch {
-  off,
-  anime4k,
-  waifu2x,
-  realcugan,
-  realesrgan,
-  mangajanai,
-  metalfx,
+enum MangaUpscaleModeGlitch implements UpscaleChoiceGlitch {
+  off(0, ''),
+  anime4k(2, 'Anime4K', hasModel: true, license: true),
+  waifu2x(1, 'waifu2x', hasModel: true, license: true, neural: 'waifu2x'),
+  realcugan(
+    3,
+    'Real-CUGAN',
+    hasModel: true,
+    license: true,
+    neural: 'realcugan',
+    revision: '3-se5',
+  ),
+  realesrgan(
+    4,
+    'Real-ESRGAN',
+    hasModel: true,
+    license: true,
+    neural: 'realesrgan',
+  ),
+  mangajanai(5, 'JaNai', remoteOnly: true, license: true),
+  metalfx(7, 'MetalFX', localOnly: true),
 
-  remote,
-  janaiSpan;
+  remote(-1, '', remoteOnly: true),
+  janaiSpan(
+    8,
+    'JaNai (SPAN)',
+    localOnly: true,
+    hasModel: true,
+    neural: 'janai-span',
+    nonCommercial: true,
+  );
 
-  int get nativeMode => switch (this) {
-    off => 0,
-    remote => -1,
-    waifu2x => 1,
-    anime4k => 2,
-    realcugan => 3,
-    realesrgan => 4,
-    mangajanai => 5,
-    metalfx => 7,
-    janaiSpan => 8,
-  };
+  const MangaUpscaleModeGlitch(
+    this.nativeMode,
+    this._title, {
+    this.remoteOnly = false,
+    this.localOnly = false,
+    this.hasModel = false,
+    this.license = false,
+    this.nonCommercial = false,
+    this.neural,
+    this.revision,
+  });
+  final int nativeMode;
+  final String _title;
+  final bool remoteOnly;
+  final bool localOnly;
+  final bool hasModel;
+  final bool license;
+  final bool nonCommercial;
+  final String? neural;
+  final String? revision;
 
-  String label(bool ko) => switch (this) {
-    off => ko ? '끄기' : 'Off',
-    anime4k => 'Anime4K',
-    waifu2x => 'waifu2x',
-    realcugan => 'Real-CUGAN',
-    realesrgan => 'Real-ESRGAN',
-    mangajanai => 'JaNai',
-    metalfx => 'MetalFX',
-    janaiSpan => 'JaNai (SPAN)',
+  @override
+  String title(bool ko) => switch (this) {
+    off => upscaleOffTitleGlitch(ko),
     remote => ko ? '글리치 어시스턴트' : 'Glitch Assistant',
+    _ => _title,
   };
   static MangaUpscaleModeGlitch parse(String value) => switch (value) {
-    'anime4k' => anime4k,
-    'waifu2x' => waifu2x,
-    'realcugan' => realcugan,
-    'realesrgan' => realesrgan,
-    'janai' || 'mangajanai' || 'illustrationjanai' => mangajanai,
-    'remote' => remote,
-    'metalfx' => metalfx,
-    'janaiSpan' => janaiSpan,
-    _ => off,
+    'janai' || 'illustrationjanai' => mangajanai,
+    _ => values.asNameMap()[value] ?? off,
   };
 
-  bool get remoteOnly => this == remote || this == mangajanai;
-  bool get localOnly => this == metalfx || this == janaiSpan;
   static List<MangaUpscaleModeGlitch> get local => values
       .where(
         (mode) =>
@@ -112,11 +129,8 @@ class MangaUpscaleSettingGlitch extends AsyncNotifier<MangaUpscaleModeGlitch>
       _licenseRegistered = true;
       LicenseRegistry.addLicense(() async* {
         for (final name in [
-          'anime4k',
-          'waifu2x',
-          'realcugan',
-          'realesrgan',
-          'mangajanai',
+          for (final mode in MangaUpscaleModeGlitch.values)
+            if (mode.license) mode.name,
           'upscale_gpu',
         ]) {
           yield LicenseEntryWithLineBreaks([
@@ -271,6 +285,14 @@ final availableMangaUpscaleModesProviderGlitch =
           )
           .toList();
     });
+
+final mangaUpscaleChoicesProviderGlitch =
+    Provider<List<MangaUpscaleModeGlitch>>(
+      (ref) => [
+        ...ref.watch(availableMangaUpscaleModesProviderGlitch),
+        MangaUpscaleModeGlitch.remote,
+      ],
+    );
 
 final effectiveMangaUpscaleProviderGlitch =
     Provider.family<AsyncValue<MangaUpscaleModeGlitch>, int?>((ref, id) {

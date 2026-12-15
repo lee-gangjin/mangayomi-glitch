@@ -2,34 +2,38 @@ import 'dart:convert';
 
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
-import 'package:mangayomi/models/chapter.dart';
 
 class RemoteChapterProgressGlitch {
-  const RemoteChapterProgressGlitch({required this.read, this.page});
+  const RemoteChapterProgressGlitch({required this.read, this.position});
 
   final bool read;
 
-  final int? page;
+  /// A page index for pictures, a 0~1 ratio for text: the form the chapter stores.
+  final num? position;
 
   static RemoteChapterProgressGlitch? fromState(Map<String, dynamic> state) {
     if (state['deleted'] == true) return null;
     final fields = liveSyncMapGlitch(state['fields']);
     Object? field(String name) => liveSyncMapGlitch(fields[name])['value'];
     final progress = liveSyncMapGlitch(field('progress'));
-    final position = progress['position'];
-    final page = progress['kind'] == 'page' && position is num
-        ? position.toInt() - 1
+    final at = progress['position'];
+    final position = at is! num
+        ? null
+        : progress['kind'] == 'page'
+        ? at.toInt() - 1
+        : progress['kind'] == 'text'
+        ? at / 1000000
         : null;
     return RemoteChapterProgressGlitch(
       read: liveSyncMapGlitch(field('read_state'))['read'] == true,
-      page: page == null || page < 0 ? null : page,
+      position: position == null || position < 0 ? null : position,
     );
   }
 
-  Object? decide(int? localPage, {bool localRead = false}) => read
+  Object? decide(num? local, {bool localRead = false}) => read
       ? (localRead ? null : 'finish')
-      : page != null && page! > (localPage ?? 0)
-      ? page
+      : position != null && position! > (local ?? 0)
+      ? position
       : null;
 }
 
@@ -39,8 +43,6 @@ RemoteChapterProgressGlitch? pendingChapterProgressGlitch(
 ) {
   final row = journal.getSync('apply', 'chapter/$chapterId');
   if (row == null) return null;
-  final chapter = journal.db.chapters.getSync(chapterId);
-  if (chapter != null && journal.itemTypeDisabled(chapter)) return null;
   return RemoteChapterProgressGlitch.fromState(
     liveSyncMapGlitch(jsonDecode(row.data)),
   );

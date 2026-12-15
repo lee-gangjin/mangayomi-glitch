@@ -30,94 +30,77 @@ class _ByTitle extends ChapterNumberDisplay {
 }
 
 void main() {
-  for (final continuous in [false, true]) {
+  {
     for (final previous in [false, true]) {
-      testWidgets(
-        'boundary follows reader colors: scroll=$continuous previous=$previous',
-        (tester) async {
-          final proceeded = <bool>[];
-          final boundary = NovelChapterBoundaryGlitch()
-            ..shown.value = !previous;
-          addTearDown(boundary.dispose);
-          final a = Chapter(id: 1, mangaId: 1, name: 'A', archivePath: 'a');
-          final b = Chapter(id: 2, mangaId: 1, name: 'B', archivePath: 'b');
-          final c = Chapter(id: 3, mangaId: 1, name: 'C', archivePath: 'c');
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                novelReaderThemeStateProvider.overrideWith(_Background.new),
-                novelReaderTextColorStateProvider.overrideWith(_Text.new),
-                chapterNumberDisplayProvider.overrideWith(_ByTitle.new),
-              ],
-              child: MaterialApp(
-                theme: ThemeData.light(),
-                localizationsDelegates: appLocalizationsDelegates,
-                supportedLocales: AppLocalizations.supportedLocales,
-                home: NovelReaderSurfaceGlitch(
-                  child: Stack(
-                    children: [
-                      if (continuous)
-                        NovelChapterBoundaryViewGlitch(
-                          boundary: boundary,
-                          chapter: b,
-                          previous: a,
-                          next: c,
-                          mangaName: 'Novel',
-                          readerMode: ReaderMode.verticalContinuous,
-                          onProceed: proceeded.add,
-                        )
-                      else
-                        Positioned.fill(
-                          child: NovelChapterBoundaryPageGlitch(
-                            leading: previous,
-                            chapter: b,
-                            previous: a,
-                            next: c,
-                            mangaName: 'Novel',
-                            readerMode: ReaderMode.ltr,
-                            onProceed: proceeded.add,
-                          ),
-                        ),
-                    ],
-                  ),
+      testWidgets('boundary follows reader colors: previous=$previous', (
+        tester,
+      ) async {
+        final proceeded = <bool>[];
+        final a = Chapter(id: 1, mangaId: 1, name: 'A', archivePath: 'a');
+        final b = Chapter(id: 2, mangaId: 1, name: 'B', archivePath: 'b');
+        final c = Chapter(id: 3, mangaId: 1, name: 'C', archivePath: 'c');
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              novelReaderThemeStateProvider.overrideWith(_Background.new),
+              novelReaderTextColorStateProvider.overrideWith(_Text.new),
+              chapterNumberDisplayProvider.overrideWith(_ByTitle.new),
+            ],
+            child: MaterialApp(
+              theme: ThemeData.light(),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: NovelReaderSurfaceGlitch(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: NovelChapterBoundaryPageGlitch(
+                        leading: previous,
+                        chapter: b,
+                        previous: a,
+                        next: c,
+                        mangaName: 'Novel',
+                        readerMode: ReaderMode.ltr,
+                        onProceed: proceeded.add,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          );
-          final container = ProviderScope.containerOf(
-            tester.element(find.byType(NovelReaderSurfaceGlitch)),
-          );
-          for (final value in [
-            ('#292832', const Color(0xff292832)),
-            ('#ffffff', Colors.white),
-            ('#f4ecd8', const Color(0xfff4ecd8)),
-          ]) {
-            container
-                .read(novelReaderThemeStateProvider.notifier)
-                .set(value.$1);
-            await tester.pump();
-            final context = tester.element(find.byType(ChapterTransitionPage));
-            final colors = context.shiori.color;
-            expect(colors.ink0, value.$2);
-            expect(
-              tester.widget<Material>(find.byType(Material).first).color,
-              value.$2,
-            );
-            for (final fg in [colors.fg, colors.accentInk]) {
-              final a = fg.computeLuminance(), b = value.$2.computeLuminance();
-              expect(
-                (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05),
-                greaterThanOrEqualTo(4.5),
-              );
-            }
-            expect(tester.takeException(), isNull);
-          }
-          await tester.tap(find.byType(ShioriButton));
+          ),
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(NovelReaderSurfaceGlitch)),
+        );
+        for (final value in [
+          ('#292832', const Color(0xff292832)),
+          ('#ffffff', Colors.white),
+          ('#f4ecd8', const Color(0xfff4ecd8)),
+        ]) {
+          container.read(novelReaderThemeStateProvider.notifier).set(value.$1);
           await tester.pump();
-          expect(proceeded, [!previous]);
+          final context = tester.element(find.byType(ChapterTransitionPage));
+          final colors = context.shiori.color;
+          expect(colors.ink0, value.$2);
+          expect(
+            tester.widget<Material>(find.byType(Material).first).color,
+            value.$2,
+          );
+          for (final fg in [colors.fg, colors.accentInk]) {
+            final a = fg.computeLuminance(), b = value.$2.computeLuminance();
+            expect(
+              (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05),
+              greaterThanOrEqualTo(4.5),
+            );
+          }
           expect(tester.takeException(), isNull);
-        },
-      );
+        }
+        await tester.tap(find.byType(ShioriButton));
+        await tester.pump();
+        expect(proceeded, [!previous]);
+        expect(tester.takeException(), isNull);
+      });
     }
   }
 }

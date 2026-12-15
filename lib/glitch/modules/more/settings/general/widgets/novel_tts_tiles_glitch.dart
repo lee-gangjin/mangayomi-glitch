@@ -43,6 +43,12 @@ class NovelTtsTilesGlitch extends ConsumerWidget {
                     save(() => notifier.setTtsNextDelaySeconds(value.round()))
               : null,
         ),
+        ShioriSwitchRow(
+          key: const ValueKey('glitch-novel-tts-background'),
+          title: ko ? 'TTS 백그라운드 재생' : 'TTS background playback',
+          value: config.ttsBackground,
+          onChanged: (value) => save(() => notifier.setTtsBackground(value)),
+        ),
       ],
     );
   }

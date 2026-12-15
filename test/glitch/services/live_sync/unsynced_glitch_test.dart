@@ -157,11 +157,6 @@ void main() {
         'url': '/private/chapter',
       },
     };
-    db.writeTxnSync(
-      () => journal.records.putSync(
-        journal.row('control', 'disabled_item_types', [ItemType.novel.index]),
-      ),
-    );
     final database = LiveSyncDatabaseGlitch(journal, dbWriteQueue.run);
     await database.stageChanges({
       'changes': [incoming, orphan],
@@ -172,26 +167,15 @@ void main() {
       jsonEncode('private-cursor'),
     );
     await database.apply();
-    expect(
-      journal.records.where().scopeKindEqualTo(scope, 'apply').countSync(),
-      2,
-    );
     expect(liveSyncUnsyncedItemsGlitch(journal), isEmpty);
     expect(outbox(), isEmpty);
-    expect(logs.join('\n'), contains('disabled_type=1'));
     expect(logs.join('\n'), contains('missing_work_mapping=1'));
-    expect(logs.join('\n'), contains('consumed=0'));
+    expect(logs.join('\n'), contains('consumed=1'));
     expect(logs.join('\n'), isNot(contains('private')));
     final apply = LiveSyncApplyGlitch(journal);
     expect(apply.apply(orphan, reading: true), false);
     expect(apply.deferredReason, 'reading');
 
-    db.writeTxnSync(
-      () => journal.records.deleteByKeySync(
-        journal.recordKey('control', 'disabled_item_types'),
-      ),
-    );
-    await database.apply();
     expect(db.mangas.where().countSync(), 1);
     expect(
       journal.records.where().scopeKindEqualTo(scope, 'apply').countSync(),

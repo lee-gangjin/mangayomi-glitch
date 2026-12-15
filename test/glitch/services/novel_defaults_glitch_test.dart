@@ -40,8 +40,11 @@ void main() {
       showNavigationOverlayOnStart: true,
       ttsAutoNext: true,
       ttsNextDelaySeconds: 10,
+      ttsBackground: true,
     );
     expect(NovelDefaultsConfigGlitch.fromJson(on.toJson()), on);
+    expect(on.toJson()['tts_background'], isTrue);
+    expect(NovelDefaultsConfigGlitch.defaults.ttsBackground, isFalse);
     expect(
       NovelDefaultsConfigGlitch.fromJson({}),
       NovelDefaultsConfigGlitch.defaults,

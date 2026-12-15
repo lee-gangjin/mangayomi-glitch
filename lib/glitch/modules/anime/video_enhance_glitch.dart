@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';
 export 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';
@@ -11,6 +12,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+// ignore: implementation_imports
+import 'package:media_kit_video/src/video_controller/android_video_controller/android_video_controller.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 
@@ -61,11 +64,45 @@ class VideoStatsGlitch {
 }
 
 const frameDoublerLabelGlitch = '@glitchfi';
-String frameDoublerFilterGlitch(double sourceFps) =>
-    '$frameDoublerLabelGlitch:framerate=fps=${(sourceFps * 2).toStringAsFixed(3)}';
+String frameDoublerFilterGlitch(
+  VideoInterpolationModeGlitch mode,
+  double sourceFps,
+) => '$frameDoublerLabelGlitch:${mode.filter!(sourceFps)}';
 
-String videoDelayForGlitch(double fps, {required bool enabled}) =>
-    enabled && fps > 0 ? (-0.5 / fps).toStringAsFixed(4) : '0';
+const frameDoublerWatchGlitch = Duration(seconds: 4);
+bool frameDoublerOverloadedGlitch(double dropped, double sourceFps) =>
+    sourceFps > 0 && dropped >= sourceFps * frameDoublerWatchGlitch.inSeconds;
+
+(int, int)? shaderOutputSizeGlitch(VideoParams params, {required bool on}) {
+  final turned = params.rotate == 90 || params.rotate == 270;
+  final w = (turned ? params.dh : params.dw) ?? 0;
+  final h = (turned ? params.dw : params.dh) ?? 0;
+  return on && w > 0 && h > 0 && w <= 2048 && h <= 2048 ? (w * 2, h * 2) : null;
+}
+
+(int, int)? androidSurfaceSizeGlitch(
+  VideoParams params,
+  Rect? surface, {
+  required bool on,
+}) {
+  final twice = shaderOutputSizeGlitch(params, on: true);
+  if (twice == null || surface == null || surface.width <= 1) return null;
+  final w = on ? twice.$1 : twice.$1 ~/ 2;
+  final h = on ? twice.$2 : twice.$2 ~/ 2;
+  return surface.width.toInt() == w && surface.height.toInt() == h
+      ? null
+      : (w, h);
+}
+
+const ownShadersGlitch = ['ArtCNN_C4F16_v1.1.0.glsl'];
+
+String lumaShaderGlitch(String source) {
+  const four = '//!COMPONENTS 4';
+  final last = source.lastIndexOf(four);
+  return last < 0
+      ? source
+      : source.replaceRange(last, last + four.length, '//!COMPONENTS 1');
+}
 
 bool sameShaderListGlitch(String a, String b) {
   List<String> items(String v) => v
@@ -120,6 +157,8 @@ class VideoEnhanceRuntimeGlitch {
         apply();
       }
     }, fireImmediately: true);
+    _paramsSub = player.stream.videoParams.listen((_) => _syncSize());
+    if (Platform.isAndroid) controller?.rect.addListener(_syncSize);
   }
 
   static const channel = MethodChannel('com.alexmercerind/media_kit_video');
@@ -139,7 +178,6 @@ class VideoEnhanceRuntimeGlitch {
   Future<void> _chain = Future.value();
   final stats = ValueNotifier<VideoStatsGlitch?>(null);
   Timer? _statsTimer;
-  bool _vtInterpolation = false;
 
   String _nativeUpscale = '';
   bool _shaderLocked = false;
@@ -151,9 +189,74 @@ class VideoEnhanceRuntimeGlitch {
   NativePlayer get _native => player.platform as NativePlayer;
   bool get _apple => isApple;
 
-  bool get _nativeProcessing => _apple || Platform.isWindows;
   bool get _mobile => Platform.isAndroid || Platform.isIOS;
   bool _applyQueued = false;
+  StreamSubscription<VideoParams>? _paramsSub;
+  bool _closed = false;
+  bool _hardware = false;
+  VideoUpscaleModeGlitch? _warned;
+
+  Future<void> _syncSize() async {
+    final size = shaderOutputSizeGlitch(
+      player.state.videoParams,
+      on: _lockedShaders.isNotEmpty,
+    );
+    try {
+      if (Platform.isAndroid) return await _syncAndroidSize();
+      await controller?.setSize(width: size?.$1, height: size?.$2);
+    } catch (_) {}
+  }
+
+  AndroidVideoController? _android;
+
+  Future<void> _syncAndroidSize() async {
+    final platform = await controller?.platform.future;
+    if (platform is! AndroidVideoController || _closed) return;
+    _android = platform;
+    final params = player.state.videoParams;
+    final rect = platform.rect.value;
+    final on =
+        shaderOutputSizeGlitch(params, on: _lockedShaders.isNotEmpty) != null;
+    if (on &&
+        (rect?.width ?? 0) > 1 &&
+        platform.videoParamsSubscription?.isPaused == false) {
+      platform.videoParamsSubscription?.pause();
+    }
+    final size = androidSurfaceSizeGlitch(params, rect, on: on);
+    if (size != null) {
+      final handle = '${await _native.handle}';
+      await platform.lock.synchronized(() async {
+        await platform.setProperty('vo', 'null');
+        await channel.invokeMethod('VideoOutputManager.SetSurfaceSize', {
+          'handle': handle,
+          'width': '${size.$1}',
+          'height': '${size.$2}',
+        });
+      });
+    }
+    if (!on && platform.videoParamsSubscription?.isPaused == true) {
+      platform.videoParamsSubscription?.resume();
+    }
+  }
+
+  Future<void> _warnInactiveUpscale(VideoUpscaleModeGlitch mode) async {
+    await controller?.waitUntilFirstFrameRendered;
+    for (var i = 0; i < 10 && !_closed && _mode == mode; i++) {
+      final status = await _status();
+      if (status['width'] != null) {
+        if (status['upscale'] != mode.native) {
+          botToast(
+            _ko
+                ? '이 영상에는 ${mode.title(_ko)}를 적용할 수 없습니다.'
+                : '${mode.title(_ko)} cannot be applied to this video.',
+            second: 5,
+          );
+        }
+        return;
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+  }
 
   void apply() {
     if (!_applyQueued) {
@@ -192,30 +295,28 @@ class VideoEnhanceRuntimeGlitch {
       var outputHeight = 0;
       var scale = 1.0;
       var presentedFps = 0.0;
-      var interpolatedFps = 0.0;
       var upscaledFps = 0.0;
       var renderedFps = 0.0;
-      if (_nativeProcessing) {
+      if (_apple) {
         final status = await _status();
         outputWidth = (status['outputWidth'] as num?)?.toInt() ?? 0;
         outputHeight = (status['outputHeight'] as num?)?.toInt() ?? 0;
         scale = (status['scale'] as num?)?.toDouble() ?? 1.0;
         presentedFps = (status['presentedFps'] as num?)?.toDouble() ?? 0;
-        interpolatedFps = (status['interpolatedFps'] as num?)?.toDouble() ?? 0;
         upscaledFps = (status['upscaledFps'] as num?)?.toDouble() ?? 0;
         renderedFps = (status['renderedFps'] as num?)?.toDouble() ?? 0;
       }
-      final vtInterpolating = _vtInterpolation && interpolatedFps >= 1;
       final vtUp = _nativeUpscale.isNotEmpty && scale > 1.0 && upscaledFps >= 1;
       final shaderWanted =
           _mode.native.isEmpty && _mode != VideoUpscaleModeGlitch.off;
+      final target = controller?.rect.value;
       final shaderUp =
           shaderWanted &&
           _lockedShaders.isNotEmpty &&
-          sameShaderListGlitch(shadersNow, _lockedShaders);
-      final ko =
-          WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
-          'ko';
+          sameShaderListGlitch(shadersNow, _lockedShaders) &&
+          target != null &&
+          target.width * target.height >= width * height * 1.69;
+      final ko = _ko;
       final inactive = ko ? ' (미적용)' : ' (inactive)';
       stats.value = VideoStatsGlitch(
         sourceFps: sourceFps,
@@ -228,8 +329,10 @@ class VideoEnhanceRuntimeGlitch {
             : sourceFps,
         width: width,
         height: height,
-        outputWidth: vtUp ? outputWidth : (shaderUp ? width * 2 : 0),
-        outputHeight: vtUp ? outputHeight : (shaderUp ? height * 2 : 0),
+        outputWidth: vtUp ? outputWidth : (shaderUp ? target.width.toInt() : 0),
+        outputHeight: vtUp
+            ? outputHeight
+            : (shaderUp ? target.height.toInt() : 0),
         upscale: vtUp
             ? '${_mode.title(ko)} ${scale.toStringAsFixed(scale == scale.roundToDouble() ? 0 : 1)}x'
             : shaderUp
@@ -237,7 +340,7 @@ class VideoEnhanceRuntimeGlitch {
             : _mode == VideoUpscaleModeGlitch.off
             ? ''
             : '${_mode.title(ko)}$inactive',
-        interpolation: vtInterpolating || mpvInterpolating
+        interpolation: mpvInterpolating
             ? interpolation.title(ko)
             : interpolation == VideoInterpolationModeGlitch.off
             ? ''
@@ -261,8 +364,7 @@ class VideoEnhanceRuntimeGlitch {
     }
   }
 
-  bool get _ko =>
-      WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ko';
+  bool get _ko => appKoGlitch;
 
   void _unavailable(String title) => botToast(
     _ko
@@ -275,22 +377,15 @@ class VideoEnhanceRuntimeGlitch {
     final interpolation = _interpolation;
     final mode = _mode;
     try {
-      if (_nativeProcessing) {
+      if (_apple) {
         await controller?.platform.future;
-        final active = await _setNative(interpolation.native, mode.native);
-        _vtInterpolation = active.$1;
-        _nativeUpscale = active.$2;
-        if (interpolation.native && !_vtInterpolation) {
-          _unavailable(interpolation.title(_ko));
+        _nativeUpscale = await _setNative(mode.native);
+        if (_nativeUpscale.isNotEmpty && _warned != mode) {
+          _warned = mode;
+          unawaited(_warnInactiveUpscale(mode));
         }
-        if (_vtInterpolation) await _observeFps();
-        await _native.setProperty(
-          'video-delay',
-          videoDelayForGlitch(_fps, enabled: _vtInterpolation),
-        );
       }
-      _mpvInterpolation =
-          interpolation == VideoInterpolationModeGlitch.framerate;
+      _mpvInterpolation = interpolation.filter != null;
       unawaited(_syncDoubler());
       if (_mpvInterpolation) await _observeFps();
       await _applyShaders(mode);
@@ -307,6 +402,13 @@ class VideoEnhanceRuntimeGlitch {
 
   Future<void> _applyShaders(VideoUpscaleModeGlitch mode) async {
     final on = mode != VideoUpscaleModeGlitch.off;
+    final output = (await controller?.platform.future)?.configuration;
+    _hardware = output?.enableHardwareAcceleration ?? false;
+    final next = output?.vo == 'gpu-next';
+    final decoded =
+        !mode.planar ||
+        !Platform.isAndroid ||
+        output?.hwdec == planarHwdecGlitch;
     if (on && !_shaderLocked) {
       _savedShaders = await _native.getProperty('glsl-shaders');
       _shaderLocked = true;
@@ -326,12 +428,25 @@ class VideoEnhanceRuntimeGlitch {
       }
     }
     if (on) {
-      _lockedShaders = mode.native.isNotEmpty ? '' : await _shaderChain(mode);
+      _lockedShaders = mode.native.isNotEmpty || !_hardware || !decoded
+          ? ''
+          : await _shaderChain(mode, next);
       if (mode.native.isNotEmpty
           ? _nativeUpscale.isEmpty
           : _lockedShaders.isEmpty) {
         if (mode.native.isNotEmpty) {
           _unavailable(mode.title(_ko));
+        } else if (!_hardware || !decoded) {
+          botToast(
+            !_hardware && (Platform.isAndroid || Platform.isWindows)
+                ? _ko
+                      ? '${mode.title(_ko)}는 하드웨어 가속을 켜야 적용됩니다.'
+                      : '${mode.title(_ko)} needs hardware acceleration.'
+                : _ko
+                ? '${mode.title(_ko)}는 영상을 다시 열면 적용됩니다.'
+                : '${mode.title(_ko)} applies after the video is reopened.',
+            second: 5,
+          );
         } else {
           botToast(
             _ko
@@ -347,13 +462,14 @@ class VideoEnhanceRuntimeGlitch {
       _lockedShaders = '';
       await _native.setProperty('glsl-shaders', _savedShaders);
     }
+    await _syncSize();
   }
 
-  static Future<Directory>? _shaderDir;
+  static final _shaderDirs = <bool, Future<Directory>>{};
 
-  static Future<Directory> _extractShaders() async {
+  static Future<Directory> _extractShaders(bool placebo) async {
     final dir = Directory(
-      '${(await getApplicationSupportDirectory()).path}/glitch_shaders',
+      '${(await getApplicationSupportDirectory()).path}/glitch_shaders${placebo ? '_placebo' : ''}',
     );
     await dir.create(recursive: true);
     final bytes = await rootBundle.load('assets/mangayomi_mpv.zip');
@@ -365,19 +481,27 @@ class VideoEnhanceRuntimeGlitch {
         continue;
       }
       final target = File('${dir.path}/${file.name.substring(8)}');
-      if (!target.existsSync()) await target.writeAsBytes(file.content);
+      if (target.existsSync()) continue;
+      await target.writeAsBytes(file.content as List<int>);
+    }
+    for (final name in ownShadersGlitch) {
+      final source = await rootBundle.loadString(
+        'assets/video_shaders_glitch/$name',
+      );
+      await File('${dir.path}/$name')
+          .writeAsString(placebo ? source : lumaShaderGlitch(source));
     }
     return dir;
   }
 
-  Future<String> _shaderChain(VideoUpscaleModeGlitch mode) async {
+  Future<String> _shaderChain(VideoUpscaleModeGlitch mode, bool placebo) async {
     final names = mode.shaders(mobile: _mobile);
     if (names.isEmpty) return '';
     final Directory dir;
     try {
-      dir = await (_shaderDir ??= _extractShaders());
+      dir = await (_shaderDirs[placebo] ??= _extractShaders(placebo));
     } catch (_) {
-      _shaderDir = null;
+      _shaderDirs.remove(placebo);
       return '';
     }
     final files = names.map((name) => File('${dir.path}/$name')).toList();
@@ -396,7 +520,8 @@ class VideoEnhanceRuntimeGlitch {
   }
 
   bool _doublerAdded = false;
-  double _doublerFps = 0;
+  String _doublerSpec = '';
+  VideoInterpolationModeGlitch? _doublerRefused;
   Future<void> _doublerChain = Future.value();
 
   Future<void> _syncDoubler() => _doublerChain = _doublerChain
@@ -404,8 +529,10 @@ class VideoEnhanceRuntimeGlitch {
       .then((_) => _applyMpvInterpolation());
 
   Future<void> _applyMpvInterpolation() async {
-    final wanted = _mpvInterpolation && _fps > 0;
-    if (_doublerAdded && (!wanted || _doublerFps != _fps)) {
+    final mode = _interpolation;
+    final wanted = _mpvInterpolation && _fps > 0 && mode.filter != null;
+    final spec = wanted ? frameDoublerFilterGlitch(mode, _fps) : '';
+    if (_doublerAdded && _doublerSpec != spec) {
       try {
         await _native.command([
           'vf',
@@ -417,15 +544,37 @@ class VideoEnhanceRuntimeGlitch {
     }
     if (!wanted || _doublerAdded) return;
     await (controller?.waitUntilFirstFrameRendered ?? Future.value());
-    if (!_mpvInterpolation || _fps <= 0) return;
+    if (_closed || mode != _interpolation || !_mpvInterpolation) return;
     try {
-      await _native.command([
-        'vf',
-        'add',
-        frameDoublerFilterGlitch(_fps),
-      ], waitForInitialization: false);
+      await _native.command(['vf', 'add', spec], waitForInitialization: false);
       _doublerAdded = true;
-      _doublerFps = _fps;
+      _doublerSpec = spec;
+      _doublerDrops = await _drops();
+      _doublerWatch ??= Timer.periodic(
+        frameDoublerWatchGlitch,
+        (_) => _watchDoubler(),
+      );
+    } catch (_) {
+      if (_doublerRefused != mode) _unavailable(mode.title(_ko));
+      _doublerRefused = mode;
+    }
+  }
+
+  Timer? _doublerWatch;
+  double _doublerDrops = 0;
+
+  Future<double> _drops() async =>
+      double.tryParse(await _native.getProperty('frame-drop-count')) ?? 0;
+
+  Future<void> _watchDoubler() async {
+    if (_closed || !_doublerAdded) return;
+    try {
+      final drops = await _drops();
+      final dropped = drops - _doublerDrops;
+      _doublerDrops = drops;
+      if (!frameDoublerOverloadedGlitch(dropped, _fps)) return;
+      _mpvInterpolation = false;
+      await _syncDoubler();
     } catch (_) {}
   }
 
@@ -434,34 +583,33 @@ class VideoEnhanceRuntimeGlitch {
     _observingFps = true;
     await _native.observeProperty('container-fps', (value) async {
       _fps = double.tryParse(value) ?? 0;
-      if (_vtInterpolation) {
-        await _native.setProperty(
-          'video-delay',
-          videoDelayForGlitch(_fps, enabled: true),
-          waitForInitialization: false,
-        );
-      }
       if (_mpvInterpolation) unawaited(Future(_syncDoubler));
     });
   }
 
-  Future<(bool, String)> _setNative(bool interpolate, String upscale) async {
+  Future<String> _setNative(String upscale) async {
     try {
       final handle = await _native.handle;
       final result = await channel.invokeMapMethod<String, dynamic>(
         'VideoOutputManager.SetFrameProcessingGlitch',
-        {'handle': '$handle', 'interpolate': interpolate, 'upscale': upscale},
+        {'handle': '$handle', 'upscale': upscale},
       );
       final active = result?['upscale'];
-      return (result?['interpolate'] == true, active is String ? active : '');
+      return active is String ? active : '';
     } on MissingPluginException {
-      return (false, '');
+      return '';
     } on PlatformException {
-      return (false, '');
+      return '';
     }
   }
 
   void close() {
+    _closed = true;
+    controller?.rect.removeListener(_syncSize);
+    if (_android?.videoParamsSubscription?.isPaused == true) {
+      unawaited(_android?.videoParamsSubscription?.cancel());
+    }
+    _paramsSub?.cancel();
     for (final sub in _subs) {
       sub.close();
     }
@@ -472,6 +620,7 @@ class VideoEnhanceRuntimeGlitch {
     _modeSub = null;
     _statsTimer?.cancel();
     _statsTimer = null;
+    _doublerWatch?.cancel();
     stats.dispose();
   }
 }

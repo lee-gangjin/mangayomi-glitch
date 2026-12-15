@@ -29,7 +29,7 @@ void main() {
       r'dart run tool/prepare_test_database_glitch.dart "$CI_PROJECT_DIR/build/test-native/libisar.so"',
       'clang++ -std=c++17 -shared -fPIC -DHAVE_LIBPNG lib/ffi/image_decoder.cpp -ldl -o build/test-native/libsubsampling_scale_image_view.so',
       r'export LD_LIBRARY_PATH="$CI_PROJECT_DIR/build/test-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
-      'flutter test --no-pub --concurrency=2',
+      'flutter test --no-pub --concurrency=4',
     ]);
     expect(ci['build-android']['resource_group'], 'linux-shell-runner');
     expect(
@@ -43,7 +43,15 @@ void main() {
       'sh tool/sign_macos_glitch.sh "build/macos/Build/Products/Release/Mangayomi Glitch.app"',
     );
     expect(sign, greaterThan(0));
-    expect(macos[sign - 1], contains('flutter build macos --release'));
+    expect(
+      macos[sign - 1],
+      startsWith('python3 rust_builder/exported_symbols_glitch.py '),
+    );
+    expect(
+      macos[sign - 2],
+      'sh tool/strip_apple_glitch.sh "build/macos/Build/Products/Release/Mangayomi Glitch.app"',
+    );
+    expect(macos[sign - 3], contains('flutter build macos --release'));
     expect(macos[sign + 1], startsWith('ditto -c -k'));
     final signScript = File('tool/sign_macos_glitch.sh').readAsStringSync();
     expect(

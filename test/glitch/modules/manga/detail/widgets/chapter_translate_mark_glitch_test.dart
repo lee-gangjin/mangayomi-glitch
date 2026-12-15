@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+
 import 'dart:io';
 
 import 'package:flex_color_scheme/flex_color_scheme.dart';
@@ -39,6 +41,8 @@ class _English extends L10nLocaleState {
 void main() {
   testWidgets('a chapter shows translated, failed or translating from the '
       'marker set and the runner state', (tester) async {
+    aiApiPresetKeyGlitch('openai', 'fixture');
+    addTearDown(() => aiApiPresetKeyGlitch(null));
     final directory = Directory.systemTemp.createTempSync('translate-mark');
     final previousPaths = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _Paths(directory.path);
@@ -65,7 +69,12 @@ void main() {
         source: 'ja',
         target: 'ko',
         ocr: PageTranslateSettingGlitch.ocrDevice,
-        assistant: 'openai',
+        assistant: await downloadTranslationContextGlitch(
+          const PageTranslateSettingGlitch(
+            translator: 'openai',
+            ocr: PageTranslateSettingGlitch.ocrDevice,
+          ),
+        ),
       )).create(recursive: true);
       downloadTranslationMarkedGlitch.value++;
     }

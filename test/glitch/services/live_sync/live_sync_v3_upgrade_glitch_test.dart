@@ -24,7 +24,6 @@ import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/interval_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/title_settings_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
@@ -198,13 +197,9 @@ void main() {
               ),
             ),
             liveSyncApiProviderGlitch.overrideWithValue(api),
-            liveSyncIntervalFileProviderGlitch.overrideWith(
-              (_) async => File('${root.path}/$device/interval.json'),
-            ),
           ],
         );
         await container!.read(liveSyncAccountProviderGlitch.notifier).ready;
-        await container!.read(liveSyncIntervalProviderGlitch.future);
         return container!.read(liveSyncRuntimeProviderGlitch.notifier);
       }
 
@@ -364,7 +359,7 @@ void main() {
         target: 'ko',
         ocr: 'assistant:nova',
       );
-      runtime.wake(immediate: true, force: true);
+      runtime.wake(immediate: true);
       expect(container!.read(liveSyncRuntimeProviderGlitch).busy, true);
       await runtime.enableSetting('page_translate', preferServer: false);
       await container!
@@ -376,7 +371,7 @@ void main() {
       final titleKey = (await readTitleSettingsGlitch(journal)).keys
           .singleWhere((key) => key.startsWith('title_ocr.'));
       Future<void> expectServerTranslation(String key, Object? expected) async {
-        runtime.wake(immediate: true, force: true);
+        runtime.wake(immediate: true);
         Object? actual;
         final deadline = DateTime.now().add(const Duration(minutes: 2));
         while (DateTime.now().isBefore(deadline)) {

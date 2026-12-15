@@ -16,10 +16,6 @@ class UChapDataPreload {
   int? index;
   GetChapterPagesModel? chapterUrlModel;
   int? pageIndex;
-  bool isTransitionPage;
-  Chapter? nextChapter;
-  String? mangaName;
-  bool? isLastChapter;
   Rect? srcRect;
 
   /// The real on-disk path of this page, when it exists as a file of its
@@ -80,10 +76,6 @@ class UChapDataPreload {
     this.index,
     this.chapterUrlModel,
     this.pageIndex, {
-    this.isTransitionPage = false,
-    this.nextChapter,
-    this.mangaName,
-    this.isLastChapter = false,
     this.srcRect,
     this.localImagePath,
   });
@@ -97,21 +89,4 @@ class UChapDataPreload {
         : '-${srcRect!.left.round()}-${srcRect!.top.round()}';
     return '${chapter?.id ?? "trans"}-${index ?? fallbackIndex}$half';
   }
-
-  UChapDataPreload.transition({
-    required Chapter currentChapter,
-    required this.nextChapter,
-    required String this.mangaName,
-    required int this.pageIndex,
-    this.isLastChapter = false,
-  }) : chapter = currentChapter,
-       isTransitionPage = true,
-       directory = null,
-       pageUrl = null,
-       isLocale = null,
-       archiveImage = null,
-       index = null,
-       chapterUrlModel = null,
-       srcRect = null,
-       localImagePath = null;
 }

@@ -32,17 +32,17 @@ A new Flutter FFI plugin project.
   s.script_phase = {
     :name => 'Build Rust library',
     # First argument is relative path to the `rust` folder, second is name of rust library
-    :script => 'sh "$PODS_TARGET_SRCROOT/../cargokit/build_pod.sh" ../../rust rust_lib_mangayomi',
+    :script => 'sh "$PODS_TARGET_SRCROOT/../cargokit/build_pod.sh" ../../rust rust_lib_mangayomi && python3 "$PODS_TARGET_SRCROOT/../exported_symbols_glitch.py" "$BUILT_PRODUCTS_DIR/librust_lib_mangayomi.a" --write "$BUILT_PRODUCTS_DIR/rust_lib_mangayomi.exports"', # GLITCH
     :execution_position => :before_compile,
     :input_files => ['${BUILT_PRODUCTS_DIR}/cargokit_phony'],
     # Let XCode know that the static library referenced in -force_load below is
     # created by this build step.
-    :output_files => ["${BUILT_PRODUCTS_DIR}/librust_lib_mangayomi.a"],
+    :output_files => ["${BUILT_PRODUCTS_DIR}/librust_lib_mangayomi.a", "${BUILT_PRODUCTS_DIR}/rust_lib_mangayomi.exports"], # GLITCH
   }
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     # Flutter.framework does not contain a i386 slice.
     'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386',
-    'OTHER_LDFLAGS' => '-force_load ${BUILT_PRODUCTS_DIR}/librust_lib_mangayomi.a',
+    'OTHER_LDFLAGS' => '-force_load ${BUILT_PRODUCTS_DIR}/librust_lib_mangayomi.a -Wl,-dead_strip -Wl,-exported_symbols_list,${BUILT_PRODUCTS_DIR}/rust_lib_mangayomi.exports', # GLITCH
   }
 end

@@ -39,6 +39,12 @@ extension FfiImageDecoderPoolGlitch on FfiImageDecoder {
     return slot == 0 ? _sendPort! : pool.ports[slot - 1];
   }
 
+  void releaseExtraIsolatesGlitch() {
+    for (final port in _pools[this]?.ports ?? const <SendPort>[]) {
+      port.send('release');
+    }
+  }
+
   void stopExtraIsolatesGlitch() {
     final pool = _pools[this];
     if (pool == null) return;

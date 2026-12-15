@@ -30,11 +30,14 @@ class LibraryUpdateConfigGlitch {
   const LibraryUpdateConfigGlitch({
     this.concurrency = libraryUpdateConcurrencyDefaultGlitch,
     this.perSource = libraryUpdatePerSourceDefaultGlitch,
+    this.hideToast = false,
   });
 
   final int concurrency;
 
   final int perSource;
+
+  final bool hideToast;
 
   static const defaults = LibraryUpdateConfigGlitch();
 
@@ -56,6 +59,7 @@ class LibraryUpdateConfigGlitch {
           libraryUpdatePerSourceDefaultGlitch,
           libraryUpdatePerSourceChoicesGlitch,
         ),
+        hideToast: json['hide_toast'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -63,20 +67,25 @@ class LibraryUpdateConfigGlitch {
     'per_source': perSource,
   };
 
-  LibraryUpdateConfigGlitch copyWith({int? concurrency, int? perSource}) =>
-      LibraryUpdateConfigGlitch(
-        concurrency: concurrency ?? this.concurrency,
-        perSource: perSource ?? this.perSource,
-      );
+  LibraryUpdateConfigGlitch copyWith({
+    int? concurrency,
+    int? perSource,
+    bool? hideToast,
+  }) => LibraryUpdateConfigGlitch(
+    concurrency: concurrency ?? this.concurrency,
+    perSource: perSource ?? this.perSource,
+    hideToast: hideToast ?? this.hideToast,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is LibraryUpdateConfigGlitch &&
       other.concurrency == concurrency &&
-      other.perSource == perSource;
+      other.perSource == perSource &&
+      other.hideToast == hideToast;
 
   @override
-  int get hashCode => Object.hash(concurrency, perSource);
+  int get hashCode => Object.hash(concurrency, perSource, hideToast);
 }
 
 class LibraryUpdateConfigStoreGlitch {
@@ -105,7 +114,10 @@ class LibraryUpdateConfigStoreGlitch {
 
   Future<void> save(LibraryUpdateConfigGlitch config) async {
     final file = await _file();
-    await writeJsonFileGlitch(file, config.toJson());
+    await writeJsonFileGlitch(file, {
+      ...config.toJson(),
+      'hide_toast': config.hideToast,
+    });
   }
 }
 
@@ -133,9 +145,16 @@ class LibraryUpdateConfigNotifierGlitch
   Future<void> update(LibraryUpdateConfigGlitch config) =>
       _update((_) => config);
 
-  Future<void> updateValues({int? concurrency, int? perSource}) => _update(
-    (current) =>
-        current.copyWith(concurrency: concurrency, perSource: perSource),
+  Future<void> updateValues({
+    int? concurrency,
+    int? perSource,
+    bool? hideToast,
+  }) => _update(
+    (current) => current.copyWith(
+      concurrency: concurrency,
+      perSource: perSource,
+      hideToast: hideToast,
+    ),
   );
 
   Future<void> _update(

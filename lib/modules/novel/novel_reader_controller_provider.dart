@@ -47,20 +47,15 @@ class NovelReaderController extends _$NovelReaderController
   }
 
   void setReaderMode(ReaderMode newReaderMode) {
-    List<PersonalReaderMode>? personalReaderModeLists = [];
-    for (var personalReaderMode
-        in getIsarSetting().personalReaderModeList ?? []) {
-      if (personalReaderMode.mangaId != getManga().id) {
-        personalReaderModeLists.add(personalReaderMode);
-      }
-    }
-    personalReaderModeLists.add(
-      PersonalReaderMode()
-        ..mangaId = getManga().id
-        ..readerMode = newReaderMode,
-    );
-    settingsRepository.save(
-      getIsarSetting()..personalReaderModeList = personalReaderModeLists,
+    final id = getManga().id;
+    // Read inside the write: a setter called right after another must not save back what the first one changed.
+    settingsRepository.update(
+      (s) => s.personalReaderModeList = [
+        ...?s.personalReaderModeList?.where((e) => e.mangaId != id),
+        PersonalReaderMode()
+          ..mangaId = id
+          ..readerMode = newReaderMode,
+      ],
     );
     onSettingsMutated();
   }

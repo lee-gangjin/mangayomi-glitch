@@ -176,69 +176,70 @@ class _ReaderState extends State<_Reader> {
         width: 400,
         height: 360,
         child: NovelReaderSafeAreaGlitch(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = widget.doublePage
-                  ? (constraints.maxWidth - 1) / 2
-                  : constraints.maxWidth;
-              final next = (indexed, width, constraints.maxHeight, fontSize);
-              if (next != revision) {
-                revision = next;
-                requests++;
-                pending = true;
-                measuredHeight = constraints.maxHeight;
-                pagination = controller.request(
-                  context: context,
-                  html: indexed,
-                  width: width,
-                  height: measuredHeight,
-                  pageBuilder: html,
-                  onComplete: (result) {
-                    if (mounted) {
-                      setState(() {
-                        pagination = result;
-                        pending = false;
-                      });
-                    }
-                  },
-                );
-              }
-              final status = controller.status(context, () {});
-              if (status != null) return status;
-              return Stack(
-                children: [
-                  PageView.builder(
-                    controller: pages,
-                    reverse: widget.rtl,
-                    itemCount: widget.doublePage
-                        ? pagination!.spreadCount
-                        : pagination!.pageCount,
-                    itemBuilder: (_, index) {
-                      if (!widget.doublePage) {
-                        return retained(pagination!.pages[index]);
+          child: NovelReaderInsetGlitch(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = widget.doublePage
+                    ? (constraints.maxWidth - 1) / 2
+                    : constraints.maxWidth;
+                final next = (indexed, width, constraints.maxHeight, fontSize);
+                if (next != revision) {
+                  revision = next;
+                  requests++;
+                  pending = true;
+                  measuredHeight = constraints.maxHeight;
+                  pagination = controller.request(
+                    context: context,
+                    html: indexed,
+                    width: width,
+                    height: measuredHeight,
+                    pageBuilder: html,
+                    onComplete: (result) {
+                      if (mounted) {
+                        setState(() {
+                          pagination = result;
+                          pending = false;
+                        });
                       }
-                      final left = index * 2;
-                      return Row(
-                        children: [
-                          Expanded(child: retained(pagination!.pages[left])),
-                          const SizedBox(width: 1),
-                          Expanded(
-                            child: left + 1 < pagination!.pageCount
-                                ? retained(pagination!.pages[left + 1])
-                                : const SizedBox(),
-                          ),
-                        ],
-                      );
                     },
-                  ),
-                  if (menu)
-                    const Align(
-                      alignment: Alignment.topCenter,
-                      child: Text('Menu'),
+                  );
+                }
+                if (controller.pending) return const SizedBox();
+                return Stack(
+                  children: [
+                    PageView.builder(
+                      controller: pages,
+                      reverse: widget.rtl,
+                      itemCount: widget.doublePage
+                          ? pagination!.spreadCount
+                          : pagination!.pageCount,
+                      itemBuilder: (_, index) {
+                        if (!widget.doublePage) {
+                          return retained(pagination!.pages[index]);
+                        }
+                        final left = index * 2;
+                        return Row(
+                          children: [
+                            Expanded(child: retained(pagination!.pages[left])),
+                            const SizedBox(width: 1),
+                            Expanded(
+                              child: left + 1 < pagination!.pageCount
+                                  ? retained(pagination!.pages[left + 1])
+                                  : const SizedBox(),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                ],
-              );
-            },
+                    if (menu)
+                      const Align(
+                        alignment: Alignment.topCenter,
+                        child: Text('Menu'),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

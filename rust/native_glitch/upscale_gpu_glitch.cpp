@@ -18,6 +18,23 @@ struct Model {
   ncnn::Net net;
 };
 #ifdef __ANDROID__
+#include <omp.h>
+#include <sched.h>
+#include <thread>
+#include <unistd.h>
+static void glitch_omp_keep_alive() {
+  static std::atomic<bool> ready{false};
+  static const bool kept = [] {
+    std::thread([] {
+      omp_get_max_threads();
+      ready = true;
+      for (;;) pause();
+    }).detach();
+    while (!ready) sched_yield();
+    return true;
+  }();
+  (void)kept;
+}
 __attribute__((constructor)) static void glitch_omp_defaults() {
   setenv("KMP_AFFINITY", "disabled", 0);
   setenv("KMP_TOPOLOGY_METHOD", "flat", 0);
@@ -49,6 +66,9 @@ extern "C" void *glitch_gpu_create(const char *param, const unsigned char *bin,
   extern void *glitch_molten_entry();
   if (!glitch_molten_entry())
     return nullptr;
+#endif
+#ifdef __ANDROID__
+  glitch_omp_keep_alive();
 #endif
   const bool gpu = ncnn::get_gpu_count() > 0;
   fprintf(stderr, "[GlitchUpscale] model=%d backend=%s device=%s\n", mode,

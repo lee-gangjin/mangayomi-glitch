@@ -54,6 +54,7 @@ pub fn build() {
     if target.contains("apple") {
         println!("cargo:rustc-link-lib=static=openmp");
         println!("cargo:rustc-link-lib=static=MoltenVK");
+        println!("cargo:rustc-link-arg=-Wl,-U,___isPlatformVersionAtLeast");
         for name in [
             "Metal",
             "QuartzCore",

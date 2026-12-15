@@ -66,6 +66,7 @@ void main() {
     WidgetTester tester,
     List<LiveSyncUnsyncedItemGlitch> items, {
     String locale = 'en',
+    List<(Set<int>, bool)>? dismissed,
   }) async {
     final retried = <Set<int>>[];
     tester.view.physicalSize = const Size(1200, 3000);
@@ -77,6 +78,7 @@ void main() {
           path: '/',
           builder: (_, _) => LiveSyncUnsyncedScreenGlitch(
             retry: (rows) async => retried.add(rows),
+            dismiss: (rows, report) async => dismissed?.add((rows, report)),
           ),
         ),
         GoRoute(
@@ -179,6 +181,35 @@ void main() {
       {2, 3},
     ]);
   });
+
+  testWidgets(
+    'clear removes one stored row, or every stored row once confirmed',
+    (tester) async {
+      final dismissed = <(Set<int>, bool)>[];
+      await show(tester, [
+        ..._itemsGlitch(),
+        const LiveSyncUnsyncedItemGlitch(
+          reason: 'missing_local_work',
+          kind: 'chapter',
+          title: 'Reported',
+          blocked: 'report',
+        ),
+      ], dismissed: dismissed);
+      expect(find.byTooltip('Clear'), findsNWidgets(4));
+      await tester.tap(find.byTooltip('Clear').first);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Clear all'));
+      await tester.pumpAndSettle();
+      expect(dismissed, hasLength(1));
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(dismissed.map((d) => d.$1), [
+        {1},
+        {1, 2, 3, 4},
+      ]);
+      expect(dismissed.map((d) => d.$2), [false, true]);
+    },
+  );
 
   testWidgets('no retry action when nothing can be retried', (tester) async {
     await show(tester, [_itemsGlitch()[3]]);

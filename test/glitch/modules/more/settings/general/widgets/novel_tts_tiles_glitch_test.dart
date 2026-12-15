@@ -57,9 +57,21 @@ void main() {
       expect(slider().onChanged, isNull);
       expect(slider().subtitle, isNull);
       expect(
-        tester.widget<ShioriSwitchRow>(find.byType(ShioriSwitchRow)).subtitle,
-        isNull,
+        tester
+            .widgetList<ShioriSwitchRow>(find.byType(ShioriSwitchRow))
+            .map((row) => row.subtitle),
+        [null, null],
       );
+      expect(
+        find.text(ko ? 'TTS 백그라운드 재생' : 'TTS background playback'),
+        findsOneWidget,
+      );
+      expect(store.saved.ttsBackground, isFalse);
+      await tester.tap(
+        find.byKey(const ValueKey('glitch-novel-tts-background')),
+      );
+      await tester.pumpAndSettle();
+      expect(store.saved.ttsBackground, isTrue);
       await tester.tap(
         find.byKey(const ValueKey('glitch-novel-tts-auto-next')),
       );

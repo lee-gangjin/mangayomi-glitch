@@ -39,13 +39,6 @@ class CoordinateTransformer {
   /// Public alias of sourceToView for the controller API
   ui.Offset sCoordToVCoord(ui.Offset sCoord) => sourceToView(sCoord);
 
-  /// Converts a logical source rectangle to a display rectangle on the screen
-  ui.Rect sourceToViewRect(ui.Rect sRect) {
-    final ui.Offset topLeft = sourceToView(sRect.topLeft);
-    final ui.Offset bottomRight = sourceToView(sRect.bottomRight);
-    return ui.Rect.fromPoints(topLeft, bottomRight);
-  }
-
   /// Converts a source coordinate rectangle (oriented) to raw physical coordinates in the original file
   ui.Rect fileSRect(ui.Rect sRect) {
     switch (rotation) {

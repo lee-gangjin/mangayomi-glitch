@@ -151,39 +151,6 @@ class LiveSyncJournalGlitch {
   bool get lenientIdentities =>
       getSync('control', 'lenient_identity')?.data == 'true';
 
-  static Set<int> _disabledTypes(LiveSyncRecordGlitch? row) =>
-      row == null ? const {} : {...(jsonDecode(row.data) as List).cast<int>()};
-
-  Set<int> get disabledItemTypes =>
-      _disabledTypes(getSync('control', 'disabled_item_types'));
-
-  static ItemType? _ownType(Object object) => switch (object) {
-    Manga m => m.itemType,
-    History h => h.itemType,
-    Category c => c.forItemType,
-    _ => null,
-  };
-
-  bool itemTypeDisabled(Object object) {
-    final disabled = disabledItemTypes;
-    if (disabled.isEmpty) return false;
-    final type = object is Chapter
-        ? db.mangas.getSync(object.mangaId ?? -1)?.itemType
-        : _ownType(object);
-    return type != null && disabled.contains(type.index);
-  }
-
-  Future<bool> itemTypeDisabledAsync(Object object) async {
-    final disabled = _disabledTypes(
-      await get('control', 'disabled_item_types'),
-    );
-    if (disabled.isEmpty) return false;
-    final type = object is Chapter
-        ? (await db.mangas.get(object.mangaId ?? -1))?.itemType
-        : _ownType(object);
-    return type != null && disabled.contains(type.index);
-  }
-
   bool _localArchive(Object object) {
     final chapter = switch (object) {
       Chapter c => c,
@@ -203,7 +170,7 @@ class LiveSyncJournalGlitch {
   }
 
   void captureSync(Object object, {bool deleted = false, bool force = false}) {
-    if (_localArchive(object) || itemTypeDisabled(object)) return;
+    if (_localArchive(object)) return;
     final key = entity(object);
     if (key == null ||
         applying ||
@@ -289,9 +256,7 @@ class LiveSyncJournalGlitch {
     bool force = false,
   }) async {
     final key = entity(object);
-    if (key == null || applying || await itemTypeDisabledAsync(object)) {
-      return;
-    }
+    if (key == null || applying) return;
     for (final (kind, id) in dependencies(object)) {
       final dependencyKey = '$kind/$id';
       final upload =
@@ -475,26 +440,7 @@ class LiveSyncJournalGlitch {
               !seeding &&
               (object is History ||
                   object is Chapter && (object.lastPageRead ?? '').isNotEmpty);
-    final explicit =
-        !seeding &&
-        !force &&
-        (deleted ||
-            object is Category ||
-            object is Settings ||
-            (object is Manga &&
-                (before['value']?['favorite'] == true) !=
-                    (after['favorite'] == true)) ||
-            (object is Chapter &&
-                ['isRead', 'isBookmarked'].any(
-                  (field) =>
-                      (before['value']?[field] == true) !=
-                      (after[field] == true),
-                )));
-    return [
-      intent,
-      local,
-      if (explicit) row('control', 'flush_requested', true),
-    ];
+    return [intent, local];
   }
 }
 

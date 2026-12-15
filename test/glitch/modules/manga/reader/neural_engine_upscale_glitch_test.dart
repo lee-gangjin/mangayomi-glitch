@@ -94,7 +94,7 @@ void main() {
   test(
     'JaNai SPAN uses Neural Engine, then GPU when unsupported or disabled',
     () async {
-      expect(coreMLModelsGlitch[8], 'janai-span');
+      expect(neuralModelGlitch(8), 'janai-span');
       final output = await engine().run(UpscaleJobGlitch(), source.path, 8);
       expect(output, contains('/8-ne1-'));
       expect(File('${source.path}.neural').readAsStringSync(), '8');

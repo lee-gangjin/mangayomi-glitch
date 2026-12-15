@@ -7,6 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
 import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
+import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/models/page.dart';
 
 void main() {
   late HttpServer server;
@@ -167,6 +170,43 @@ void main() {
       expect(target.readAsBytesSync(), body);
     },
   );
+
+  for (final range in [
+    null,
+    'bytes 150-199/*',
+    'bytes 100-199/*',
+    'bytes 150-199/200',
+    'bytes 100-149/200',
+    'bytes 100-149/150',
+    'bytes 100-199/200',
+  ]) {
+    test('invalid 206 $range cannot replace the complete file', () async {
+      final target = File('${directory.path}/a.mp4');
+      File('${target.path}.part').writeAsBytesSync(body.take(100).toList());
+      File('${target.path}.part.meta-glitch')
+          .writeAsStringSync(jsonEncode({'url': url(), 'validator': '"v1"'}));
+      handler = (request) async {
+        if (ranges.length > 1) return serve(request);
+        request.response.statusCode = 206;
+        if (range != null) request.response.headers.set('content-range', range);
+        if (range == 'bytes 100-149/150') {
+          request.response.headers.set('etag', '"v2"');
+        }
+        request.response.contentLength = 50;
+        request.response.add(body.sublist(150, 200));
+        await request.response.close();
+      };
+      final page = PageUrl(url(), fileName: target.path);
+      await const DartDownloadTransportGlitch().transfer(
+        DownloadTransferGlitch(kind: 'video', files: [page]),
+        fetch(),
+        (_) {},
+      );
+      expect(verifiedDownloadFile(page, target), isTrue);
+      expect(ranges, ['bytes=100-', null]);
+      expect(target.readAsBytesSync(), body);
+    });
+  }
 
   test('a refused address asks for a fresh plan', () async {
     handler = (request) async {

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/page_preview.dart';
-import 'package:mangayomi/modules/manga/reader/widgets/reader_bottom_bar.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_bottom_panel.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
 import 'package:shiori/shiori.dart';
 
@@ -54,7 +54,7 @@ class ReaderSliderPreviewOverlay extends ConsumerWidget {
         return Positioned(
           left: 0,
           right: 0,
-          bottom: ReaderBottomBar.heightAbove(context),
+          bottom: ReaderBottomPanel.heightAbove(context),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),

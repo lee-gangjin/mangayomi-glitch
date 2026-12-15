@@ -8,9 +8,8 @@ import 'package:mangayomi/modules/manga/reader/mixins/reader_memory_management.d
 import 'package:mangayomi/modules/manga/reader/mixins/reader_zoom_control.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
 import 'package:mangayomi/modules/manga/reader/services/page_navigation_service.dart';
-import 'package:mangayomi/modules/manga/reader/utils/reader_motion.dart';
+import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
-import 'package:mangayomi/services/volume_keys.dart';
 
 /// Handles hardware volume keys, desktop wheel navigation, e-ink page-turn
 /// flashing, and zoomed/paged/webtoon page navigation for the manga reader.
@@ -27,7 +26,6 @@ mixin ReaderInputAndModeMixin<T extends ConsumerStatefulWidget>
   bool showNavigationOverlay = false;
 
   ScrollController get inputContinuousScrollController;
-  bool get isReverseHorizontalForInput;
 
   /// When the wheel last turned a page, so one flick of it turns one page
   /// rather than every notch of a trackpad's inertia.
@@ -106,11 +104,10 @@ mixin ReaderInputAndModeMixin<T extends ConsumerStatefulWidget>
     }
 
     final navigateToPan = ref.read(navigateToPanStateProvider);
-    final actualIdx = pageViewToActualIndex(curIdx);
-    final controller = pageControllers[actualIdx];
+    final controller = currentPageController;
     if (navigateToPan && controller != null && controller.isReady) {
       if (forward) {
-        if (isReverseHorizontalForInput) {
+        if (isReverseHorizontal) {
           if (controller.canPanLeft()) {
             controller.panLeft();
             return;
@@ -122,7 +119,7 @@ mixin ReaderInputAndModeMixin<T extends ConsumerStatefulWidget>
           }
         }
       } else {
-        if (isReverseHorizontalForInput) {
+        if (isReverseHorizontal) {
           if (controller.canPanRight()) {
             controller.panRight();
             return;
@@ -137,10 +134,7 @@ mixin ReaderInputAndModeMixin<T extends ConsumerStatefulWidget>
       // At the end of a row, the row below (or above) before the page turns,
       // so the part of a tall page under the screen is not skipped.
       if (forward ? controller.canPanDown() : controller.canPanUp()) {
-        controller.panToRow(
-          down: forward,
-          rightToLeft: isReverseHorizontalForInput,
-        );
+        controller.panToRow(down: forward, rightToLeft: isReverseHorizontal);
         return;
       }
     }
@@ -164,28 +158,12 @@ mixin ReaderInputAndModeMixin<T extends ConsumerStatefulWidget>
   /// Turns the page forward or back, panning first across a zoomed double
   /// spread, as the keyboard and the tap zones do.
   void turnPage({required bool forward}) {
-    final curIdx = currentDoublePageViewIndex;
-    final zoomedSpread =
-        isCurrentPageZoomed && doublePageControllers[curIdx] != null;
+    final zoomedSpread = isCurrentPageZoomed && currentSpreadController != null;
     if (zoomedSpread) {
       forward ? handleNextPageZoomed() : handlePreviousPageZoomed();
     } else {
       handlePageNavigation(forward: forward);
     }
-  }
-
-  /// Takes the volume buttons for page turns while [on]: volume down turns
-  /// forward, volume up back, unless the reader inverted them.
-  void setVolumeKeys(bool on) {
-    if (!on) {
-      VolumeKeys.disable();
-      return;
-    }
-    VolumeKeys.enable((up) {
-      if (!mounted) return;
-      final inverted = ref.read(volumeKeysInvertedStateProvider);
-      turnPage(forward: inverted ? up : !up);
-    });
   }
 
   /// The mouse wheel: with Ctrl (or ⌘) held it zooms, up to zoom in as in
@@ -218,14 +196,12 @@ mixin ReaderInputAndModeMixin<T extends ConsumerStatefulWidget>
   /// Moves the zoomed page on show by a wheel's [delta]: the single page
   /// through its image view, a double spread through its photo view.
   void _scrollZoomedPage(Offset delta) {
-    final curIdx = currentDoublePageViewIndex;
-    if (curIdx == null) return;
-    final spread = doublePageControllers[curIdx];
+    final spread = currentSpreadController;
     if (spread != null) {
       spread.position = spread.position - delta;
       return;
     }
-    final page = pageControllers[pageViewToActualIndex(curIdx)];
+    final page = currentPageController;
     if (page != null && page.isReady) page.panBy(delta);
   }
 }

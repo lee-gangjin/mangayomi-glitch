@@ -756,7 +756,7 @@ final class BackgroundDownloadsGlitch: NSObject, URLSessionDownloadDelegate {
           !batch.pages.isEmpty, batch.pages.allSatisfy({ $0.done }) else { return }
     if let archive = batch.archive {
       do {
-        try writeArchive(archive, pages: batch.pages)
+        try writeArchive(archive, pages: batch.pages, skipped: batch.alreadyDone ?? 0)
       } catch {
         batches[id]?.state = .failed
         batches[id]?.failure = "Archive: " + error.localizedDescription
@@ -795,18 +795,15 @@ final class BackgroundDownloadsGlitch: NSObject, URLSessionDownloadDelegate {
     notifyChanged(force: true)
   }
 
-  private func writeArchive(_ archive: Archive, pages: [Page]) throws {
+  private func writeArchive(_ archive: Archive, pages: [Page], skipped: Int) throws {
     if FileManager.default.fileExists(atPath: archive.path) && !FileManager.default.fileExists(atPath: archive.directory) {
       return
     }
-    var entries: [BackgroundDownloadArchiveGlitch.Entry] = []
-    for page in pages {
-      guard page.kind == nil || page.kind == "image",
-            let file = Self.publishedImage(page.path) else {
-        throw NSError(domain: "GlitchDownload", code: 4, userInfo: [NSLocalizedDescriptionKey: "Page file missing"])
-      }
-      entries.append(.init(name: file.lastPathComponent, file: file))
+    guard pages.allSatisfy({ $0.kind == nil || $0.kind == "image" }) else {
+      throw NSError(domain: "GlitchDownload", code: 4, userInfo: [NSLocalizedDescriptionKey: "Page file missing"])
     }
+    var entries = try BackgroundDownloadFileGlitch.archivePages(pages.map { $0.path }, skipped: skipped)
+      .map { BackgroundDownloadArchiveGlitch.Entry(name: $0.lastPathComponent, file: $0) }
     if let comicInfo = archive.comicInfo, !comicInfo.isEmpty {
       entries.append(.init(name: "ComicInfo.xml", data: Data(comicInfo.utf8)))
     }
@@ -828,11 +825,6 @@ final class BackgroundDownloadsGlitch: NSObject, URLSessionDownloadDelegate {
       options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     try? FileManager.default.removeItem(atPath: merge.directory)
   }
-
-  static func publishedImage(_ path: String) -> URL? {
-    BackgroundDownloadFileGlitch.publishedImage(path)
-  }
-
 
   func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
     didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {

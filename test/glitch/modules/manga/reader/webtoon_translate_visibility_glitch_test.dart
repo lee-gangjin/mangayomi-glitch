@@ -18,7 +18,6 @@ import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../utils/close_toasts_glitch.dart';
 
@@ -136,7 +135,6 @@ void main() {
           );
         });
         final scroll = ScrollController();
-        final list = ListController();
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
@@ -151,20 +149,27 @@ void main() {
               builder: BotToastInit(),
               home: Scaffold(
                 body: ImageViewWebtoon(
-                  pages: pages,
-                  listController: list,
                   scrollController: scroll,
                   scrollDirection: Axis.vertical,
-                  minCacheExtent: 1200,
-                  initialScrollIndex: 0,
-                  physics: const ClampingScrollPhysics(),
-                  onLongPressData: (_) {},
-                  onFailedToLoadImage: (_, _) {},
-                  backgroundColor: BackgroundColor.black,
-                  isDoublePageMode: false,
-                  isHorizontalContinuous: false,
-                  readerMode: mode,
-                  showPageGaps: false,
+                  child: ListView(
+                    controller: scroll,
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(1200),
+                    physics: const ClampingScrollPhysics(),
+                    children: [
+                      for (final (i, page) in pages.indexed)
+                        WebtoonItem(
+                          unit: [page],
+                          index: i,
+                          spread: false,
+                          horizontal: false,
+                          gap: false,
+                          backgroundColor: BackgroundColor.black,
+                          onLongPressData: (_) {},
+                          onFailedToLoadImage: (_, _) {},
+                          onImageLoaded: (_, _, _) {},
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -184,7 +189,6 @@ void main() {
         await settle(
           () => translated.isNotEmpty && translateForegroundGlitch.value == 0,
         );
-        expect(list.visibleRange, (0, 0));
         expect(
           find.byType(PageTranslateOverlayGlitch, skipOffstage: false),
           findsAtLeast(2),
@@ -194,7 +198,6 @@ void main() {
         expect(translateForegroundGlitch.value, 0);
         scroll.jumpTo(700);
         await settle();
-        expect(list.visibleRange, (0, 1));
         expect(recognized, [0, 1]);
         expect(translateForegroundGlitch.value, 1);
         scroll.jumpTo(1800);
@@ -210,7 +213,7 @@ void main() {
         await settle();
         expect(translated, ['page 0', 'page 2']);
         scroll.jumpTo(900);
-        await settle();
+        await settle(() => translated.length > 2);
         expect(recognized, [0, 1, 2, 1]);
         expect(translated, ['page 0', 'page 2', 'page 1']);
         scroll.jumpTo(0);
@@ -240,7 +243,6 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await settle();
         scroll.dispose();
-        list.dispose();
         for (final page in pages) {
           page.decodedImage?.dispose();
         }

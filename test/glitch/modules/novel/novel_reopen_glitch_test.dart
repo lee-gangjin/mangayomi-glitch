@@ -19,6 +19,8 @@ import 'package:mangayomi/glitch/modules/novel/novel_chapter_boundary_glitch.dar
 
 import 'dart:io';
 
+import 'package:mangayomi/src/rust/api/epub.dart';
+
 import 'package:mangayomi/services/get_html_content.dart';
 
 import 'package:flutter/services.dart';
@@ -198,7 +200,7 @@ void main() {
         Future<void> settle() async {
           for (var i = 0; i < 60; i++) {
             await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              () => Future<void>.delayed(const Duration(milliseconds: 1)),
             );
             await tester.pump(const Duration(milliseconds: 16));
           }
@@ -269,7 +271,7 @@ void main() {
           await tester.pumpAndSettle(const Duration(milliseconds: 50));
           for (var i = 0; i < 20; i++) {
             await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              () => Future<void>.delayed(const Duration(milliseconds: 1)),
             );
             await tester.pump();
           }
@@ -289,9 +291,6 @@ void main() {
             closeTo(expected, 0.09),
             reason: 'bottom slider',
           );
-          final banner = tester.widget<NovelScrollProgressBanner>(
-            find.byType(NovelScrollProgressBanner),
-          );
           final label = mode.isContinuous
               ? '${((state.offset / state.maxOffset) * 100).toInt()} %'
               : state.cachedPagination.pageLabelForIndex(
@@ -299,11 +298,26 @@ void main() {
                 );
           expect(
             find.descendant(
-              of: find.byWidget(banner),
+              of: find.byType(NovelScrollProgressBanner),
               matching: find.text(label),
             ),
             findsOneWidget,
           );
+          if (!mode.isContinuous) {
+            expect(
+              tester.getRect(find.byType(PageView)),
+              tester.getRect(find.byType(NovelWebView)),
+              reason: 'a turned sheet is the whole screen',
+            );
+            expect(
+              find.descendant(
+                of: find.byType(PageView),
+                matching: find.text(label),
+              ),
+              findsOneWidget,
+              reason: 'the page number turns with its page',
+            );
+          }
         }
 
         await tester.pumpWidget(application());
@@ -556,7 +570,7 @@ void main() {
             closeTo(paragraphTop, 1),
           );
           final list = tester
-              .widget<SuperListView>(find.byType(SuperListView))
+              .widget<SuperSliverList>(find.byType(SuperSliverList))
               .listController!;
           final count = novelScrollChunksGlitch(html).length;
           final chapterExtent =
@@ -589,4 +603,60 @@ void main() {
       }
     },
   );
+
+  testWidgets('a picture of a local book is a page of its own', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final picture = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder);
+      final image = await recorder.endRecording().toImage(300, 420);
+      return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer
+          .asUint8List();
+    });
+    final book = EpubNovel(
+      name: 'Book',
+      chapters: const [],
+      images: [EpubResource(name: 'images/pic.png', content: picture!)],
+      stylesheets: const [],
+    );
+    final html = List.generate(
+      30,
+      (i) =>
+          '<p>Paragraph $i.</p>${i == 2 ? '<p><img src="images/pic.png"/></p>' : ''}',
+    ).join();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          getHtmlContentProvider.overrideWith(
+            (ref, chapter) async => (html, book),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NovelReaderView(chapterId: chapter.id!),
+        ),
+      ),
+    );
+    for (var i = 0; i < 60; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final dynamic state = tester.state(find.byType(NovelWebView));
+    final List<String> pages = state.cachedPagination.pages;
+    final page = pages.singleWhere((page) => page.contains('<img'));
+    expect(page, isNot(contains('Paragraph')));
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  });
 }

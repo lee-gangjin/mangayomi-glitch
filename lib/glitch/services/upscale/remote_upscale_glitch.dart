@@ -81,7 +81,7 @@ class RemoteUpscaleConfigGlitch {
   bool get active => enabled && url.trim().isNotEmpty;
 
   bool activeFor(int mode) =>
-      mode != MangaUpscaleModeGlitch.janaiSpan.nativeMode &&
+      !MangaUpscaleModeGlitch.fromNative(mode).localOnly &&
       url.trim().isNotEmpty &&
       (enabled || mode == -1);
 

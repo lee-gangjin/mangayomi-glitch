@@ -40,6 +40,7 @@
 		A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */; };
 		A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A192000000000000000000A0 /* PageOcrGlitch.swift */; };
 		A62100000000000000000001 /* SecretBundleGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62100000000000000000002 /* SecretBundleGlitch.swift */; };
+		A62100000000000000000005 /* KeychainSecretStoreGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62100000000000000000006 /* KeychainSecretStoreGlitch.swift */; };
 		A62100000000000000000003 /* SecretStorageChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62100000000000000000004 /* SecretStorageChannelGlitch.swift */; };
 /* End PBXBuildFile section */
 
@@ -111,6 +112,7 @@
 		A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/CoreMLUpscaleGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A192000000000000000000A0 /* PageOcrGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageOcrGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A62100000000000000000002 /* SecretBundleGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretBundleGlitch.swift; sourceTree = "<group>"; };
+		A62100000000000000000006 /* KeychainSecretStoreGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSecretStoreGlitch.swift; sourceTree = "<group>"; };
 		A62100000000000000000004 /* SecretStorageChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretStorageChannelGlitch.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -212,6 +214,7 @@
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				A62100000000000000000004 /* SecretStorageChannelGlitch.swift */,
 				A62100000000000000000002 /* SecretBundleGlitch.swift */,
+				A62100000000000000000006 /* KeychainSecretStoreGlitch.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -475,6 +478,7 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				A62100000000000000000003 /* SecretStorageChannelGlitch.swift in Sources */,
 				A62100000000000000000001 /* SecretBundleGlitch.swift in Sources */,
+				A62100000000000000000005 /* KeychainSecretStoreGlitch.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				A19200000000000000000003 /* MetalFXChannelGlitch.swift in Sources */,
 				A1A700000000000000000001 /* MediaRemoteChannelGlitch.swift in Sources */,
