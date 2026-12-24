@@ -2,7 +2,7 @@ import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/library_update_activity_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/repositories/chapter_repository.dart';
+import 'package:mangayomi/glitch/repositories/chapter_query_glitch.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/services/background_work/background_work.dart';
 import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
@@ -51,10 +51,7 @@ Future<LibraryUpdateResult?> runLibraryUpdateWithDownloadsGlitch({
                       settings.downloadNewChaptersExcludedCategories ??
                       const [],
                 )
-            ? {
-                for (final c in chapterRepository.getAllByMangaId(manga.id))
-                  c.id,
-              }
+            ? chapterIdsForUpdateGlitch(manga.id)
             : const <int?>{};
         await runBackgroundExtensionGlitch(
           () => ref.read(

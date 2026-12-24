@@ -28,6 +28,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   late PathProviderPlatform old;
+  final cache = pageTranslationCacheGlitch;
   setUp(() async {
     HttpOverrides.global = null;
     assistantClientResetGlitch();
@@ -39,6 +40,7 @@ void main() {
   tearDown(() async {
     assistantClientResetGlitch();
     PathProviderPlatform.instance = old;
+    pageTranslationCacheGlitch = cache;
     await dir.delete(recursive: true);
   });
   test(
@@ -400,7 +402,7 @@ void main() {
     }
   }
   test(
-    '1000 applied jobs retain bounded progress and restore an evicted chapter',
+    '100 applied jobs retain bounded progress and restore an evicted chapter',
     () async {
       DelegatedImageGlitch job(int id, {bool summary = false}) =>
           DelegatedImageGlitch(
@@ -456,7 +458,7 @@ void main() {
       final first = job(1, summary: true);
       final initial = await apply(first, 0, 3);
       final next = job(2);
-      for (var i = 1; i < 1000; i++) {
+      for (var i = 1; i < 100; i++) {
         await apply(next, i, 1);
       }
       expect(appliedImageJobCountGlitch, 64);

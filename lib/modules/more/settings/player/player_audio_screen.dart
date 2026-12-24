@@ -71,6 +71,9 @@ class _PlayerAudioScreenState extends ConsumerState<PlayerAudioScreen> {
                 resetTooltip: l10n.reset,
                 onChanged: (v) => ref
                     .read(volumeBoostCapStateProvider.notifier)
+                    .set(v.round(), end: false),
+                onChangeEnd: (v) => ref
+                    .read(volumeBoostCapStateProvider.notifier)
                     .set(v.round()),
               ),
               ShioriSliderRow(
@@ -85,7 +88,10 @@ class _PlayerAudioScreenState extends ConsumerState<PlayerAudioScreen> {
                 onReset: () =>
                     ref.read(audioDelayStateProvider.notifier).set(0),
                 resetTooltip: l10n.reset,
-                onChanged: (v) =>
+                onChanged: (v) => ref
+                    .read(audioDelayStateProvider.notifier)
+                    .set(v.round(), end: false),
+                onChangeEnd: (v) =>
                     ref.read(audioDelayStateProvider.notifier).set(v.round()),
               ),
             ],

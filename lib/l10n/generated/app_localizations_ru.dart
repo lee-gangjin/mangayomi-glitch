@@ -2072,13 +2072,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Пользовательский DNS (оставьте пустым для использования системного DNS)';
 
   @override
-  String get android_proxy_server =>
-      'Прокси-сервер Android (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'Получить M-Extension-Server';
-
-  @override
   String get get_sync_server => 'Получить сервер синхронизации здесь';
 
   @override
@@ -2706,9 +2699,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get background_work_in_progress => 'Выполняется…';
 
   @override
-  String get background_downloading => 'Загрузка';
-
-  @override
   String get background_updating_library => 'Обновление библиотеки';
 
   @override
@@ -2716,9 +2706,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get background_syncing => 'Синхронизация';
-
-  @override
-  String get background_cancel_downloads => 'Отменить загрузки';
 
   @override
   String get background_stop_update => 'Остановить обновление';
@@ -2833,155 +2820,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get entries => 'Записи';
-
-  @override
-  String get android_proxy_server_mihon => 'Android прокси-сервер (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'Загрузите и настройте прокси-сервер, необходимый для использования расширений Mihon.';
-
-  @override
-  String get mihon_proxy_server => 'Прокси-сервер Mihon';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'Загрузите пакет прокси-сервера перед использованием расширений Mihon. Пакет включает в себя JRE и JAR-файл сервера расширений.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'Загрузите JAR-файл прокси-сервера перед использованием расширений Mihon. Для iOS требуется только JAR-файл сервера расширений.';
-
-  @override
-  String get checking_files => 'Проверка файлов';
-
-  @override
-  String get files_installed => 'Файлы установлены';
-
-  @override
-  String get files_missing => 'Файлы отсутствуют';
-
-  @override
-  String get update_files => 'Обновить файлы';
-
-  @override
-  String get up_to_date => 'Обновлено';
-
-  @override
-  String get choose_location => 'Выберите местоположение';
-
-  @override
-  String get import_existing_jar => 'Импортировать существующий JAR';
-
-  @override
-  String get detect_files_in_selected_folder =>
-      'Обнаружить файлы в выбранной папке';
-
-  @override
-  String get preparing_download => 'Подготовка к загрузке...';
-
-  @override
-  String get app_install_location => 'Место установки приложения';
-
-  @override
-  String get install_location => 'Месть установки';
-
-  @override
-  String get jre_executable => 'Исполняемый файл JRE';
-
-  @override
-  String get extension_server_jar => 'JAR сервера расширений';
-
-  @override
-  String get installed_version => 'Установленная версия';
-
-  @override
-  String get latest_version => 'Последняя версия';
-
-  @override
-  String get m_extension_server_description =>
-      'Используйте M-Extension-Server, когда вам нужен отдельный прокси-сервер для Android-устройства. Установите адрес прокси здесь и загрузите APK с GitHub.';
-
-  @override
-  String get set_proxy_address => 'Установить адрес прокси';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      'Нет доступных новых версий прокси-сервера.';
-
-  @override
-  String get could_not_check_proxy_server_updates =>
-      'Не удалось проверить обновления прокси-сервера.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      'Для этой платформы нет доступного пакета сервера расширений.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return 'Ошибка загрузки пакета ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      'Загруженный пакет не содержит ожидаемых файлов.';
-
-  @override
-  String get extension_server_files_ready => 'Файлы сервера расширений готовы.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'На iOS сервер устанавливается внутри песочницы приложения. Используйте «Импортировать существующий JAR», чтобы добавить загруженный файл.';
-
-  @override
-  String get select_extension_server_folder =>
-      'Выберите папку сервера расширений';
-
-  @override
-  String get selected_folder_does_not_exist => 'Выбранная папка не существует.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      'Файлы сервера расширений в выбранной папке не найдены.';
-
-  @override
-  String get extension_server_files_linked =>
-      'Файлы сервера расширений привязаны.';
-
-  @override
-  String get select_extension_server_jar => 'Выбрать JAR-файл сервера';
-
-  @override
-  String get selected_file_could_not_be_accessed =>
-      'Не удалось получить доступ к выбранному файлу.';
-
-  @override
-  String get extension_server_jar_imported =>
-      'JAR-файл сервера расширений импортирован.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'Не удалось запустить страницу M-Extension-Server.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      'IP-адрес сервера (например, 10.0.0.5 или https://example.com)';
-
-  @override
-  String get not_configured => 'Не настроено';
-
-  @override
-  String get zero_interpreter => 'Интерпретатор Zero';
-
-  @override
-  String get zero_interpreter_description =>
-      'Управление сервером интерпретатора Zero автоматически или вручную.';
-
-  @override
-  String get start_server_on_launch => 'Запускать сервер при старте';
-
-  @override
-  String get runtime_status => 'Состояние среды';
 
   @override
   String get running => 'Работает';

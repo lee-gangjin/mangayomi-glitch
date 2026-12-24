@@ -47,6 +47,7 @@ Future<bool> _solveCloudflareWebviewGlitch(Uri url) async {
   }
 
   try {
+    await E2eeCookiesGlitch.prepareWebview('$url');
     final previous = await clearance().timeout(const Duration(seconds: 2));
     webview = flutter_inappwebview.HeadlessInAppWebView(
       webViewEnvironment: webViewEnvironment,
@@ -75,4 +76,37 @@ Future<bool> _solveCloudflareWebviewGlitch(Uri url) async {
   } finally {
     if (started) await webview?.dispose();
   }
+}
+
+Future<void> _saveWebviewCookiesGlitch(
+  String url,
+  String ua,
+  flutter_inappwebview.InAppWebViewController? controller,
+) async {
+  final found =
+      await flutter_inappwebview.CookieManager.instance(
+        webViewEnvironment: webViewEnvironment,
+      ).getCookies(
+        url: flutter_inappwebview.WebUri(url),
+        webViewController: controller,
+      );
+  final host = Uri.parse(url).host;
+  if (found.isNotEmpty) {
+    await noteCookieExpiryGlitch(host, {
+      for (final cookie in found)
+        cookie.name: ('${cookie.value}', cookie.expiresDate),
+    });
+    await settingsRepository.update(
+      (s) => s.cookiesList = mergeWebviewCookiesGlitch(
+        s.cookiesList ?? const [],
+        host,
+        [
+          for (final cookie in found)
+            (cookie.name, '${cookie.value}', cookie.domain),
+        ],
+        E2eeCookiesGlitch.sameSite,
+      ),
+    );
+  }
+  await keepWebviewAgentGlitch(ua);
 }

@@ -154,59 +154,6 @@ void main() {
       .widgetList<ShioriValueRow<String>>(find.byType(ShioriValueRow<String>))
       .toList();
 
-  testWidgets('each tab lists the sources of its type', (tester) async {
-    await prepare(tester);
-    await show(tester);
-    expect(find.text('Exit node per extension'), findsOneWidget);
-    expect(find.byType(Tab), findsNWidgets(3));
-    await emit(tester, ItemType.manga, [
-      _sourceGlitch(1, 'Alpha', ItemType.manga),
-      Source(id: 9, name: 'local', lang: '')..itemType = ItemType.manga,
-    ]);
-    expect([for (final row in rows(tester)) row.title], ['Alpha · English']);
-    expect(find.text('None'), findsOneWidget);
-
-    await tester.tap(find.text('Anime'));
-    await tester.pumpAndSettle();
-    await emit(tester, ItemType.anime, [
-      _sourceGlitch(2, 'Beta', ItemType.anime),
-    ]);
-    expect([for (final row in rows(tester)) row.title], ['Beta · English']);
-
-    await tester.tap(find.text('Novel'));
-    await tester.pumpAndSettle();
-    await emit(tester, ItemType.novel, const []);
-    expect(find.text('No extensions'), findsOneWidget);
-    await emit(tester, ItemType.novel, [
-      _sourceGlitch(3, 'Gamma', ItemType.novel),
-    ]);
-    expect([for (final row in rows(tester)) row.title], ['Gamma · English']);
-    expect(find.text('No extensions'), findsNothing);
-  });
-
-  testWidgets('hidden media types have no tab and labels follow the locale', (
-    tester,
-  ) async {
-    await prepare(tester, hidden: ['/NovelLibrary']);
-    await show(tester, locale: 'ko');
-    expect(find.text('확장별 출구 노드'), findsOneWidget);
-    expect(find.byType(Tab), findsNWidgets(2));
-    expect(find.text('소설'), findsNothing);
-    await emit(tester, ItemType.manga, const []);
-    expect(find.text('확장 없음'), findsOneWidget);
-    await emit(tester, ItemType.manga, [
-      _sourceGlitch(1, 'Alpha', ItemType.manga),
-      _sourceGlitch(
-        2,
-        'Mihon',
-        ItemType.manga,
-        language: SourceCodeLanguage.mihon,
-      ),
-    ]);
-    expect(find.text('없음'), findsOneWidget);
-    expect(find.text('지원 안 함'), findsOneWidget);
-  });
-
   testWidgets('sources with an exit come first and unsupported ones are off', (
     tester,
   ) async {

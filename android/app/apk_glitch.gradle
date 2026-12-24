@@ -1,0 +1,58 @@
+def source = file('src/glitch/media-kit-android-helper/native-lib.cpp')
+def ndk = androidComponents.sdkComponents.ndkDirectory
+def sdk = androidComponents.sdkComponents.sdkDirectory
+def script = rootProject.file('../tool/repack_apk_glitch.py')
+def signing = android.buildTypes.release.signingConfig
+
+androidComponents.onVariants(androidComponents.selector().withName('glitchRelease')) { variant ->
+    variant.signingConfig.enableV1Signing.set(false)
+    variant.signingConfig.enableV2Signing.set(false)
+    variant.signingConfig.enableV3Signing.set(false)
+    variant.signingConfig.enableV4Signing.set(false)
+}
+
+tasks.configureEach { task ->
+    if (task.name ==~ /mergeGlitch.*NativeLibs/) {
+        inputs.file(source)
+        inputs.property('ndkVersion', android.ndkVersion)
+        doLast {
+            def helper = outputDir.file('lib/arm64-v8a/libmediakitandroidhelper.so').get().asFile
+            if (helper.exists()) {
+                def clang = fileTree(ndk.get().asFile).matching {
+                    include 'toolchains/llvm/prebuilt/*/bin/aarch64-linux-android24-clang++*'
+                }.singleFile
+                providers.exec {
+                    commandLine clang, '-shared', '-Os', '-fPIC', '-static-libstdc++',
+                        '-Wl,-z,max-page-size=16384,-soname,libmediakitandroidhelper.so,--build-id=sha1',
+                        source, '-llog', '-landroid', '-o', helper
+                }.result.get()
+            }
+        }
+    }
+    if (task.name == 'packageGlitchRelease') {
+        inputs.file(script)
+        doLast {
+            def tools = sdk.get().dir('build-tools/36.0.0')
+            def signer = tools.file('apksigner').asFile
+            def apks = outputDirectory.get().asFile.listFiles().findAll { it.name.endsWith('.apk') }
+            if (!apks) throw new GradleException('Missing Glitch release APK')
+            apks.each { apk ->
+                def packed = new File(temporaryDir, apk.name)
+                java.nio.file.Files.deleteIfExists(packed.toPath())
+                println providers.exec {
+                    commandLine 'python3', script, apk, packed
+                }.standardOutput.asText.get()
+                providers.exec {
+                    environment 'APK_STORE_PASS', signing.storePassword
+                    environment 'APK_KEY_PASS', signing.keyPassword
+                    commandLine signer, 'sign', '--ks', signing.storeFile, '--ks-key-alias', signing.keyAlias,
+                        '--ks-pass', 'env:APK_STORE_PASS', '--key-pass', 'env:APK_KEY_PASS',
+                        '--v1-signing-enabled', 'false', '--v2-signing-enabled', 'true',
+                        '--v3-signing-enabled', 'false', '--v4-signing-enabled', 'false', '--out', apk, packed
+                }.result.get()
+                providers.exec { commandLine signer, 'verify', apk }.result.get()
+                providers.exec { commandLine tools.file('zipalign').asFile, '-c', '-P', '16', '4', apk }.result.get()
+            }
+        }
+    }
+}

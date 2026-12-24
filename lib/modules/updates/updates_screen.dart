@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/updates/providers/update_data_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/navigation_bottom_space_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -16,7 +17,6 @@ import 'package:mangayomi/modules/updates/widgets/series_updates.dart';
 import 'package:mangayomi/modules/updates/widgets/update_chapter_list_tile_widget.dart';
 import 'package:mangayomi/modules/updates/update_errors_screen.dart';
 import 'package:mangayomi/services/update_errors_provider.dart';
-import 'package:mangayomi/modules/history/providers/isar_providers.dart';
 import 'package:mangayomi/modules/library/widgets/library_update_runner.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/router/router.dart';
@@ -223,43 +223,18 @@ class _UpdateTabState extends ConsumerState<UpdateTab>
     super.build(context);
     final l10n = l10nLocalizations(context)!;
     final update = ref.watch(
-      getAllUpdateStreamProvider(
-        itemType: widget.itemType,
-        search: widget.query,
-      ),
+      updateDataGlitchProvider((widget.itemType, widget.query)), // GLITCH
     );
     return Stack(
       children: [
         update.when(
-          data: (entries) {
-            // Resolve chapter/manga once here instead of per row in itemBuilder.
-            final chapterByUpdateId = <int, Chapter>{};
-            for (final e in entries) {
-              if (!e.chapter.isLoaded) e.chapter.loadSync();
-              final c = e.chapter.value;
-              if (c != null) chapterByUpdateId[e.id!] = c;
-            }
-            final mangaIds = chapterByUpdateId.values
-                .map((c) => c.mangaId)
-                .whereType<int>()
-                .toSet()
-                .toList();
-            final mangaById = {
-              for (final m in mangaRepository.getAllByIds(mangaIds).nonNulls)
-                m.id!: m,
-            };
-
-            // Both maps above skip an entry that no longer resolves, and the
-            // itemBuilder below then asserted it was there. An update whose
-            // chapter has been deleted (a refresh cleaning up duplicates) or
-            // whose manga has left the library therefore threw mid-build, and
-            // in a release build a throwing child is replaced by a plain grey
-            // box, leaving the list ending in scrollable grey. Drop those
-            // updates instead: the row has nothing left to show anyway.
-            final resolved = entries.where((e) {
-              final chapter = chapterByUpdateId[e.id];
-              return chapter != null && mangaById.containsKey(chapter.mangaId);
-            }).toList();
+          skipLoadingOnReload: true, // GLITCH
+          data: (data) {
+            final (
+              entries: resolved,
+              chapters: chapterByUpdateId,
+              mangas: mangaById,
+            ) = data; // GLITCH
 
             int? lastUpdated;
             for (final c in chapterByUpdateId.values) {

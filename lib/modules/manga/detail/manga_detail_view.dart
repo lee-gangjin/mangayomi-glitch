@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/chapter_number_notice_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/missing_chapters_label.dart';
@@ -189,7 +190,8 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
   }
 
   Widget _buildWidget({required List<Chapter> chapters}) {
-    final chapterList = ref.read(chaptersListStateProvider); // GLITCH
+    final accessGlitch = chapterAccessLabelGlitch(context, ref.watch(chapterAccessGlitch(widget.manga!.id!))); // GLITCH
+    final chapterList = ref.read(chaptersListStateProvider);
     final current = resumeChapterFor(
       widget.manga!,
       incognito: ref.watch(incognitoModeStateProvider),
@@ -284,7 +286,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                                           MainAxisSize.min,
                                                       children: [
                                                         Text(
-                                                          widget
+                                                          accessGlitch ?? (widget // GLITCH
                                                                       .manga!
                                                                       .itemType !=
                                                                   ItemType.anime
@@ -295,7 +297,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                                               : l10n.n_episodes(
                                                                   chapters
                                                                       .length,
-                                                                ),
+                                                                )),
                                                           style: context
                                                               .shiori
                                                               .text
@@ -405,9 +407,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
               ],
             ),
           ),
-          bottomNavigationBar: Builder(
-            builder: (context) {
-              final chap = ref.watch(chaptersListStateProvider);
+          bottomNavigationBar: Consumer(
+            builder: (context, bar, _) {
+              final chap = bar.watch(chaptersListStateProvider);
               bool getLength1 = chap.length == 1;
               bool checkFirstBookmarked =
                   chap.isNotEmpty && chap.first.isBookmarked! && getLength1;
@@ -415,7 +417,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                   chap.isNotEmpty && chap.first.isRead! && getLength1;
               final l10n = l10nLocalizations(context)!;
               final downloadedIds =
-                  ref.watch(downloadedChapterIdsProvider).asData?.value ??
+                  bar.watch(downloadedChapterIdsProvider).asData?.value ??
                   const <int>{};
               final isDownloaded = chap
                   .where((c) => downloadedIds.contains(c.id))
@@ -433,7 +435,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                           : Symbols.bookmark_add_rounded,
                     ),
                     onPressed: () {
-                      final chapters = ref.watch(chaptersListStateProvider);
+                      final chapters = ref.read(chaptersListStateProvider);
                       final List<Chapter> updatedChapters = [];
                       final now = DateTime.now().millisecondsSinceEpoch;
                       for (var chapter in chapters) {
@@ -459,7 +461,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                           : Symbols.done_all_rounded,
                     ),
                     onPressed: () {
-                      final chapters = ref.watch(chaptersListStateProvider);
+                      final chapters = ref.read(chaptersListStateProvider);
                       final markAsRead = bulkChapterTargetReadState(chapters);
                       final List<Chapter> updatedChapters = [];
                       final now = DateTime.now().millisecondsSinceEpoch;
@@ -546,7 +548,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                       tooltip: l10n.delete,
                       icon: const Icon(Symbols.delete_rounded),
                       onPressed: () {
-                        final selectedChapters = ref.watch(
+                        final selectedChapters = ref.read(
                           chaptersListStateProvider,
                         );
                         final totalChapters = widget.manga!.chapters.length;

@@ -11,7 +11,7 @@ import 'package:mangayomi/modules/more/settings/appearance/providers/flex_scheme
 import 'package:mangayomi/modules/more/settings/appearance/providers/floating_navigation_bar_state_provider.dart';
 import 'package:mangayomi/modules/more/settings/appearance/providers/theme_mode_state_provider.dart';
 import 'package:mangayomi/modules/more/settings/appearance/providers/theme_provider.dart';
-import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
+// GLITCH
 import 'package:mangayomi/repositories/settings_repository.dart';
 
 /// The appearance settings all live in one Settings row, and each setter reads
@@ -105,15 +105,7 @@ void main() {
     test('recreates a missing settings row instead of null-crashing', () async {
       isar.writeTxnSync(isar.settings.clearSync);
 
-      expect(
-        container.read(androidProxyServerStateProvider),
-        'http://127.0.0.1:8080',
-      );
-      expect(
-        container.read(autoStartExtensionServerOnLaunchStateProvider),
-        false,
-      );
-
+      // GLITCH
       await settingsRepository.update(
         (settings) => settings.androidProxyServer = 'http://127.0.0.1:9000',
       );

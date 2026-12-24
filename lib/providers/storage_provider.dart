@@ -102,16 +102,7 @@ class StorageProvider {
     return await dir.exists() ? dir : null;
   }
 
-  Future<Directory> getExtensionServerDirectory() async {
-    final defaultDirectory = await getDefaultDirectory();
-    if (defaultDirectory == null) {
-      throw StateError('The app storage directory is unavailable');
-    }
-    String dbDir = path.join(defaultDirectory.path, 'extension_server');
-    await Directory(dbDir).create(recursive: true);
-    return Directory(dbDir);
-  }
-
+  // GLITCH
   Future<Directory?> getBtDirectory() async {
     final dbDir = await _btDirectoryPath();
     await createDirectorySafely(dbDir);
@@ -359,7 +350,7 @@ class StorageProvider {
         // TV defaults to dark on first run (a fresh library). Only the
         // initial Settings row is seeded, so switching to light later sticks.
         await isar.writeTxn(
-          () async => isar.settings.put(Settings()..themeIsDark = isTv),
+          () => settingsRepository.putAsync(Settings()..themeIsDark = isTv, isar),
         );
       }
     } catch (_) {
@@ -370,7 +361,7 @@ class StorageProvider {
             // TV defaults to dark on first run (a fresh library). Only the
             // initial Settings row is seeded, so switching to light later sticks.
             await isar.writeTxn(
-              () async => isar.settings.put(Settings()..themeIsDark = isTv),
+              () => settingsRepository.putAsync(Settings()..themeIsDark = isTv, isar),
             );
           }
         } catch (e) {

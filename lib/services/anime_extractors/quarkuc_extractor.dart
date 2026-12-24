@@ -644,16 +644,8 @@ class Item {
     return name;
   }
 
-  String getParent() {
-    return "[$parent]";
-  }
-
   String getSize() {
     return size == "0" ? "" : "[${getHumanReadableSize(int.parse(size))}]";
-  }
-
-  int getShareIndex() {
-    return shareIndex;
   }
 
   String getDisplayName(String typeName) {

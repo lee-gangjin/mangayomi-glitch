@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shiori/shiori.dart';
 
+import '../../../../repositories/settle_database_glitch.dart';
+
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
   final String path;
@@ -50,6 +52,7 @@ Future<ProviderContainer> _openDetail(
   await tester.runAsync(() => db.writeTxn(() => db.mangas.put(work)));
   final container = ProviderContainer(
     overrides: [
+      pageTranslateSupportedProviderGlitch.overrideWith((_) async => true),
       pageTranslateProviderGlitch.overrideWith(_TranslationSetting.new),
     ],
   );
@@ -111,7 +114,8 @@ void main() {
       for (var i = 0; i < 15; i++) {
         await _tick(tester);
       }
-      expect(find.byType(ShioriSwitchRow), findsNWidgets(2));
+      expect(find.byType(ShioriSwitchRow), findsOneWidget);
+      expect(find.text('Translation consistency summary'), findsNothing);
       expect(find.text('Source language'), findsOneWidget);
       expect(find.text('Translation language'), findsOneWidget);
       await tester.tap(find.text('Translation'));
@@ -162,7 +166,12 @@ void main() {
           ),
         );
         expect(saved!.enabled, isTrue);
-        expect(saved.useAssistant, isTrue);
+        expect(
+          saved.translator,
+          Platform.isIOS || Platform.isMacOS
+              ? PageTranslateSettingGlitch.translatorPlatform
+              : PageTranslateSettingGlitch.translatorAssistant,
+        );
         expect(saved.target, 'ko');
       } finally {
         reopened.dispose();
@@ -171,6 +180,7 @@ void main() {
       await tester.pump(const Duration(minutes: 5));
       await tester.pumpAndSettle();
       await tester.runAsync(() => pageTranslateWritesGlitch.run(() {}));
+      await settleDatabaseGlitch(tester);
       expect(tester.takeException(), isNull);
     },
   );
@@ -245,6 +255,7 @@ void main() {
       await tester.pump(const Duration(minutes: 5));
       await tester.pumpAndSettle();
       await tester.runAsync(() => pageTranslateWritesGlitch.run(() {}));
+      await settleDatabaseGlitch(tester);
       expect(tester.takeException(), isNull);
     },
   );
@@ -258,6 +269,7 @@ void main() {
     expect(find.text('Migrate'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
+    await settleDatabaseGlitch(tester);
     expect(tester.takeException(), isNull);
   });
 }

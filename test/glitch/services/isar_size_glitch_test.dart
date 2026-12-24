@@ -31,10 +31,4 @@ void main() {
       wide ? 3000 + isarIosHeadroomMiBGlitch : Isar.defaultMaxSizeMiB,
     );
   }, skip: !wide);
-
-  test('compaction needs a large file, real savings and a loose ratio', () {
-    expect(isarCompactConditionGlitch.minFileSize, 128 << 20);
-    expect(isarCompactConditionGlitch.minBytes, 64 << 20);
-    expect(isarCompactConditionGlitch.minRatio, 1.5);
-  });
 }

@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -113,18 +115,12 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
   /// setting, which is on for a new install.
   late bool _mergeLibraries = ref.read(navGroupingProvider);
 
-  /// The library the repository is filed under: the first one read. A
-  /// television skips the library step that used to set it, and left it on
-  /// manga, so an anime repository added there went missing (#1069).
-  late ItemType _repoType = _chosen.first;
-
+  // GLITCH
   bool _adding = false;
   String? _error;
   Repo? _added;
 
-  /// The library the repository was filed under, which is not necessarily
-  /// [_repoType] by the time the user leaves: they can change the picker, or
-  /// go back and stop reading that library altogether.
+  // GLITCH
   ItemType? _addedFor;
 
   /// Whether a folder was added in the local folder section.
@@ -185,7 +181,7 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
 
   bool get _urlLooksValid {
     final text = _controller.text.trim();
-    return text.isNotEmpty && Uri.tryParse(text)?.isAbsolute == true;
+    return validRepoUrlGlitch(text); // GLITCH
   }
 
   /// The chosen libraries in the order the nav bar shows them, so the
@@ -226,7 +222,7 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
       _applyLibraries();
       setState(() {
         _forward = true;
-        _repoType = _chosen.first;
+        // GLITCH
         _step = _shouldArrangeBar ? _Step.navigation : _Step.repository;
       });
       return;
@@ -316,35 +312,28 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
     });
     try {
       final repo = await ref.read(getRepoInfosProvider(jsonUrl: url).future);
+      if (!mounted) return; // GLITCH
       if (repo == null) {
         setState(() => _error = l10n.onboarding_repo_failed);
         return;
       }
-      final currentRepos = ref.read(extensionsRepoStateProvider(_repoType));
-      final alreadyExists = currentRepos.any((r) {
-        final rUrl = r.jsonUrl?.trim().toLowerCase();
-        final newUrl = repo.jsonUrl?.trim().toLowerCase();
-        return (rUrl != null &&
-                (rUrl == newUrl || rUrl == '$newUrl/' || '$rUrl/' == newUrl)) ||
-            r == repo;
-      });
-      if (!alreadyExists) {
-        await ref.read(extensionsRepoStateProvider(_repoType).notifier).set([
-          ...currentRepos,
-          repo,
-        ]);
+      // GLITCH
+      final provider = extensionsRepoStateProvider(_chosen.first);
+      final notifier = ref.read(provider.notifier);
+      if (!notifier.containsRepo(repo.jsonUrl ?? url)) {
+        await notifier.set([...ref.read(provider), repo]);
       }
       if (!mounted) return;
       setState(() {
         _added = repo;
-        _addedFor = _repoType;
+        _addedFor = _chosen.where(repoTypesGlitch(repo).contains).firstOrNull; // GLITCH
         _controller.clear();
       });
     } catch (e, stack) {
       // Whatever went wrong, the user's move is the same: check the address
       // or the connection. A raw exception under a text field is noise, but
       // it is recorded.
-      recordError(e, stack: stack, source: 'onboarding repository');
+      recordError(e.runtimeType, stack: stack, source: 'onboarding repository'); // GLITCH
       setState(() => _error = l10n.onboarding_repo_failed);
     } finally {
       if (mounted) setState(() => _adding = false);
@@ -359,10 +348,7 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
   /// Only when a repository was actually added. Somebody who skipped has
   /// nothing to install and is better off in their library.
   void _finish() {
-    // The library the repository was filed under, and only while the user
-    // still reads it. Changing the picker afterwards, or going back and
-    // dropping that library, would otherwise land them on an extensions list
-    // with nothing in it.
+    // GLITCH
     final landing = _addedFor;
     if (landing == null || !_libraries.contains(landing)) {
       ref.read(onboardingCompletedStateProvider.notifier).complete();
@@ -546,14 +532,14 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
     _Step.language => l10n.onboarding_language_title,
     _Step.libraries => l10n.onboarding_title,
     _Step.navigation => l10n.onboarding_nav_title,
-    _Step.repository => l10n.onboarding_repo_title,
+    _Step.repository => l10n.repositoriesGlitch, // GLITCH
   };
 
   String _body(AppLocalizations l10n) => switch (_step) {
     _Step.language => l10n.onboarding_language_body,
     _Step.libraries => l10n.onboarding_libraries_body,
     _Step.navigation => l10n.onboarding_nav_grouped_body,
-    _Step.repository => l10n.onboarding_body,
+    _Step.repository => l10n.repositoryIntroGlitch, // GLITCH
   };
 
   String _leaveLabel(AppLocalizations l10n) =>
@@ -595,12 +581,7 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
       onChanged: (merged) => setState(() => _mergeLibraries = merged),
       onNext: _next,
     ),
-    _Step.repository => OnboardingRepositoryStep(
-      chosen: _chosen,
-      repoType: _repoType,
-      onRepoTypeChanged: _adding
-          ? null
-          : (type) => setState(() => _repoType = type),
+    _Step.repository => OnboardingRepositoryStep( // GLITCH
       controller: _controller,
       isAdding: _adding,
       error: _error,

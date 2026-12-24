@@ -47,28 +47,6 @@ Future<List<SequelItem>> fetchSequels(
   }
 }
 
-/// Search AniList for anime to build a watch order from (was chiaki.site).
-/// Errors propagate so the screen shows a real message instead of "No result".
-Future<List<WatchOrderSearch>> searchWatchOrder(String name) async {
-  final results = await fetchDiscoveryPage(
-    itemType: ItemType.anime,
-    search: name,
-    sort: const ["SEARCH_MATCH"],
-    perPage: 15,
-  );
-  return results
-      .map(
-        (m) => WatchOrderSearch(
-          id: m.id.toString(),
-          image: m.coverImage ?? "",
-          type: m.format ?? "",
-          name: m.title,
-          year: m.seasonYear ?? 0,
-        ),
-      )
-      .toList();
-}
-
 /// Build a watch order from an AniList media id. Two gates keep it accurate:
 /// (1) include only the ANIME line — drop the manga/light-novel the anime was
 /// adapted from and loose shared-character links; and (2) order by release date

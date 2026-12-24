@@ -8,8 +8,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart';
-import 'package:mangayomi/services/download_manager/m3u8/m3u8_downloader.dart';
 import 'package:path/path.dart' as p;
+
+import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/models/page.dart';
 
 import 'fetch_glitch.dart';
 
@@ -55,7 +57,7 @@ HlsPlaylistGlitch parseHlsGlitch(String url, String body) {
         final reference = attributes['URI'];
         keyUrl = reference == null
             ? null
-            : resolveM3u8Reference(url, reference);
+            : resolveHlsReferenceGlitch(url, reference);
         iv = _hex(attributes['IV']);
       } else {
         throw DownloadFatalGlitch('Unsupported HLS encryption $method');
@@ -64,7 +66,7 @@ HlsPlaylistGlitch parseHlsGlitch(String url, String body) {
       final reference = _attributes(line.substring(11))['URI'];
       if (reference != null) {
         segments.add((
-          url: resolveM3u8Reference(url, reference),
+          url: resolveHlsReferenceGlitch(url, reference),
           keyUrl: null,
           iv: null,
           sequence: -1,
@@ -72,7 +74,7 @@ HlsPlaylistGlitch parseHlsGlitch(String url, String body) {
       }
     } else if (!line.startsWith('#')) {
       segments.add((
-        url: resolveM3u8Reference(url, line),
+        url: resolveHlsReferenceGlitch(url, line),
         keyUrl: encrypted ? keyUrl ?? '' : null,
         iv: iv,
         sequence: sequence++,
@@ -109,7 +111,7 @@ Future<HlsPlaylistGlitch> loadHlsGlitch(
       await fetch.bytes(current, headers),
       allowMalformed: true,
     );
-    final variant = selectM3u8VariantUrl(current, body);
+    final variant = selectHlsVariantGlitch(current, body);
     if (variant == null) return parseHlsGlitch(current, body);
     current = variant;
   }
@@ -244,7 +246,11 @@ Future<void> transferHlsGlitch({
     final segment = plan.segments[index];
     final file = segmentFile(index);
     final raw = File('${file.path}.raw');
-    await fetch.file(segment.url, plain, raw);
+    if (fetch.cancelled()) throw const DownloadCancelledGlitch();
+    if (!raw.existsSync() ||
+        !verifiedDownloadFile(PageUrl(segment.url, fileName: raw.path), raw)) {
+      await fetch.file(segment.url, plain, raw);
+    }
     if (hlsMarkupGlitch(raw)) {
       raw.deleteSync();
       throw const DownloadRetryGlitch('A segment is a web page', refresh: true);
@@ -306,43 +312,13 @@ Future<void> _decryptApart(
 ) => Isolate.run(() => _decrypt(source, target, key, iv));
 
 Future<void> _mergeApart(String output, String directory, int total) =>
-    Isolate.run(() => mergeM3u8Segments(output, directory, total));
+    Isolate.run(() => mergeHlsSegmentsGlitch(output, directory, total));
 
 File hlsSegmentFileGlitch(Directory temp, int index) =>
     File(p.join(temp.path, 'TS_${index + 1}.ts'));
 
 Uint8List hlsSegmentIvGlitch(HlsSegmentGlitch segment) =>
     segment.iv ?? _sequenceIv(segment.sequence);
-
-Future<void> assembleHlsGlitch({
-  required Directory temp,
-  required File output,
-  required List<({Uint8List? key, Uint8List? iv})> segments,
-  void Function(double fraction)? onProgress,
-}) async {
-  for (var index = 0; index < segments.length; index++) {
-    final file = hlsSegmentFileGlitch(temp, index);
-    if (!file.existsSync() || file.lengthSync() == 0) {
-      final raw = File('${file.path}.raw');
-      if (!raw.existsSync() || raw.lengthSync() == 0) {
-        throw DownloadRetryGlitch('Segment ${index + 1} is missing');
-      }
-      final segment = segments[index];
-      if (segment.key == null) {
-        await raw.rename(file.path);
-      } else {
-        final staged = '${file.path}.part';
-        await _decryptApart(raw.path, staged, segment.key!, segment.iv!);
-        await File(staged).rename(file.path);
-        await raw.delete();
-      }
-    }
-    onProgress?.call((index + 1) / (segments.length + 1));
-  }
-  await _mergeApart(output.path, temp.path, segments.length);
-  await temp.delete(recursive: true);
-  onProgress?.call(1);
-}
 
 bool hlsMarkupGlitch(File file) {
   final reader = file.openSync();
@@ -376,4 +352,88 @@ void _decrypt(String source, String target, Uint8List key, Uint8List iv) {
     iv: encrypt.IV(iv),
   );
   File(target).writeAsBytesSync(plain, flush: true);
+}
+
+String resolveHlsReferenceGlitch(String playlistUrl, String reference) {
+  final base = Uri.parse(playlistUrl);
+  final value = reference.trim();
+  if (value.isEmpty) return base.toString();
+
+  final parsed = Uri.parse(value);
+  if (parsed.hasScheme) return parsed.toString();
+  if (parsed.host.isNotEmpty) return base.resolve(value).toString();
+
+  if (base.pathSegments.isNotEmpty &&
+      base.pathSegments.first == 'video' &&
+      parsed.pathSegments.isNotEmpty &&
+      parsed.pathSegments.first == 'video') {
+    return base
+        .replace(
+          path: parsed.path.startsWith('/') ? parsed.path : '/${parsed.path}',
+          query: parsed.hasQuery ? parsed.query : null,
+          fragment: parsed.hasFragment ? parsed.fragment : null,
+        )
+        .toString();
+  }
+  return base.resolve(value).toString();
+}
+
+String? selectHlsVariantGlitch(String playlistUrl, String body) {
+  final lines = body.split('\n');
+  String? bestUrl;
+  var bestBandwidth = -1;
+  int? pendingBandwidth;
+
+  for (final rawLine in lines) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    if (line.toUpperCase().startsWith('#EXT-X-STREAM-INF:')) {
+      final bandwidth = RegExp(
+        r'(?:^|,)BANDWIDTH=(\d+)',
+        caseSensitive: false,
+      ).firstMatch(line)?.group(1);
+      pendingBandwidth = int.tryParse(bandwidth ?? '') ?? 0;
+      continue;
+    }
+    if (pendingBandwidth == null || line.startsWith('#')) continue;
+
+    final resolved = resolveHlsReferenceGlitch(playlistUrl, line);
+    if (bestUrl == null || pendingBandwidth >= bestBandwidth) {
+      bestUrl = resolved;
+      bestBandwidth = pendingBandwidth;
+    }
+    pendingBandwidth = null;
+  }
+  return bestUrl;
+}
+
+String hlsTempNameGlitch(String url) =>
+    '.tmp_hls_${sha256.convert(utf8.encode(url)).toString().substring(0, 16)}';
+
+Future<void> mergeHlsSegmentsGlitch(
+  String output,
+  String directory,
+  int total,
+) async {
+  if (total <= 0) throw StateError('No segments to merge');
+  final partial = File('$output.part');
+  final sink = partial.openWrite();
+  try {
+    try {
+      for (var index = 1; index <= total; index++) {
+        final file = File(p.join(directory, 'TS_$index.ts'));
+        if (!await file.exists() || await file.length() == 0) {
+          throw StateError('Missing or empty segment $index');
+        }
+        await sink.addStream(file.openRead());
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+    await partial.rename(output);
+  } catch (_) {
+    if (await partial.exists()) await partial.delete();
+    rethrow;
+  }
 }

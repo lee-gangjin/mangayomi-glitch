@@ -155,13 +155,15 @@ extension _HlsWarmGlitch on HlsProxyService {
       kept[upstream] = prepared;
     }
     session.segments = prepared.parsed.segments;
-    _prefetch.remember(
-      token,
-      prepared.parsed.segments,
-      prepared.parsed.durations,
-      session.headers,
-      start: session.startGlitch,
-    );
+    if (!session.stoppedGlitch) {
+      _prefetch.remember(
+        token,
+        prepared.parsed.segments,
+        prepared.parsed.durations,
+        session.headers,
+        start: session.startGlitch,
+      );
+    }
     request.response.headers
       ..removeAll(HttpHeaders.contentEncodingHeader)
       ..contentType = ContentType(

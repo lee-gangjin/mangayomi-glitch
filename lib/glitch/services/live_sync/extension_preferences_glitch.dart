@@ -1,3 +1,7 @@
+import 'package:mangayomi/glitch/utils/extension_secret_glitch.dart';
+import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart';
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
+
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -10,8 +14,8 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 
 String extensionPreferenceSourceGlitch(Source source) => jsonEncode([
   source.sourceCodeLanguage.name,
-  source.repo?.jsonUrl ?? 'builtin',
-  '${source.id}',
+  repoIdentityGlitch(source.repo?.jsonUrl) ?? 'builtin',
+  '${catalogIdGlitch(source)}',
   source.lang ?? '',
   source.itemType.name,
 ]);
@@ -20,17 +24,24 @@ String extensionPreferenceKeyGlitch(String source, String key) =>
     'extension.${sha256.convert(utf8.encode(jsonEncode([source, key])))}';
 
 Map<String, dynamic>? extensionPreferenceValueGlitch(SourcePreference p) {
+  if (p.editTextPreference != null ||
+      privateExtensionKeyGlitch.hasMatch(p.key ?? '')) {
+    return null;
+  }
   if (p.checkBoxPreference case final v?) {
     return {'type': 'check', 'value': v.value};
   }
   if (p.switchPreferenceCompat case final v?) {
     return {'type': 'switch', 'value': v.value};
   }
-  if (p.editTextPreference case final v?) {
-    return {'type': 'text', 'value': v.value ?? ''};
-  }
   if (p.multiSelectListPreference case final v?) {
-    return {'type': 'multi', 'value': v.values ?? <String>[]};
+    final values = v.values ?? <String>[];
+    if (values.any(
+      (value) => !(v.entryValues ?? const <String>[]).contains(value),
+    )) {
+      return null;
+    }
+    return {'type': 'multi', 'value': values};
   }
   if (p.listPreference case final v?) {
     final index = v.valueIndex;
@@ -48,13 +59,15 @@ bool validExtensionPreferenceGlitch(String key, dynamic value) {
       value.length != 4 ||
       !text(value['source'], 4096) ||
       !text(value['key'], 512) ||
-      (value['key'] as String).isEmpty) {
+      (value['key'] as String).isEmpty ||
+      privateExtensionKeyGlitch.hasMatch(value['key'] as String)) {
     return false;
   }
   try {
     final source = jsonDecode(value['source'] as String);
     if (source is! List ||
         source.length != 5 ||
+        (source[1] is String && privateRepoGlitch(source[1])) ||
         source.any((v) => v is! String)) {
       return false;
     }
@@ -67,7 +80,7 @@ bool validExtensionPreferenceGlitch(String key, dynamic value) {
   final v = value['value'];
   return switch (value['type']) {
     'check' || 'switch' => v is bool,
-    'text' || 'list' => text(v, 16384),
+    'list' => text(v, 16384),
     'multi' => v is List && v.length <= 100 && v.every((s) => text(s, 1024)),
     _ => false,
   };
@@ -79,7 +92,9 @@ Map<String, dynamic> liveSyncExtensionPreferencesGlitch(Isar db) {
       s.id: s,
   };
   final result = <String, dynamic>{};
+  final seen = <(int?, String?)>{};
   for (final p in db.sourcePreferences.where().findAllSync()) {
+    if (!seen.add((p.sourceId, p.key))) continue;
     final source = sources[p.sourceId];
     final value = extensionPreferenceValueGlitch(p);
     if (source == null ||
@@ -100,14 +115,12 @@ bool applyExtensionPreferenceGlitch(
   SourcePreference p,
   Map<String, dynamic> wire,
 ) {
-  if (extensionPreferenceValueGlitch(p)?['type'] != wire['type']) return false;
+  final current = extensionPreferenceValueGlitch(p);
+  if (current == null || current['type'] != wire['type']) return false;
   final value = wire['value'];
   if (p.checkBoxPreference != null) p.checkBoxPreference!.value = value as bool;
   if (p.switchPreferenceCompat != null) {
     p.switchPreferenceCompat!.value = value as bool;
-  }
-  if (p.editTextPreference != null) {
-    p.editTextPreference!.value = value as String;
   }
   if (p.listPreference case final list?) {
     final index = list.entryValues?.indexOf(value as String) ?? -1;

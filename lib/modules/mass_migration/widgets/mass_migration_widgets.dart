@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -43,8 +43,8 @@ class MassMigrationCover extends ConsumerWidget {
     if (customCover != null && customCover.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(ShioriShape.cover),
-        child: Image.memory(
-          Uint8List.fromList(customCover),
+        child: Image(
+          image: glitchCustomCoverProvider(libraryItem!), // GLITCH
           width: width,
           height: height,
           fit: BoxFit.cover,

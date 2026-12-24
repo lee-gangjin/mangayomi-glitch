@@ -1,13 +1,14 @@
 part of '../../../services/http/m_client.dart';
 
 final _webviewBridgeGlitch = LoopbackServerGlitch((request) {
-  if (request.uri.path == RemoteWebViewHost.path) {
-    unawaited(RemoteWebViewHost.accept(request, token: webviewBridgeToken));
-  } else if (request.method == 'POST' && request.uri.path == '/resolve_cf') {
+  if (request.method == 'POST' && request.uri.path == '/resolve_cf') {
     _handleResolveCf(request);
   } else if (request.method == 'POST' &&
       request.uri.path == '/evaluateJavascriptViaWebview') {
     _evaluateWithExitGlitch(request);
+  } else if (request.method == 'POST' &&
+      request.uri.path == webviewFetchRouteGlitch) {
+    handleWebviewFetchGlitch(request);
   } else {
     request.response.statusCode = HttpStatus.notFound;
     unawaited(request.response.close());
@@ -29,7 +30,6 @@ Future<void> startWebviewServerGlitch() async {
 
 Future<void> ensureWebviewServerGlitch() async {
   cfPort = await _webviewBridgeGlitch.ensure();
-  if (webviewBridgeToken.isEmpty) webviewBridgeToken = _newWebviewBridgeToken();
 }
 
 Future<void> ensureWebviewServerForRequestGlitch() async {
@@ -47,7 +47,6 @@ Future<void> resumeWebviewServerGlitch() async {
 Future<void> stopWebviewServerGlitch() async {
   await _webviewBridgeGlitch.close();
   cfPort = 0;
-  webviewBridgeToken = '';
 }
 
 Uri webviewBridgeUriGlitch(String path, [http.BaseRequest? request]) {

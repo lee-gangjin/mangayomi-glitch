@@ -44,16 +44,11 @@ class AnimeStreamController extends _$AnimeStreamController
   // Anime-flavoured aliases (preserve the existing public API)
   // ---------------------------------------------------------------------------
 
-  (int, bool) getEpisodeIndex() => getChapterIndex();
-
   Chapter getPrevEpisode() => getPrevChapter();
   Chapter getNextEpisode() => getNextChapter();
 
   bool get hasPreviousEpisode => hasPreviousChapter;
   bool get hasNextEpisode => hasNextChapter;
-
-  int getEpisodesLength(bool isInFilterList) =>
-      getChaptersLength(isInFilterList);
 
   // ---------------------------------------------------------------------------
   // Playback position

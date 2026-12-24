@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/modules/manga/download/providers/download_gate.dart';
+import 'package:mangayomi/services/download_manager/download_gate.dart';
 import 'package:mangayomi/modules/manga/download/providers/download_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';

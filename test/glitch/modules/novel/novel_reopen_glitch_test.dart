@@ -12,19 +12,19 @@ import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_bottom_bar.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart';
 
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
 import 'package:mangayomi/glitch/modules/novel/novel_chapter_boundary_glitch.dart';
-
-import 'dart:io';
 
 import 'package:mangayomi/src/rust/api/epub.dart';
 
 import 'package:mangayomi/services/get_html_content.dart';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'novel_reader_harness_glitch.dart';
+import '../../repositories/settle_database_glitch.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
@@ -32,138 +32,33 @@ import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-class _Paths extends PathProviderPlatform {
-  _Paths(this.path);
-  final String path;
+class _CountingController extends NovelReaderController {
+  final history = <int>[];
+  bool failNext = false;
+
   @override
-  Future<String?> getApplicationSupportPath() async => path;
+  Future<void> setHistoryUpdate({int elapsedSeconds = 0}) async {
+    history.add(elapsedSeconds);
+    if (failNext) {
+      failNext = false;
+      throw StateError('synthetic write failure');
+    }
+    await super.setHistoryUpdate(elapsedSeconds: elapsedSeconds);
+  }
 }
 
 void main() {
-  late Directory directory;
-  late Isar db;
-  late Chapter chapter;
-  late List<Chapter> chapters;
-  final calls = <String>[];
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final previous = HttpOverrides.current;
-    HttpOverrides.global = null;
-    try {
-      await Isar.initializeIsarCore(download: true);
-    } finally {
-      HttpOverrides.global = previous;
-    }
-  });
-  setUp(() async {
-    calls.clear();
-    directory = Directory.systemTemp.createTempSync('novel-bars-');
-    db = await StorageProvider().initDB(directory.path);
-    app.isar = db;
-    final manga = Manga(
-      source: 'source',
-      author: '',
-      artist: '',
-      genre: [],
-      imageUrl: '',
-      lang: 'ko',
-      link: '/novel',
-      name: 'Novel',
-      status: Status.ongoing,
-      description: '',
-      sourceId: 1,
-      itemType: ItemType.novel,
-    );
-    db.writeTxnSync(() {
-      db.mangas.putSync(manga);
-      chapter = Chapter(
-        mangaId: manga.id,
-        name: 'Chapter',
-        url: '/novel/1',
-        lastPageRead: '0',
-      )..manga.value = manga;
-      db.chapters.putSync(chapter);
-      chapter.manga.saveSync();
-      chapters = [chapter];
-      chapter.name = "Chapter 1";
-      db.chapters.putSync(chapter);
-      for (var i = 2; i <= 4; i++) {
-        final next = Chapter(
-          mangaId: manga.id,
-          name: "Chapter $i",
-          url: "/novel/$i",
-          lastPageRead: "0",
-        )..manga.value = manga;
-        db.chapters.putSync(next);
-        next.manga.saveSync();
-        chapters.add(next);
-      }
-      manga.chapters.addAll(chapters);
-      manga.chapters.saveSync();
-
-      db.settings.putSync(
-        Settings(fullScreenReader: true, keepScreenOnReader: false)
-          ..personalReaderModeList = [
-            PersonalReaderMode()
-              ..mangaId = manga.id
-              ..readerMode = ReaderMode.ltr,
-          ]
-          ..sortChapterList = []
-          ..chapterFilterDownloadedList = []
-          ..chapterFilterUnreadList = []
-          ..chapterFilterBookmarkedList = []
-          ..filterScanlatorList = [],
-      );
-    });
-    final previousPaths = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _Paths(directory.path);
-    addTearDown(() => PathProviderPlatform.instance = previousPaths);
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    for (final name in ['window_manager', 'flutter_tts']) {
-      messenger.setMockMethodCallHandler(
-        MethodChannel(name),
-        (_) async => false,
-      );
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(MethodChannel(name), null),
-      );
-    }
-    messenger.setMockMessageHandler(
-      'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
-      (_) async => const StandardMessageCodec().encodeMessage([null]),
-    );
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method.startsWith('SystemChrome.setEnabledSystemUI')) {
-        calls.add(call.method);
-      }
-      return null;
-    });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-    );
-  });
-  tearDown(() async {
-    NovelDefaultsGlitch.current = NovelDefaultsConfigGlitch.defaults;
-    await db.close(deleteFromDisk: true);
-    directory.deleteSync(recursive: true);
-  });
-
+  novelReaderHarnessGlitch(count: 4);
   testWidgets(
     'UI close and cold reopen preserve body and indicators in every mode',
     (tester) async {
-      for (final mode in [
-        ReaderMode.ltr,
-        ReaderMode.rtl,
-        ReaderMode.verticalContinuous,
-      ]) {
+      for (final mode in [ReaderMode.ltr, ReaderMode.verticalContinuous]) {
         db.writeTxnSync(() {
           final settings = db.settings.where().findFirstSync()!;
           settings.personalReaderModeList!.first.readerMode = mode;
@@ -182,21 +77,6 @@ void main() {
           80,
           (i) => '<p>Paragraph $i with enough text to fill many pages.</p>',
         ).join();
-        Future<void> drainWrites() async {
-          var drained = false;
-          dbWriteQueue
-              .run(() {})
-              .then((_) => dbWriteQueue.run(() {}))
-              .then((_) => drained = true);
-          for (var i = 0; i < 500 && !drained; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
-            );
-            await tester.pump();
-          }
-          expect(drained, isTrue);
-        }
-
         Future<void> settle() async {
           for (var i = 0; i < 60; i++) {
             await tester.runAsync(
@@ -204,7 +84,7 @@ void main() {
             );
             await tester.pump(const Duration(milliseconds: 16));
           }
-          await drainWrites();
+          await settleDatabaseGlitch(tester);
         }
 
         Widget application() {
@@ -231,6 +111,9 @@ void main() {
           addTearDown(router.dispose);
           return ProviderScope(
             overrides: [
+              novelReaderControllerProvider.overrideWith2(
+                (_) => _CountingController(),
+              ),
               getHtmlContentProvider.overrideWith(
                 (ref, chapter) async => (html, null),
               ),
@@ -276,7 +159,7 @@ void main() {
             await tester.pump();
           }
           expect(find.byType(NovelWebView), findsNothing);
-          await drainWrites();
+          await settleDatabaseGlitch(tester);
         }
 
         void check(double expected) {
@@ -328,7 +211,16 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         check(0.6);
+        await settleDatabaseGlitch(tester);
+        final first =
+            (firstState as dynamic).readerController as _CountingController;
+        first.history.clear();
         await close();
+        expect(
+          first.history.length,
+          1,
+          reason: 'successful pop and dispose share one history write',
+        );
         expect(
           double.parse(db.chapters.getSync(id)!.lastPageRead!),
           closeTo(0.6, 0.09),
@@ -344,9 +236,17 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         check(0.35);
-        await close();
+        await settleDatabaseGlitch(tester);
+        final dynamic replaced = tester.state(find.byType(NovelWebView));
+        final controller = replaced.readerController as _CountingController;
+        controller.history.clear();
         await tester.pumpWidget(const SizedBox());
         await settle();
+        expect(
+          controller.history.length,
+          1,
+          reason: 'forced disposal still saves history',
+        );
         await tester.runAsync(() async {
           await db.close();
           db = await StorageProvider().initDB(directory.path);
@@ -372,7 +272,12 @@ void main() {
           reason: 'actual swipe updates body progress',
         );
         check(after);
+        final retry = moving.readerController as _CountingController;
+        retry.history.clear();
+        retry.failNext = true;
         await close();
+        expect(retry.history, hasLength(2));
+        expect(retry.history.first, retry.history.last);
         await open();
         check(after);
         tester.widget<Slider>(slider()).onChanged!(1);
@@ -502,6 +407,45 @@ void main() {
           );
           scroll.jumpTo(scroll.offset - 900);
           await settle();
+          final banner = find.byType(NovelScrollProgressBanner);
+          final labels = <String>{};
+          var bannerBuilds = 0;
+          final finger = await tester.startGesture(const Offset(195, 400));
+          labels.add('${(reader.offset * 100).clamp(0, 100).toInt()} %');
+          debugOnRebuildDirtyWidget = (element, builtOnce) {
+            previousRebuild?.call(element, builtOnce);
+            if (element.widget is Consumer &&
+                element
+                        .findAncestorWidgetOfExactType<
+                          NovelScrollProgressBanner
+                        >() !=
+                    null) {
+              bannerBuilds++;
+            }
+          };
+          try {
+            for (var i = 0; i < 40; i++) {
+              await finger.moveBy(const Offset(0, 6));
+              await tester.pump(const Duration(milliseconds: 16));
+              final label = '${(reader.offset * 100).clamp(0, 100).toInt()} %';
+              labels.add(label);
+              expect(
+                find.descendant(of: banner, matching: find.text(label)),
+                findsWidgets,
+                reason: 'the banner follows the held pointer',
+              );
+            }
+          } finally {
+            debugOnRebuildDirtyWidget = previousRebuild;
+            await finger.up();
+          }
+          expect(labels.length, greaterThan(1));
+          expect(
+            bannerBuilds,
+            lessThanOrEqualTo(labels.length * banner.evaluate().length),
+            reason: 'the banner is drawn again only when its label changes',
+          );
+          await settle();
           await close();
           await tester.pumpWidget(const SizedBox());
           await settle();
@@ -515,7 +459,10 @@ void main() {
             return image;
           });
           final ready = Completer<ImageInfo>();
-          final provider = novelRemoteImageProviderGlitch(imageUrl, {})!;
+          final provider = ResizeImage(
+            novelRemoteImageProviderGlitch(imageUrl, {})!,
+            width: 390,
+          );
           final imageKey = await provider.obtainKey(ImageConfiguration.empty);
           ImageStreamCompleter loadImage() {
             final result = ready.future.then((image) => image.clone());
@@ -652,11 +599,6 @@ void main() {
     final page = pages.singleWhere((page) => page.contains('<img'));
     expect(page, isNot(contains('Paragraph')));
     await tester.pumpWidget(const SizedBox());
-    for (var i = 0; i < 30; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await settleDatabaseGlitch(tester);
   });
 }

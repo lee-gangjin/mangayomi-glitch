@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -6,12 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/android_service_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/engine_glitch.dart';
+import 'package:mangayomi/glitch/services/engine_workers_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/repositories/download_repository.dart';
 
 import '../../repositories/download_queue_database_glitch.dart';
 import 'wait_glitch.dart';
+
+void _idle(Object? _) => ReceivePort();
 
 void main() {
   final database = DownloadQueueDatabaseGlitch();
@@ -203,5 +207,14 @@ void main() {
     expect(calls.map((call) => call.$1), everyElement('update'));
     gates[1]!.complete();
     await running.idle();
+  });
+
+  test('releasing the engine ends the isolates it started', () async {
+    build();
+    final exited = ReceivePort();
+    final worker = engineWorkerGlitch(await Isolate.spawn(_idle, null));
+    worker.addOnExitListener(exited.sendPort);
+    await native('release');
+    await exited.first.timeout(const Duration(seconds: 5));
   });
 }

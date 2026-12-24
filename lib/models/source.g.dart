@@ -82,59 +82,69 @@ const SourceSchema = CollectionSchema(
     r'lastUsed': PropertySchema(id: 21, name: r'lastUsed', type: IsarType.bool),
     r'name': PropertySchema(id: 22, name: r'name', type: IsarType.string),
     r'notes': PropertySchema(id: 23, name: r'notes', type: IsarType.string),
-    r'preferenceList': PropertySchema(
+    r'originApprovalGlitch': PropertySchema(
       id: 24,
+      name: r'originApprovalGlitch',
+      type: IsarType.string,
+    ),
+    r'preferenceList': PropertySchema(
+      id: 25,
       name: r'preferenceList',
       type: IsarType.string,
     ),
     r'repo': PropertySchema(
-      id: 25,
+      id: 26,
       name: r'repo',
       type: IsarType.object,
 
       target: r'Repo',
     ),
     r'sourceCode': PropertySchema(
-      id: 26,
+      id: 27,
       name: r'sourceCode',
       type: IsarType.string,
     ),
     r'sourceCodeLanguage': PropertySchema(
-      id: 27,
+      id: 28,
       name: r'sourceCodeLanguage',
       type: IsarType.byte,
       enumMap: _SourcesourceCodeLanguageEnumValueMap,
     ),
     r'sourceCodeUrl': PropertySchema(
-      id: 28,
+      id: 29,
       name: r'sourceCodeUrl',
       type: IsarType.string,
     ),
     r'supportLatest': PropertySchema(
-      id: 29,
+      id: 30,
       name: r'supportLatest',
       type: IsarType.bool,
     ),
     r'typeSource': PropertySchema(
-      id: 30,
+      id: 31,
       name: r'typeSource',
       type: IsarType.string,
     ),
+    r'unclassifiedGlitch': PropertySchema(
+      id: 32,
+      name: r'unclassifiedGlitch',
+      type: IsarType.bool,
+    ),
     r'updateRepo': PropertySchema(
-      id: 31,
+      id: 33,
       name: r'updateRepo',
       type: IsarType.object,
 
       target: r'Repo',
     ),
     r'updatedAt': PropertySchema(
-      id: 32,
+      id: 34,
       name: r'updatedAt',
       type: IsarType.long,
     ),
-    r'version': PropertySchema(id: 33, name: r'version', type: IsarType.string),
+    r'version': PropertySchema(id: 35, name: r'version', type: IsarType.string),
     r'versionLast': PropertySchema(
-      id: 34,
+      id: 36,
       name: r'versionLast',
       type: IsarType.string,
     ),
@@ -279,6 +289,12 @@ int _sourceEstimateSize(
     }
   }
   {
+    final value = object.originApprovalGlitch;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
     final value = object.preferenceList;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -361,27 +377,29 @@ void _sourceSerialize(
   writer.writeBool(offsets[21], object.lastUsed);
   writer.writeString(offsets[22], object.name);
   writer.writeString(offsets[23], object.notes);
-  writer.writeString(offsets[24], object.preferenceList);
+  writer.writeString(offsets[24], object.originApprovalGlitch);
+  writer.writeString(offsets[25], object.preferenceList);
   writer.writeObject<Repo>(
-    offsets[25],
+    offsets[26],
     allOffsets,
     RepoSchema.serialize,
     object.repo,
   );
-  writer.writeString(offsets[26], object.sourceCode);
-  writer.writeByte(offsets[27], object.sourceCodeLanguage.index);
-  writer.writeString(offsets[28], object.sourceCodeUrl);
-  writer.writeBool(offsets[29], object.supportLatest);
-  writer.writeString(offsets[30], object.typeSource);
+  writer.writeString(offsets[27], object.sourceCode);
+  writer.writeByte(offsets[28], object.sourceCodeLanguage.index);
+  writer.writeString(offsets[29], object.sourceCodeUrl);
+  writer.writeBool(offsets[30], object.supportLatest);
+  writer.writeString(offsets[31], object.typeSource);
+  writer.writeBool(offsets[32], object.unclassifiedGlitch);
   writer.writeObject<Repo>(
-    offsets[31],
+    offsets[33],
     allOffsets,
     RepoSchema.serialize,
     object.updateRepo,
   );
-  writer.writeLong(offsets[32], object.updatedAt);
-  writer.writeString(offsets[33], object.version);
-  writer.writeString(offsets[34], object.versionLast);
+  writer.writeLong(offsets[34], object.updatedAt);
+  writer.writeString(offsets[35], object.version);
+  writer.writeString(offsets[36], object.versionLast);
 }
 
 Source _sourceDeserialize(
@@ -417,27 +435,29 @@ Source _sourceDeserialize(
     lastUsed: reader.readBoolOrNull(offsets[21]),
     name: reader.readStringOrNull(offsets[22]),
     notes: reader.readStringOrNull(offsets[23]),
-    preferenceList: reader.readStringOrNull(offsets[24]),
+    preferenceList: reader.readStringOrNull(offsets[25]),
     repo: reader.readObjectOrNull<Repo>(
-      offsets[25],
+      offsets[26],
       RepoSchema.deserialize,
       allOffsets,
     ),
-    sourceCode: reader.readStringOrNull(offsets[26]),
-    sourceCodeUrl: reader.readStringOrNull(offsets[28]),
-    supportLatest: reader.readBoolOrNull(offsets[29]),
-    typeSource: reader.readStringOrNull(offsets[30]),
-    updatedAt: reader.readLongOrNull(offsets[32]),
-    version: reader.readStringOrNull(offsets[33]),
-    versionLast: reader.readStringOrNull(offsets[34]),
+    sourceCode: reader.readStringOrNull(offsets[27]),
+    sourceCodeUrl: reader.readStringOrNull(offsets[29]),
+    supportLatest: reader.readBoolOrNull(offsets[30]),
+    typeSource: reader.readStringOrNull(offsets[31]),
+    updatedAt: reader.readLongOrNull(offsets[34]),
+    version: reader.readStringOrNull(offsets[35]),
+    versionLast: reader.readStringOrNull(offsets[36]),
   );
+  object.originApprovalGlitch = reader.readStringOrNull(offsets[24]);
   object.sourceCodeLanguage =
       _SourcesourceCodeLanguageValueEnumMap[reader.readByteOrNull(
-        offsets[27],
+        offsets[28],
       )] ??
       SourceCodeLanguage.dart;
+  object.unclassifiedGlitch = reader.readBool(offsets[32]);
   object.updateRepo = reader.readObjectOrNull<Repo>(
-    offsets[31],
+    offsets[33],
     RepoSchema.deserialize,
     allOffsets,
   );
@@ -504,36 +524,40 @@ P _sourceDeserializeProp<P>(
     case 24:
       return (reader.readStringOrNull(offset)) as P;
     case 25:
+      return (reader.readStringOrNull(offset)) as P;
+    case 26:
       return (reader.readObjectOrNull<Repo>(
         offset,
         RepoSchema.deserialize,
         allOffsets,
       )) as P;
-    case 26:
-      return (reader.readStringOrNull(offset)) as P;
     case 27:
+      return (reader.readStringOrNull(offset)) as P;
+    case 28:
       return (_SourcesourceCodeLanguageValueEnumMap[reader.readByteOrNull(
                 offset,
               )] ??
               SourceCodeLanguage.dart)
           as P;
-    case 28:
-      return (reader.readStringOrNull(offset)) as P;
     case 29:
-      return (reader.readBoolOrNull(offset)) as P;
-    case 30:
       return (reader.readStringOrNull(offset)) as P;
+    case 30:
+      return (reader.readBoolOrNull(offset)) as P;
     case 31:
+      return (reader.readStringOrNull(offset)) as P;
+    case 32:
+      return (reader.readBool(offset)) as P;
+    case 33:
       return (reader.readObjectOrNull<Repo>(
         offset,
         RepoSchema.deserialize,
         allOffsets,
       )) as P;
-    case 32:
-      return (reader.readLongOrNull(offset)) as P;
-    case 33:
-      return (reader.readStringOrNull(offset)) as P;
     case 34:
+      return (reader.readLongOrNull(offset)) as P;
+    case 35:
+      return (reader.readStringOrNull(offset)) as P;
+    case 36:
       return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -3368,6 +3392,168 @@ extension SourceQueryFilter on QueryBuilder<Source, Source, QFilterCondition> {
     });
   }
 
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'originApprovalGlitch'),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'originApprovalGlitch'),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'originApprovalGlitch',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'originApprovalGlitch',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'originApprovalGlitch',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'originApprovalGlitch',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'originApprovalGlitch',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'originApprovalGlitch',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'originApprovalGlitch',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'originApprovalGlitch',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'originApprovalGlitch', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterFilterCondition>
+  originApprovalGlitchIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          property: r'originApprovalGlitch',
+          value: '',
+        ),
+      );
+    });
+  }
+
   QueryBuilder<Source, Source, QAfterFilterCondition> preferenceListIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -4119,6 +4305,16 @@ extension SourceQueryFilter on QueryBuilder<Source, Source, QFilterCondition> {
     });
   }
 
+  QueryBuilder<Source, Source, QAfterFilterCondition> unclassifiedGlitchEqualTo(
+    bool value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'unclassifiedGlitch', value: value),
+      );
+    });
+  }
+
   QueryBuilder<Source, Source, QAfterFilterCondition> updateRepoIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -4844,6 +5040,18 @@ extension SourceQuerySortBy on QueryBuilder<Source, Source, QSortBy> {
     });
   }
 
+  QueryBuilder<Source, Source, QAfterSortBy> sortByOriginApprovalGlitch() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originApprovalGlitch', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterSortBy> sortByOriginApprovalGlitchDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originApprovalGlitch', Sort.desc);
+    });
+  }
+
   QueryBuilder<Source, Source, QAfterSortBy> sortByPreferenceList() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'preferenceList', Sort.asc);
@@ -4913,6 +5121,18 @@ extension SourceQuerySortBy on QueryBuilder<Source, Source, QSortBy> {
   QueryBuilder<Source, Source, QAfterSortBy> sortByTypeSourceDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'typeSource', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterSortBy> sortByUnclassifiedGlitch() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unclassifiedGlitch', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterSortBy> sortByUnclassifiedGlitchDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unclassifiedGlitch', Sort.desc);
     });
   }
 
@@ -5254,6 +5474,18 @@ extension SourceQuerySortThenBy on QueryBuilder<Source, Source, QSortThenBy> {
     });
   }
 
+  QueryBuilder<Source, Source, QAfterSortBy> thenByOriginApprovalGlitch() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originApprovalGlitch', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterSortBy> thenByOriginApprovalGlitchDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originApprovalGlitch', Sort.desc);
+    });
+  }
+
   QueryBuilder<Source, Source, QAfterSortBy> thenByPreferenceList() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'preferenceList', Sort.asc);
@@ -5323,6 +5555,18 @@ extension SourceQuerySortThenBy on QueryBuilder<Source, Source, QSortThenBy> {
   QueryBuilder<Source, Source, QAfterSortBy> thenByTypeSourceDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'typeSource', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterSortBy> thenByUnclassifiedGlitch() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unclassifiedGlitch', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Source, Source, QAfterSortBy> thenByUnclassifiedGlitchDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unclassifiedGlitch', Sort.desc);
     });
   }
 
@@ -5538,6 +5782,17 @@ extension SourceQueryWhereDistinct on QueryBuilder<Source, Source, QDistinct> {
     });
   }
 
+  QueryBuilder<Source, Source, QDistinct> distinctByOriginApprovalGlitch({
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(
+        r'originApprovalGlitch',
+        caseSensitive: caseSensitive,
+      );
+    });
+  }
+
   QueryBuilder<Source, Source, QDistinct> distinctByPreferenceList({
     bool caseSensitive = true,
   }) {
@@ -5585,6 +5840,12 @@ extension SourceQueryWhereDistinct on QueryBuilder<Source, Source, QDistinct> {
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'typeSource', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<Source, Source, QDistinct> distinctByUnclassifiedGlitch() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'unclassifiedGlitch');
     });
   }
 
@@ -5762,6 +6023,13 @@ extension SourceQueryProperty on QueryBuilder<Source, Source, QQueryProperty> {
     });
   }
 
+  QueryBuilder<Source, String?, QQueryOperations>
+  originApprovalGlitchProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'originApprovalGlitch');
+    });
+  }
+
   QueryBuilder<Source, String?, QQueryOperations> preferenceListProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'preferenceList');
@@ -5802,6 +6070,12 @@ extension SourceQueryProperty on QueryBuilder<Source, Source, QQueryProperty> {
   QueryBuilder<Source, String?, QQueryOperations> typeSourceProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'typeSource');
+    });
+  }
+
+  QueryBuilder<Source, bool, QQueryOperations> unclassifiedGlitchProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'unclassifiedGlitch');
     });
   }
 

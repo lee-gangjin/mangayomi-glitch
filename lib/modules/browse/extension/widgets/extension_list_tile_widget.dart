@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/browse/extension/install_type_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/browse/sources/widgets/source_list_tile.dart';
 import 'package:mangayomi/modules/widgets/entry_badge_chip.dart';
@@ -46,13 +48,17 @@ class _ExtensionListTileWidgetState
         !await _confirmForeignUpdate()) {
       return;
     }
+    // GLITCH
+    if (!mounted) return;
+    final type = await installTypeGlitch(context, widget.source);
+    if (type == null || !mounted) return;
     setState(() => _isLoading = true);
 
     try {
       final provider = fetchItemSourcesListProvider(
         id: widget.source.id,
         reFresh: true,
-        itemType: widget.source.itemType,
+        itemType: type, // GLITCH
       );
 
       ref.invalidate(provider);
@@ -128,7 +134,10 @@ class _ExtensionListTileWidgetState
   /// Language, version and the NSFW / repo / obsolete badges.
   Widget _meta(BuildContext context) {
     final tokens = context.shiori;
-    final repo = widget.source.repo?.name;
+    final repo = switch (widget.source.repo?.name) { // GLITCH
+      final name? => repoDisplayGlitch(name),
+      null => null,
+    };
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(

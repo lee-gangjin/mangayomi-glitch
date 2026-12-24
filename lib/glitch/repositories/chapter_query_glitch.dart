@@ -1,5 +1,11 @@
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/models/chapter.dart';
+import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/repositories/db.dart';
+
+Set<int?> chapterIdsForUpdateGlitch(int? id) => id == null
+    ? const {}
+    : chaptersForMangaGlitch(isar, id).idProperty().findAllSync().toSet();
 
 QueryBuilder<Chapter, Chapter, QAfterWhereClause> chaptersForMangaGlitch(
   Isar db,
@@ -17,3 +23,14 @@ Stream<List<Chapter>> watchChaptersForMangaGlitch(Isar db, int id) =>
       db,
       id,
     ).watch(fireImmediately: true).map(orderChaptersGlitch);
+
+Chapter? chapterOfSourceGlitch(
+  String? source,
+  String? lang,
+  String url, [
+  Isar? db,
+]) => (db ?? isar).chapters
+    .filter()
+    .urlEqualTo(url)
+    .manga((m) => m.sourceEqualTo(source).langEqualTo(lang))
+    .findFirstSync();

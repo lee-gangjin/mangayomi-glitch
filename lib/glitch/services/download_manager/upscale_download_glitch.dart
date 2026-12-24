@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-export 'archive_upscale_glitch.dart' show ArchiveUpscaleProgressGlitch;
-
 import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
 import 'package:mangayomi/utils/reg_exp_matcher.dart';
 import 'package:path/path.dart' as p;
 
+import 'download_receipt_glitch.dart';
 import 'upscaled_image_glitch.dart';
 
 class DownloadUpscalerGlitch {
@@ -25,6 +24,7 @@ class DownloadUpscalerGlitch {
     int count,
     int mode, {
     required Future<void> Function(int) onPage,
+    Future<void> Function(int)? arrived,
   }) async {
     if (count <= 0) return;
     if (mode != 7) await engine.prepareRemote();
@@ -51,6 +51,8 @@ class DownloadUpscalerGlitch {
 
     var originalsOnly = false;
     Future<void> page(int i) async {
+      check();
+      await arrived?.call(i);
       check();
       var target = File(p.join(directory.path, '${padIndex(i)}.png'));
       var upscaled = false;
@@ -91,14 +93,13 @@ class DownloadUpscalerGlitch {
             check();
           } while (job.cancelled);
           if (result == null) {
-            originalsOnly = mode != 7 || job.failure != 'size_limit';
+            originalsOnly = job.failure != 'size_limit';
           } else {
             final staged = File('${target.path}.upscale-part');
             try {
-              final extension = await writeUpscaledImageGlitch(
-                result,
-                staged.path,
-              );
+              final extension = engine.takeOutput(job) == null
+                  ? await writeUpscaledImageGlitch(result, staged.path)
+                  : await moveUpscaledImageGlitch(result, staged.path);
               target = File(p.join(directory.path, '${padIndex(i)}$extension'));
               check();
               await staged.rename(target.path);
@@ -128,6 +129,10 @@ class DownloadUpscalerGlitch {
           final old = File(p.join(directory.path, '${padIndex(i)}$ext'));
           if (await old.exists()) await old.delete();
         }
+        await updateDownloadReceiptGlitch(
+          p.join(directory.path, padIndex(i)),
+          target,
+        );
       }
       check();
       await report();

@@ -4,6 +4,7 @@ import UIKit
 final class DuoSystemBarChannelGlitch: NSObject {
   static let shared = DuoSystemBarChannelGlitch()
   private var channel: FlutterMethodChannel?
+  private var revision = 0
 
   func attach(_ messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "glitch/duo_system_bar", binaryMessenger: messenger)
@@ -14,7 +15,12 @@ final class DuoSystemBarChannelGlitch: NSObject {
       case "update":
         if #available(iOS 26.0, *) {
           let args = call.arguments as? [String: Any]
-          DispatchQueue.main.async { self?.update(args) }
+          self?.revision += 1
+          let revision = self?.revision
+          DispatchQueue.main.async {
+            guard let self, self.revision == revision else { return }
+            self.update(args)
+          }
         }
         result(nil)
       default:
@@ -52,6 +58,7 @@ struct DuoSystemBarStateGlitch {
   let items: [DuoGlassTabGlitch]
   let selected: Int
   let iconSize: CGFloat
+  let restore: Bool
   let back: Bool
   let backCode: Int
   let turns: [String]
@@ -67,6 +74,7 @@ struct DuoSystemBarStateGlitch {
     }
     selected = (map["selected"] as? NSNumber)?.intValue ?? -1
     iconSize = CGFloat((map["iconSize"] as? NSNumber)?.doubleValue ?? 24)
+    restore = map["restore"] as? Bool ?? false
     back = map["back"] as? Bool ?? false
     backCode = (map["backCode"] as? NSNumber)?.intValue ?? 0
     turns = map["turns"] as? [String] ?? []
@@ -223,8 +231,17 @@ final class DuoSystemBarHostGlitch: UITabBarController, UITabBarControllerDelega
     if state.selected >= 0 && state.selected < tabs.count && selectedTab !== tabs[state.selected] {
       selectedTab = tabs[state.selected]
     }
-    setTabBarHidden(state.items.isEmpty, animated: true)
-    if let pane = topPane { applyBack(to: pane) }
+    if state.restore {
+      UIView.performWithoutAnimation {
+        setTabBarHidden(false, animated: false)
+        view.layoutIfNeeded()
+        if let pane = topPane { applyBack(to: pane) }
+        view.layoutIfNeeded()
+      }
+    } else {
+      setTabBarHidden(state.items.isEmpty, animated: true)
+      if let pane = topPane { applyBack(to: pane) }
+    }
   }
 
   @available(iOS 26.0, *)

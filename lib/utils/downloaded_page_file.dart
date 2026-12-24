@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/utils/page_image_cache_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -126,11 +127,7 @@ Future<File> cacheImageBytesToTempFile({
   required FutureOr<Uint8List> Function() bytesProvider,
 }) async {
   final file = File(p.join(tempDir.path, '$baseName$extension'));
-  if (!await file.exists()) {
-    final bytes = await bytesProvider();
-    await file.writeAsBytes(bytes, flush: true);
-  }
-  return file;
+  return cachePageImageGlitch(file, bytesProvider); // GLITCH
 }
 
 /// The single source of truth for "where is page [index] of this chapter on

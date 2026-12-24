@@ -1,5 +1,6 @@
 import 'package:mangayomi/glitch/modules/manga/detail/manga_detail_first_frame_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +30,9 @@ class _MangaReaderDetailState extends ConsumerState<MangaReaderDetail> {
   Future<void> _init() async {
     // Wait for the widget tree to settle before loading detail
     await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return; // GLITCH
+    await ref.read(libraryUpdateConfigGlitchProvider.notifier).ready;
+    if (!mounted) return;
     await ref.read(
       updateMangaDetailProvider(mangaId: widget.mangaId, isInit: true).future,
     );

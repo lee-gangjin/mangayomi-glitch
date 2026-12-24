@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart';
@@ -18,10 +19,7 @@ bool isSameRepo(Repo? a, Repo? b) {
   return key.isNotEmpty && key == _indexKey(b);
 }
 
-String _indexKey(Repo? repo) {
-  final url = (repo?.jsonUrl ?? '').trim().toLowerCase();
-  return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
-}
+String _indexKey(Repo? repo) => repoKeyGlitch(repo?.jsonUrl); // GLITCH
 
 /// The update to offer for [installed] among [offers], or null when none is
 /// newer than what is installed.
@@ -71,7 +69,7 @@ bool isForeignUpdate(Source source) =>
 /// has none or when [other] goes by the same name, since two repositories
 /// with one name must not read as one.
 String repoLabel(Repo? repo, Repo? other) {
-  final name = repo?.name ?? '';
+  final name = repoDisplayGlitch(repo?.name ?? ''); // GLITCH
   if (name.isNotEmpty && name != other?.name) return name;
   return Uri.tryParse(repo?.jsonUrl ?? '')?.host ?? name;
 }

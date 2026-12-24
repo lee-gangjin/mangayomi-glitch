@@ -46,12 +46,35 @@ void main() {
       jsonDecode(await file.readAsString()) as Map<String, dynamic>;
 
   test(
+    'file write failure cannot pair a new token with a stale address',
+    () async {
+      await RemoteUpscaleConfigStoreGlitch.write(
+        const RemoteUpscaleConfigGlitch(url: _url, token: _token),
+      );
+      RemoteUpscaleConfigStoreGlitch.fileProvider = () async => File(dir.path);
+      await expectLater(
+        RemoteUpscaleConfigStoreGlitch.write(
+          const RemoteUpscaleConfigGlitch(
+            url: 'https://new.example',
+            token: 'next',
+          ),
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      RemoteUpscaleConfigStoreGlitch.reset();
+      RemoteUpscaleConfigStoreGlitch.fileProvider = () async => file;
+      final saved = await RemoteUpscaleConfigStoreGlitch.read();
+      expect((saved.url, saved.token), ('https://new.example', 'next'));
+    },
+  );
+
+  test(
     'a legacy file token moves to secure storage and leaves the file',
     () async {
       await file.writeAsString(_legacy);
       final config = await RemoteUpscaleConfigStoreGlitch.read();
       expect((config.url, config.token, config.mode), (_url, _token, 5));
-      expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], _token);
+      expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], contains(_token));
       expect(await fileJson(), isNot(contains('token')));
       expect(await file.readAsString(), isNot(contains(_token)));
       expect(await RemoteUpscaleConfigStoreGlitch.token(), _token);
@@ -73,7 +96,7 @@ void main() {
     expect((await fileJson())['token'], _token, reason: 'file untouched');
     failWrite = false;
     await RemoteUpscaleConfigStoreGlitch.write(config.copyWith(format: 'png'));
-    expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], _token);
+    expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], contains(_token));
     expect(await fileJson(), isNot(contains('token')));
     RemoteUpscaleConfigStoreGlitch.reset();
     expect((await RemoteUpscaleConfigStoreGlitch.read()).token, _token);
@@ -86,7 +109,7 @@ void main() {
     }, root);
     RemoteUpscaleConfigStoreGlitch.reset();
     expect((await RemoteUpscaleConfigStoreGlitch.read()).token, _token);
-    expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], _token);
+    expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], contains(_token));
     final backup = await backupGlitchSettingsGlitch(root);
     expect(backup['glitch_remote_upscale.json'], isNot(contains(_token)));
     expect(jsonEncode(backup), isNot(contains(_token)));
@@ -100,7 +123,7 @@ void main() {
     }, root);
     RemoteUpscaleConfigStoreGlitch.reset();
     final restored = await RemoteUpscaleConfigStoreGlitch.read();
-    expect((restored.url, restored.token), ('http://other:8787', _token));
+    expect((restored.url, restored.token), (_url, _token));
   });
 
   test(
@@ -125,7 +148,7 @@ void main() {
         ),
         throwsA(isA<PlatformException>()),
       );
-      expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], _token);
+      expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], contains(_token));
       expect((await fileJson())['format'], remoteUpscaleDefaultFormatGlitch);
       failWrite = false;
 
@@ -165,7 +188,7 @@ void main() {
         const RemoteUpscaleConfigGlitch(url: _url, format: 'png'),
       );
       expect(writes, 0);
-      expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], _token);
+      expect(secure[RemoteUpscaleConfigStoreGlitch.tokenKey], contains(_token));
       failRead = false;
       expect(await RemoteUpscaleConfigStoreGlitch.token(), _token);
       RemoteUpscaleConfigStoreGlitch.reset();

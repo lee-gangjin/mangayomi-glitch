@@ -31,6 +31,8 @@ import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/chapter_list_tile_widget.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 
+import '../../../repositories/settle_database_glitch.dart';
+
 void main() {
   late Directory directory;
   late Isar database;
@@ -301,7 +303,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         container.dispose();
         await tester.pump();
-        await tester.runAsync(() => dbWriteQueue.run(() {}));
+        await settleDatabaseGlitch(tester);
       },
     );
   }
@@ -335,6 +337,7 @@ void main() {
       );
 
       Future<void> receive(bool value) async {
+        await settleDatabaseGlitch(tester);
         await tester.runAsync(() async {
           await database.writeTxn(() async {
             final chapter = (await database.chapters.get(chapterId))!
@@ -347,6 +350,7 @@ void main() {
             await tester.pump();
           }
         });
+        await settleDatabaseGlitch(tester);
       }
 
       for (final value in [false, true, false]) {
@@ -398,6 +402,7 @@ void main() {
       await tester.pump();
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
+      await settleDatabaseGlitch(tester);
     },
   );
 }

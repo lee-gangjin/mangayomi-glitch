@@ -5,6 +5,9 @@ import 'package:mangayomi/glitch/modules/library/providers/library_activity_glit
 
 import 'dart:io';
 
+import 'package:mangayomi/glitch/repositories/chapter_query_glitch.dart';
+import 'package:mangayomi/glitch/modules/library/providers/library_stream_glitch.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
@@ -37,6 +40,7 @@ void main() {
     libraryCountsScanThresholdGlitch = 64;
     libraryCountsComputationsGlitch = 0;
     libraryDownloadScansGlitch = 0;
+    libraryDownloadLookupsGlitch = 0;
     databaseDirectory = await Directory.systemTemp.createTemp(
       'mangayomi-library-counts-',
     );
@@ -104,6 +108,139 @@ void main() {
     scanlator: scanlator,
     bookmarked: bookmarked,
     upload: upload,
+  );
+
+  test(
+    'lazy queries preserve default, category and favorite selection',
+    () async {
+      final a = await seed('plain');
+      final b = await seed('both');
+      await seed('hidden', favorite: false);
+      await database.writeTxn(
+        () => database.mangas.put(b..categories = [1, 2]),
+      );
+      final all = await libraryFavoritesGlitch(ItemType.manga).first;
+      expect(all.map((m) => m.id), unorderedEquals([a.id, b.id]));
+      expect(
+        (await libraryFavoritesGlitch(
+          ItemType.manga,
+          categoryId: 2,
+        ).first).single.id,
+        b.id,
+      );
+      expect(
+        (await libraryFavoritesGlitch(
+          ItemType.manga,
+          uncategorized: true,
+        ).first).single.id,
+        a.id,
+      );
+    },
+  );
+
+  test('category totals count each visible work once per category', () async {
+    final row = await seed('many');
+    final other = await seed('multiple')
+      ..categories = [0, 1, 1];
+    for (final count in [10, 32, 40]) {
+      row.categories = List.generate(count, (i) => i);
+      final totals = categoryTotalsGlitch([
+        row,
+        other,
+        await seed('none$count'),
+      ]);
+      expect(totals.length, count);
+      expect(totals[1], 2);
+      expect(totals[count - 1], 1);
+    }
+  });
+
+  test(
+    'two badge passes over 5000 works do not fill the filter cache',
+    () async {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final data = List.generate(
+        5000,
+        (i) => Manga.fromJson({
+          'id': i + 1,
+          'name': 'Title $i',
+          'status': 0,
+          'favorite': true,
+        }),
+      );
+      final settings = Settings();
+      for (final n in [10, 32, 40]) {
+        LibraryFilterCacheGlitch.clear();
+        for (final (i, manga) in data.indexed) {
+          manga.categories = [i % n];
+        }
+        for (var pass = 0; pass < 2; pass++) {
+          final visible = c.read(
+            filteredLibraryMangaProvider(
+              data: List.of(data),
+              downloadFilterType: 0,
+              unreadFilterType: 0,
+              startedFilterType: 0,
+              bookmarkedFilterType: 0,
+              completedFilterType: 0,
+              trackingFilterType: 0,
+              sortType: 0,
+              downloadedOnly: false,
+              searchQuery: 'title',
+              ignoreFiltersOnSearch: true,
+              sourceIds: const [],
+              settings: settings,
+            ),
+          );
+          final totals = categoryTotalsGlitch(visible);
+          expect(totals.length, n);
+          expect(totals.values.reduce((a, b) => a + b), 5000);
+        }
+        expect(
+          (
+            LibraryFilterCacheGlitch.misses,
+            LibraryFilterCacheGlitch.hits,
+            LibraryFilterCacheGlitch.length,
+          ),
+          (1, 1, 1),
+        );
+      }
+    },
+  );
+
+  test(
+    'first download scan skips chapter hydration, later removal recounts',
+    () async {
+      final a = await seed('done', chapters: [chapter()]);
+      final id = database.chapters.where().findFirstSync()!.id!;
+      expect(chapterIdsForUpdateGlitch(a.id), {id});
+      await database.writeTxn(
+        () => database.downloads.put(
+          Download(
+            id: id,
+            succeeded: 1,
+            failed: 0,
+            total: 1,
+            isDownload: true,
+            isStartDownload: false,
+          ),
+        ),
+      );
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.listen(libraryCountsGlitchProvider, (_, _) {});
+      final first = await c.read(libraryCountsGlitchProvider.future);
+      expect(first.of(a.id).downloaded, 1);
+      expect(libraryDownloadLookupsGlitch, 0);
+      await database.writeTxn(() => database.downloads.delete(id));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(
+        c.read(libraryCountsGlitchProvider).requireValue.of(a.id).downloaded,
+        0,
+      );
+      expect(libraryDownloadLookupsGlitch, 1);
+    },
   );
 
   for (final threshold in [64, 0]) {
@@ -279,9 +416,10 @@ void main() {
       int bookmarked = 0,
       int download = 0,
       Settings? settings,
+      List<Manga>? subset,
     }) => container.read(
       filteredLibraryMangaProvider(
-        data: data,
+        data: subset ?? data,
         downloadFilterType: download,
         unreadFilterType: unread,
         startedFilterType: 0,
@@ -329,6 +467,8 @@ void main() {
     }
     expect(libraryCountsComputationsGlitch, 1);
 
+    final stable = Settings();
+    final outside = run(unread: 1, settings: stable, subset: [some, none]);
     final chapters = await database.chapters
         .filter()
         .mangaIdEqualTo(many.id)
@@ -350,6 +490,12 @@ void main() {
     expect(updated, isNotNull, reason: 'aggregate refreshed after writes');
     updated!;
     expect(updated.revision, greaterThan(counts.revision));
+    final hits = LibraryFilterCacheGlitch.hits;
+    expect(
+      run(unread: 1, settings: stable, subset: [some, none]),
+      same(outside),
+    );
+    expect(LibraryFilterCacheGlitch.hits, hits + 1);
     expect(run(unread: 1).map((m) => m.name), ['some']);
     final resorted = run(sortType: 3).map((m) => m.name).toList();
     expect(resorted.first, 'some');
@@ -380,6 +526,23 @@ void main() {
         0,
       );
       expect(libraryDownloadScansGlitch, scans);
+      subscription.pause();
+      final paused = libraryCountsComputationsGlitch;
+      await database.writeTxn(
+        () => database.chapters.put(row..isBookmarked = true),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(libraryCountsComputationsGlitch, paused);
+      subscription.resume();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(
+        c
+            .read(libraryCountsGlitchProvider)
+            .requireValue
+            .of(manga.id)
+            .bookmarked,
+        1,
+      );
 
       c
           .read(libraryActivityGlitchProvider.notifier)

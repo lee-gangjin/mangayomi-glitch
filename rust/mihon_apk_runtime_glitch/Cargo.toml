@@ -1,0 +1,31 @@
+[package]
+name = "mihon-apk-runtime"
+license = "Apache-2.0"
+publish = false
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+aes = "0.8"
+psl = "2"
+unicode-normalization = "0.1"
+encoding_rs = "0.8"
+getrandom = "0.3"
+md-5 = "0.10"
+base64 = "0.22"
+percent-encoding = "2"
+anyhow = "1"
+serde_json = { version = "1", features = ["raw_value"] }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+zip = { version = "8.5.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+url = "2.5.8"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+chrono-tz = "0.10"
+html5ever = "0.39"
+ego-tree = "0.11"
+scraper = { version = "0.27", default-features = false }
+xml = "1.2.1"
+regex = "1"
+fancy-regex = "0.21"
+sha2 = "0.10"
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8", "alloc"] }

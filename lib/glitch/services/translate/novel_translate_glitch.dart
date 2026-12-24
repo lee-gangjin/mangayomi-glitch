@@ -29,9 +29,13 @@ Future<({String key, PageContextGlitch? context})> novelContextGlitch(
   bool network = true,
   Map<String, dynamic>? liveHealth,
 }) async {
-  final cloud =
-      provider != PageTranslateSettingGlitch.translatorAssistant &&
-      provider != PageTranslateSettingGlitch.translatorPlatform;
+  if (provider == PageTranslateSettingGlitch.translatorPlatform) {
+    return (
+      key: jsonEncode(['novel', provider, source, target]),
+      context: null,
+    );
+  }
+  final cloud = provider != PageTranslateSettingGlitch.translatorAssistant;
   if (cloud) await aiApiSettingGlitch.load();
   final ai = aiApiSettingGlitch.current;
   if (!cloud && network && liveHealth == null) {
@@ -92,6 +96,8 @@ Future<String> translateNovelHtmlGlitch(
   String translator = PageTranslateSettingGlitch.translatorAssistant,
   required GlitchRequestCancellation cancellation,
 }) async {
+  final platform = translator == PageTranslateSettingGlitch.translatorPlatform;
+  consistencySummary = consistencySummary && !platform;
   final serialKey =
       '${contextChapter?.mangaId ?? series}|$translator|$source|$target';
   final preceding = consistencySummary
@@ -137,10 +143,10 @@ Future<String> translateNovelHtmlGlitch(
       counts.add(count);
     }
     final cloud =
-        translator != PageTranslateSettingGlitch.translatorAssistant &&
-        translator != PageTranslateSettingGlitch.translatorPlatform;
+        !platform &&
+        translator != PageTranslateSettingGlitch.translatorAssistant;
     if (cloud) await aiApiSettingGlitch.load();
-    final health = cloud
+    final health = cloud || platform
         ? <String, dynamic>{}
         : await assistantContextHealthGlitch(url, token);
     final summaryModel = assistantSummaryModelGlitch(health);
@@ -171,6 +177,13 @@ Future<String> translateNovelHtmlGlitch(
     }
     final translated = texts.isEmpty
         ? <String>[]
+        : platform
+        ? await translateTextsGlitch(
+            texts,
+            source,
+            target,
+            cancellation: cancellation,
+          )
         : cloud
         ? await aiApiTranslateGlitch(
             translator,

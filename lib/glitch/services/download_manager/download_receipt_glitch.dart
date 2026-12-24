@@ -19,17 +19,34 @@ Future<void> writeDownloadReceipt(
   File file, {
   String? extension,
 }) async {
-  final receipt = File('${page.fileName}.complete-glitch');
-  final staged = File('${receipt.path}.part');
-  await staged.writeAsString(
-    jsonEncode({
-      'url': page.url,
-      'size': await file.length(),
-      'extension': ?extension,
-    }),
-    flush: true,
-  );
-  await staged.rename(receipt.path);
+  await _write(page.fileName!, {
+    'url': page.url,
+    'size': await file.length(),
+    'extension': ?extension,
+  });
+}
+
+Future<void> _write(String base, Map<String, dynamic> receipt) async {
+  final target = File('$base.complete-glitch');
+  final staged = File('${target.path}.part');
+  await staged.writeAsString(jsonEncode(receipt), flush: true);
+  await staged.rename(target.path);
+}
+
+Future<void> updateDownloadReceiptGlitch(String base, File file) async {
+  final Map<String, dynamic> receipt;
+  try {
+    receipt = jsonDecode(
+      await File('$base.complete-glitch').readAsString(),
+    ) as Map<String, dynamic>;
+  } catch (_) {
+    return;
+  }
+  await _write(base, {
+    ...receipt,
+    'size': await file.length(),
+    'extension': p.extension(file.path),
+  });
 }
 
 bool verifiedDownloadFile(PageUrl page, File file) =>
@@ -72,11 +89,4 @@ File? _verified(String? base, File? file, {String? url}) {
     }
   } catch (_) {}
   return null;
-}
-
-class DownloadUrlExpired implements Exception {
-  const DownloadUrlExpired(this.status);
-  final int status;
-  @override
-  String toString() => 'Download URL rejected (HTTP $status)';
 }

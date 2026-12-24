@@ -64,7 +64,6 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
   UpdateAsset? _apk;
 
   http.StreamedResponse? _response;
-  final List<int> _bytes = [];
   StreamSubscription<List<int>>? _subscription;
   final ScrollController _changelogScrollController = ScrollController();
 
@@ -571,7 +570,6 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
       }
     }
 
-    _bytes.clear();
     _received = 0;
 
     _response = await http.Client().send(http.Request('GET', Uri.parse(url)));
@@ -600,36 +598,6 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
         await _install(file);
       },
     );
-    return;
-    // ignore: dead_code
-    _subscription = _response?.stream.listen(
-      (value) {
-        setState(() {
-          _bytes.addAll(value);
-          _received += value.length;
-        });
-      },
-      onError: (Object e, StackTrace stackTrace) {
-        recordError(e, stack: stackTrace, source: 'download_file_screen');
-        _fail(l10n.update_network_error);
-      },
-      cancelOnError: true,
-    );
-    _subscription?.onDone(() async {
-      if (mounted) {
-        setState(() {
-          _isInstalling = true;
-        });
-      }
-      try {
-        await file.writeAsBytes(_bytes);
-      } catch (e, stackTrace) {
-        recordError(e, stack: stackTrace, source: 'download_file_screen');
-        _fail(l10n.update_write_failed);
-        return;
-      }
-      await _install(file);
-    });
   }
 
   /// Hands [file] to the installer and closes the dialog, or says why not.

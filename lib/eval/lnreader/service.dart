@@ -602,7 +602,7 @@ const extension = exports.default;
               .map((e) => e.toString())
               .toList();
         }
-        sourcePreferenceRepository.save(pref, source, pref);
+        sourcePreferenceRepository.save(pref, source); // GLITCH
       } else {
         final str = val is String ? val : jsonEncode(val);
         final existing = sourcePreferenceRepository.findStringValueByKey(

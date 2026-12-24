@@ -17,8 +17,9 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import '../repositories/settle_database_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -174,18 +175,9 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settle();
     expect(state.offset, closeTo(.8, .02));
-    // Leaving saves once more; the queue is emptied so the next test does not wait behind this one.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
-    var saved = false;
-    dbWriteQueue
-        .run(() {})
-        .then((_) => dbWriteQueue.run(() {}))
-        .then((_) => saved = true);
-    for (var i = 0; i < 100 && !saved; i++) {
-      await settle();
-    }
-    await settle();
+    await settleDatabaseGlitch(tester);
     expect(
       double.parse(db.chapters.getSync(chapter.id!)!.lastPageRead!),
       closeTo(.8, .02),

@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import '../../../utils/thumbnail_provider_glitch_test.dart' show png, decoded;
+
 import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as parser;
@@ -11,6 +15,64 @@ void main() {
       )
       .querySelector('img')!;
   final local = parser.parse('<img src="images/a.jpg">').querySelector('img')!;
+
+  testWidgets(
+    'TTS rebuilds, resizing and release share one inline byte array per chapter',
+    (tester) async {
+      final owner = NovelIllustrationsGlitch();
+      ResizeImage image(String data, int width) {
+        final element = parser
+            .parse('<img src="data:image/png;base64,$data">')
+            .querySelector('img')!;
+        final widget = novelRemoteImageGlitch(
+          element,
+          headers: const {},
+          owner: owner,
+          decodeWidth: width,
+        ) as Padding;
+        return (widget.child as Image).image as ResizeImage;
+      }
+
+      final data = base64Encode((await tester.runAsync(() => png(780, 1200)))!);
+      final first = image(data, 390);
+      final keys = <Object>{};
+      for (var i = 0; i < 120; i++) {
+        final current = image(data, 390);
+        expect(current, same(first));
+        keys.add(await current.obtainKey(ImageConfiguration.empty));
+      }
+      expect(keys, hasLength(1));
+      final firstInfo = (await tester.runAsync(() => decoded(first)))!;
+      final secondInfo = (await tester.runAsync(
+        () => decoded(image(data, 390)),
+      ))!;
+      expect((firstInfo.image.width, firstInfo.image.height), (390, 600));
+      expect(firstInfo.image.isCloneOf(secondInfo.image), isTrue);
+      firstInfo.dispose();
+      secondInfo.dispose();
+      final wide = image(data, 780);
+      expect(wide.width, 780);
+      expect(wide.imageProvider, same(first.imageProvider));
+      expect(
+        image('Ag==', 390).imageProvider,
+        isNot(same(first.imageProvider)),
+      );
+      final cache = PaintingBinding.instance.imageCache;
+      expect(cache.containsKey(keys.single), isTrue);
+      owner.dispose();
+      expect(cache.containsKey(keys.single), isFalse);
+      final next = NovelIllustrationsGlitch();
+      expect(
+        (next.provider(
+          'data:image/png;base64,$data',
+          {},
+          390,
+        ) as ResizeImage).imageProvider,
+        isNot(same(first.imageProvider)),
+      );
+      next.dispose();
+    },
+  );
 
   test('only absolute http(s) and base64 data sources are drawn', () {
     expect(novelRemoteImageSrcGlitch(local), isNull);
@@ -97,40 +159,5 @@ void main() {
         (novelRemoteImageGlitch(remote, headers: const {}) as Padding).child
             as Image;
     expect(flowing.fit, BoxFit.fitWidth);
-  });
-
-  testWidgets('the shared widget draws remote images only inside a scope', (
-    tester,
-  ) async {
-    Widget? inside;
-    Widget? outside;
-    await tester.pumpWidget(
-      Column(
-        children: [
-          Builder(
-            builder: (context) {
-              outside = novelScopedRemoteImageGlitch(context, remote);
-              return const SizedBox();
-            },
-          ),
-          NovelImageScopeGlitch(
-            headers: const {'Authorization': 'Basic x'},
-            child: Builder(
-              builder: (context) {
-                inside = novelScopedRemoteImageGlitch(context, remote);
-                return const SizedBox();
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-    expect(outside, isNull);
-    expect(
-      (((inside as Padding).child as Image).image
-              as CustomExtendedNetworkImageProvider)
-          .headers,
-      {'Authorization': 'Basic x'},
-    );
   });
 }

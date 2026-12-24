@@ -176,8 +176,6 @@ void main() {
       () => ExitRouteGlitch.of({exitHeaderGlitch: ''}),
       throwsFormatException,
     );
-    expect(exitBlocksNativeGlitch([null, headers]), isTrue);
-    expect(exitBlocksNativeGlitch([null, const {}]), isFalse);
     final request = http.Request('GET', Uri.parse('http://a.test/'))
       ..headers.addAll(headers);
     expect(ExitRouteGlitch.take(request), 'node:집');

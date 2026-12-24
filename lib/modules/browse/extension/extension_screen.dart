@@ -1,6 +1,6 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
-import 'package:flutter_qjs/quickjs/ffi.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/modules/widgets/custom_sliver_grouped_list_view.dart';
@@ -15,7 +15,7 @@ import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart';
 import 'package:mangayomi/utils/language.dart';
 import 'package:mangayomi/modules/browse/extension/widgets/extension_list_tile_widget.dart';
-import 'package:mangayomi/modules/browse/widgets/extension_server_warning_banner.dart';
+// GLITCH
 import 'package:mangayomi/utils/platform_utils.dart';
 
 class ExtensionScreen extends ConsumerStatefulWidget {
@@ -110,6 +110,7 @@ class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
     final repositories = ref.watch(
       extensionsRepoStateProvider(widget.itemType),
     );
+    final hidden = {for (final r in repositories) if (r.hidden == true) repoKeyGlitch(r.jsonUrl)}; // GLITCH
     final showNSFW = ref.watch(showNSFWStateProvider);
 
     final l10n = l10nLocalizations(context)!;
@@ -141,21 +142,15 @@ class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
             final updateEntries = <Source>[];
             final installedEntries = <Source>[];
             final notInstalledEntries = <Source>[];
-            var showWarning = false;
 
             for (var element in filteredData) {
-              if (repositories
-                      .firstWhereOrNull((e) => e == element.repo)
-                      ?.hidden ??
-                  false) {
+              if (hidden.contains(repoKeyGlitch(element.repo?.jsonUrl))) { // GLITCH
                 continue;
               }
               if (!showNSFW && (element.isNsfw ?? false)) {
                 continue;
               }
-              if (element.sourceCodeLanguage == SourceCodeLanguage.mihon) {
-                showWarning = true;
-              }
+              // GLITCH
               final isInstalled = element.isAdded ?? false;
               final hasUpdate =
                   isInstalled &&
@@ -185,10 +180,6 @@ class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
                 // GLITCH
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
-                  if (showWarning)
-                    const SliverToBoxAdapter(
-                      child: ExtensionServerWarningBanner(),
-                    ),
                   if (updateEntries.isNotEmpty)
                     _buildUpdateSection(updateEntries, l10n),
                   if (installedEntries.isNotEmpty)

@@ -160,11 +160,6 @@ class TrackRepository {
     () => isar.writeTxnSync(() => isar.trackPreferences.putSync(preference)),
   );
 
-  Future<void> putAllPreferences(List<TrackPreference> preferences) =>
-      dbWriteQueue.run(
-        () => isar.writeTxn(() => isar.trackPreferences.putAll(preferences)),
-      );
-
   Future<void> deletePreference(int syncId) => dbWriteQueue.run(
     () => isar.writeTxnSync(() => isar.trackPreferences.deleteSync(syncId)),
   );

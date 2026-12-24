@@ -24,13 +24,6 @@ class ChapterRepository {
       .nameEqualTo(name)
       .findFirstSync();
 
-  Future<Chapter?> findByMangaIdAndNameAsync(int? mangaId, String? name) => isar
-      .chapters
-      .filter()
-      .mangaIdEqualTo(mangaId)
-      .nameEqualTo(name)
-      .findFirst();
-
   List<Chapter> getAll() => isar.chapters.filter().idIsNotNull().findAllSync();
 
   List<Chapter> getChangedSince(int since) => isar.chapters
@@ -170,8 +163,6 @@ class ChapterRepository {
 
   Future<void> putAllAsync(List<Chapter> chapters) =>
       isar.chapters.liveGlitch.putAll(chapters);
-
-  Future<void> deleteAllAsync(List<int> ids) => isar.chapters.liveGlitch.deleteAll(ids);
 
   // Part of the caller's existing catalog transaction; never opens another one.
   Future<ChapterConsolidation> consolidateDuplicatesAsync(

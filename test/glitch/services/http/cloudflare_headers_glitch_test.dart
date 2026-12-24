@@ -15,7 +15,57 @@ http.Request request({String? userAgent, String? cookie}) {
 const clearance = {HttpHeaders.cookieHeader: 'cf_clearance=abc; other=1'};
 
 void main() {
+  test('an image keeps the headers its extension names, in any case', () {
+    // The app browser is only a fallback, and a page wins over its source.
+    final source = imageHeadersGlitch(
+      {'user-agent': 'App browser'},
+      {'User-agent': 'Extension', 'Referer': 'https://source.example/'},
+    );
+    expect(source, {
+      'User-agent': 'Extension',
+      'Referer': 'https://source.example/',
+    });
+    expect(imageHeadersGlitch(source, {'referer': 'https://page.example/'}), {
+      'User-agent': 'Extension',
+      'referer': 'https://page.example/',
+    });
+    expect(imageHeadersGlitch({'user-agent': 'App browser'}, const {}), {
+      'user-agent': 'App browser',
+    });
+  });
+
   group('stored Cloudflare headers', () {
+    tearDown(() => webviewAgentGlitch.current = '');
+
+    test('a clearance uses this device browser, not the chosen identity', () {
+      webviewAgentGlitch.current = 'Device WebView';
+      final passed = request(userAgent: 'Source browser');
+      applyStoredRequestHeaders(
+        passed,
+        cookieHeaders: clearance,
+        userAgent: 'Chosen or synced',
+        useDefaultUserAgent: false,
+      );
+      expect(passed.headers['User-Agent'], 'Device WebView');
+      final plain = request();
+      applyStoredRequestHeaders(
+        plain,
+        cookieHeaders: const {HttpHeaders.cookieHeader: 'session=1'},
+        userAgent: 'Chosen or synced',
+        useDefaultUserAgent: false,
+      );
+      expect(plain.headers['User-Agent'], 'Chosen or synced');
+      expect(
+        pairedUserAgentGlitch('a=1; cf_clearance=x', 'Chosen'),
+        'Device WebView',
+      );
+      expect(pairedUserAgentGlitch('a=1', 'Chosen'), 'Chosen');
+      expect(clearanceUserAgentGlitch('Chosen'), 'Device WebView');
+      webviewAgentGlitch.current = '';
+      expect(clearanceUserAgentGlitch('Chosen'), 'Chosen');
+      expect(pairedUserAgentGlitch('cf_clearance=x', 'Chosen'), 'Chosen');
+    });
+
     test('clearance cookie replaces a source-specific user agent', () {
       final r = request(userAgent: 'Source browser');
       applyStoredRequestHeaders(

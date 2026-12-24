@@ -2059,12 +2059,6 @@ class AppLocalizationsFa extends AppLocalizations {
       'سرور DNS سفارشی (برای استفاده از DNS سیستم خالی بگذارید)';
 
   @override
-  String get android_proxy_server => 'سرور پروکسی اندروید (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'دریافت M-Extension-Server';
-
-  @override
   String get get_sync_server => 'دریافت سرور همگام‌سازی از اینجا';
 
   @override
@@ -2680,9 +2674,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String get background_work_in_progress => 'در حال کار…';
 
   @override
-  String get background_downloading => 'در حال دانلود';
-
-  @override
   String get background_updating_library => 'در حال به‌روزرسانی کتابخانه';
 
   @override
@@ -2690,9 +2681,6 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get background_syncing => 'در حال همگام‌سازی';
-
-  @override
-  String get background_cancel_downloads => 'لغو دانلودها';
 
   @override
   String get background_stop_update => 'توقف به‌روزرسانی';
@@ -2807,155 +2795,6 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get entries => 'ورودی‌ها';
-
-  @override
-  String get android_proxy_server_mihon => 'سرور پروکسی اندروید (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'دانلود و پیکربندی سرور پروکسی لازم برای استفاده از افزونه‌های Mihon.';
-
-  @override
-  String get mihon_proxy_server => 'سرور پروکسی Mihon';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'پیش از استفاده از افزونه‌های Mihon، بسته سرور پروکسی را دانلود کنید. این بسته شامل JRE و فایل JAR سرور افزونه است.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'پیش از استفاده از افزونه‌های Mihon، فایل JAR سرور پروکسی را دانلود کنید. سیستم‌عامل iOS فقط به فایل JAR سرور افزونه نیاز دارد.';
-
-  @override
-  String get checking_files => 'در حال بررسی فایل‌ها';
-
-  @override
-  String get files_installed => 'فایل‌های نصب‌شده';
-
-  @override
-  String get files_missing => 'فایل‌های ناموجود';
-
-  @override
-  String get update_files => 'به‌روزرسانی فایل‌ها';
-
-  @override
-  String get up_to_date => 'به‌روز';
-
-  @override
-  String get choose_location => 'انتخاب مکان';
-
-  @override
-  String get import_existing_jar => 'درون‌ریزی JAR موجود';
-
-  @override
-  String get detect_files_in_selected_folder =>
-      'شناسایی فایل‌ها در پوشه انتخاب‌شده';
-
-  @override
-  String get preparing_download => 'آماده‌سازی دانلود...';
-
-  @override
-  String get app_install_location => 'محل نصب برنامه';
-
-  @override
-  String get install_location => 'محل نصب';
-
-  @override
-  String get jre_executable => 'فایل اجرایی JRE';
-
-  @override
-  String get extension_server_jar => 'فایل JAR سرور افزونه';
-
-  @override
-  String get installed_version => 'نسخه نصب‌شده';
-
-  @override
-  String get latest_version => 'آخرین نسخه';
-
-  @override
-  String get m_extension_server_description =>
-      'هنگامی که به پروکسی دستگاه اندرویدی جداگانه نیاز دارید، از M-Extension-Server استفاده کنید. آدرس پروکسی را اینجا تنظیم کنید و APK را از GitHub دانلود کنید.';
-
-  @override
-  String get set_proxy_address => 'تنظیم آدرس پروکسی';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      'نسخه جدیدتری از سرور پروکسی در دسترس نیست.';
-
-  @override
-  String get could_not_check_proxy_server_updates =>
-      'بررسی به‌روزرسانی‌های سرور پروکسی امکان‌پذیر نبود.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      'هیچ بسته سرور افزونه‌ای برای این پلتفرم در دسترس نیست.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return 'دانلود بسته ناموفق بود ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      'بسته دانلودشده حاوی فایل‌های مورد انتظار نیست.';
-
-  @override
-  String get extension_server_files_ready =>
-      'فایل‌های سرور افزونه آماده هستند.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'در iOS سرور درون سندباکس برنامه نصب می‌شود. برای وارد کردن فایل دانلودشده از «درون‌ریزی JAR موجود» استفاده کنید.';
-
-  @override
-  String get select_extension_server_folder => 'انتخاب پوشه سرور افزونه';
-
-  @override
-  String get selected_folder_does_not_exist => 'پوشه انتخاب‌شده وجود ندارد.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      'هیچ فایل سرور افزونه‌ای در پوشه انتخاب‌شده یافت نشد.';
-
-  @override
-  String get extension_server_files_linked =>
-      'فایل‌های سرور افزونه پیوند داده شدند.';
-
-  @override
-  String get select_extension_server_jar => 'انتخاب فایل JAR سرور افزونه';
-
-  @override
-  String get selected_file_could_not_be_accessed =>
-      'دسترسی به فایل انتخاب‌شده امکان‌پذیر نبود.';
-
-  @override
-  String get extension_server_jar_imported =>
-      'فایل JAR سرور افزونه درون‌ریزی شد.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'باز کردن صفحه M-Extension-Server ممکن نشد.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      'آدرس IP سرور (مانند 10.0.0.5 یا https://example.com)';
-
-  @override
-  String get not_configured => 'پیکربندی نشده';
-
-  @override
-  String get zero_interpreter => 'مفسر Zero';
-
-  @override
-  String get zero_interpreter_description =>
-      'کنترل سرور مفسر Zero به‌صورت خودکار یا دستی.';
-
-  @override
-  String get start_server_on_launch => 'راه‌اندازی سرور هنگام شروع برنامه';
-
-  @override
-  String get runtime_status => 'وضعیت زمان اجرا';
 
   @override
   String get running => 'در حال اجرا';

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart';
 import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
 import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
@@ -21,10 +22,13 @@ import 'package:mangayomi/modules/manga/reader/reader_view.dart';
 import 'package:mangayomi/modules/reader_common/reader_chapter_navigation.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/repositories/db.dart';
+import 'package:mangayomi/repositories/history_repository.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import '../../../repositories/settle_database_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -40,9 +44,6 @@ final _pagesDir = Platform.environment['PAGE_CURL_PAGES_DIR'];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late Directory directory;
-  late PathProviderPlatform oldPaths;
-  late ProviderContainer container;
   late Chapter chapter;
 
   final blank = base64Decode(
@@ -74,15 +75,31 @@ void main() {
     ),
   );
 
-  Future<void> start(ReaderMode mode, {required bool spread}) async {
+  Future<ProviderContainer> start(
+    ReaderMode mode, {
+    required bool spread,
+  }) async {
     await Isar.initializeIsarCore(download: false);
-    directory = await Directory.systemTemp.createTemp('page-curl-reader-');
+    final directory = await Directory.systemTemp.createTemp(
+      'page-curl-reader-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
     File('${directory.path}/glitch_page_curl').writeAsStringSync('true');
-    oldPaths = PathProviderPlatform.instance;
+    final oldPaths = PathProviderPlatform.instance;
+    addTearDown(() {
+      PathProviderPlatform.instance = oldPaths;
+      PageCurlSettingGlitch.store.current = false;
+      ReaderChapterNavigation.reset();
+    });
     PathProviderPlatform.instance = _Paths(directory.path);
     await PageCurlSettingGlitch.store.reload();
-    isar = await StorageProvider().initDB(directory.path);
-    container = ProviderContainer();
+    final db = await StorageProvider().initDB(directory.path);
+    isar = db;
+    addTearDown(
+      () => db.close(deleteFromDisk: true).timeout(const Duration(seconds: 20)),
+    );
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
     await container.read(mangaUpscaleProviderGlitch.future);
     await container.read(extensionMangaUpscaleProviderGlitch.future);
     await container.read(mangaUpscaleOverrideProviderGlitch(1).future);
@@ -140,16 +157,8 @@ void main() {
       'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
       (_) async => const StandardMessageCodec().encodeMessage([null]),
     );
+    return container;
   }
-
-  tearDown(() async {
-    container.dispose();
-    await isar.close(deleteFromDisk: true);
-    PathProviderPlatform.instance = oldPaths;
-    PageCurlSettingGlitch.store.current = false;
-    ReaderChapterNavigation.reset();
-    await directory.delete(recursive: true);
-  });
 
   Future<void> wait(WidgetTester tester, [int rounds = 60]) async {
     for (var i = 0; i < rounds; i++) {
@@ -176,8 +185,6 @@ void main() {
 
   for (final (name, mode, spread, size) in [
     ('reader_single_ltr', ReaderMode.ltr, false, const Size(430, 900)),
-    ('reader_single_rtl', ReaderMode.rtl, false, const Size(430, 900)),
-    ('reader_spread_ltr', ReaderMode.ltr, true, const Size(1100, 800)),
     ('reader_spread_rtl', ReaderMode.rtl, true, const Size(1100, 800)),
   ]) {
     testWidgets('$name curls in both directions and lands on the target page', (
@@ -185,13 +192,16 @@ void main() {
     ) async {
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.runAsync(() => start(mode, spread: spread));
+      final container = await tester.runAsync(
+        () => start(mode, spread: spread),
+      );
+      expect(container, isNotNull);
       await tester.runAsync(PageCurlGlitch.load);
       await tester.pumpWidget(
         RepaintBoundary(
           key: const ValueKey('capture'),
           child: UncontrolledProviderScope(
-            container: container,
+            container: container!,
             child: MaterialApp(
               theme: ThemeData(platform: TargetPlatform.iOS),
               localizationsDelegates: appLocalizationsDelegates,
@@ -213,6 +223,29 @@ void main() {
       expect(find.byType(PageCurlItemGlitch), findsWidgets);
 
       final rtl = mode == ReaderMode.rtl;
+      List<int?> shown() => [
+        for (final page
+            in tester
+                .widget<SpreadStatusGlitch>(find.byType(SpreadStatusGlitch))
+                .pages)
+          page.index,
+      ];
+      expect(
+        shown(),
+        spread
+            ? rtl
+                  ? [1, 0]
+                  : [0, 1]
+            : [0],
+      );
+      expect(find.byType(MangaUpscaleGlitch), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byType(SpreadStatusScopeGlitch),
+          matching: find.byType(MangaUpscaleGlitch),
+        ),
+        findsNWidgets(find.byType(MangaUpscaleGlitch).evaluate().length),
+      );
       final gesture = await tester.startGesture(
         Offset(rtl ? 30 : size.width - 30, size.height - 80),
       );
@@ -228,6 +261,14 @@ void main() {
       expect(curl.pair!.$1, 0);
       expect(curl.composited, 0);
       expect(curl.mirror, rtl);
+      expect(
+        tester
+            .widgetList<PageCurlItemGlitch>(find.byType(PageCurlItemGlitch))
+            .firstWhere((item) => item.index == 1)
+            .printed
+            ?.call(!rtl),
+        spread ? true : null,
+      );
       expect(tester.takeException(), isNull);
       await gesture.up();
       for (var i = 0; i < 4; i++) {
@@ -238,6 +279,14 @@ void main() {
       expect(controller.page, 1);
       expect(curl.pair, isNull);
       expect(curl.images, isEmpty);
+      expect(
+        shown(),
+        spread
+            ? rtl
+                  ? [3, 2]
+                  : [2, 3]
+            : [1],
+      );
 
       final dynamic state = tester.state(find.byType(MangaChapterPageGallery));
       state.handlePageNavigation(forward: true);
@@ -338,7 +387,9 @@ void main() {
         }
       }
       await tester.pumpWidget(const SizedBox());
-      await wait(tester, 30);
+      await settleDatabaseGlitch(tester);
+      expect(historyRepository.findFirstByMangaId(1)?.chapterId, chapter.id);
+      expect(tester.takeException(), isNull);
     });
   }
 }

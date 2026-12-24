@@ -1,5 +1,4 @@
 import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
-import 'package:mangayomi/glitch/services/apple_intelligence_glitch.dart';
 import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
 import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
 import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
@@ -33,8 +32,10 @@ import 'package:mangayomi/utils/error_toast.dart';
 
 const _channel = MethodChannel('glitch/page_translate');
 
+bool get appleTranslationPlatformGlitch => Platform.isIOS || Platform.isMacOS;
+
 bool pageTranslatePlatformGlitch =
-    Platform.isIOS || Platform.isMacOS || Platform.isAndroid;
+    appleTranslationPlatformGlitch || Platform.isAndroid;
 
 Future<bool> pageTranslateSupportedGlitch() async {
   if (!pageTranslatePlatformGlitch) return false;
@@ -47,6 +48,18 @@ Future<bool> pageTranslateSupportedGlitch() async {
     return false;
   }
 }
+
+Future<bool> translationInstalledGlitch(String source, String target) async =>
+    await _channel.invokeMethod<bool>('installed', {
+      'source': source,
+      'target': target,
+    }) ==
+    true;
+
+bool permanentTranslationFailureGlitch(Object error) =>
+    translationRejectionGlitch(error) != null ||
+    error is PlatformException &&
+        (error.code == 'unsupported' || error.code == 'unsupported_language');
 
 class TextLineGlitch {
   const TextLineGlitch(this.rect, this.text, {this.block});
@@ -159,12 +172,16 @@ Future<List<String>> translateTextsGlitch(
   bool compatible = false,
   GlitchRequestCancellation? cancellation,
 }) async {
+  cancellation?.throwIfCancelled();
   if (compatible) {
     final result = <String>[];
     for (final text in texts) {
-      cancellation?.throwIfCancelled();
-      final translated = await translateTextsGlitch([text], source, target);
-      if (translated.length != 1) throw const HttpException('bad_response');
+      final translated = await translateTextsGlitch(
+        [text],
+        source,
+        target,
+        cancellation: cancellation,
+      );
       result.add(translated.single);
     }
     return result;
@@ -174,7 +191,13 @@ Future<List<String>> translateTextsGlitch(
     'source': source,
     'target': target,
   });
-  return (raw ?? const []).cast<String>();
+  cancellation?.throwIfCancelled();
+  if (raw == null ||
+      raw.length != texts.length ||
+      raw.any((t) => t is! String || t.trim().isEmpty)) {
+    throw const HttpException('bad_response');
+  }
+  return raw.cast<String>();
 }
 
 List<TextBlockGlitch> groupLinesGlitch(
@@ -284,17 +307,25 @@ class PageTranslateSettingGlitch {
   final String ocr;
   final bool compatible;
   final bool consistencySummary;
-  bool get summarySupported => !compatible && translator != translatorPlatform;
+  bool get platformTranslator =>
+      translator == translatorPlatform || translator == legacyApple;
+  Future<bool> supportsNovelAndDownloads(ProviderContainer container) async =>
+      !platformTranslator ||
+      await container.read(appleDefaultTranslationProviderGlitch.future);
+  bool get summarySupported => !compatible && !platformTranslator;
   bool get effectiveConsistencySummary =>
       consistencySummary && summarySupported;
   final String? _translator;
   String get translator =>
-      _translator ??
-      (isAssistant(ocr) ? translatorAssistant : translatorPlatform);
+      _translator == legacyApple && appleTranslationPlatformGlitch
+      ? translatorPlatform
+      : _translator ??
+            (isAssistant(ocr) ? translatorAssistant : translatorPlatform);
 
   static const ocrPlatform = 'platform';
   static const ocrDevice = 'device:nova';
   static const ocrs = [ocrPlatform, 'assistant:nova', ocrDevice];
+  static const legacyApple = 'apple_intelligence';
   static const translatorPlatform = 'platform';
   static const translatorAssistant = 'assistant';
   static const translators = [
@@ -303,14 +334,13 @@ class PageTranslateSettingGlitch {
     'openai',
     'claude',
     aiApiCompatibleGlitch,
-    appleIntelligenceGlitch,
+    legacyApple,
     'gemma4_e2b',
     'gemma4_e4b',
   ];
   bool get useAssistant => translator == translatorAssistant;
   bool get usesAssistant => useAssistant || isAssistant(ocr);
-  bool get cloudTranslator =>
-      translator != translatorPlatform && translator != translatorAssistant;
+  bool get cloudTranslator => !platformTranslator && !useAssistant;
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
@@ -362,7 +392,9 @@ class PageTranslateSettingGlitch {
     ocr: local.ocr == ocrDevice || isAssistant(local.ocr) == useAssistant
         ? local.ocr
         : null,
-    translator: local.cloudTranslator && !useAssistant
+    translator:
+        (local.cloudTranslator || local.translator == legacyApple) &&
+            !useAssistant
         ? local.translator
         : null,
   );
@@ -433,6 +465,12 @@ class PageTranslateSettingGlitch {
 
 final pageTranslateSupportedProviderGlitch = FutureProvider<bool>(
   (ref) => pageTranslateSupportedGlitch(),
+);
+
+final appleDefaultTranslationProviderGlitch = FutureProvider<bool>(
+  (ref) async =>
+      appleTranslationPlatformGlitch &&
+      await ref.watch(pageTranslateSupportedProviderGlitch.future),
 );
 
 final pageTranslateProviderGlitch =
@@ -723,18 +761,20 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
   GlitchRequestCancellation? cancellation,
 }) {
   cancellation?.throwIfCancelled();
-  consistencySummary = consistencySummary && !compatible;
   final assistantOcr = PageTranslateSettingGlitch.isAssistant(ocr);
-  final provider =
-      translator ??
-      (assistantOcr
-          ? PageTranslateSettingGlitch.translatorAssistant
-          : PageTranslateSettingGlitch.translatorPlatform);
-  final assistantTranslate =
-      provider == PageTranslateSettingGlitch.translatorAssistant;
-  final cloud =
-      provider != PageTranslateSettingGlitch.translatorPlatform &&
-      !assistantTranslate;
+  final setting = PageTranslateSettingGlitch(
+    ocr: ocr,
+    translator: translator,
+    compatible: compatible,
+    consistencySummary: consistencySummary,
+  );
+  final provider = setting.translator;
+  if (provider == PageTranslateSettingGlitch.legacyApple) {
+    return Future.error(PlatformException(code: 'unsupported'));
+  }
+  consistencySummary = setting.effectiveConsistencySummary;
+  final assistantTranslate = setting.useAssistant;
+  final cloud = setting.cloudTranslator;
   final assistant = RemoteUpscaleConfigStoreGlitch.current;
   final key = jsonEncode([
     path,
@@ -784,8 +824,8 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
       for (var attempt = 0; ;) {
         try {
           if (cloud) await aiApiSettingGlitch.load();
-          final ai = aiApiSettingGlitch.current;
           final aiKey = cloud ? await AiApiKeysGlitch.read(provider) : '';
+          final ai = aiApiSettingGlitch.current;
           final live = assistantTranslate
               ? await assistantContextHealthGlitch(
                   assistant.url,
@@ -815,12 +855,7 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
           if (assistantTranslate && assistantOcr) {
             final delegated = await delegatedPageGlitch(
               contextChapter,
-              PageTranslateSettingGlitch(
-                translator: provider,
-                ocr: ocr,
-                compatible: compatible,
-                consistencySummary: summary,
-              ),
+              setting.copyWith(consistencySummary: summary),
               source,
               target,
               series,
@@ -1109,6 +1144,8 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
           }
           work.cancellation.throwIfCancelled();
           if (error is GlitchRequestCancelled ||
+              permanentTranslationFailureGlitch(error) ||
+              error is PlatformException && error.code == 'cancelled' ||
               error is AiApiOutputLimitGlitch ||
               attempt == 1) {
             rethrow;

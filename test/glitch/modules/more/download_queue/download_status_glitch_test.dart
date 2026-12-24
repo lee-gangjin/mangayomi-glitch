@@ -31,7 +31,6 @@ void main() {
       'Waiting for connection',
     );
     expect(text(row(phase: 'waiting', detail: 'wifi')), 'Waiting for Wi-Fi');
-    expect(text(row(phase: 'waiting', detail: 'app')), 'Waiting for app');
     expect(text(row(phase: 'waiting', detail: 'retry')), 'Waiting to retry');
     expect(
       text(row(phase: 'waiting', detail: 'retry|HTTP 503')),

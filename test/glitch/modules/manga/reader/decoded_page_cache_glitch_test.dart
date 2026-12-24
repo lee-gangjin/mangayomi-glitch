@@ -170,6 +170,44 @@ void main() {
     image.dispose();
   });
 
+  test('a split long chapter leaves its neighbours numbered and shared bytes alive', () {
+    List<UChapDataPreload> make(int id) {
+      final chapter = Chapter(id: id, mangaId: 1, name: 'chapter $id');
+      return List.generate(
+        500,
+        (i) => UChapDataPreload(
+          chapter,
+          null,
+          null,
+          true,
+          Uint8List(1),
+          i,
+          null,
+          i,
+        ),
+      );
+    }
+
+    final middle = make(2);
+    final other = ReaderPages()..initialize(middle);
+    final manager = ReaderPages()
+      ..initialize(make(1))
+      ..join(middle, before: false)
+      ..join(make(3), before: false);
+    final halves = make(2).take(2).toList();
+    manager.replacePage(500, halves);
+    expect(manager.remove(2), [...halves, ...middle.skip(1)]);
+    expect(
+      manager.pages.map((p) => p.pageIndex),
+      List.generate(1000, (i) => i),
+    );
+    expect(halves.every((p) => p.archiveImage == null), isTrue);
+    expect(middle.every((p) => p.archiveImage != null), isTrue);
+    other.dispose();
+    expect(middle.every((p) => p.archiveImage == null), isTrue);
+    manager.dispose();
+  });
+
   test('evicting an archive chapter drops its compressed bytes', () async {
     List<UChapDataPreload> chapter(int id) {
       final chapter = Chapter(id: id, mangaId: 1, name: '$id', url: '/$id');

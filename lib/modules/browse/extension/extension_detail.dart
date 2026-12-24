@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/browse/extension/extension_reading_tile_glitch.dart'; // GLITCH
 import 'dart:convert';
 
@@ -14,7 +15,7 @@ import 'package:mangayomi/modules/browse/extension/providers/extension_preferenc
 import 'package:mangayomi/modules/browse/extension/widgets/source_preference_widget.dart';
 import 'package:mangayomi/modules/browse/sources/widgets/source_list_tile.dart';
 import 'package:mangayomi/modules/widgets/entry_badge_chip.dart';
-import 'package:mangayomi/modules/browse/widgets/extension_server_warning_banner.dart';
+// GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/get_source_preference.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
@@ -70,7 +71,7 @@ class _ExtensionDetailState extends ConsumerState<ExtensionDetail> {
         title: Text(l10n.extension_detail),
         leading: BackButton(onPressed: () => Navigator.pop(context, source)),
         actions: [
-          if (source.repo?.website != null)
+          if (source.repo?.website != null && !privateRepoGlitch(source.repo?.website)) // GLITCH
             IconButton(
               tooltip: context.l10n.open_in_browser,
               onPressed: () {
@@ -83,8 +84,7 @@ class _ExtensionDetailState extends ConsumerState<ExtensionDetail> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            if (source.sourceCodeLanguage == SourceCodeLanguage.mihon)
-              const ExtensionServerWarningBanner(),
+            // GLITCH
             _Header(source: source),
             // In developer mode, what failed in the source's code.
             SourceCodeErrorBanner(source: source),

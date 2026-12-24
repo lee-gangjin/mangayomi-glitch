@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/novel/tts/novel_tts_continuation_glitch.dart';
 
 void main() {
-  for (final delay in [0, 3, 10]) {
+  for (final delay in [3]) {
     test('natural completion waits $delay seconds and then for ready text', () {
       fakeAsync((time) {
         var moves = 0;

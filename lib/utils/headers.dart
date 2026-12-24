@@ -1,3 +1,6 @@
+import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart'; // GLITCH
 import 'package:isar_community/isar.dart'; // GLITCH
@@ -29,7 +32,7 @@ Map<String, String> headers(
   required String source,
   required String lang,
   required int? sourceId,
-  String androidProxyServer = "",
+// GLITCH
 }) {
   // Once the last listener drops, wait before actually disposing — this is
   // what covers rapid tab-switch unmount/remount without caching forever.
@@ -46,7 +49,7 @@ Map<String, String> headers(
   if (mSource == null) return exitMarkerForIdGlitch(sourceId, ref); // GLITCH
   watchHeadersGlitch(ref, mSource); // GLITCH
 
-  final cacheKey = headersKeyGlitch(mSource, androidProxyServer); // GLITCH
+  final cacheKey = headersKeyGlitch(mSource); // GLITCH
   final base = _sourceHeadersCache.putIfAbsent(cacheKey, () {
     final headers = <String, String>{};
     // A source whose code will not run (empty, broken, half installed) has
@@ -57,7 +60,7 @@ Map<String, String> headers(
       if (fromSource != null && fromSource.isNotEmpty) {
         headers.addAll((jsonDecode(fromSource) as Map).toMapStringString!);
       }
-      headers.addAll(getCachedExtensionService(mSource, androidProxyServer).getHeaders()); // GLITCH
+      headers.addAll(getCachedExtensionService(mSource).getHeaders()); // GLITCH
     } catch (e, stack) {
       SourceCodeErrors.report(mSource, 'Headers', e, stack);
     }
@@ -68,7 +71,5 @@ Map<String, String> headers(
 
   if (mSource.sourceCodeLanguage != SourceCodeLanguage.mihon) return base;
 
-  final headers = Map<String, String>.of(base);
-  headers['user-agent'] = ref.watch(userAgentStateProvider);
-  return headers;
+  return SourcePaceGlitch.tie(imageHeadersGlitch({'user-agent': ref.watch(userAgentStateProvider)}, base), cacheKey, (url) => mihonPaceGlitch(mSource, url), (url) => mihonImageFallbackGlitch(mSource, url), (url, gone) => mihonImageSentGlitch(mSource, url, gone)); // GLITCH
 }

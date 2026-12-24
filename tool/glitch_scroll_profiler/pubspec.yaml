@@ -1,7 +1,0 @@
-name: glitch_scroll_profiler
-description: Drives fast flings on a connected Android device and reports Flutter frame timings and UI-isolate CPU samples from a profile build (GLITCH tooling, issue #1).
-publish_to: none
-environment:
-  sdk: ^3.13.0
-dependencies:
-  vm_service: ^15.3.0

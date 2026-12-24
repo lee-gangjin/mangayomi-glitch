@@ -1,0 +1,738 @@
+[
+  {
+    "name": "progress",
+    "from_revision": "10",
+    "base": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "10",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "state": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "wire": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      },
+      "delta": true
+    }
+  },
+  {
+    "name": "candidate_conflict",
+    "from_revision": "10",
+    "base": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "10",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "state": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            },
+            "peer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 12,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "wire": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            },
+            "peer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 12,
+                "total": 100
+              }
+            }
+          }
+        }
+      },
+      "delta": true
+    }
+  },
+  {
+    "name": "other_field",
+    "from_revision": "10",
+    "base": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "10",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "state": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "11",
+          "value": {
+            "name": "Renamed"
+          }
+        },
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "wire": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "11",
+          "value": {
+            "name": "Renamed"
+          }
+        },
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "deleted",
+    "from_revision": "10",
+    "base": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "10",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "state": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "11",
+      "deleted": true,
+      "fields": {}
+    },
+    "wire": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "11",
+      "deleted": true,
+      "fields": {}
+    }
+  },
+  {
+    "name": "lifecycle",
+    "from_revision": "10",
+    "base": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "10",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "state": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "2",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "11",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "wire": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "2",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "11",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "created",
+    "from_revision": "10",
+    "base": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "10",
+      "lifecycle_revision": "1",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "10",
+          "value": {
+            "kind": "page",
+            "position": 10,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "1",
+              "revision": "10",
+              "value": {
+                "kind": "page",
+                "position": 10,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "state": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "11",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "wire": {
+      "id": "entity-1",
+      "entity": {
+        "kind": "chapter",
+        "source_key": "source",
+        "work_url": "/work",
+        "url": "/chapter"
+      },
+      "generation": "1",
+      "work_generation": "1",
+      "read_generation": "1",
+      "revision": "11",
+      "lifecycle_revision": "11",
+      "deleted": false,
+      "fields": {
+        "metadata": {
+          "revision": "1",
+          "value": {
+            "name": "Chapter 1"
+          }
+        },
+        "progress": {
+          "revision": "11",
+          "value": {
+            "kind": "page",
+            "position": 11,
+            "total": 100
+          },
+          "candidates": {
+            "writer": {
+              "device_seq": "2",
+              "revision": "11",
+              "value": {
+                "kind": "page",
+                "position": 11,
+                "total": 100
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+]

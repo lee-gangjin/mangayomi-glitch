@@ -17,6 +17,7 @@ label() {
     *-ios-unsigned.ipa) echo "iOS · IPA" ;;
     *-macos.dmg) echo "macOS · DMG" ;;
     *-windows-x64.zip) echo "Windows · x64" ;;
+    *-linux-x86_64.AppImage) echo "Linux · AppImage" ;;
     *) echo "$1" ;;
   esac
 }
@@ -127,7 +128,7 @@ cat <<HEAD
   <h2>다운로드</h2>
   <div class="list">
 HEAD
-for f in $(ls "$directory" | grep -e '\.apk$' -e '\.ipa$' -e '\.dmg$' -e '-windows-x64\.zip$' | sort); do
+for f in $(ls "$directory" | grep -e '\.apk$' -e '\.ipa$' -e '\.dmg$' -e '-windows-x64\.zip$' -e '\.AppImage$' | sort); do
   size=$(wc -c < "$directory/$f" | tr -d ' ')
   printf '    <a class="row" href="%s" download><span class="t"><b>%s</b><small>%s</small></span><span class="s">%s</span></a>\n' \
     "$f" "$(label "$f")" "$f" "$(human "$size")"

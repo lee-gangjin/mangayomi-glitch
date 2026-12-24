@@ -1,3 +1,4 @@
+import '../../glitch/repositories/settle_database_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:flex_color_scheme/flex_color_scheme.dart';
@@ -99,6 +100,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
     }
+    await settleDatabaseGlitch(tester); // GLITCH
     expect(tester.takeException(), isNull);
     expect(find.text('Coverless'), findsOneWidget);
   });

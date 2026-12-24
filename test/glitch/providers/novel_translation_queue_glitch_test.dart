@@ -35,6 +35,7 @@ class _Store extends NovelTranslationStoreGlitch {
 }
 
 class _Runtime extends NovelTranslationRuntimeGlitch {
+  _Runtime({super.ios});
   bool background = false;
   @override
   Future<bool> check({
@@ -88,7 +89,7 @@ Future<void> waitFor(FutureOr<bool> Function() done) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => Isar.initializeIsarCore(download: true));
-  test('download completion translates once, persists results and survives restart', () async {
+  Future<void> scenario(bool ios) async {
     final dir = await Directory.systemTemp.createTemp('novel-queue-');
     final oldPaths = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _Paths(dir.path);
@@ -166,11 +167,12 @@ void main() {
       } catch (_) {}
     });
     final store = _Store(() async => dir);
-    final runtime = _Runtime();
+    final runtime = _Runtime(ios: ios);
     ProviderContainer make() => ProviderContainer(
       overrides: [
         novelTranslationStoreProviderGlitch.overrideWithValue(store),
         novelTranslationRuntimeProviderGlitch.overrideWithValue(runtime),
+        pageTranslateSupportedProviderGlitch.overrideWith((_) async => false),
         pageTranslateProviderGlitch.overrideWith(_Setting.new),
         remoteUpscaleConfigProviderGlitch.overrideWith(
           () => _Assistant('http://127.0.0.1:${server.port}'),
@@ -315,6 +317,22 @@ void main() {
         isFalse,
       );
       final binding = TestWidgetsFlutterBinding.instance;
+      bool done(int id) => container
+          .read(novelTranslationQueueProviderGlitch)
+          .requireValue
+          .any((j) => j.chapterId == id && j.finished);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      final inactiveCalls = calls;
+      await download(10);
+      if (ios) {
+        await waitFor(() => done(10));
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(calls, inactiveCalls);
+      }
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await waitFor(() => done(10));
+      expect(calls, inactiveCalls + 1);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -470,6 +488,54 @@ void main() {
       await store.save(pendingJob, 'original', 'translated before download');
       await downloadRepository.deleteAll([9]);
       expect(await store.contains(pendingJob), isFalse);
+
+      await container
+          .read(pageTranslateOverrideProviderGlitch(2).notifier)
+          .set(
+            const PageTranslateSettingGlitch(
+              enabled: true,
+              source: 'ja',
+              target: 'ko',
+              translator: 'apple_intelligence',
+            ),
+          );
+      container.dispose();
+      await downloadRepository.enqueue(pending);
+      await const DownloadStoreGlitch().complete(
+        9,
+        downloadRepository.getById(9)!.generation,
+      );
+      container = make();
+      await container.read(novelTranslationQueueProviderGlitch.future);
+      await container
+          .read(novelTranslationQueueProviderGlitch.notifier)
+          .prepareDownloaded();
+      expect(
+        container
+            .read(novelTranslationQueueProviderGlitch)
+            .requireValue
+            .any((j) => j.chapterId == 9),
+        isFalse,
+      );
+      container.dispose();
+      final savedRefusal = NovelTranslationJobGlitch.forChapter(
+        pending,
+        manga,
+        'ja',
+        'ko',
+        generation: downloadRepository.getById(9)!.generation,
+      ).withError('Apple Intelligence: refusal {mode: plain, stage: generate}');
+      await store.saveQueue([savedRefusal]);
+      container = make();
+      await container.read(novelTranslationQueueProviderGlitch.future);
+      await container
+          .read(novelTranslationQueueProviderGlitch.notifier)
+          .prepareDownloaded();
+      expect(
+        container.read(novelTranslationQueueProviderGlitch).requireValue,
+        contains(savedRefusal),
+      );
+      expect(calls, afterClear);
     } finally {
       container.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -479,5 +545,14 @@ void main() {
       HttpOverrides.global = oldHttp;
       await dir.delete(recursive: true);
     }
-  });
+  }
+
+  test(
+    'download completion translates once, persists results and survives restart',
+    () => scenario(false),
+  );
+  test(
+    'iPhone keeps translating while inactive and holds only in the background',
+    () => scenario(true),
+  );
 }

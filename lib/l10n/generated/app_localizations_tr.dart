@@ -2053,13 +2053,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Özel DNS (sistem DNS\'ini kullanmak için boş bırakın)';
 
   @override
-  String get android_proxy_server =>
-      'Android Proxy Sunucusu (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'M-Extension-Server\'i edinin';
-
-  @override
   String get get_sync_server => 'Senkronizasyon Sunucusunu buradan alın';
 
   @override
@@ -2677,9 +2670,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get background_work_in_progress => 'Çalışıyor…';
 
   @override
-  String get background_downloading => 'İndiriliyor';
-
-  @override
   String get background_updating_library => 'Kütüphane güncelleniyor';
 
   @override
@@ -2687,9 +2677,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get background_syncing => 'Senkronize ediliyor';
-
-  @override
-  String get background_cancel_downloads => 'İndirmeleri iptal et';
 
   @override
   String get background_stop_update => 'Güncellemeyi durdur';
@@ -2804,157 +2791,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get entries => 'Girdiler';
-
-  @override
-  String get android_proxy_server_mihon => 'Android Proxy Sunucusu (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'Mihon eklentilerini kullanmak için gereken proxy sunucusunu indirin ve yapılandırın.';
-
-  @override
-  String get mihon_proxy_server => 'Mihon proxy sunucusu';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'Mihon eklentilerini kullanmadan önce proxy sunucu paketini indirin. Paket, JRE ve eklenti sunucusu JAR dosyasını içerir.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'Mihon eklentilerini kullanmadan önce proxy sunucusu JAR dosyasını indirin. iOS için sadece eklenti sunucusu JAR dosyası gereklidir.';
-
-  @override
-  String get checking_files => 'Dosyalar kontrol ediliyor';
-
-  @override
-  String get files_installed => 'Dosyalar yüklendi';
-
-  @override
-  String get files_missing => 'Dosyalar eksik';
-
-  @override
-  String get update_files => 'Dosyaları güncelle';
-
-  @override
-  String get up_to_date => 'Güncel';
-
-  @override
-  String get choose_location => 'Konum seç';
-
-  @override
-  String get import_existing_jar => 'Mevcut JAR dosyasını içe aktar';
-
-  @override
-  String get detect_files_in_selected_folder =>
-      'Seçilen klasördeki dosyaları algıla';
-
-  @override
-  String get preparing_download => 'İndirme hazırlanıyor...';
-
-  @override
-  String get app_install_location => 'Uygulama yükleme konumu';
-
-  @override
-  String get install_location => 'Yükleme konumu';
-
-  @override
-  String get jre_executable => 'JRE yürütülebilir dosyası';
-
-  @override
-  String get extension_server_jar => 'Eklenti sunucusu JAR\'ı';
-
-  @override
-  String get installed_version => 'Yüklü sürüm';
-
-  @override
-  String get latest_version => 'Son sürüm';
-
-  @override
-  String get m_extension_server_description =>
-      'Ayrı bir Android cihaz proxy\'sine ihtiyacınız olduğunda M-Extension-Server kullanın. Proxy adresini buradan ayarlayın ve APK\'yı GitHub\'dan indirin.';
-
-  @override
-  String get set_proxy_address => 'Proxy adresini ayarla';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      'Daha yeni bir proxy sunucusu sürümü mevcut değil.';
-
-  @override
-  String get could_not_check_proxy_server_updates =>
-      'Proxy sunucusu güncellemeleri kontrol edilemedi.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      'Bu platform için sunucu paketi mevcut değil.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return 'Paket indirme başarısız oldu ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      'İndirilen paket beklenen dosyaları içermiyor.';
-
-  @override
-  String get extension_server_files_ready =>
-      'Eklenti sunucusu dosyaları hazır.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'iOS\'ta sunucu uygulama sandbox\'ı içine yüklenir. İndirilen bir dosyayı getirmek için \"Mevcut JAR dosyasını içe aktar\" seçeneğini kullanın.';
-
-  @override
-  String get select_extension_server_folder =>
-      'Eklenti sunucusu klasörünü seçin';
-
-  @override
-  String get selected_folder_does_not_exist => 'Seçilen klasör mevcut değil.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      'Seçilen klasörde eklenti sunucusu dosyası bulunamadı.';
-
-  @override
-  String get extension_server_files_linked =>
-      'Eklenti sunucusu dosyaları bağlandı.';
-
-  @override
-  String get select_extension_server_jar =>
-      'Eklenti sunucusu JAR dosyasını seçin';
-
-  @override
-  String get selected_file_could_not_be_accessed =>
-      'Seçilen dosyaya erişilemedi.';
-
-  @override
-  String get extension_server_jar_imported =>
-      'Eklenti sunucusu JAR\'ı içe aktarıldı.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'M-Extension-Server sayfası başlatılamadı.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      'Sunucu IP\'si (örn. 10.0.0.5 veya https://example.com)';
-
-  @override
-  String get not_configured => 'Yapılandırılmadı';
-
-  @override
-  String get zero_interpreter => 'Zero yorumlayıcı';
-
-  @override
-  String get zero_interpreter_description =>
-      'Zero yorumlayıcı sunucusunu otomatik veya manuel kontrol edin.';
-
-  @override
-  String get start_server_on_launch => 'Başlangıçta sunucuyu başlat';
-
-  @override
-  String get runtime_status => 'Çalışma durumu';
 
   @override
   String get running => 'Çalışıyor';

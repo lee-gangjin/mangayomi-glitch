@@ -2,7 +2,7 @@ name: mangayomi
 description: Free and open source manga reader and anime streaming
   cross-plateform app inspired by Tachiyomi and Aniyomi.
 publish_to: "none"
-version: 0.9.604+13351 # GLITCH
+version: 0.9.664+13416 # GLITCH
 
 environment:
   sdk: ^3.14.0
@@ -24,8 +24,7 @@ dependencies:
     path: packages/shiori
   mangayomi_sync:
     path: packages/mangayomi_sync
-  remote_webview_interceptor:
-    path: packages/remote_webview_interceptor
+  # GLITCH
   extended_image: ^10.1.0
   flutter_avif_ios: ^3.1.0
   flutter_avif_platform_interface: ^3.1.0
@@ -54,23 +53,23 @@ dependencies:
   flutter_web_auth_2: ^6.0.0-alpha.9
   numberpicker: ^2.1.2
   encrypt: ^5.0.3
-  pointycastle: ^3.9.1 # GLITCH
   media_kit:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c # GLITCH
+      ref: 25579fcd14eb88cfe086f10c381bb1637493003b # GLITCH
       path: media_kit
   media_kit_video: # GLITCH
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c
+      ref: 25579fcd14eb88cfe086f10c381bb1637493003b
       path: media_kit_video
   media_kit_libs_video:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c # GLITCH
+      ref: 25579fcd14eb88cfe086f10c381bb1637493003b # GLITCH
       path: libs/universal/media_kit_libs_video
   crypto: ^3.0.7
+  cryptography: ^2.9.0 # GLITCH
   cupertino_icons: ^1.0.9
   window_manager: ^0.5.1
   ffi: ^2.1.5
@@ -113,10 +112,6 @@ dependencies:
   local_auth: ^3.0.1
   wakelock_plus: ^1.7.0
   # GLITCH
-  m_extension_server:
-    git:
-      url: https://codeflation.com/april/m_extension_server.git # GLITCH
-      ref: a29368ad65bddb2961ab6f4cc3ca584d7476da60
   flutter_tts: ^4.2.5
   code_assets: ^2.0.0
   hooks: ^2.2.0
@@ -136,7 +131,7 @@ dependency_overrides:
   media_kit:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 006f48eb791d6bceb9ba225e5471bf2cae482d5c
+      ref: 25579fcd14eb88cfe086f10c381bb1637493003b
       path: media_kit
   protobuf: ^5.0.0
   ffi: ^2.1.3

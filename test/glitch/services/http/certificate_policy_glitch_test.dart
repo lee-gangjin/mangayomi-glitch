@@ -86,7 +86,6 @@ void main() {
       final client = MClient.httpClient(
         reqcopyWith: {'useDartHttpClient': true},
       );
-      addTearDown(client.close);
       await expectLater(client.get(url), throwsA(isA<HandshakeException>()));
       await GlitchSniProxy.apply(
         const SniFragmentConfig(ignoreCertificateErrors: true),

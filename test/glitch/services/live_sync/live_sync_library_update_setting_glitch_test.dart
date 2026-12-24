@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
@@ -33,4 +35,29 @@ void main() {
       expect(validLiveSyncSettingGlitch('library_update', bad), isFalse);
     }
   });
+
+  test(
+    'refresh on open is stored with the config and synced under its own key',
+    () async {
+      final dir = Directory.systemTemp.createTempSync(
+        'library_refresh_on_open',
+      );
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = LibraryUpdateConfigStoreGlitch(() async => dir);
+      expect((await store.load()).refreshOnOpen, isFalse);
+      await store.save(const LibraryUpdateConfigGlitch(refreshOnOpen: true));
+      expect((await store.load()).refreshOnOpen, isTrue);
+      expect(
+        validLiveSyncSettingGlitch(
+          'library_update',
+          const LibraryUpdateConfigGlitch(refreshOnOpen: true).toJson(),
+        ),
+        isTrue,
+      );
+      const key = 'client.library_update_refresh_on_open';
+      expect(liveSyncSettingKeysGlitch, contains(key));
+      expect(validLiveSyncSettingGlitch(key, true), isTrue);
+      expect(validLiveSyncSettingGlitch(key, 1), isFalse);
+    },
+  );
 }

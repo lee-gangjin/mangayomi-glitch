@@ -57,11 +57,13 @@ class SourceArchiveTest(unittest.TestCase):
                 self.assertFalse(any('/.git/' in item for item in files))
                 self.assertFalse(any(b'PRIVATE_SENTINEL' in archive.read(item)
                                      for item in files if not item.endswith('/')))
+            (output / 'mangayomi-glitch-v1.2.3-linux-x86_64.AppImage').write_bytes(b'x')
             subprocess.run(['sh', str(ROOT / 'tool/pages_index_glitch.sh'),
                             str(output), 'https://example.invalid', '1.2.3',
                             'https://example.invalid/install'], check=True)
             page = (output / 'index.html').read_text()
             self.assertNotIn(name, page)
+            self.assertIn('<b>Linux · AppImage</b><small>mangayomi-glitch-v1.2.3-linux-x86_64.AppImage</small>', page)
             result = subprocess.run(['sh', str(ROOT / 'tool/source_archive_glitch.sh'),
                                      str(output), '../escape'], cwd=repo)
             self.assertNotEqual(result.returncode, 0)

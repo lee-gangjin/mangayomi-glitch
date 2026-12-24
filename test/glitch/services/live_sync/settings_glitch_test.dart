@@ -39,7 +39,10 @@ void main() {
       );
       expect(
         await load(),
-        liveSyncSettingKeysGlitch.difference({'sni_fragmentation'}),
+        liveSyncSettingKeysGlitch.difference({
+          'sni_fragmentation',
+          ...liveSyncOptInKeysGlitch,
+        }),
       );
     },
   );
@@ -50,9 +53,10 @@ void main() {
       file.writeAsStringSync(
         jsonEncode(['sni_fragmentation', 'background_download', 7]),
       );
-      final later = liveSyncSettingKeysGlitch.difference(
-        liveSyncListFormatKeysGlitch,
-      );
+      final later = liveSyncSettingKeysGlitch.difference({
+        ...liveSyncListFormatKeysGlitch,
+        ...liveSyncOptInKeysGlitch,
+      });
       expect(later, containsAll(['ai_api', 'assistant', 'page_translate']));
       expect(await load(), {'sni_fragmentation', ...later});
     },
@@ -84,4 +88,18 @@ void main() {
       'disabled': ['reader_keys', 'sni_fragmentation'],
     });
   });
+
+  test(
+    'extension cookies stay off until chosen and survive a reload',
+    () async {
+      expect(await load(), isNot(contains('extension_cookies')));
+      final c = container();
+      await c.read(liveSyncSettingsProviderGlitch.future);
+      final notifier = c.read(liveSyncSettingsProviderGlitch.notifier);
+      await notifier.select('extension_cookies', true);
+      expect(await load(), contains('extension_cookies'));
+      await notifier.select('extension_cookies', false);
+      expect(await load(), isNot(contains('extension_cookies')));
+    },
+  );
 }

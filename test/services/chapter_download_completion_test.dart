@@ -24,7 +24,6 @@ import 'package:mangayomi/modules/manga/download/providers/convert_to_cbz.dart';
 import 'package:mangayomi/modules/manga/download/providers/download_provider.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/services/chapter_cache.dart';
-import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
 import 'package:mangayomi/utils/headers.dart';
 import 'package:mangayomi/utils/reg_exp_matcher.dart';
@@ -215,8 +214,6 @@ Future<void> _checkDownload(
     await writeCachedReceiptGlitch(server.port, pagesDirectory, i); // GLITCH
   }
   final cbz = File(p.join(mangaDirectory.path, 'Chapter 1.cbz'));
-  DownloadIsolatePool.configureForTesting();
-  addTearDown(() => DownloadIsolatePool.instance.dispose());
   final container = ProviderContainer(
     overrides: [
       headersProvider.overrideWith((ref, args) => {}),

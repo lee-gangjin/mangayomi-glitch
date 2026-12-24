@@ -3,7 +3,8 @@ part of '../../../modules/novel/novel_reader_view.dart';
 
 extension _NovelReaderViewGlitch on _NovelWebViewState {
   void _disposeGlitch() {
-    _saveNovelProgressGlitch();
+    _saveNovelProgressGlitch(disposing: true);
+    _menuVisible.dispose();
     _sequenceGlitch.dispose();
     _remoteProgress.dispose();
     _sequenceSubscriptionGlitch?.close();
@@ -267,15 +268,19 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
                                                   PageMode.doublePage,
                                               sheet: (item, child) =>
                                                   NovelReaderInsetGlitch(
-                                                    child: NovelReaderBodyGlitch(
-                                                      isUiVisible: _isView,
-                                                      progress: showProgress
-                                                          ? _novelProgressBannerGlitch(
-                                                              effectivePageMode,
-                                                              item,
-                                                            )
-                                                          : null,
-                                                      child: child,
+                                                    child: _menuGlitch(
+                                                      (
+                                                        menu,
+                                                      ) => NovelReaderBodyGlitch(
+                                                        isUiVisible: menu,
+                                                        progress: showProgress
+                                                            ? _novelProgressBannerGlitch(
+                                                                effectivePageMode,
+                                                                item,
+                                                              )
+                                                            : null,
+                                                        child: child,
+                                                      ),
                                                     ),
                                                   ),
                                               curl: pageCurlOnGlitch(
@@ -343,43 +348,49 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
                                               ),
                                             ),
 
-                                            _appBar(),
-                                            _bottomBar(
-                                              backgroundColor,
-                                              effectivePageMode,
+                                            _menuGlitch((_) => _appBar()),
+                                            _menuGlitch(
+                                              (_) => _bottomBar(
+                                                backgroundColor,
+                                                effectivePageMode,
+                                              ),
                                             ),
-                                            ReaderAutoScrollButton(
-                                              isContinuousMode:
-                                                  _readerMode.isContinuous,
-                                              isUiVisible: _isView,
-                                              autoScrollPage: _autoScrollPage,
-                                              autoScroll: _autoScroll,
-                                              onToggle: () {
-                                                _autoScroll.value =
-                                                    !_autoScroll.value;
-                                              },
+                                            _menuGlitch(
+                                              (menu) => ReaderAutoScrollButton(
+                                                isContinuousMode:
+                                                    _readerMode.isContinuous,
+                                                isUiVisible: menu,
+                                                autoScrollPage: _autoScrollPage,
+                                                autoScroll: _autoScroll,
+                                                onToggle: () {
+                                                  _autoScroll.value =
+                                                      !_autoScroll.value;
+                                                },
+                                              ),
                                             ),
                                             if (ttsSupported &&
                                                 showTts &&
                                                 currentHtmlContent != null)
-                                              Positioned(
-                                                bottom: _isView
-                                                    ? ReaderBottomPanel.heightAbove(
-                                                        context,
-                                                      )
-                                                    : 0,
-                                                left: 0,
-                                                right: 0,
-                                                child: TtsPlayerBar(
-                                                  htmlContent:
-                                                      currentHtmlContent!,
-                                                  onClose: () {
-                                                    if (mounted) {
-                                                      setState(
-                                                        () => showTts = false,
-                                                      );
-                                                    }
-                                                  },
+                                              _menuGlitch(
+                                                (menu) => Positioned(
+                                                  bottom: menu
+                                                      ? ReaderBottomPanel.heightAbove(
+                                                          context,
+                                                        )
+                                                      : 0,
+                                                  left: 0,
+                                                  right: 0,
+                                                  child: TtsPlayerBar(
+                                                    htmlContent:
+                                                        currentHtmlContent!,
+                                                    onClose: () {
+                                                      if (mounted) {
+                                                        setState(
+                                                          () => showTts = false,
+                                                        );
+                                                      }
+                                                    },
+                                                  ),
                                                 ),
                                               ),
                                           ],
@@ -443,13 +454,15 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
     }
   }
 
+  Widget _menuGlitch(Widget Function(bool menu) build) =>
+      ValueListenableBuilder(
+        valueListenable: _menuVisible,
+        builder: (context, menu, _) => build(menu),
+      );
+
   void _isViewFunctionGlitch() {
     final fullScreenReader = ref.read(fullScreenReaderStateProvider);
-    if (mounted) {
-      setState(() {
-        _isView = !_isView;
-      });
-    }
+    if (mounted) _menuVisible.value = !_isView;
     // GLITCH
     updateNovelMenuSystemUiGlitch(
       fullScreenReader: fullScreenReader,

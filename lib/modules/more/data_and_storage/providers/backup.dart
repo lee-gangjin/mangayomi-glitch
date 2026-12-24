@@ -1,28 +1,18 @@
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/extensions_backup_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart'; // GLITCH
-import 'dart:convert';
+import 'package:mangayomi/glitch/services/live_sync/backup_glitch.dart'; // GLITCH
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/more/data_and_storage/providers/backup_compression.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
-import 'package:mangayomi/repositories/category_repository.dart';
-import 'package:mangayomi/repositories/chapter_repository.dart';
-import 'package:mangayomi/repositories/custom_button_repository.dart';
-import 'package:mangayomi/repositories/download_repository.dart';
-import 'package:mangayomi/repositories/history_repository.dart';
-import 'package:mangayomi/repositories/manga_repository.dart';
+import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
-import 'package:mangayomi/repositories/source_preference_repository.dart';
-import 'package:mangayomi/repositories/source_repository.dart';
-import 'package:mangayomi/repositories/track_repository.dart';
-import 'package:mangayomi/repositories/update_repository.dart';
 import 'package:mangayomi/services/backup_password_storage.dart';
 import 'package:mangayomi/utils/error_toast.dart';
-import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/utils/share.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
@@ -95,67 +85,6 @@ Future<String> writeMangayomiBackupZip({
   @visibleForTesting
   ZipFileEncoder Function({String? password})? zipEncoderFactory,
 }) async {
-  Map<String, dynamic> datas = {};
-  datas.addAll({"version": "2"});
-  if (list.contains(0)) {
-    final res = mangaRepository.getFavorites().map((e) => e.toJson()).toList();
-    datas.addAll({"manga": res});
-  }
-  if (list.contains(1)) {
-    final res = categoryRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"categories": res});
-  }
-  if (list.contains(2)) {
-    final res = chapterRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"chapters": res});
-    final res_ = downloadRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"downloads": res_});
-  }
-  if (list.contains(3)) {
-    final res = trackRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"tracks": res});
-  }
-  if (list.contains(4)) {
-    final res = historyRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"history": res});
-  }
-  if (list.contains(5)) {
-    final res = updateRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"updates": res});
-  }
-  if (list.contains(6)) {
-    final res = settingsRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"settings": res});
-    datas.addAll({"glitch": await backupGlitchSettingsGlitch()}); // GLITCH
-  } else {
-    final setting = Settings()..themeIsDark = isTv;
-    datas.addAll({
-      "settings": [setting.toJson()],
-    });
-  }
-  if (list.contains(7)) {
-    final res = sourcePreferenceRepository
-        .getAll()
-        .map((e) => e.toJson())
-        .toList();
-    datas.addAll({"extensions_preferences": res});
-  }
-  if (list.contains(8)) {
-    final res_ = trackRepository
-        .getAllPreferences()
-        .map((e) => e.toJson())
-        .toList();
-    datas.addAll({"trackPreferences": res_});
-  }
-  if (list.contains(9)) {
-    final res = sourceRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"extensions": res});
-    datas["extension_repositories"] = backupExtensionRepositoriesGlitch(settingsRepository.current); // GLITCH
-  }
-  if (list.contains(10)) {
-    final res = customButtonRepository.getAll().map((e) => e.toJson()).toList();
-    datas.addAll({"customButtons": res});
-  }
   String? encryptionPassword;
   if (encrypt &&
       (settingsRepository.currentOrNull?.backupEncryptionEnabled ?? false)) {
@@ -166,7 +95,6 @@ Future<String> writeMangayomiBackupZip({
         'Re-enter it in Data and Storage settings.',
       );
     }
-    datas.addAll({"backupEncryptionPassword": encryptionPassword});
   }
   final regExp = RegExp(r'[^a-zA-Z0-9 .()\-\s]');
   final name =
@@ -175,31 +103,40 @@ Future<String> writeMangayomiBackupZip({
   final file = File(backupFilePath);
   final zipPath = p.join(directory, "$name.backup");
   final zipFile = File(zipPath);
-  final zipEncoder = zipEncoderFactory != null
-      ? zipEncoderFactory(password: encryptionPassword)
-      : ZipFileEncoder(password: encryptionPassword);
-  var encoderOpened = false;
   var completed = false;
 
   try {
-    await file.writeAsString(jsonEncode(datas));
-    zipEncoder.create(zipPath, level: compressionLevel);
-    encoderOpened = true;
-    await zipEncoder.addFile(file);
-    try {
-      await zipEncoder.close();
-    } finally {
-      encoderOpened = false;
+    await writeBackupJsonGlitch( // GLITCH
+      isar,
+      file,
+      list,
+      glitchSettings: list.contains(6)
+          ? await backupGlitchSettingsGlitch()
+          : const {},
+      repositories: list.contains(9)
+          ? backupExtensionRepositoriesGlitch(settingsRepository.current)
+          : null,
+      secret: encryptionPassword,
+    );
+    if (zipEncoderFactory != null) {
+      await zipBackupGlitch( // GLITCH
+        zipEncoderFactory(password: encryptionPassword),
+        backupFilePath,
+        zipPath,
+        compressionLevel,
+      );
+    } else {
+      await Isolate.run(
+        () => zipBackupGlitch( // GLITCH
+          ZipFileEncoder(password: encryptionPassword),
+          backupFilePath,
+          zipPath,
+          compressionLevel,
+        ),
+      );
     }
     completed = true;
   } finally {
-    if (encoderOpened) {
-      try {
-        await zipEncoder.close();
-      } catch (e, st) {
-        recordError(e, stack: st, source: 'backup cleanup');
-      }
-    }
     if (!completed) {
       try {
         if (await zipFile.exists()) await zipFile.delete();

@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
 import 'package:mangayomi/modules/library/providers/library_state_provider.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
@@ -13,11 +12,7 @@ import 'package:mangayomi/modules/manga/widgets/manga_image_card_widget.dart';
 import 'package:mangayomi/utils/cached_network.dart';
 import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/headers.dart';
-import 'package:mangayomi/utils/extensions/manga_extensions.dart';
-import 'package:mangayomi/providers/l10n_providers.dart';
-import 'package:shiori/shiori.dart';
 
-import 'package:mangayomi/modules/widgets/entry_badge_chip.dart';
 
 export 'package:mangayomi/modules/widgets/entry_badge_chip.dart';
 
@@ -110,47 +105,11 @@ class LibraryBadgeWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // GLITCH
-    return LibraryBadgeWidgetGlitch(
+    return LibraryBadgeWidgetGlitch( // GLITCH
       entry: entry,
       showLocal: showLocal,
       showDownloaded: showDownloaded,
       settings: settings,
-    );
-    // ignore: dead_code
-    final isLocalArchive = entry.isLocalArchive ?? false;
-    final hasLocal = showLocal && isLocalArchive;
-
-    int downloadCount = 0;
-    if (showDownloaded) {
-      final downloadedIds =
-          ref.watch(downloadedChapterIdsProvider).asData?.value ??
-          const <int>{};
-      for (final c in entry.chapters) {
-        if (c.id != null && downloadedIds.contains(c.id)) {
-          downloadCount++;
-        }
-      }
-    }
-
-    // Scanlator-aware: the badge count respects the per-manga scanlator filter.
-    final unreadCount = entry.unreadChaptersCount(settings);
-
-    if (!hasLocal && downloadCount == 0 && unreadCount == 0) {
-      return const SizedBox.shrink();
-    }
-
-    final c = context.shiori.color;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 2,
-      children: [
-        if (hasLocal) EntryBadgeChip(label: context.l10n.local),
-        if (downloadCount > 0)
-          EntryBadgeChip(label: downloadCount.toString(), tone: c.downloaded),
-        if (unreadCount > 0)
-          EntryBadgeChip(label: unreadCount.toString(), tone: c.unread),
-      ],
     );
   }
 }

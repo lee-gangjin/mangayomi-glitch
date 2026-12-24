@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
-import 'package:mangayomi/providers/browse_state_provider.dart';
+// GLITCH
 import 'package:mangayomi/services/isolate_service.dart';
 import 'package:mangayomi/services/chapter_cache.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
@@ -97,7 +97,7 @@ Future<GetChapterPagesModel> getChapterPages(
           url: chapter.url!,
           source: source,
           serviceType: 'getPageList',
-          proxyServer: ref.read(androidProxyServerStateProvider),
+        // GLITCH
         );
       }
     }

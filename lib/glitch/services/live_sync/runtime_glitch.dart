@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/services/live_sync/client_settings_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/local_settings_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/backup_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/request_retry_glitch.dart';
@@ -15,13 +17,14 @@ import 'package:mangayomi/eval/lib.dart'
 import 'package:mangayomi/glitch/services/live_sync/extension_preferences_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/glitch_options_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/installed_extensions_glitch.dart';
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/remote_progress_glitch.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/glitch/services/live_sync/setting_start_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/setting_entries_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
-import 'package:mangayomi/glitch/utils/toast_glitch.dart';
-import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
 
@@ -41,18 +44,22 @@ import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/glitch/services/live_sync/repositories_glitch.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/shared_source_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/cleanup_glitch.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
 import 'package:mangayomi/glitch/services/reader_keys_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/protocol_v3_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/worker_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/unsynced_glitch.dart';
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart';
@@ -89,8 +96,11 @@ final liveSyncRuntimeProviderGlitch =
 
 class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     with WidgetsBindingObserver {
-  LiveSyncRuntimeGlitch({DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  LiveSyncRuntimeGlitch({
+    DateTime Function()? now,
+    this.poll = const Duration(seconds: 15),
+  }) : _now = now ?? DateTime.now;
+  final Duration poll;
   final DateTime Function() _now;
   LiveSyncJournalGlitch? journal;
   LiveSyncOutboxGlitch? _outbox;
@@ -103,13 +113,21 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
   StreamSubscription<dynamic>? _events;
   WebSocket? _socket;
   LiveSyncSocketClientGlitch? _socketClient;
-  bool _again = false, _remoteChanged = false;
+  bool _again = false;
+  bool _refused = false;
+  String? _remoteCursor;
+  Map<String, dynamic>? _frame;
+  DateTime? _lastPull;
   String? _pushCursor;
   bool _settingsLoaded = false, _applyingSettings = false;
   bool _settingsDirty = true;
+  bool _repositoriesBlocked = false;
+  bool _invalidRemoteRepos = false;
   Map<String, dynamic> _titleSettings = {};
   Future<void> _settingsReady = Future.value();
   bool _installingExtensions = false;
+  (String, String)? _extensionAttempt;
+  DateTime? _extensionRetryAt;
   bool _restorePaused = false;
   Timer? _timer, _poll, _socketRetry, _socketGrace;
   Completer<void>? _pumpDone;
@@ -179,13 +197,20 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
               .countSync() ??
           0,
       lastSync: synced ?? state.lastSync,
-      error: error ?? _adoptError,
+      error:
+          error ??
+          _adoptError ??
+          (_repositoriesBlocked || _invalidRemoteRepos
+              ? 'repositories_unavailable'
+              : null),
       backup: backup ?? state.backup,
     );
   }
 
   void _stop({bool disposing = true}) {
+    _repositoriesBlocked = _invalidRemoteRepos = false;
     _epoch++;
+    _extensionAttempt = null;
     _adoptError = null;
     _titleSettings = {};
     _timer?.cancel();
@@ -201,11 +226,18 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     unawaited(_events?.cancel());
     _events = null;
     _closeSocket();
+    _remoteCursor = null;
+    _frame = null;
+    _lastPull = null;
     final j = journal;
     if (j != null && identical(LiveSyncJournalGlitch.active[j.db], j)) {
       LiveSyncJournalGlitch.active.remove(j.db);
     }
     journal = null;
+    E2eeVaultGlitch.bind(null);
+    E2eeCookiesGlitch.pull = null;
+    _cookieTimer?.cancel();
+    _cookieTimer = null;
     _outbox = null;
     settingStartsGlitch.value = const {};
     final worker = _worker;
@@ -297,6 +329,10 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     await dbWriteQueue.run(
       () => j.db.writeTxnSync(() {
         for (final scope in dead) {
+          if (E2eeJournalGlitch(LiveSyncJournalGlitch(j.db, scope))
+              .preserveDetached()) {
+            continue;
+          }
           j.records.where().scopeEqualToAnyKind(scope).deleteAllSync();
         }
       }),
@@ -305,6 +341,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
 
   void _attach(LiveSyncJournalGlitch j) {
     journal = j;
+    E2eeVaultGlitch.bind(j.scope);
+    E2eeCookiesGlitch.pull = () => _pullCookies(j);
     _settingsDirty = true;
     LiveSyncDiagnosticsGlitch.attach(j.scope);
     LiveSyncDiagnosticsGlitch.event('session.attached');
@@ -319,7 +357,10 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       final row? => Map<String, bool>.from(jsonDecode(row.data) as Map),
       null => const {},
     };
-    _settingsWatch = j.db.settings.watchObjectLazy(227).listen((_) {
+    _settingsWatch = settingsRepository.watchLazy(j.db).listen((_) {
+      if (!_pumping && identical(journal, j)) {
+        _resumeExtensionInstalls(j, _epoch);
+      }
       if (!_pumping && !_incognito && _outbox?.pending(1).isNotEmpty == true) {
         wake(immediate: true);
       }
@@ -327,11 +368,13 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       if (selected?.any(liveSyncSettingGroupsGlitch.contains) == true) {
         _settingsChanged();
       }
+      if (_cookiesOn(j)) unawaited(_cookiesChanged(j));
     });
-    // ignore: invalid_use_of_protected_member
-    if (j.db.getCollectionByNameInternal(SourcePreferenceSchema.name) != null) {
+    if (_hasCollection(SourceSchema.name)) {
       _sourcesWatch = j.db.sources.watchLazy().listen((_) {
+        liveSyncSharedSourcesChangedGlitch();
         final selected = ref.read(liveSyncSettingsProviderGlitch).value;
+        if (_cookiesOn(j)) wake();
         if (j.getSync('control', 'extension_preferences') != null ||
             selected?.contains('installed_extensions') == true ||
             (account.supportsBrowsePins &&
@@ -340,6 +383,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
           wake();
         }
       });
+    }
+    if (_hasCollection(SourcePreferenceSchema.name)) {
       _extensionSettingsWatch = j.db.sourcePreferences.watchLazy().listen((_) {
         if (ref
                 .read(liveSyncSettingsProviderGlitch)
@@ -367,16 +412,55 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     final protocol = account.syncProtocol;
     final worker = _worker!;
     Future<Map<String, dynamic>> request(Map<String, dynamic> body) async {
-      final response = await account.request(
-        j.scope,
-        'push',
-        method: 'POST',
-        body: body,
-        protocol: protocol,
-      );
-      final cursor = response['next_cursor'];
-      _pushCursor = cursor is String ? cursor : '';
-      return response;
+      var compact =
+          account.supportsCompactReceipt && body['cursor'] == _cursor(j);
+      while (true) {
+        final response = await account.request(
+          j.scope,
+          'push',
+          method: 'POST',
+          body: body,
+          protocol: protocol,
+          features: {if (compact) 'compact_receipt_v1'},
+        );
+        final cursor = response['next_cursor'];
+        final acks = response['acks'];
+        final states = response['states'];
+        if (acks is List &&
+            acks.any((ack) => ack is Map && ack['status'] == 'invalid')) {
+          _refused = true;
+        }
+        final ids = states is List
+            ? states.whereType<Map>().map((s) => s['id']).toSet()
+            : const <Object?>{};
+        final accepted =
+            acks is List &&
+            acks.isNotEmpty &&
+            acks.every(
+              (ack) =>
+                  ack is Map &&
+                  ack['status'] == 'accepted' &&
+                  (ack['state_id'] == null || ids.contains(ack['state_id'])),
+            );
+        final continuous =
+            accepted &&
+            cursor is String &&
+            cursor.isNotEmpty &&
+            body['cursor'] == _cursor(j) &&
+            response['resnapshot'] != true;
+        final full = liveSyncExpandProgressGlitch(
+          j,
+          response,
+          'states',
+          allowDelta: compact && continuous,
+        );
+        if (full != null) {
+          _pushCursor = continuous ? cursor : '';
+          return full;
+        }
+        if (!compact) throw const LiveSyncErrorGlitch('invalid_response');
+        compact = false;
+      }
     }
 
     return LiveSyncOutboxGlitch(
@@ -390,12 +474,14 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
   void _startPolling() {
     _poll?.cancel();
     _poll = _foreground && journal != null
-        ? Timer.periodic(const Duration(seconds: 15), (_) {
+        ? Timer.periodic(poll, (_) {
             final stale =
-                state.lastSync == null ||
-                _now().difference(state.lastSync!) >=
-                    const Duration(minutes: 5);
-            if (!state.connected || stale) wake(immediate: true);
+                _lastPull == null ||
+                _now().difference(_lastPull!) >= const Duration(minutes: 5);
+            if (!state.connected || stale) {
+              _requirePull();
+              wake(immediate: true);
+            }
           })
         : null;
   }
@@ -469,6 +555,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       _socketGrace = null;
       unawaited(account.retryStorage());
       _retryAt = null;
+      E2eeCookiesGlitch.pulled = 0;
       _startPolling();
       final j = journal;
       if (j != null) unawaited(_connect(j, _epoch));
@@ -518,6 +605,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     _status(busy: true);
     try {
       await account.negotiate();
+      await _checkE2ee(j, epoch);
+      if (epoch != _epoch) return;
       if (j.getSync('control', 'library_replace_commit')
           case final pendingCommit?) {
         final commit = liveSyncMapGlitch(jsonDecode(pendingCommit.data));
@@ -541,6 +630,12 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       }
       await _configureReaderSettings(j);
       if (epoch != _epoch) return;
+      if (liveSyncSharedSourcesDueGlitch()) {
+        await dbWriteQueue.run(
+          () => j.db.writeTxnSync(() => liveSyncRelinkSharedSourcesGlitch(j)),
+        );
+        if (epoch != _epoch) return;
+      }
       final lenientPending =
           j.getSync('control', 'lenient_identity_pending')?.data == '1';
       if (!background &&
@@ -574,6 +669,12 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         round++
       ) {
         if (epoch != _epoch) return;
+        if (_refused) {
+          await account.negotiate(refresh: true);
+          _refused = false;
+          await _configureReaderSettings(j);
+          if (epoch != _epoch) return;
+        }
         _pushCursor = null;
         final sent = await outbox.push();
         if (epoch != _epoch) return;
@@ -602,16 +703,43 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         }
         phase = 'pull';
         _again = false;
-        if (pushed > 0 && pushed == cursors && !_remoteChanged) {
+        final remote = _remoteCursor;
+        final frame = _frame;
+        _remoteCursor = null;
+        _frame = null;
+        if (pushed > 0 &&
+            pushed == cursors &&
+            (remote == null || remote.isNotEmpty && remote == _cursor(j))) {
           LiveSyncDiagnosticsGlitch.event('pull.skipped', reason: 'unchanged');
-        } else {
-          _remoteChanged = false;
+        } else if (frame == null ||
+            pushed != cursors ||
+            !await _stageFrame(j, frame)) {
+          if (epoch != _epoch) return;
           await _pull(j, epoch);
         }
         phase = 'resolve';
         await _resolveAutomatically(j, epoch);
         phase = 'apply';
         await _apply(j, epoch);
+        if (epoch == _epoch &&
+            account.supportsE2eeDevices &&
+            E2eeVaultGlitch.enabledFor(j.scope)) {
+          try {
+            Future<void> sync() =>
+                e2eeVault(j).sync(skip: settingStartsGlitch.value.keys.toSet());
+            await sync().onError<LiveSyncErrorGlitch>(
+              (_, _) => sync(),
+              test: (e) => e.code == 'e2ee_conflict',
+            );
+            _retryCookies();
+          } catch (e) {
+            if (epoch == _epoch) {
+              E2eeSecretsGlitch.notice.value = e is E2eeFailureGlitch
+                  ? e.code
+                  : 'unavailable';
+            }
+          }
+        }
       }
       if (epoch != _epoch) return;
       _attempt = 0;
@@ -715,12 +843,19 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         _settingsChanged();
       }
       if (epoch == _epoch && _foreground) {
+        _resumeExtensionInstalls(j, epoch);
         if (_worker?.failed == true) {
           _worker = LiveSyncWorkerGlitch(j);
           _outbox = _sender(j);
         }
         final pending = !_incognito && outbox.pending(1).isNotEmpty;
-        if (!pending &&
+        if (_remoteCursor?.isNotEmpty == true && _remoteCursor == _cursor(j)) {
+          _remoteCursor = null;
+          _frame = null;
+        }
+        if (_remoteCursor != null && _retryAt == null) {
+          wake(immediate: true);
+        } else if (!pending &&
             _retryAt == null &&
             !readingSessionActiveGlitch &&
             (j.getSync('control', 'lenient_identity_pending') != null ||
@@ -733,6 +868,44 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     }
   }
 
+  void _requirePull() {
+    _frame = null;
+    _remoteCursor = '';
+  }
+
+  Future<bool> _stageFrame(
+    LiveSyncJournalGlitch j,
+    Map<String, dynamic> frame,
+  ) async {
+    final epoch = j.getSync('control', 'library_epoch');
+    if (epoch == null ||
+        frame['library_epoch'] is! String ||
+        frame['library_epoch'] != jsonDecode(epoch.data) ||
+        frame['from_cursor'] != _cursor(j) ||
+        frame['changes'] is! List ||
+        (frame['changes'] as List).isEmpty) {
+      return false;
+    }
+    final response = liveSyncExpandProgressGlitch(
+      j,
+      frame,
+      'changes',
+      allowDelta: account.supportsProgressDelta,
+      socket: true,
+    );
+    if (response == null) return false;
+    try {
+      await _worker!.stageChanges({
+        ...response,
+        'next_cursor': frame['cursor'],
+      });
+      return true;
+    } on LiveSyncErrorGlitch catch (error) {
+      if (error.code != 'invalid_response') rethrow;
+      return false;
+    }
+  }
+
   Future<void> _pull(LiveSyncJournalGlitch j, int epoch) async {
     for (var page = 0; page < 10; page++) {
       final cursor = _cursor(j);
@@ -741,19 +914,34 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         cursor: cursor,
         counts: {'page': page},
       );
-      Map<String, dynamic> response;
+      Map<String, dynamic>? response;
+      var delta = account.supportsProgressDelta && cursor.isNotEmpty;
       try {
-        response = await account.request(
-          j.scope,
-          'pull',
-          method: 'POST',
-          protocol: 3,
-          body: {
-            'cursor': cursor,
-            if (j.getSync('control', 'library_epoch') case final epoch?)
-              'library_epoch': jsonDecode(epoch.data),
-          },
-        );
+        while (response == null) {
+          final raw = await account.request(
+            j.scope,
+            'pull',
+            method: 'POST',
+            protocol: 3,
+            features: {if (delta) 'progress_delta_v1'},
+            body: {
+              'cursor': cursor,
+              if (j.getSync('control', 'library_epoch') case final epoch?)
+                'library_epoch': jsonDecode(epoch.data),
+            },
+          );
+          if (epoch != _epoch) return;
+          response = liveSyncExpandProgressGlitch(
+            j,
+            raw,
+            'changes',
+            allowDelta: delta,
+          );
+          if (!delta && response == null) {
+            throw const LiveSyncErrorGlitch('invalid_response');
+          }
+          delta = false;
+        }
       } on LiveSyncErrorGlitch catch (error) {
         if (!['cursor_expired', 'snapshot_required'].contains(error.code)) {
           rethrow;
@@ -765,7 +953,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       if (response['changes'] is! List || response['next_cursor'] is! String) {
         throw const LiveSyncErrorGlitch('invalid_response');
       }
-      await _worker!.stageChanges(response);
+      await _worker!.stageChanges({...response, 'from_cursor': cursor});
+      _lastPull = _now();
       LiveSyncDiagnosticsGlitch.event(
         'pull.staged',
         cursor: response['next_cursor'],
@@ -783,7 +972,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
   Future<void> _apply(LiveSyncJournalGlitch j, int epoch) async {
     if (epoch != _epoch) return;
     await _worker!.apply();
-    if (_settingsDirty) await _captureSettings();
+    if (epoch != _epoch) return;
+    if (_settingsDirty) await _captureSettings(afterPull: true);
     if (epoch == _epoch) await _applySettings(j, epoch);
   }
 
@@ -791,19 +981,126 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       // ignore: invalid_use_of_protected_member
       journal?.db.getCollectionByNameInternal(name) != null;
 
-  Future<void> enableE2ee(
-    String password,
-    String account, {
-    bool reset = false,
-    bool preferServer = false,
-  }) => E2eeSecretsGlitch.enable(
-    password,
-    account,
-    e2eeServerFieldsGlitch(journal),
-    reset: reset,
-    adopt: ref,
-    preferServer: preferServer,
-  );
+  Future<void> _checkE2ee(LiveSyncJournalGlitch j, int epoch) async {
+    try {
+      await E2eeSecretsGlitch.load();
+      if (epoch != _epoch) return;
+    } catch (_) {
+      if (epoch == _epoch) E2eeSecretsGlitch.notice.value = 'storage';
+      return;
+    }
+    if (epoch != _epoch || !account.supportsE2eeDevices) return;
+    if (E2eeVaultGlitch.enabledFor(j.scope)) {
+      await _markMigrated(j);
+      return;
+    }
+  }
+
+  Future<void> _markMigrated(LiveSyncJournalGlitch j) async {
+    final archive = E2eeJournalGlitch(j);
+    if (archive.migrated) return;
+    await dbWriteQueue.run(() => j.db.writeTxnSync(archive.mark));
+    if (identical(j, journal)) {
+      E2eeSecretsGlitch.changed.value++;
+    }
+  }
+
+  Timer? _cookieTimer;
+  var _cookiesWoken = DateTime(0);
+
+  bool _cookiesOn(LiveSyncJournalGlitch j) =>
+      E2eeVaultGlitch.enabledFor(j.scope) &&
+      ref
+              .read(liveSyncSettingsProviderGlitch)
+              .value
+              ?.contains(extensionCookiesGroupGlitch) ==
+          true;
+
+  void _retryCookies() {
+    _cookieTimer?.cancel();
+    final wait = E2eeCookiesGlitch.retry;
+    _cookieTimer = wait == null ? null : Timer(wait, wake);
+  }
+
+  Future<void> _pullCookies(LiveSyncJournalGlitch j) async {
+    if (!_cookiesOn(j) || !account.supportsE2eeDevices) return;
+    await e2eeVault(j).sync(only: extensionCookiesGroupGlitch);
+    _retryCookies();
+  }
+
+  Future<void> _cookiesChanged(LiveSyncJournalGlitch j) async {
+    try {
+      if (!await e2eeVault(j).stampCookies()) return;
+      if (_cookieTimer?.isActive == true) return;
+      final wait =
+          E2eeCookiesGlitch.loginRotation - _now().difference(_cookiesWoken);
+      if (wait > Duration.zero) {
+        _cookieTimer = Timer(wait, wake);
+      } else {
+        _cookiesWoken = _now();
+        wake();
+      }
+    } on E2eeFailureGlitch catch (_) {
+    } catch (error) {
+      recordError(error.runtimeType, source: 'live_sync e2ee cookies');
+    }
+  }
+
+  E2eeVaultGlitch e2eeVault(LiveSyncJournalGlitch j) {
+    final parts = jsonDecode(j.scope) as List;
+    final bound = _epoch;
+    LiveSyncSessionGlitch? pairing;
+    bool current() =>
+        bound == _epoch &&
+        identical(journal, j) &&
+        account.supportsE2eeDevices &&
+        (pairing == null ||
+            ref.read(liveSyncAccountProviderGlitch).session?.accessToken ==
+                pairing!.accessToken);
+    return E2eeVaultGlitch(
+      E2eeDeviceGlitch(
+        parts[0] as String,
+        parts[1] as String,
+        parts[2] as String,
+        (path, body) {
+          if (!current()) throw const E2eeFailureGlitch('session');
+          if (path == 'reset' && pairing == null) {
+            throw const E2eeFailureGlitch('session');
+          }
+          if (path == 'request' || path == 'challenge') {
+            pairing = ref.read(liveSyncAccountProviderGlitch).session;
+            if (pairing?.scope != j.scope) {
+              throw const E2eeFailureGlitch('session');
+            }
+          }
+          final response = pairing == null
+              ? account.request(
+                  j.scope,
+                  'e2ee-fresh/$path',
+                  method: 'POST',
+                  body: body,
+                )
+              : account.pairingRequest(pairing!, path, body);
+          return response.then((response) async {
+            if (!current()) throw const E2eeFailureGlitch('session');
+            if (path == 'commit' ||
+                path == 'reset' ||
+                path == 'state' &&
+                    E2eeSnapshotGlitch(response).generation > 0) {
+              await _markMigrated(j);
+            } else if (path == 'state' && E2eeJournalGlitch(j).migrated) {
+              throw const E2eeFailureGlitch('rollback');
+            }
+            return response;
+          });
+        },
+      ),
+      j.scope,
+      ref,
+      current,
+      sessionWrite: (action) => account.withSecretSession(j.scope, action),
+    );
+  }
 
   final settingStartsGlitch = ValueNotifier<Map<String, bool>>(const {});
 
@@ -851,9 +1148,17 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       if (settingStartsGlitch.value[group] != preferServer) continue;
       await dbWriteQueue.run(
         () => j.db.writeTxnSync(() {
-          if (!preferServer && group == 'extension_preferences') {
-            final pending = j.getSync('control', 'extension_preferences');
+          if (!preferServer &&
+              (group == 'extension_preferences' ||
+                  group == 'installed_extensions')) {
+            final pending = j.getSync(
+              'control',
+              group == 'installed_extensions' ? pendingExtensionsGlitch : group,
+            );
             if (pending != null) j.records.deleteSync(pending.id);
+          }
+          if (group == 'browse_settings') {
+            j.records.putSync(j.row('control', 'repositories_migrated', true));
           }
           prepareLiveSyncSettingStartGlitch(j, group);
         }),
@@ -862,6 +1167,16 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
           .read(liveSyncSettingsProviderGlitch.notifier)
           .select(group, true);
       if (epoch != _epoch) throw const LiveSyncErrorGlitch('session_changed');
+      if (E2eeVaultGlitch.enabledFor(j.scope) &&
+          const {'assistant', 'ai_api', 'extension_cookies'}.contains(group)) {
+        try {
+          if (!account.supportsE2eeDevices) return;
+          await e2eeVault(j).sync(only: group, preferServer: preferServer);
+        } catch (_) {
+          E2eeSecretsGlitch.notice.value = 'unavailable';
+          return;
+        }
+      }
       if (settingStartsGlitch.value[group] == preferServer) {
         await _saveSettingStarts(
           j,
@@ -915,15 +1230,25 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     final client = LiveSyncSocketClientGlitch();
     var attached = false;
     try {
+      await account.negotiate();
+      if (epoch != _epoch) return;
       final session = await account.eventSession(j.scope);
       if (epoch != _epoch) return;
       final uri = Uri.parse('${session.server}/api/live/v3/events');
       final socket = await WebSocket.connect(
         uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws').toString(),
-        headers: {'Authorization': 'Bearer ${session.accessToken}'},
+        headers: {
+          'Authorization': 'Bearer ${session.accessToken}',
+          if (account.supportsSocketChanges)
+            'X-Live-Sync-Features': [
+              'lenient_identity',
+              'ws_changes_v1',
+              if (account.supportsProgressDelta) 'progress_delta_v1',
+            ].join(','),
+        },
         compression: CompressionOptions.compressionOff,
         customClient: client,
-        maxPayloadLength: 4096,
+        maxPayloadLength: account.supportsSocketChanges ? 128 * 1024 : 4096,
       ).timeout(const Duration(seconds: 10));
       if (epoch != _epoch || !_foreground) {
         await socket.close();
@@ -934,7 +1259,9 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       attached = true;
       _events = socket.listen(
         (message) {
-          if (epoch != _epoch || message is! String || message.length > 2048) {
+          if (epoch != _epoch ||
+              message is! String ||
+              message.length > 128 * 1024) {
             LiveSyncDiagnosticsGlitch.event(
               'events.ignored',
               reason: epoch != _epoch ? 'session_changed' : 'invalid_response',
@@ -950,7 +1277,22 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
               final cursor = body['cursor'];
               final current =
                   cursor is String && cursor.isNotEmpty && cursor == _cursor(j);
-              if (!current) _remoteChanged = true;
+              if (!current) {
+                if (_remoteCursor == null &&
+                    body['type'] == 'changed' &&
+                    account.supportsSocketChanges &&
+                    cursor is String &&
+                    cursor.isNotEmpty &&
+                    body['changes'] is List) {
+                  _frame = body;
+                  _remoteCursor = cursor;
+                } else if (_remoteCursor == null) {
+                  _remoteCursor = cursor is String ? cursor : '';
+                } else if (_remoteCursor != cursor) {
+                  _requirePull();
+                }
+                if (_pumping) return;
+              }
               if (current && _outbox?.pending(1).isEmpty == true) {
                 LiveSyncDiagnosticsGlitch.event(
                   'events.ignored',
@@ -1027,6 +1369,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       () {
         _socketRetry = null;
         if (epoch == _epoch && _foreground) {
+          _requirePull();
           unawaited(_connect(j, epoch));
           wake(immediate: true);
         }
@@ -1191,6 +1534,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
                   .whereType<LiveSyncRecordGlitch>()) {
             final data = liveSyncMapGlitch(jsonDecode(row.data));
             if (data['reason'] == 'protocol_migration_review') continue;
+            if (E2eeJournalGlitch(j).separate(row, data)) continue;
             final rejected = data['conflicts'] as List?;
             final event = liveSyncMapGlitch(data['event']);
             if (rejected == null || rejected.isEmpty) {
@@ -1270,6 +1614,12 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       );
       await Future<void>.delayed(Duration.zero);
     }
+    if (epoch != _epoch) return;
+    await dbWriteQueue.run(
+      () => j.db.writeTxnSync(
+        () => liveSyncRetryKnownMediaGlitch(j, (key) => _localObject(j, key)),
+      ),
+    );
   }
 
   List<LiveSyncRecordGlitch> get conflicts =>
@@ -1494,6 +1844,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     bool automatic = false,
   }) {
     final data = liveSyncMapGlitch(jsonDecode(conflict.data));
+    if (E2eeJournalGlitch(j).separate(conflict, data)) return;
     final key = data['local'] as String;
     final original = liveSyncMapGlitch(data['event']);
     final target = key.startsWith('history/')
@@ -1635,6 +1986,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         throw const LiveSyncErrorGlitch('incompatible_server');
       }
       await _settingsReady;
+      await _checkE2ee(j, epoch);
       if (_settingsFailed) {
         throw const LiveSyncErrorGlitch('settings_unavailable');
       }
@@ -1672,7 +2024,14 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       _status(phase: 'snapshot:0');
       await _snapshot(j, epoch);
       _status(phase: 'apply');
-      if (replace) await _replaceLocal(j, epoch);
+      if (replace) {
+        await _replaceLocal(j, epoch);
+        await dbWriteQueue.run(
+          () => j.db.writeTxnSync(() {
+            j.records.putSync(j.row('control', 'repositories_migrated', true));
+          }),
+        );
+      }
       await _apply(j, epoch);
       if (epoch != _epoch) {
         throw const LiveSyncErrorGlitch('initial_sync_cancelled');

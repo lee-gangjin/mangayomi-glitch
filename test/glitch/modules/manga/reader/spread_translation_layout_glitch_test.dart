@@ -14,9 +14,13 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
+import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/double_page_view.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
+import 'package:shiori/shiori.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Paths extends PathProviderPlatform {
@@ -129,27 +133,42 @@ void main() {
         });
         await tester.binding.setSurfaceSize(const Size(1200, 600));
         PhotoViewController? zoom;
-        Widget view(List<UChapDataPreload> ordered) => ProviderScope(
-          overrides: [
-            pageTranslateProviderGlitch.overrideWith(_Translate.new),
-            pageTranslateSupportedProviderGlitch.overrideWith(
-              (ref) async => true,
-            ),
-          ],
-          child: MaterialApp(
-            builder: BotToastInit(),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: appLocalizationsDelegates,
-            home: DoublePageView.paged(
-              onControllerChanged: (controller, attached) {
-                if (attached) zoom = controller;
-              },
-              pages: ordered,
-              backgroundColor: BackgroundColor.black,
-              scrollDirection: Axis.horizontal,
-            ),
-          ),
-        );
+        Widget view(List<UChapDataPreload> ordered, {bool spread = false}) =>
+            ProviderScope(
+              overrides: [
+                pageTranslateProviderGlitch.overrideWith(_Translate.new),
+                pageTranslateSupportedProviderGlitch.overrideWith(
+                  (ref) async => true,
+                ),
+              ],
+              child: MaterialApp(
+                builder: BotToastInit(),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: appLocalizationsDelegates,
+                home: Stack(
+                  children: [
+                    DoublePageView.paged(
+                      onControllerChanged: (controller, attached) {
+                        if (attached) zoom = controller;
+                      },
+                      pages: ordered,
+                      scrollDirection: Axis.horizontal,
+                    ).wrapGlitch(
+                      (child) => spread
+                          ? SpreadStatusScopeGlitch(child: child)
+                          : child,
+                    ),
+                    if (spread)
+                      Positioned.fill(
+                        child: SpreadStatusGlitch(
+                          pages: ordered,
+                          number: '1-2 / 2',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
         await tester.pumpWidget(view(pages));
         for (var i = 0; i < 1000; i++) {
           await tester.runAsync(
@@ -253,6 +272,55 @@ void main() {
             box.top,
             closeTo(singleRect.top + singleRect.height * .3 - 2, .1),
           );
+        }
+        if (enabled) {
+          await tester.pumpWidget(view(pages));
+          await tester.pumpAndSettle();
+          expect(find.byType(TranslateStatusGlitch), findsNWidgets(2));
+          const dots = ValueKey('translate-current-stages');
+          final done = translateStageColorGlitch(TranslateStageGlitch.ready);
+          await tester.pumpWidget(view(pages, spread: true));
+          for (var i = 0; i < 1000; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
+            await tester.pump(const Duration(milliseconds: 20));
+            final line = find.byKey(dots).evaluate();
+            if (line.isNotEmpty &&
+                (line.single.widget as ShioriStatusDots).colors.every(
+                  (color) => color == done,
+                )) {
+              break;
+            }
+          }
+          await tester.pumpAndSettle();
+          final pill = find.byType(ShioriStatusPill);
+          expect(find.byType(TranslateStatusGlitch), findsOneWidget);
+          expect(tester.widget<ShioriStatusDots>(find.byKey(dots)).colors, [
+            done,
+            done,
+          ]);
+          final place = tester.getRect(pill);
+          expect(place.left, ShioriSpace.s12);
+          final requests = calls.length;
+          await tester.pumpWidget(view(pages.reversed.toList(), spread: true));
+          await tester.pumpAndSettle();
+          expect(calls, hasLength(requests));
+          expect(tester.widget<ShioriStatusDots>(find.byKey(dots)).colors, [
+            done,
+            done,
+          ]);
+          expect(tester.getRect(pill), place);
+          await tester.pumpWidget(view([pages.first], spread: true));
+          await tester.pumpAndSettle();
+          expect(find.byKey(dots), findsNothing);
+          expect(
+            find.byKey(const ValueKey('translate-current-stage')),
+            findsOneWidget,
+          );
+          expect(calls, hasLength(requests));
+          expect(tester.getRect(pill).left, place.left);
+          expect(tester.getRect(pill).center.dy, place.center.dy);
         }
         BotToast.cleanAll();
         await tester.pumpAndSettle();

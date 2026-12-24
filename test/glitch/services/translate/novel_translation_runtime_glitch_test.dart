@@ -1,4 +1,7 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
+import 'package:mangayomi/modules/more/settings/downloads/providers/downloads_state_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +10,49 @@ import 'package:mangayomi/glitch/services/translate/novel_translation_runtime_gl
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'Apple novels require an installed pair offline or on restricted cellular',
+    () async {
+      const channel = MethodChannel('glitch/page_translate');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var installed = false;
+      var network = ConnectivityResult.none;
+      final queries = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        queries.add(call.method);
+        expect(call.arguments, {'source': 'ja', 'target': 'ko'});
+        return installed;
+      });
+      final container = ProviderContainer(
+        overrides: [
+          onlyOnWifiStateProvider.overrideWithBuild((_, _) => true),
+          novelTranslationRuntimeProviderGlitch.overrideWithValue(
+            NovelTranslationRuntimeGlitch(
+              ios: true,
+              android: false,
+              network: () async => [network],
+            ),
+          ),
+        ],
+      );
+      addTearDown(() {
+        container.dispose();
+        messenger.setMockMethodCallHandler(channel, null);
+      });
+      for (network in [ConnectivityResult.none, ConnectivityResult.mobile]) {
+        installed = false;
+        expect(await canStartAppleNovelGlitch(container, 'ja', 'ko'), isFalse);
+        installed = true;
+        expect(await canStartAppleNovelGlitch(container, 'ja', 'ko'), isTrue);
+      }
+      network = ConnectivityResult.wifi;
+      installed = false;
+      expect(await canStartAppleNovelGlitch(container, 'ja', 'ko'), isTrue);
+      expect(queries, List.filled(4, 'installed'));
+    },
+  );
 
   test('Android translation holds the shared service and stops on timeout until resume', () async {
     var wifi = true;
@@ -50,76 +96,50 @@ void main() {
     }
   });
 
-  test('iOS owns a separate lease and pauses on expiry without erasing pending work', () async {
-    const channel = MethodChannel('test/translation-runtime');
-    var active = false;
-    final calls = <Map<dynamic, dynamic>>[];
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'preparation') {
-        final args = call.arguments as Map;
-        calls.add(args);
-        active = (args['remaining'] as int) > 0;
-      }
-      return active;
-    });
-    final runtime = NovelTranslationRuntimeGlitch(
-      ios: true,
-      android: false,
-      channel: channel,
-      enabled: () async => true,
-      network: () async => [ConnectivityResult.wifi],
-    );
-    Future<bool> check(bool foreground) =>
-        runtime.check(remaining: 2, foreground: foreground, wifiOnly: true);
-    try {
-      expect(await check(false), isFalse);
-      expect(calls, isEmpty);
-      active = true;
-      expect(await check(false), isTrue);
-      expect(calls.single['translation'], isTrue);
-      expect(await check(false), isTrue);
-      expect(calls, hasLength(1));
-      active = false;
-      expect(await check(false), isFalse);
-      expect(await check(true), isFalse);
-      runtime.resume();
+  test(
+    'iOS runs only in the foreground and holds no platform runtime',
+    () async {
+      var wifi = true;
+      final calls = <String>[];
+      final runtime = NovelTranslationRuntimeGlitch(
+        ios: true,
+        android: false,
+        downloads: DownloadServiceGlitch(
+          supported: true,
+          send: (method, _) async => calls.add(method),
+        ),
+        network: () async => [
+          wifi ? ConnectivityResult.wifi : ConnectivityResult.mobile,
+        ],
+      );
+      Future<bool> check(bool foreground) =>
+          runtime.check(remaining: 2, foreground: foreground, wifiOnly: true);
       expect(await check(true), isTrue);
-    } finally {
+      expect(await check(false), isFalse);
+      expect(await check(true), isTrue);
+      wifi = false;
+      expect(await check(true), isFalse);
       await runtime.close();
-      expect(calls.last['remaining'], 0);
-      expect(calls.last['translation'], isTrue);
-      messenger.setMockMethodCallHandler(channel, null);
-    }
-  });
-  for (final ios in [false, true]) {
+      expect(await check(true), isFalse);
+      expect(calls, isEmpty);
+    },
+  );
+  {
     test(
-      'independent translation owners retain the shared lease, iOS=$ios',
+      'independent translation owners retain the shared Android lease',
       () async {
-        const channel = MethodChannel('test/shared-translation-runtime');
         var active = false;
         final totals = <int>[];
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'preparation') {
-            totals.add(call.arguments['remaining'] as int);
-            active = totals.last > 0;
-          }
-          return active;
-        });
         final manager = DownloadServiceGlitch(
-          supported: !ios,
+          supported: true,
           send: (method, data) async {
             if (method == 'update') totals.add(data!['count'] as int);
             active = method == 'update';
           },
         );
         NovelTranslationRuntimeGlitch make() => NovelTranslationRuntimeGlitch(
-          ios: ios,
-          android: !ios,
-          channel: channel,
+          ios: false,
+          android: true,
           downloads: manager,
           enabled: () async => true,
           network: () async => [ConnectivityResult.wifi],
@@ -147,7 +167,6 @@ void main() {
         } finally {
           await first.close();
           await second.close();
-          messenger.setMockMethodCallHandler(channel, null);
         }
       },
     );

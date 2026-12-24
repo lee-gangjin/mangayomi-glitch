@@ -26,15 +26,6 @@ List<Widget> dialogCancelConfirmActions({
   ];
 }
 
-List<Widget> dialogCancelOnlyAction(BuildContext dialogContext) {
-  return [
-    ShioriButton.quiet(
-      label: dialogContext.l10n.cancel,
-      onPressed: () => Navigator.pop(dialogContext, null),
-    ),
-  ];
-}
-
 /// Asked right before a restore that would push its data to a connected
 /// sync server — lets the user back out of overwriting good server data
 /// with a wrong backup, or re-enable sync if it was previously disabled.

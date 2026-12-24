@@ -14,6 +14,7 @@ String extensionCacheFingerprintGlitch(Source source) => jsonEncode([
   source.itemType.name,
   source.headers,
   source.preferenceList,
+  source.originApprovalGlitch,
   source.filterList,
   source.supportLatest,
   ExitRouteGlitch.current,

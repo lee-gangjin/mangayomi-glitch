@@ -13,6 +13,7 @@ import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/widgets/error_state.dart';
+import 'package:mangayomi/modules/widgets/entry_badge_chip.dart';
 import 'package:mangayomi/glitch/modules/library/providers/library_filter_cache_glitch.dart';
 import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +62,23 @@ class LibraryEntryCountsGlitch {
   }
 }
 
+Widget categoryBadgeGlitch(int count) => Padding(
+  padding: const EdgeInsetsDirectional.only(start: ShioriSpace.s4),
+  child: EntryBadgeChip(label: count.toString()),
+);
+
+Map<int, int> categoryTotalsGlitch(List<Manga> visible) {
+  final totals = <int, int>{};
+  for (final manga in visible) {
+    final ids = manga.categories;
+    if (ids == null) continue;
+    for (final id in ids.length > 1 ? ids.toSet() : ids) {
+      totals[id] = (totals[id] ?? 0) + 1;
+    }
+  }
+  return totals;
+}
+
 class LibraryCountsGlitch {
   const LibraryCountsGlitch(this.byManga, this.revision);
 
@@ -77,6 +95,9 @@ int libraryCountsComputationsGlitch = 0;
 
 @visibleForTesting
 int libraryDownloadScansGlitch = 0;
+
+@visibleForTesting
+int libraryDownloadLookupsGlitch = 0;
 
 final _scanlatorFilters = Expando<Map<int?, List<String>>>();
 
@@ -202,45 +223,49 @@ final libraryCountsGlitchProvider =
       var pending = false;
       var first = true;
       var downloadsDirty = true;
+      var favoritesDirty = true;
       LibraryCountsGlitch? previous;
       Timer? timer;
       late void Function() schedule;
 
       Future<void> run() async {
-        if (controller.isClosed || !active) return;
+        if (controller.isClosed || controller.isPaused || !active) return;
         if (running) {
           pending = true;
           return;
         }
         running = true;
         try {
-          final favorites =
-              (await isar.mangas
-                      .where()
-                      .favoriteEqualToAnyItemType(true)
-                      .idProperty()
-                      .findAll())
-                  .toSet();
-          if (controller.isClosed) return;
-          for (final id in watches.keys.toList()) {
-            if (!favorites.contains(id)) {
-              await watches.remove(id)!.cancel();
-              counts.remove(id);
-              dirty.remove(id);
+          if (favoritesDirty) {
+            favoritesDirty = false;
+            final favorites =
+                (await isar.mangas
+                        .where()
+                        .favoriteEqualToAnyItemType(true)
+                        .idProperty()
+                        .findAll())
+                    .toSet();
+            if (controller.isClosed) return;
+            for (final id in watches.keys.toList()) {
+              if (!favorites.contains(id)) {
+                await watches.remove(id)!.cancel();
+                counts.remove(id);
+                dirty.remove(id);
+              }
             }
-          }
-          if (controller.isClosed) return;
-          for (final id in favorites) {
-            if (watches.containsKey(id)) continue;
-            dirty.add(id);
-            watches[id] = isar.chapters
-                .where()
-                .mangaIdEqualToAnyIsRead(id)
-                .watchLazy()
-                .listen((_) {
-                  dirty.add(id);
-                  schedule();
-                });
+            if (controller.isClosed) return;
+            for (final id in favorites) {
+              if (watches.containsKey(id)) continue;
+              dirty.add(id);
+              watches[id] = isar.chapters
+                  .where()
+                  .mangaIdEqualToAnyIsRead(id)
+                  .watchLazy()
+                  .listen((_) {
+                    dirty.add(id);
+                    schedule();
+                  });
+            }
           }
           if (downloadsDirty) {
             downloadsDirty = false;
@@ -252,14 +277,17 @@ final libraryCountsGlitchProvider =
                         .idProperty()
                         .findAll())
                     .toSet();
-            final changedDownloads = downloaded.difference(nextDownloaded)
-              ..addAll(nextDownloaded.difference(downloaded));
+            final changedDownloads = first
+                ? const <int>{}
+                : (downloaded.difference(nextDownloaded)
+                    ..addAll(nextDownloaded.difference(downloaded)));
             downloaded = nextDownloaded;
             if (changedDownloads.isNotEmpty) {
+              libraryDownloadLookupsGlitch += changedDownloads.length;
               for (final chapter in await isar.chapters.getAll(
                 changedDownloads.toList(),
               )) {
-                if (chapter != null && favorites.contains(chapter.mangaId)) {
+                if (chapter != null && watches.containsKey(chapter.mangaId)) {
                   dirty.add(chapter.mangaId!);
                 }
               }
@@ -281,12 +309,16 @@ final libraryCountsGlitchProvider =
             counts.addAll(result.byManga);
           }
           first = false;
-          if (!controller.isClosed && !mapEquals(previous?.byManga, counts)) {
+          if (active &&
+              !controller.isClosed &&
+              !controller.isPaused &&
+              !mapEquals(previous?.byManga, counts)) {
             previous = LibraryCountsGlitch(Map.of(counts), ++revision);
             controller.add(previous!);
           }
         } catch (error, stack) {
           downloadsDirty = true;
+          favoritesDirty = true;
           previous = null;
           dirty.addAll(watches.keys);
           if (!controller.isClosed) controller.addError(error, stack);
@@ -300,7 +332,7 @@ final libraryCountsGlitchProvider =
       }
 
       schedule = () {
-        if (controller.isClosed || !active) return;
+        if (controller.isClosed || controller.isPaused || !active) return;
         if (running) {
           pending = true;
           return;
@@ -309,7 +341,10 @@ final libraryCountsGlitchProvider =
         timer = Timer(libraryCountsDebounceGlitch, run);
       };
       final subscriptions = [
-        isar.mangas.watchLazy().listen((_) => schedule()),
+        isar.mangas.watchLazy().listen((_) {
+          favoritesDirty = true;
+          schedule();
+        }),
         isar.downloads.filter().isDownloadEqualTo(true).watchLazy().listen((_) {
           downloadsDirty = true;
           schedule();
@@ -319,7 +354,8 @@ final libraryCountsGlitchProvider =
         active = next;
         if (next) schedule();
       });
-      unawaited(run());
+      controller.onListen = run;
+      controller.onResume = schedule;
       ref.onDispose(() {
         timer?.cancel();
         for (final subscription in [...subscriptions, ...watches.values]) {
@@ -384,7 +420,8 @@ List<Manga> filteredLibraryMangaGlitch(
       downloadedOnly,
       searchQuery,
       ignoreFiltersOnSearch,
-      counts,
+      if (counts != null)
+        for (final manga in data) counts.of(manga.id),
     ],
     sourceIds: sourceIds,
     settings: settings,

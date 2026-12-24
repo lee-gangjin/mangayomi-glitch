@@ -17,10 +17,8 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
   bool Function()? cancelled,
   bool Function()? busy,
 }) async {
-  final (document, ranges, text, textOffsets, joined, length) = await compute(
-    _prepareNovelGlitch,
-    html,
-  );
+  final (document, ranges, emptyChildren, text, textOffsets, joined, length) =
+      await compute(_prepareNovelGlitch, html);
   if (cancelled?.call() ?? false) throw StateError('Pagination cancelled');
   final body = document.body!;
   if (length == 0) {
@@ -31,6 +29,7 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
     );
   }
 
+  final cursors = <dom.Node, int>{};
   dom.Node? slice(dom.Node node, int start, int end) {
     final (from, to) = ranges[node]!;
     if (from == to) return node.clone(true);
@@ -51,9 +50,24 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
       copy.attributes['data-tts-leading'] =
           '${node.text.length - node.text.trimLeft().length}';
     }
-    for (final child in node.nodes) {
-      final part = slice(child, start, end);
-      if (part != null) copy.append(part);
+    final children = node.nodes;
+    final empty = emptyChildren[node] ?? const <dom.Node>[];
+    for (final child in empty) {
+      if (ranges[child]!.$1 > start) break;
+      copy.append(child.clone(true));
+    }
+    var i = cursors[node] ?? 0;
+    while (i < children.length && ranges[children[i]]!.$2 <= start) {
+      i++;
+    }
+    cursors[node] = i;
+    for (; i < children.length; i++) {
+      final child = children[i];
+      if (ranges[child]!.$1 >= end) break;
+      copy.append(slice(child, start, end)!);
+    }
+    for (final child in empty) {
+      if (ranges[child]!.$1 >= end) copy.append(child.clone(true));
     }
     return copy;
   }
@@ -68,11 +82,16 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
     var start = 0;
     while (start < length) {
       if (cancelled?.call() ?? false) throw StateError('Pagination cancelled');
-      final fragments = <int, String>{};
-      String fragment(int end) => fragments.putIfAbsent(end, () {
+      (int, String, dom.Element)? best;
+      (int, String, dom.Element) fragment(int end) {
         final pageBody = slice(body, start, end) as dom.Element;
-        return '<html>${document.head?.outerHtml ?? ''}${pageBody.outerHtml}</html>';
-      });
+        return (
+          end,
+          '<html>${document.head?.outerHtml ?? ''}${pageBody.outerHtml}</html>',
+          pageBody,
+        );
+      }
+
       Future<bool> fits(int end) async {
         // A page turn in progress keeps its frames: measuring waits for it.
         while (busy?.call() ?? false) {
@@ -86,7 +105,10 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
         if (cancelled?.call() ?? false) {
           throw StateError('Pagination cancelled');
         }
-        return measurer.measure(pageBuilder(fragment(end))) <= limit;
+        final candidate = fragment(end);
+        if (measurer.measure(pageBuilder(candidate.$2)) > limit) return false;
+        best = candidate;
+        return true;
       }
 
       var low = start;
@@ -111,8 +133,7 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
         gap--;
       }
       if (gap > start) end = gap;
-      final page = fragment(end);
-      final pageBody = slice(body, start, end) as dom.Element;
+      final (_, page, pageBody) = best?.$1 == end ? best! : fragment(end);
       for (final element in pageBody.querySelectorAll('[data-tts-index]')) {
         final block = int.tryParse(element.attributes['data-tts-index'] ?? '');
         if (block != null) {
@@ -137,6 +158,7 @@ Future<NovelPaginationResult> paginateNovelMeasuredGlitch({
 (
   dom.Document,
   Map<dom.Node, (int, int)>,
+  Map<dom.Node, List<dom.Node>>,
   Map<dom.Text, List<String>>,
   List<int>,
   List<bool>,
@@ -146,6 +168,7 @@ _prepareNovelGlitch(String html) {
   final document = parser.parse(html);
   final body = document.body!;
   final ranges = <dom.Node, (int, int)>{};
+  final emptyChildren = <dom.Node, List<dom.Node>>{};
   final text = <dom.Text, List<String>>{};
   var length = 0;
   final textOffsets = <int>[0];
@@ -176,12 +199,14 @@ _prepareNovelGlitch(String html) {
       }
     } else {
       for (final child in node.nodes) {
+        final before = length;
         index(child);
+        if (before == length) (emptyChildren[node] ??= []).add(child);
       }
     }
     ranges[node] = (start, length);
   }
 
   index(body);
-  return (document, ranges, text, textOffsets, joined, length);
+  return (document, ranges, emptyChildren, text, textOffsets, joined, length);
 }

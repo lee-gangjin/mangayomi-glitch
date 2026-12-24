@@ -45,24 +45,35 @@ String translateStageLabelGlitch(TranslateStageGlitch stage, bool ko) =>
     };
 
 class TranslateStatusGlitch extends StatelessWidget {
-  const TranslateStatusGlitch({required this.current, super.key});
+  const TranslateStatusGlitch({required this.current, this.second, super.key});
   final TranslateStageGlitch current;
+  final TranslateStageGlitch? second;
 
   @override
   Widget build(BuildContext context) {
     final ko = context.koGlitch;
+    final second = this.second;
+    final now = second == null
+        ? translateStageLabelGlitch(current, ko)
+        : '${translateStageLabelGlitch(current, ko)}, ${translateStageLabelGlitch(second, ko)}';
     return ValueListenableBuilder<List<TranslateStageGlitch>>(
       valueListenable: translateQueueStatusGlitch,
       builder: (context, stages, _) => Semantics(
         label: ko
-            ? '번역 ${translateStageLabelGlitch(current, ko)}, 미리 처리 ${stages.length}개 중 ${stages.where((s) => s == TranslateStageGlitch.ready).length}개 완료'
-            : 'Translation ${translateStageLabelGlitch(current, ko)}, ${stages.where((s) => s == TranslateStageGlitch.ready).length} of ${stages.length} ahead done',
+            ? '번역 $now, 미리 처리 ${stages.length}개 중 ${stages.where((s) => s == TranslateStageGlitch.ready).length}개 완료'
+            : 'Translation $now, ${stages.where((s) => s == TranslateStageGlitch.ready).length} of ${stages.length} ahead done',
         child: ShioriStatusPill(
           children: [
-            ShioriStatusDot(
-              translateStageColorGlitch(current),
-              key: const ValueKey('translate-current-stage'),
-            ),
+            if (second == null)
+              ShioriStatusDot(
+                translateStageColorGlitch(current),
+                key: const ValueKey('translate-current-stage'),
+              )
+            else
+              ShioriStatusDots([
+                translateStageColorGlitch(current),
+                translateStageColorGlitch(second),
+              ], key: const ValueKey('translate-current-stages')),
             if (stages.isNotEmpty)
               ShioriStatusDots([
                 for (final stage in stages) translateStageColorGlitch(stage),

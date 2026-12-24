@@ -53,6 +53,18 @@ Uint8List payloadOf(List<Uint8List> records) =>
     Uint8List.fromList([for (final r in records) ...r.sublist(5)]);
 
 void main() {
+  test('simultaneous APK requests keep separate proxy settings', () async {
+    final values = await Future.wait([
+      for (final enabled in [false, true, false])
+        GlitchSniProxy.withManagedSni(enabled, () async {
+          await Future<void>.delayed(Duration.zero);
+          return GlitchSniProxy.managedForRequest;
+        }),
+    ]);
+    expect(values, [false, true, false]);
+    expect(GlitchSniProxy.managedForRequest, isFalse);
+  });
+
   group('ClientHello splitting', () {
     test('finds the SNI host name', () {
       final rec = clientHello('manga.example.org');
@@ -235,6 +247,40 @@ void main() {
         ready.close();
         iso.kill(priority: Isolate.immediate);
       }
+    });
+
+    test('a managed tunnel uses the supplied address and fails closed for a bad pin', () async {
+      addTearDown(GlitchSniProxy.stop);
+      await GlitchSniProxy.apply(
+        const SniFragmentConfig(enabled: true),
+        const SniProxyDns(),
+      );
+      final origin = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(origin.close);
+      final arrival = origin.first;
+      Future<String> connect(String host, String pin) async {
+        final c = await Socket.connect(
+          InternetAddress.loopbackIPv4,
+          GlitchSniProxy.managedPort!,
+        );
+        addTearDown(c.destroy);
+        c.write(
+          'CONNECT $host:${origin.port} HTTP/1.1\r\nX-Glitch-Pin: $pin\r\n\r\n',
+        );
+        await c.flush();
+        return String.fromCharCodes(
+          await c.first.timeout(const Duration(seconds: 3)),
+        );
+      }
+
+      expect(await connect('127.0.0.1', 'invalid'), startsWith('HTTP/1.1 502'));
+      expect(
+        await connect('unresolved.invalid', '127.0.0.1'),
+        startsWith('HTTP/1.1 200'),
+      );
+      (await arrival.timeout(const Duration(seconds: 3))).destroy();
+      await GlitchSniProxy.stop();
+      expect(GlitchSniProxy.managedPort, isNull);
     });
 
     test('tunnels a CONNECT and fragments the first TLS record', () async {

@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -141,7 +141,7 @@ class UpdateErrorsScreen extends ConsumerWidget {
     if (manga == null) return placeholder;
     final custom = manga.customCoverImage;
     if (custom != null && custom.isNotEmpty) {
-      return Image.memory(Uint8List.fromList(custom), fit: BoxFit.cover);
+      return Image(image: glitchCustomCoverProvider(manga), fit: BoxFit.cover); // GLITCH
     }
     final url = manga.customCoverFromTracker ?? manga.imageUrl ?? '';
     if (url.isEmpty || manga.source == null) return placeholder;

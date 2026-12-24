@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -109,9 +110,7 @@ class OnboardingNavigationStep extends StatelessWidget {
 class OnboardingRepositoryStep extends StatelessWidget {
   const OnboardingRepositoryStep({
     super.key,
-    required this.chosen,
-    required this.repoType,
-    required this.onRepoTypeChanged,
+    // GLITCH
     required this.controller,
     required this.isAdding,
     required this.error,
@@ -123,9 +122,7 @@ class OnboardingRepositoryStep extends StatelessWidget {
     this.onFolderChanged,
   });
 
-  final List<ItemType> chosen;
-  final ItemType repoType;
-  final ValueChanged<ItemType>? onRepoTypeChanged;
+  // GLITCH
   final TextEditingController controller;
   final bool isAdding;
   final String? error;
@@ -144,15 +141,7 @@ class OnboardingRepositoryStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (chosen.length > 1) ...[
-          OnboardingChoiceRow<ItemType>(
-            values: chosen,
-            label: (type) => onboardingLibraryLabel(l10n, type),
-            isSelected: (type) => type == repoType,
-            onTap: onRepoTypeChanged,
-          ),
-          const SizedBox(height: ShioriSpace.s16),
-        ],
+        // GLITCH
         TextField(
           controller: controller,
           autofocus: isTv,
@@ -178,7 +167,7 @@ class OnboardingRepositoryStep extends StatelessWidget {
           ),
         if (added != null) ...[
           const SizedBox(height: ShioriSpace.s12),
-          OnboardingAddedRepo(name: added!.name ?? added!.jsonUrl ?? ''),
+          OnboardingAddedRepo(name: repoDisplayGlitch(added!.name ?? added!.jsonUrl ?? '')), // GLITCH
         ],
         const SizedBox(height: ShioriSpace.s24),
         OnboardingLocalFolderSection(

@@ -1,3 +1,6 @@
+import 'package:mangayomi/glitch/modules/manga/reader/adaptive_ground_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/reader/reader_background_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/extensions/manga_extensions.dart'; // GLITCH
@@ -31,7 +34,7 @@ import 'dart:math';
 import 'package:mangayomi/modules/reader_common/missing_chapters_warning.dart';
 import 'package:mangayomi/modules/reader_common/key_bindings.dart';
 import 'package:mangayomi/services/download_manager/delete_after_reading.dart';
-import 'package:mangayomi/modules/manga/reader/utils/download_ahead.dart';
+import 'package:mangayomi/glitch/modules/more/download_queue/download_ahead_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/widgets/error_state.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart'
@@ -405,11 +408,13 @@ class _MangaChapterPageGalleryState
 
   late bool _isBookmarked = _readerController.getChapterBookmarked();
 
-  bool _isView = false;
+  final _menuVisible = ValueNotifier(false);
+  final _chapterShown = ValueNotifier(0);
+  bool get _isView => _menuVisible.value;
   final _keyboardFocusNode = FocusNode();
 
   /// Whether the reading mode's name is shown, as a chapter opens.
-  bool _showModeHint = true;
+  final _showModeHint = ValueNotifier(true);
 
   late final _extendedController = ReaderPageController();
   late final _sequence = _MangaSequence(this);
@@ -423,7 +428,6 @@ class _MangaChapterPageGalleryState
           ..addListener(() => updateZoomStateFor(page)),
   );
 
-  /// A page loaded wider than tall: two-page spreads may group anew once the layout has settled.
   void _onWideSinglePageLoaded(int _) => Future.delayed(
     const Duration(milliseconds: 300),
     () {
@@ -482,23 +486,22 @@ class _MangaChapterPageGalleryState
     final previousController = _readerController;
     previousController.setPageIndex(_currentPageDisplayIndex.value, true, _chapterUrlModel.pageUrls); // GLITCH
 
-    setState(() {
-      _readerController = ref.read(
-        readerControllerProvider(chapter: newChapter).notifier,
-      );
-      // GLITCH
-      _castControllerGlitch.stopOwner(
-        'manga/${identityHashCode(this)}/${chapter.id}',
-      );
-      chapter = newChapter;
+    _readerController = ref.read(
+      readerControllerProvider(chapter: newChapter).notifier,
+    );
+    // GLITCH
+    _castControllerGlitch.stopOwner(
+      'manga/${identityHashCode(this)}/${chapter.id}',
+    );
+    chapter = newChapter;
 
-      final chapterUrlModel = pages[actualIndex].chapterUrlModel;
-      if (chapterUrlModel != null) {
-        _chapterUrlModel = chapterUrlModel;
-      }
+    final chapterUrlModel = pages[actualIndex].chapterUrlModel;
+    if (chapterUrlModel != null) {
+      _chapterUrlModel = chapterUrlModel;
+    }
 
-      _isBookmarked = _readerController.getChapterBookmarked();
-    });
+    _isBookmarked = _readerController.getChapterBookmarked();
+    _chapterShown.value++;
 
     // dispose() only closes the last controller, so this releases every chapter crossed during continuous scrolling.
     previousController.keepAliveLink?.close();
@@ -580,7 +583,6 @@ class _MangaChapterPageGalleryState
     }
     // Wait for the next frame so the scroll view rebuilds
     await WidgetsBinding.instance.endOfFrame;
-    // A chapter may have joined before this one during the frame: the page is found again.
     final moved = target == null ? -1 : pages.indexOf(target);
     if (moved >= 0) actualIndex = moved;
 
@@ -597,17 +599,13 @@ class _MangaChapterPageGalleryState
   }
 
   void _goBack(BuildContext context) {
-    restoreSystemUI();
+    if (!duoFoldedGlitch(MediaQuery.sizeOf(context))) restoreSystemUI(); // GLITCH
     Navigator.pop(context);
   }
 
   void _isViewFunction() {
     final fullScreenReader = ref.read(fullScreenReaderStateProvider);
-    if (context.mounted) {
-      setState(() {
-        _isView = !_isView;
-      });
-    }
+    if (context.mounted) _menuVisible.value = !_isView;
     if (fullScreenReader) {
       if (_isView) {
         restoreSystemUI();

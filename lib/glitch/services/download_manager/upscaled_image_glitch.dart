@@ -217,3 +217,36 @@ Future<String> writeUpscaledImageGlitch(String source, String target) async {
   }
   return extension;
 }
+
+Future<String> moveUpscaledImageGlitch(String source, String target) async {
+  final file = File(source);
+  final handle = await file.open(mode: FileMode.append);
+  var jpeg = false;
+  try {
+    final size = await handle.length();
+    await handle.setPosition(0);
+    final header = await handle.read(3);
+    await handle.setPosition(size > 2 ? size - 2 : 0);
+    jpeg =
+        isJpegImage(header) && _matches(await handle.read(2), 0, [0xff, 0xd9]);
+    if (jpeg) {
+      await handle.setPosition(size - 2);
+      await handle.writeFrom(_jpegMarker);
+      await handle.flush();
+    }
+  } finally {
+    await handle.close();
+  }
+  if (!jpeg) {
+    final extension = await writeUpscaledImageGlitch(source, target);
+    await file.delete();
+    return extension;
+  }
+  try {
+    await file.rename(target);
+  } on FileSystemException {
+    await file.copy(target);
+    await file.delete();
+  }
+  return '.jpg';
+}

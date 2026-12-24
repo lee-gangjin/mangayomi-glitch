@@ -53,13 +53,6 @@
 	<array>
 		<string>audio</string>
 		<string>fetch</string>
-		<!-- GLITCH -->
-		<string>processing</string>
-	</array>
-	<!-- GLITCH -->
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>$(PRODUCT_BUNDLE_IDENTIFIER).downloads.*</string>
 	</array>
 	<!-- GLITCH -->
 	<key>NSLocalNetworkUsageDescription</key>
@@ -79,6 +72,16 @@
 		<false/>
 		<key>UISceneConfigurations</key>
 		<dict>
+			<!-- GLITCH -->
+			<key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>GlitchVideo</string>
+					<key>UISceneDelegateClassName</key>
+					<string>GlitchDisplaySceneDelegate</string>
+				</dict>
+			</array>
 			<key>UIWindowSceneSessionRoleApplication</key>
 			<array>
 				<dict>

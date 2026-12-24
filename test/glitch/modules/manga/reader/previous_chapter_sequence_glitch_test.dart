@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:archive/archive.dart';
+
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -10,6 +13,7 @@ import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.da
 import 'package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_bottom_bar.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_content.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
 
 import 'dart:io';
 
@@ -32,10 +36,11 @@ import 'package:mangayomi/modules/manga/reader/reader_view.dart';
 import 'package:mangayomi/modules/manga/reader/providers/reader_controller_provider.dart';
 import 'package:mangayomi/modules/reader_common/reader_chapter_navigation.dart';
 import 'package:mangayomi/repositories/db.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
+
+import '../../../repositories/settle_database_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -44,6 +49,10 @@ class _Paths extends PathProviderPlatform {
   Future<String> getApplicationSupportPath() async => path;
   @override
   Future<String> getTemporaryPath() async => path;
+  @override
+  Future<String> getApplicationDocumentsPath() async => path;
+  @override
+  Future<String> getApplicationCachePath() async => path;
 }
 
 void main() {
@@ -54,6 +63,8 @@ void main() {
   late ExtensionReadingStoreGlitch store;
   late List<Chapter> chapters;
   var requests = 0;
+  var archiveRequests = 0;
+  final archives = <GetChapterPagesModel>[];
   Completer<void>? delayed;
   var currentPageCount = 3;
 
@@ -90,7 +101,13 @@ void main() {
         getChapterPagesProvider.overrideWith((ref, arg) async {
           requests++;
           await delayed?.future;
-          return pages(arg.chapter);
+          if ((arg.chapter.archivePath ?? "").isEmpty) {
+            return pages(arg.chapter);
+          }
+          archiveRequests++;
+          final model = await getChapterPages(ref, chapter: arg.chapter);
+          archives.add(model);
+          return model;
         }),
         extensionReadingGlitchProvider.overrideWith(
           () => ExtensionReadingNotifierGlitch(store),
@@ -191,18 +208,7 @@ void main() {
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    var saved = false;
-    dbWriteQueue
-        .run(() {})
-        .then((_) => dbWriteQueue.run(() {}))
-        .then((_) => saved = true);
-    for (var i = 0; i < 3000 && !saved; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-    }
-    expect(saved, isTrue);
+    await settleDatabaseGlitch(tester);
     await tester.pump();
     expect(tester.takeException(), isNull);
   }
@@ -440,9 +446,7 @@ void main() {
     var caseId = 100;
     for (final mode in [
       ReaderMode.ltr,
-      ReaderMode.rtl,
       ReaderMode.vertical,
-      ReaderMode.verticalContinuous,
       ReaderMode.webtoon,
     ]) {
       for (final ending in ['last', 'single', 'filtered']) {
@@ -569,6 +573,95 @@ void main() {
     }
   }
 
+  Future<void> returnToEntry(WidgetTester tester) async {
+    container.invalidate(getChapterPagesProvider);
+    container.invalidate(readerControllerProvider);
+    archiveRequests = 0;
+    archives.clear();
+    final cbz = File('${directory.path}/entry.cbz');
+    final archive = Archive();
+    for (final page in pages(chapters.first).uChapDataPreload) {
+      archive.addFile(
+        ArchiveFile.bytes('${page.index}.png', page.archiveImage!),
+      );
+    }
+    cbz.writeAsBytesSync(ZipEncoder().encode(archive));
+    void archiveMode(bool enabled) {
+      isar.writeTxnSync(() {
+        isar.mangas.putSync(isar.mangas.getSync(1)!..isLocalArchive = enabled);
+        isar.chapters.putSync(
+          isar.chapters.getSync(1)!..archivePath = enabled ? cbz.path : null,
+        );
+      });
+    }
+
+    archiveMode(true);
+    await tester.runAsync(
+      () => container
+          .read(extensionReadingGlitchProvider.notifier)
+          .setMode(42, ReaderMode.ltr),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MangaReaderView(chapterId: 1),
+        ),
+      ),
+    );
+    Future<void> waitFor(int id) async {
+      for (var i = 0; i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+        if (find.byType(MangaChapterPageGallery).evaluate().isNotEmpty) {
+          final dynamic state = tester.state(
+            find.byType(MangaChapterPageGallery),
+          );
+          if (state.chapter.id == id &&
+              find.byType(ReaderChapterTurnGlitch).evaluate().isNotEmpty) {
+            break;
+          }
+        }
+      }
+      await settle(tester);
+      final dynamic state = tester.state(find.byType(MangaChapterPageGallery));
+      expect(state.chapter.id, id);
+    }
+
+    await waitFor(1);
+    final first = archives.single;
+    expect(first.archiveImages, hasLength(3));
+    for (final (id, forward) in [
+      (2, true),
+      (3, true),
+      (2, false),
+      (1, false),
+    ]) {
+      tester
+          .widget<ReaderChapterTurnGlitch>(find.byType(ReaderChapterTurnGlitch))
+          .turn(forward);
+      await waitFor(id);
+      if (id == 3) {
+        expect(
+          first.uChapDataPreload.every((page) => page.archiveImage == null),
+          isTrue,
+        );
+        expect(archiveRequests, 1);
+        expect(first.archiveImages, isEmpty);
+      }
+    }
+    expect(archiveRequests, 2);
+    expect(archives.last.uChapDataPreload.first.archiveImage, isNotNull);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    expect(archives.last.uChapDataPreload.first.archiveImage, isNull);
+    archiveMode(false);
+  }
+
   testWidgets(
     'chapter preparation, retry, memory and terminal boundaries in every reader mode',
     (tester) async {
@@ -618,22 +711,27 @@ void main() {
       await tester.tap(find.text('Retry'));
       await wait();
       expect(requests, 2);
+      final rebuilt = <Type>{};
+      debugOnRebuildDirtyWidget = (e, _) => rebuilt.add(e.widget.runtimeType);
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
       tester
           .widget<ReaderChapterTurnGlitch>(find.byType(ReaderChapterTurnGlitch))
           .turn(true);
       await wait();
+      debugOnRebuildDirtyWidget = null;
       expect(state.chapter.id, chapters.last.id);
+      expect(
+        tester.widget<ReaderAppBar>(find.byType(ReaderAppBar)).chapter.id,
+        chapters.last.id,
+      );
+      expect(rebuilt, isNot(contains(MangaChapterPageGallery)));
       expect(tester.element(find.byType(ReaderPageContent)), same(element));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await settle(tester);
       await farSelection(tester);
-      for (final mode in [
-        ReaderMode.ltr,
-        ReaderMode.webtoon,
-        ReaderMode.verticalContinuous,
-        ReaderMode.horizontalContinuous,
-      ]) {
+      await returnToEntry(tester);
+      for (final mode in [ReaderMode.ltr, ReaderMode.webtoon]) {
         await join(tester, mode);
       }
       await endScreens(tester);

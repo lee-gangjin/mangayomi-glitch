@@ -47,8 +47,6 @@ PODS:
   - local_auth_darwin (0.0.1):
     - Flutter
     - FlutterMacOS
-  - m_extension_server (0.0.4):
-    - Flutter
   - media_kit_libs_ios_video (1.0.4):
     - Flutter
   - media_kit_video (0.0.1):
@@ -61,9 +59,6 @@ PODS:
   - permission_handler_apple (9.4.8):
     - Flutter
   - Protobuf (5.36.2)
-  - remote_webview_interceptor (1.0.0):
-    - Flutter
-    - FlutterMacOS
   - rust_lib_mangayomi (0.0.1):
     - Flutter
   - share_plus (0.0.1):
@@ -113,13 +108,11 @@ DEPENDENCIES:
   - flutter_web_auth_2 (from `.symlinks/plugins/flutter_web_auth_2/ios`)
   - isar_community_flutter_libs (from `.symlinks/plugins/isar_community_flutter_libs/ios`)
   - local_auth_darwin (from `.symlinks/plugins/local_auth_darwin/darwin`)
-  - m_extension_server (from `.symlinks/plugins/m_extension_server/ios`)
   - media_kit_libs_ios_video (from `.symlinks/plugins/media_kit_libs_ios_video/ios`)
   - media_kit_video (from `.symlinks/plugins/media_kit_video/ios`)
   - mobile_scanner (from `.symlinks/plugins/mobile_scanner/darwin`)
   - package_info_plus (from `.symlinks/plugins/package_info_plus/ios`)
   - permission_handler_apple (from `.symlinks/plugins/permission_handler_apple/ios`)
-  - remote_webview_interceptor (from `.symlinks/plugins/remote_webview_interceptor/darwin`)
   - rust_lib_mangayomi (from `.symlinks/plugins/rust_lib_mangayomi/ios`)
   - share_plus (from `.symlinks/plugins/share_plus/ios`)
   - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
@@ -171,8 +164,6 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/isar_community_flutter_libs/ios"
   local_auth_darwin:
     :path: ".symlinks/plugins/local_auth_darwin/darwin"
-  m_extension_server:
-    :path: ".symlinks/plugins/m_extension_server/ios"
   media_kit_libs_ios_video:
     :path: ".symlinks/plugins/media_kit_libs_ios_video/ios"
   media_kit_video:
@@ -183,8 +174,6 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/package_info_plus/ios"
   permission_handler_apple:
     :path: ".symlinks/plugins/permission_handler_apple/ios"
-  remote_webview_interceptor:
-    :path: ".symlinks/plugins/remote_webview_interceptor/darwin"
   rust_lib_mangayomi:
     :path: ".symlinks/plugins/rust_lib_mangayomi/ios"
   share_plus:
@@ -219,14 +208,12 @@ SPEC CHECKSUMS:
   InternalCollectionsUtilities: af3f471602c4a67cbcb0bee0a80f6f55a33ae453
   isar_community_flutter_libs: bede843185a61a05ff364a05c9b23209523f7e0d
   local_auth_darwin: c3ee6cce0a8d56be34c8ccb66ba31f7f180aaebb
-  m_extension_server: 68d516b3a0d43718c42192719416d36faf97934d
   media_kit_libs_ios_video: 5a18affdb97d1f5d466dc79988b13eff6c5e2854
   media_kit_video: 1746e198cb697d1ffb734b1d05ec429d1fcd1474
   mobile_scanner: 9157936403f5a0644ca3779a38ff8404c5434a93
   package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
   permission_handler_apple: 92d754bbaa7361d436db2d6c3c1c2a0fdcec462e
   Protobuf: 2520aae1505ff88eabfd6a0687ad3feace61640f
-  remote_webview_interceptor: 47be69add566bc79f0a637c97504f6e2f7ce62f7
   rust_lib_mangayomi: 440b2207baf1bbbd7a9319794d89f20a322d751c
   share_plus: eccd7beb7cea61271aeed1800e8ccb2b952c0c7f
   shared_preferences_foundation: a7c3904f2dedb3701dd1903cb152ef5e7df92422
@@ -235,6 +222,6 @@ SPEC CHECKSUMS:
   volume_controller: b2f529b1dc3496fe900df1baef358aadce59a827
   wakelock_plus: d4ca1e4e4bc9de42cb55d57b5bdc158af318e3c6
 
-PODFILE CHECKSUM: b2cd34a04d5be23523d2909707958a9f761440e2
+PODFILE CHECKSUM: bdf7ce1934a9c829abbd22acd1aac8bfb2b7d236
 
 COCOAPODS: 1.17.0

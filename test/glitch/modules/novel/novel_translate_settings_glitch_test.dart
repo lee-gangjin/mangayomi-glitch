@@ -57,11 +57,57 @@ class _Paths extends PathProviderPlatform {
 }
 
 void main() {
-  testWidgets('novel toggle opts into assistant and retains language choices', (
+  final apple = Platform.isIOS || Platform.isMacOS;
+  testWidgets('unsupported Apple Default stays saved without fallback', (
+    tester,
+  ) async {
+    const saved = PageTranslateSettingGlitch(
+      enabled: true,
+      translator: 'platform',
+    );
+    final container = ProviderContainer(
+      overrides: [
+        pageTranslateSupportedProviderGlitch.overrideWith((_) async => false),
+        pageTranslateProviderGlitch.overrideWith(_Setting.new),
+        pageTranslateOverrideProviderGlitch(2)
+            .overrideWith(() => TitleTranslateFakeGlitch(2, saved)),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(
+            body: PageTranslateTilesGlitch(mangaId: 2, novel: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ShioriSwitchRow>(find.byType(ShioriSwitchRow).first)
+          .onChanged,
+      isNull,
+    );
+    expect(find.text('Default (unavailable)'), findsOneWidget);
+    await tester.tap(find.text('Translator'));
+    await tester.pumpAndSettle();
+    expect(find.text('Default'), findsNothing);
+    expect(find.text('Glitch Assistant'), findsOneWidget);
+    expect(
+      container.read(pageTranslateOverrideProviderGlitch(2)).requireValue,
+      same(saved),
+    );
+  });
+
+  testWidgets('novel toggle keeps Apple Default and language choices', (
     tester,
   ) async {
     final container = ProviderContainer(
       overrides: [
+        pageTranslateSupportedProviderGlitch.overrideWith((_) async => true),
         pageTranslateProviderGlitch.overrideWith(_Setting.new),
         pageTranslateOverrideProviderGlitch(2)
             .overrideWith(() => TitleTranslateFakeGlitch(2, null)),
@@ -82,7 +128,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Translation'), findsOneWidget);
     expect(find.text('Overlay translation'), findsNothing);
-    expect(find.text('Glitch Assistant'), findsOneWidget);
+    expect(find.text(apple ? 'Default' : 'Glitch Assistant'), findsOneWidget);
+    expect(
+      container.read(pageTranslateOverrideProviderGlitch(2)).requireValue,
+      isNull,
+    );
+    expect(
+      container.read(pageTranslateProviderGlitch).requireValue.useAssistant,
+      isFalse,
+    );
     expect(
       tester.widget<ShioriSwitchRow>(find.byType(ShioriSwitchRow).first).value,
       isFalse,
@@ -94,7 +148,7 @@ void main() {
           .read(pageTranslateOverrideProviderGlitch(2))
           .requireValue!
           .useAssistant,
-      isTrue,
+      !apple,
     );
     expect(
       container.read(pageTranslateProviderGlitch).requireValue.enabled,
@@ -111,15 +165,10 @@ void main() {
         .requireValue!;
     expect(value.enabled, isFalse);
     expect(value.target, 'ko');
-    expect(value.useAssistant, isTrue);
+    expect(value.useAssistant, !apple);
   });
 
-  for (final translator in [
-    'assistant',
-    'openai',
-    'claude',
-    aiApiCompatibleGlitch,
-  ]) {
+  for (final translator in ['assistant', aiApiCompatibleGlitch]) {
     for (final novel in [true, false]) {
       testWidgets(
         '${novel ? 'novel' : 'manga'} switch shows and turns translation off '

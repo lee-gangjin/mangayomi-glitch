@@ -125,6 +125,12 @@ void main() {
     await tester.pump();
     expect(find.bySemanticsLabel('Translating'), findsOneWidget);
     expect(find.textContaining('/'), findsNothing);
+    final rebuilt = <int?>[];
+    debugOnRebuildDirtyWidget = (element, _) {
+      final widget = element.widget;
+      if (widget is ChapterTranslateMarkGlitch) rebuilt.add(widget.chapter.id);
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
     downloadTranslateStateGlitch(
       4,
       DownloadTranslateStateGlitch.running,
@@ -132,6 +138,8 @@ void main() {
       total: 63,
     );
     await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+    expect(rebuilt, [4]);
     expect(find.text(' 12/63'), findsOneWidget);
     downloadTranslateStateGlitch(4, DownloadTranslateStateGlitch.failed);
     await tester.pump();

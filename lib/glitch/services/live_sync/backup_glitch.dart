@@ -1,15 +1,203 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:archive/archive_io.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/chapter.dart';
+import 'package:mangayomi/models/custom_button.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/models/source.dart';
+import 'package:mangayomi/models/track.dart';
+import 'package:mangayomi/models/track_preference.dart';
+import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/services/backup_password_storage.dart';
+import 'package:mangayomi/utils/error_toast.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
+
+Future<void> writeBackupJsonGlitch(
+  Isar db,
+  File file,
+  List<int> list, {
+  required Map<String, String> glitchSettings,
+  Map<String, dynamic>? repositories,
+  String? secret,
+}) async {
+  final output = await file.open(mode: FileMode.write);
+  try {
+    await output.writeString('{"version":"2"');
+    Future<void> rows<T>(
+      String key,
+      IsarCollection<T> of,
+      List<int> ids,
+      Map<String, dynamic> Function(T) encode,
+    ) async {
+      await output.writeString(',"$key":[');
+      var first = true;
+      for (var at = 0; at < ids.length; at += 32) {
+        final batch = StringBuffer();
+        for (final value in of.getAllSync(
+          ids.sublist(at, min(at + 32, ids.length)),
+        )) {
+          if (value == null) continue;
+          batch.write('${first ? '' : ','}${jsonEncode(encode(value))}');
+          first = false;
+        }
+        await output.writeString(batch.toString());
+      }
+      await output.writeString(']');
+    }
+
+    if (list.contains(0)) {
+      await rows(
+        'manga',
+        db.mangas,
+        db.mangas
+            .where()
+            .favoriteEqualToAnyItemType(true)
+            .idProperty()
+            .findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(1)) {
+      await rows(
+        'categories',
+        db.categorys,
+        db.categorys.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(2)) {
+      await rows(
+        'chapters',
+        db.chapters,
+        db.chapters.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+      await rows(
+        'downloads',
+        db.downloads,
+        db.downloads.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(3)) {
+      await rows(
+        'tracks',
+        db.tracks,
+        db.tracks.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(4)) {
+      await rows(
+        'history',
+        db.historys,
+        db.historys.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(5)) {
+      await rows(
+        'updates',
+        db.updates,
+        db.updates.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(6)) {
+      await rows(
+        'settings',
+        db.settings,
+        db.settings.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+      await output.writeString(',"glitch":${jsonEncode(glitchSettings)}');
+    } else {
+      final settings = Settings()..themeIsDark = isTv;
+      await output.writeString(',"settings":${jsonEncode([settings])}');
+    }
+    if (list.contains(7)) {
+      var ids = const <int>[];
+      try {
+        ids = db.sourcePreferences.where().idProperty().findAllSync();
+      } catch (error, stackTrace) {
+        recordError(
+          error,
+          stack: stackTrace,
+          source: 'source_preference_repository',
+        );
+      }
+      await rows(
+        'extensions_preferences',
+        db.sourcePreferences,
+        ids,
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(8)) {
+      await rows(
+        'trackPreferences',
+        db.trackPreferences,
+        db.trackPreferences.where().syncIdProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (list.contains(9)) {
+      await rows(
+        'extensions',
+        db.sources,
+        db.sources.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+      await output.writeString(
+        ',"extension_repositories":${jsonEncode(repositories)}',
+      );
+    }
+    if (list.contains(10)) {
+      await rows(
+        'customButtons',
+        db.customButtons,
+        db.customButtons.where().idProperty().findAllSync(),
+        (v) => v.toJson(),
+      );
+    }
+    if (secret != null) {
+      await output.writeString(
+        ',"backupEncryptionPassword":${jsonEncode(secret)}',
+      );
+    }
+    await output.writeString('}');
+    await output.flush();
+  } finally {
+    await output.close();
+  }
+}
+
+Future<void> zipBackupGlitch(
+  ZipFileEncoder encoder,
+  String json,
+  String zip,
+  int level,
+) async {
+  encoder.create(zip, level: level);
+  try {
+    await encoder.addFile(File(json));
+  } catch (_) {
+    try {
+      await encoder.close();
+      // ignore: empty_catches
+    } catch (_) {}
+    rethrow;
+  }
+  await encoder.close();
+}
 
 Future<String> writeLiveSyncBackupGlitch(
   Isar db,
@@ -28,107 +216,19 @@ Future<String> writeLiveSyncBackupGlitch(
   final pending = File('$directory/$name.backup.tmp');
   final result = File('$directory/$name.backup');
   try {
-    final output = await json.open(mode: FileMode.write);
-    try {
-      await output.writeString('{"version":"2"');
-      Future<void> rows<T>(
-        String key,
-        List<T> Function(int? last) fetch,
-        Map<String, dynamic> Function(T) encode, {
-        bool Function(T)? include,
-      }) async {
-        await output.writeString(',"$key":[');
-        int? last;
-        var first = true;
-        while (true) {
-          final values = fetch(last);
-          if (values.isEmpty) break;
-          final batch = StringBuffer();
-          for (final value in values) {
-            final data = encode(value);
-            last = data['id'] as int;
-            if (include != null && !include(value)) continue;
-            batch.write('${first ? '' : ','}${jsonEncode(data)}');
-            first = false;
-          }
-          await output.writeString(batch.toString());
-        }
-        await output.writeString(']');
-      }
-
-      await rows(
-        'manga',
-        (last) => db.mangas
-            .where()
-            .idGreaterThan(last ?? -9223372036854775808, include: last == null)
-            .limit(32)
-            .findAllSync(),
-        (v) => v.toJson(),
-        include: (v) => v.favorite == true,
-      );
-      await rows(
-        'categories',
-        (last) => db.categorys
-            .where()
-            .idGreaterThan(last ?? -9223372036854775808, include: last == null)
-            .limit(32)
-            .findAllSync(),
-        (v) => v.toJson(),
-      );
-      await rows(
-        'chapters',
-        (last) => db.chapters
-            .where()
-            .idGreaterThan(last ?? -9223372036854775808, include: last == null)
-            .limit(32)
-            .findAllSync(),
-        (v) => v.toJson(),
-      );
-      await rows(
-        'downloads',
-        (last) => db.downloads
-            .where()
-            .idGreaterThan(last ?? -9223372036854775808, include: last == null)
-            .limit(32)
-            .findAllSync(),
-        (v) => v.toJson(),
-      );
-      await rows(
-        'history',
-        (last) => db.historys
-            .where()
-            .idGreaterThan(last ?? -9223372036854775808, include: last == null)
-            .limit(32)
-            .findAllSync(),
-        (v) => v.toJson(),
-      );
-      await rows(
-        'settings',
-        (last) => db.settings
-            .where()
-            .idGreaterThan(last ?? -9223372036854775808, include: last == null)
-            .limit(32)
-            .findAllSync(),
-        (v) => v.toJson(),
-      );
-      await output.writeString(',"glitch":${jsonEncode(glitchSettings)}');
-      if (secret != null) {
-        await output.writeString(
-          ',"backupEncryptionPassword":${jsonEncode(secret)}',
-        );
-      }
-      await output.writeString('}');
-      await output.flush();
-    } finally {
-      await output.close();
-    }
-    final encoder = ZipFileEncoder(password: secret);
-    encoder.create(pending.path, level: 1);
-    try {
-      await encoder.addFile(json);
-    } finally {
-      await encoder.close();
-    }
+    await writeBackupJsonGlitch(
+      db,
+      json,
+      const [0, 1, 2, 4, 6],
+      glitchSettings: glitchSettings,
+      secret: secret,
+    );
+    await zipBackupGlitch(
+      ZipFileEncoder(password: secret),
+      json.path,
+      pending.path,
+      1,
+    );
     await pending.rename(result.path);
     return result.path;
   } finally {

@@ -2,6 +2,9 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
 
+import 'package:flutter/services.dart';
+import 'package:mangayomi/glitch/services/translate/novel_translate_glitch.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -40,11 +43,130 @@ class _Assistant extends RemoteUpscaleConfigNotifierGlitch {
 }
 
 class _Queue extends NovelTranslationQueueGlitch {
+  _Queue([this.job]);
+  final NovelTranslationJobGlitch? job;
   @override
-  Future<List<NovelTranslationJobGlitch>> build() async => [];
+  Future<List<NovelTranslationJobGlitch>> build() async => [?job];
 }
 
 void main() {
+  testWidgets(
+    'a queued Apple novel opens a valid offline cache after restart',
+    (tester) async {
+      final directory = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('novel-offline-'),
+      );
+      final chapter =
+          Chapter(id: 1, mangaId: 2, name: 'chapter', url: 'chapter')
+            ..manga.value = Manga.fromJson({
+              'id': 2,
+              'name': 'novel',
+              'source': 'test',
+              'lang': 'ja',
+              'link': '/series',
+              'itemType': 2,
+              'status': 0,
+              'sourceId': 1,
+              'favorite': true,
+            });
+      final job = novelTranslationJobGlitch(chapter, 'ja', 'ko')!;
+      final context = (await novelContextGlitch(
+        chapter,
+        'platform',
+        'ja',
+        'ko',
+        '',
+        '',
+        false,
+      )).key;
+      await tester.runAsync(
+        () =>
+            NovelTranslationStoreGlitch(() async => directory!)
+                .save(job, 'original', 'saved', context: context),
+      );
+      const channel = MethodChannel('glitch/page_translate');
+      final calls = <String>[];
+      var installed = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        calls.add(call.method);
+        if (call.method == 'installed') return installed;
+        return ['local'];
+      });
+      final container = ProviderContainer(
+        overrides: [
+          appleDefaultTranslationProviderGlitch.overrideWith((_) async => true),
+          pageTranslateProviderGlitch.overrideWith(_Setting.new),
+          pageTranslateOverrideProviderGlitch(2).overrideWith(
+            () => TitleTranslateFakeGlitch(
+              2,
+              const PageTranslateSettingGlitch(
+                enabled: true,
+                source: 'ja',
+                target: 'ko',
+                translator: 'platform',
+              ),
+            ),
+          ),
+          novelTranslationStoreProviderGlitch.overrideWithValue(
+            NovelTranslationStoreGlitch(() async => directory!),
+          ),
+          novelTranslationQueueProviderGlitch.overrideWith(() => _Queue(job)),
+        ],
+      );
+      addTearDown(() async {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        );
+        container.dispose();
+        await directory!.delete(recursive: true);
+      });
+      await container.read(novelTranslationQueueProviderGlitch.future);
+      Future<void> open(String html, String expected) async {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: NovelTranslateViewGlitch(
+                chapter: chapter,
+                html: html,
+                background: true,
+                builder: (body) => Text(body!),
+              ),
+            ),
+          ),
+        );
+        for (
+          var i = 0;
+          i < 200 && find.textContaining(expected).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+        }
+        expect(find.textContaining(expected), findsOneWidget);
+      }
+
+      await open('original', 'saved');
+      expect(calls, isEmpty);
+      await open('changed', 'changed');
+      for (var i = 0; i < 200 && calls.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+      expect(calls, ['installed']);
+      installed = true;
+      await open('new', 'local');
+      expect(calls, ['installed', 'installed', 'translate']);
+    },
+  );
+
   for (final resetCache in [false, true]) {
     testWidgets(
       'persists undownloaded chapters and ignores results canceled by ${resetCache ? 'cache reset' : 'settings'}',

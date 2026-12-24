@@ -328,12 +328,16 @@ void downloadTranslateStateGlitch(
   downloadTranslateStatesGlitch.value = states;
 }
 
-String downloadTranslateReasonGlitch(Object error) => switch (error) {
-  AiApiRateLimitedGlitch(:final retryAfter) =>
-    'rate limited${retryAfter == null ? '' : ' · ${retryAfter.inSeconds}s'}',
-  HttpException(:final message) => message,
-  _ => '$error'.split(RegExp(r'[(,\n]')).first.trim(),
-};
+String downloadTranslateReasonGlitch(Object error) {
+  final rejection = translationRejectionGlitch(error);
+  if (rejection != null) return 'Apple Intelligence: $rejection';
+  return switch (error) {
+    AiApiRateLimitedGlitch(:final retryAfter) =>
+      'rate limited${retryAfter == null ? '' : ' · ${retryAfter.inSeconds}s'}',
+    HttpException(:final message) => message,
+    _ => '$error'.split(RegExp(r'[(,\n]')).first.trim(),
+  };
+}
 
 void cancelDownloadTranslateGlitch(int chapterId) {
   downloadTranslateJobsGlitch[chapterId]?.cancel();
@@ -392,11 +396,53 @@ Future<Set<int>> downloadTranslationBaselineGlitch(
 
 bool downloadTranslationForegroundGlitch(
   AppLifecycleState? state, {
-  bool? mobile,
+  bool? ios,
+  bool? android,
 }) =>
-    !(mobile ?? (Platform.isIOS || Platform.isAndroid)) ||
     state == null ||
-    state == AppLifecycleState.resumed;
+    state == AppLifecycleState.resumed ||
+    ((ios ?? Platform.isIOS)
+        ? state == AppLifecycleState.inactive
+        : !(android ?? Platform.isAndroid));
+
+Future<T> foregroundTranslationGlitch<T>(
+  GlitchRequestCancellation cancellation,
+  Future<T> Function(GlitchRequestCancellation) run, {
+  bool? ios,
+}) async {
+  if (!(ios ?? Platform.isIOS)) return run(cancellation);
+  for (;;) {
+    final attempt = GlitchRequestCancellation();
+    final back = Completer<void>();
+    var held = false;
+    void changed(AppLifecycleState? state) {
+      if (!downloadTranslationForegroundGlitch(state, ios: true)) {
+        held = true;
+        attempt.cancel();
+      } else if (held && !back.isCompleted) {
+        back.complete();
+      }
+    }
+
+    final unlisten = cancellation.listen(() {
+      attempt.cancel();
+      if (!back.isCompleted) back.complete();
+    });
+    final lifecycle = AppLifecycleListener(onStateChange: changed);
+    changed(WidgetsBinding.instance.lifecycleState);
+    try {
+      return await run(attempt);
+    } on GlitchRequestCancelled {
+      cancellation.throwIfCancelled();
+      if (!held) rethrow;
+      await back.future;
+      cancellation.throwIfCancelled();
+    } finally {
+      lifecycle.dispose();
+      unlisten();
+    }
+  }
+}
 
 final downloadTranslateRunnerProviderGlitch =
     Provider<DownloadTranslateGlitch?>((ref) {
@@ -432,6 +478,7 @@ class DownloadTranslateGlitch {
     NovelTranslationRuntimeGlitch? runtime,
     this.local = true,
     this.pauseFloor = const Duration(minutes: 5),
+    this.debounce = const Duration(seconds: 3),
   }) : _runtime = runtime ?? NovelTranslationRuntimeGlitch();
 
   final Ref ref;
@@ -439,6 +486,7 @@ class DownloadTranslateGlitch {
   final _registered = <int>{};
   int _revision = 0;
   final Duration pauseFloor;
+  final Duration debounce;
   DateTime? _pausedUntil;
   final _done = <int>{};
   final _assistantIds = <int>{};
@@ -460,10 +508,16 @@ class DownloadTranslateGlitch {
   void start() {
     _foreground = downloadTranslationForegroundGlitch(
       WidgetsBinding.instance.lifecycleState,
+      ios: _runtime.ios,
+      android: _runtime.android,
     );
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
-        _foreground = downloadTranslationForegroundGlitch(state);
+        _foreground = downloadTranslationForegroundGlitch(
+          state,
+          ios: _runtime.ios,
+          android: _runtime.android,
+        );
         if (_foreground) {
           _runtime.resume();
           _wake();
@@ -560,7 +614,7 @@ class DownloadTranslateGlitch {
   void _wake() {
     if (_disposed) return;
     _dirty = true;
-    _debounce ??= Timer(const Duration(seconds: 3), () {
+    _debounce ??= Timer(debounce, () {
       _debounce = null;
       if (!_running && !_disposed) unawaited(_drain());
     });
@@ -650,6 +704,11 @@ class DownloadTranslateGlitch {
       DownloadTranslateStateGlitch.failed,
       error: error,
     );
+    if (permanentTranslationFailureGlitch(error)) {
+      downloadTranslateJobsGlitch.remove(id);
+      _done.add(id);
+      return;
+    }
     _failedUntil[id] = DateTime.now().add(const Duration(minutes: 5));
     _retry?.cancel();
     _retry = Timer(const Duration(minutes: 5), _wake);
@@ -660,6 +719,7 @@ class DownloadTranslateGlitch {
     try {
       while (_dirty && !_disposed) {
         _dirty = false;
+        if (_runtime.ios && !_foreground) return;
         if (_initialIds == null) return;
         if (_pausedUntil?.isAfter(DateTime.now()) ?? false) return;
         final revision = _revision;
@@ -715,8 +775,11 @@ class DownloadTranslateGlitch {
               _done.add(id);
               continue;
             }
-            if (setting.translator ==
-                PageTranslateSettingGlitch.translatorPlatform) {
+            final supported = await setting.supportsNovelAndDownloads(
+              ref.container,
+            );
+            if (_disposed || revision != _revision) return;
+            if (!supported) {
               AppLogger.log(
                 'Download translate: ${chapter.name}: skipped (translator default)',
               );

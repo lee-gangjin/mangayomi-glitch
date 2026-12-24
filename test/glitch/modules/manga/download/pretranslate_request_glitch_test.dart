@@ -191,8 +191,10 @@ void main() {
       await tester.tap(find.text('Translate ahead'));
       await until(
         tester,
-        () =>
-            find.textContaining('translator is Default').evaluate().isNotEmpty,
+        () => find
+            .textContaining('Overlay translation is off')
+            .evaluate()
+            .isNotEmpty,
       );
       expect(downloadTranslateOwnersGlitch, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -353,18 +355,203 @@ void main() {
   );
 
   testWidgets(
+    'iPhone holds the marker check in the background, runs it once after '
+    'returning, and a cancelled or interrupted check neither repeats pages '
+    'nor loses the marker',
+    (tester) async {
+      var pagesSent = 0;
+      final server = await tester.runAsync(() async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        server.listen((request) async {
+          await utf8.decoder.bind(request).join();
+          if (request.uri.path == '/v1/health') {
+            request.response.statusCode = 404;
+          } else if (request.uri.path == '/v1/translate/manga') {
+            request.response.write(
+              jsonEncode({
+                'texts': ['translated'],
+              }),
+            );
+          } else {
+            pagesSent++;
+            request.response.write(
+              jsonEncode({
+                'blocks': [
+                  {
+                    'rect': [.1, .1, .2, .5],
+                    'text': 'source',
+                    'translation': 'translated',
+                  },
+                ],
+                'page_hash': 'h' * 64,
+              }),
+            );
+          }
+          await request.response.close();
+        });
+        return server;
+      });
+      File('${directory.path}/assistant.json').writeAsStringSync(
+        jsonEncode({'url': 'http://127.0.0.1:${server!.port}'}),
+      );
+      final downloaded = Directory('${directory.path}/downloaded')
+        ..createSync();
+      final pages = [
+        for (var i = 1; i <= 2; i++)
+          File('${downloaded.path}/00$i.jpg')..writeAsBytesSync([i]),
+      ];
+      late BuildContext context;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            pageTranslateProviderGlitch.overrideWith(_Nova.new),
+            pageTranslateOverrideProviderGlitch(7)
+                .overrideWith(() => TitleTranslateFakeGlitch(7, _nova)),
+            l10nLocaleStateProvider.overrideWith(_English.new),
+          ],
+          child: MaterialApp(
+            builder: BotToastInit(),
+            home: Builder(
+              builder: (c) {
+                context = c;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      void life(List<AppLifecycleState> states) =>
+          states.forEach(tester.binding.handleAppLifecycleStateChanged);
+      void background() => life([
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      void foreground() => life([
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      life([AppLifecycleState.resumed]);
+      final markers = Directory(
+        '${directory.path}/glitch_translate/chapters-v2',
+      );
+      int marked() => markers.existsSync() ? markers.listSync().length : 0;
+      var checks = 0, failAt = 0, leaveAfterPages = false;
+      late Completer<void> gate;
+      void watch() {
+        if (leaveAfterPages &&
+            downloadTranslateStatesGlitch.value.values.any(
+              (state) => state.total == 2 && state.done == 2,
+            )) {
+          leaveAfterPages = false;
+          background();
+        }
+      }
+
+      downloadTranslateStatesGlitch.addListener(watch);
+      addTearDown(() => downloadTranslateStatesGlitch.removeListener(watch));
+      late Future<void> pending;
+      Future<void> start(int id, {bool ios = true}) =>
+          tester.runAsync(() async {
+            pending = pretranslateChapterGlitch(
+              context,
+              Chapter(id: id, mangaId: 7, name: 'Ch $id')
+                ..manga.value = _manga(ItemType.manga),
+              ios: ios,
+              find: (_) async =>
+                  DownloadedChapter.fromPages(downloaded, pageFiles: pages),
+              contextOf: (_) async {
+                if (++checks == failAt) await gate.future;
+                return 'context';
+              },
+            );
+          });
+      Future<void> settle() => tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+
+      leaveAfterPages = true;
+      await start(3);
+      await until(tester, () => pagesSent == 2 && !leaveAfterPages);
+      await settle();
+      expect(checks, 1, reason: 'no marker check starts in the background');
+      expect(marked(), 0);
+      expect(
+        downloadTranslateStatesGlitch.value[3]?.state,
+        DownloadTranslateStateGlitch.running,
+      );
+      life([AppLifecycleState.hidden, AppLifecycleState.inactive]);
+      await until(tester, () => marked() == 1);
+      life([AppLifecycleState.resumed]);
+      await tester.runAsync(() => pending);
+      expect(checks, 2, reason: 'one check after returning');
+      expect(pagesSent, 2, reason: 'pages are not translated again');
+      expect(downloadTranslateStatesGlitch.value[3], isNull);
+
+      leaveAfterPages = true;
+      await start(4);
+      await until(tester, () => pagesSent == 4 && !leaveAfterPages);
+      await settle();
+      cancelDownloadTranslateGlitch(4);
+      await tester.runAsync(() => pending);
+      foreground();
+      await settle();
+      expect(checks, 3, reason: 'a cancelled run never checks');
+      expect(marked(), 1);
+      expect(downloadTranslateOwnersGlitch, isEmpty);
+      expect(downloadTranslateJobsGlitch, isEmpty);
+      expect(downloadTranslateStatesGlitch.value[4], isNull);
+
+      gate = Completer<void>();
+      failAt = checks + 2;
+      await start(5);
+      await until(tester, () => checks == failAt);
+      background();
+      gate.completeError(const SocketException('suspended'));
+      await settle();
+      expect(checks, failAt);
+      expect(
+        downloadTranslateStatesGlitch.value[5]?.state,
+        DownloadTranslateStateGlitch.running,
+        reason: 'a check cut off by the background is held, not failed',
+      );
+      foreground();
+      await tester.runAsync(() => pending);
+      expect(checks, failAt + 1);
+      expect(marked(), 2);
+      expect(pagesSent, 6);
+
+      leaveAfterPages = true;
+      await start(6, ios: false);
+      await tester.runAsync(() => pending);
+      expect(leaveAfterPages, isFalse);
+      expect(marked(), 3, reason: 'other platforms finish in the background');
+      foreground();
+      await tester.runAsync(() => server.close(force: true));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
     'device-free local translation (default OCR + OpenAI) translates ahead '
-    'without an assistant address, and the Default translator is refused',
+    'without an assistant address, and Apple Default stays local',
     (tester) async {
       const channel = MethodChannel('glitch/page_translate');
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        (call) async => call.method == 'recognize'
-            ? [
-                {'x': .1, 'y': .1, 'w': .2, 'h': .1, 'text': 'source'},
-              ]
-            : null,
-      );
+      var native = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        if (call.method == 'supported') return true;
+        if (call.method == 'translate') {
+          native++;
+          return ['local'];
+        }
+        return [
+          {'x': .1, 'y': .1, 'w': .2, 'h': .1, 'text': 'source'},
+        ];
+      });
       final endpoints = {...aiApiEndpointsGlitch};
       addTearDown(() {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -424,11 +611,15 @@ void main() {
       final chapter = Chapter(id: 3, mangaId: 7, name: 'Ch 1')
         ..manga.value = _manga(ItemType.manga);
       late BuildContext context;
-      Future<void> pump(String translator) async {
+      Future<void> pump(String translator, {bool unsupported = false}) async {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              if (unsupported)
+                pageTranslateSupportedProviderGlitch.overrideWith(
+                  (_) async => false,
+                ),
               pageTranslateProviderGlitch.overrideWith(
                 () => _Local(translator),
               ),
@@ -474,13 +665,37 @@ void main() {
       );
       expect(marker!.existsSync(), isTrue);
 
+      await pump('apple_intelligence', unsupported: true);
+      var lookedUp = false;
+      await tester.runAsync(
+        () => pretranslateChapterGlitch(
+          context,
+          chapter,
+          find: (_) async {
+            lookedUp = true;
+            return null;
+          },
+        ),
+      );
+      expect(lookedUp, isFalse);
+      expect(downloadTranslateOwnersGlitch, isEmpty);
       await pump(PageTranslateSettingGlitch.translatorPlatform);
       await tester.runAsync(request);
-      await until(
-        tester,
-        () =>
-            find.textContaining('translator is Default').evaluate().isNotEmpty,
-      );
+      await tester.pump();
+      if (Platform.isMacOS || Platform.isIOS) {
+        expect(native, 2);
+        await pump('apple_intelligence');
+        await tester.runAsync(request);
+        expect(native, 2);
+      } else {
+        await until(
+          tester,
+          () => find
+              .textContaining('Default translation on this device')
+              .evaluate()
+              .isNotEmpty,
+        );
+      }
       expect(translated, 2);
       await tester.runAsync(() => server.close(force: true));
       await tester.pumpWidget(const SizedBox.shrink());

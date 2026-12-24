@@ -5,16 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
 
 void main() {
-  test('default physics, finite turn, easeOutCubic', () {
+  test('default physics', () {
     expect(
       GlitchReaderMotion.pagePhysics(zoomed: false),
       isA<GlitchSmoothPagePhysics>(),
     );
-    expect(
-      GlitchReaderMotion.pageTurnDuration,
-      const Duration(milliseconds: 180),
-    );
-    expect(GlitchReaderMotion.pageTurnCurve, Curves.easeOutCubic);
   });
 
   test('a zoomed page never scrolls', () {

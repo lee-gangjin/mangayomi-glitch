@@ -43,6 +43,7 @@ class UpscaleJobGlitch {
   final void Function(UpscaleStageGlitch)? onStage;
   final bool background;
   bool cancelled = false;
+  bool generated = false;
   bool _native = false;
   final _cancelled = Completer<void>();
   String? output;
@@ -221,6 +222,17 @@ class UpscaleEngineGlitch {
         if (job != null) job._cancelled.future,
       ]);
     }
+  }
+
+  String? takeOutput(UpscaleJobGlitch job) {
+    final path = job.output;
+    if (path == null ||
+        !job.generated ||
+        _jobs.any((other) => !other.background)) {
+      return null;
+    }
+    _ready.removeWhere((_, entry) => entry.path == path);
+    return path;
   }
 
   bool isRunning(UpscaleJobGlitch job) =>
@@ -539,6 +551,7 @@ class UpscaleEngineGlitch {
       if (job.cancelled) return null;
       await output.setLastModified(DateTime.now());
       job.output = output.path;
+      job.generated = generated;
       _remember(source, revision, stat, hash: key, path: output.path);
       if (generated && ++_generatedSincePrune >= 8) {
         _generatedSincePrune = 0;

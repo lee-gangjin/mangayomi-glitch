@@ -144,6 +144,7 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
       historyDataGlitchProvider((widget.itemType, widget.query)), // GLITCH
     );
     return history.when(
+      skipLoadingOnReload: true, // GLITCH
       data: (allEntries) {
         // Batch-resolve chapter/manga for every entry in one multi-get each,
         // instead of each row's IsarLink.value doing its own blocking sync

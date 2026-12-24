@@ -10,7 +10,6 @@ class MainFlutterWindow: NSWindow {
 
     MetalFXChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     PageTranslateChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
-    AppleIntelligenceChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     PageOcrChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     MediaRemoteChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     SecretStorageChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH

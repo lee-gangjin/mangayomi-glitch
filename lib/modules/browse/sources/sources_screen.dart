@@ -11,7 +11,7 @@ import 'package:mangayomi/repositories/source_repository.dart';
 import 'package:mangayomi/modules/browse/sources/widgets/source_list_tile.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/modules/widgets/error_state.dart';
-import 'package:mangayomi/modules/browse/widgets/extension_server_warning_banner.dart';
+// GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/language.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -105,7 +105,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const ExtensionServerWarningBanner(),
+                // GLITCH
                 ShioriEmptyState(
                   icon: Symbols.extension_rounded,
                   title: context.l10n.no_sources_installed,
@@ -143,9 +143,6 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               .where((element) => !element.isPinned!)
               .toList();
           final orderedGlitch = orderGlitch.isEmpty ? sources : orderedBrowseSourcesGlitch(sources, orderGlitch); // GLITCH
-          final showWarning = sources
-              .where((e) => e.sourceCodeLanguage == SourceCodeLanguage.mihon)
-              .isNotEmpty;
           return Scrollbar(
             interactive: true,
             controller: controller,
@@ -154,10 +151,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
             child: CustomScrollView(
               controller: controller,
               slivers: [
-                if (showWarning)
-                  const SliverToBoxAdapter(
-                    child: ExtensionServerWarningBanner(),
-                  ),
+                // GLITCH
                 CustomSliverGroupedListView<Source, String>(
                   elements: lastUsedEntries,
                   groupBy: (element) => "",

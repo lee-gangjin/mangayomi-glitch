@@ -26,9 +26,6 @@ class _CacheTileState extends ConsumerState<NovelTranslationCacheTileGlitch> {
       title: title,
       icon: Symbols.delete_sweep_rounded,
       destructive: true,
-      subtitle: widget.mangaId == null
-          ? null
-          : (ko ? '이 작품의 소설 번역' : 'Novel translations for this series'),
       enabled: !_busy,
       trailing: _busy ? toastSpinnerGlitch(context) : null,
       onTap: _busy

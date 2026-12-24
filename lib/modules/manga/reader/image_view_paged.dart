@@ -43,8 +43,6 @@ class ImageViewPaged extends ConsumerStatefulWidget {
 }
 
 class _ImageViewPagedState extends ConsumerState<ImageViewPaged> {
-  Color? _autoBgColor;
-
   bool _hasLandscapeZoomed = false;
 
   String? _resolvedFilePath;
@@ -249,9 +247,6 @@ class _ImageViewPagedState extends ConsumerState<ImageViewPaged> {
       dualPageRotateToFitInvertStateProvider,
     );
 
-    // Determine background color
-    Color? pageBgColor = _autoBgColor;
-
     // rotation calculation
     int rotation = 0;
     if (dualPageRotateToFit &&
@@ -320,10 +315,6 @@ class _ImageViewPagedState extends ConsumerState<ImageViewPaged> {
         onReady: () { ready(); _checkLandscapeZoom(); }, // GLITCH
       );
       content = MangaUpscaleGlitch(data: widget.data, cropBorders: cropBorders, image: image, visible: widget.isVisible, controller: widget.controller, builder: viewGlitch); // GLITCH
-    }
-
-    if (pageBgColor != null) {
-      content = Container(color: pageBgColor, child: content);
     }
 
     if (painterFilterGlitch != null) return GestureDetector(onLongPress: () => widget.onLongPressData.call(widget.data), child: content); // GLITCH

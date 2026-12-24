@@ -25,8 +25,8 @@ void showNovelFontSizeBottomSheet(
     builder: (context) => Consumer(
       builder: (context, ref, _) {
         final currentFontSize = ref.watch(novelFontSizeStateProvider);
-        void setSize(int size) {
-          ref.read(novelFontSizeStateProvider.notifier).set(size);
+        void setSize(int size, {bool end = true}) {
+          ref.read(novelFontSizeStateProvider.notifier).set(size, end: end);
           onFontSizeChanged(size);
         }
 
@@ -47,7 +47,10 @@ void showNovelFontSizeBottomSheet(
                 defaultValue: 14,
                 onReset: () => setSize(14),
                 resetTooltip: context.l10n.reset,
-                onChanged: (v) => setSize(v.round()),
+                onChanged: (v) => setSize(v.round(), end: false),
+                onChangeEnd: (v) => ref
+                    .read(novelFontSizeStateProvider.notifier)
+                    .set(v.round()),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(

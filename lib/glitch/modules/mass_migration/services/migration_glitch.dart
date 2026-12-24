@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart';
 import 'package:collection/collection.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/eval/model/m_manga.dart';
@@ -21,6 +22,9 @@ Future<bool> migrateLibraryItemGlitch(
   MManga preview,
   Source source,
 ) async {
+  if (preview is MihonDetailGlitch && preview.chapterFailure != null) {
+    throw preview.chapterAccessError;
+  }
   if (original.isLocalArchive == true) return false;
   await dbWriteQueue.run(
     () => isar.writeTxnSync(() {

@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart';
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
 import 'package:mangayomi/glitch/utils/live_sync_url_glitch.dart';
 export 'package:mangayomi/glitch/utils/live_sync_url_glitch.dart';
 
@@ -14,6 +16,7 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
 import 'package:mangayomi/glitch/utils/custom_cover_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/models/source.dart';
 
 Map<String, dynamic> liveSyncMapGlitch(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : {};
@@ -40,6 +43,13 @@ Map<String, dynamic> liveSyncHeldGlitch(
 ) {
   final row = journal.getSync('server', key) ?? journal.getSync('remote', key);
   return row == null ? {} : liveSyncMapGlitch(jsonDecode(row.data));
+}
+
+String? liveSyncMediaGlitch(Map<String, dynamic> state) {
+  final type = liveSyncMapGlitch(
+    liveSyncMapGlitch(liveSyncMapGlitch(state['fields'])['metadata'])['value'],
+  )['item_type'];
+  return type is String ? type : null;
 }
 
 bool liveSyncTwinsGlitch(Map<String, dynamic> a, Map<String, dynamic> b) {
@@ -79,31 +89,92 @@ class LiveSyncCodecGlitch {
   Map<String, dynamic> value(String key) =>
       liveSyncMapGlitch(local(key)['value']);
 
+  bool unanswered(String work) {
+    if (liveSyncMediaGlitch(liveSyncHeldGlitch(journal, work)) != null) {
+      return false;
+    }
+    try {
+      return value('source/${value(work)['sourceId']}')['language'] == 'mihon';
+    } on LiveSyncErrorGlitch {
+      return false;
+    }
+  }
+
+  bool mediaUnknown(String work) {
+    final held = liveSyncHeldGlitch(journal, work);
+    if (held.isEmpty ||
+        held['deleted'] == true ||
+        liveSyncMediaGlitch(held) != null) {
+      return false;
+    }
+    try {
+      final own = value('source/${value(work)['sourceId']}');
+      return sharedSourceIdsGlitch(
+        journal.db.sources.getSync,
+        (own['catalog'] ?? own['id']) as int,
+      ).any((id) {
+        final row = id == own['id']
+            ? null
+            : journal.getSync('local', 'source/$id');
+        final other = row == null
+            ? null
+            : liveSyncMapGlitch(jsonDecode(row.data))['value'];
+        return other is Map &&
+            other['repo'] == own['repo'] &&
+            other['lang'] == own['lang'];
+      });
+    } on LiveSyncErrorGlitch {
+      return false;
+    }
+  }
+
+  bool mediaTaken(
+    String key,
+    Object? type, [
+    Map<String, dynamic> Function()? entity,
+  ]) {
+    if (type is! int) return false;
+    final held = liveSyncMediaGlitch(liveSyncHeldGlitch(journal, key));
+    if (held != null) return held != ItemType.values[type].name;
+    final row = entity == null
+        ? null
+        : journal.getSync('mapping', liveSyncIdentityKeyGlitch(entity()));
+    final other = row == null ? key : jsonDecode(row.data);
+    final work = other == key || other is! String || !other.startsWith('work/')
+        ? null
+        : journal.db.mangas.getSync(int.tryParse(other.substring(5)) ?? -1);
+    return work != null && work.itemType.index != type;
+  }
+
+  String sourceKey(String key, Map<String, dynamic> raw) {
+    final source = value('source/${raw['sourceId']}');
+    final own = {
+      'kind': 'work',
+      'source_key': jsonEncode([
+        source['language'],
+        repoIdentityGlitch(source['repo'] as String?) ?? 'builtin',
+        '${source['catalog'] ?? source['id']}',
+        source['lang'] ?? raw['lang'] ?? '',
+      ]),
+    };
+    final tied = liveSyncMapGlitch(liveSyncHeldGlitch(journal, key)['entity']);
+    return (liveSyncTwinsGlitch(tied, own) ? tied : own)['source_key']
+        as String;
+  }
+
   Map<String, dynamic> identity(String key, [Map<String, dynamic>? raw]) {
     raw ??= value(key);
     final lenient = journal.lenientIdentities;
     switch (key.split('/').first) {
       case 'work':
-        final source = value('source/${raw['sourceId']}');
-        final own = {
+        return {
           'kind': 'work',
-          'source_key': jsonEncode([
-            source['language'],
-            source['repo'] ?? 'builtin',
-            '${source['id']}',
-            source['lang'] ?? raw['lang'] ?? '',
-          ]),
+          'source_key': sourceKey(key, raw),
           'url': normalizeLiveSyncURLGlitch(
             raw['link'] as String? ?? '',
             lenient: lenient,
           ),
         };
-        final tied = liveSyncMapGlitch(
-          liveSyncHeldGlitch(journal, key)['entity'],
-        );
-        return liveSyncTwinsGlitch(tied, own)
-            ? {...own, 'source_key': tied['source_key']}
-            : own;
       case 'chapter':
         var work = identity('work/${raw['mangaId']}');
         final savedWork = journal.getSync('remote', 'work/${raw['mangaId']}');
@@ -155,10 +226,10 @@ class LiveSyncCodecGlitch {
               'novel',
             ][raw['itemType'] as int? ?? 0],
             'genres': raw['genre'] ?? [],
-            'source_id': text('sourceId'),
+            'source_id': '${source['catalog'] ?? raw['sourceId'] ?? ''}',
             'source_name': text('source'),
             'source_lang': text('lang'),
-            'source_repo': source['repo'] ?? '',
+            'source_repo': (jsonDecode(sourceKey(key, raw)) as List)[1],
             'date_added': text('dateAdded'),
           },
           'favorite': raw['favorite'] == true,
@@ -267,6 +338,26 @@ class LiveSyncCodecGlitch {
 
   Map<String, dynamic> prepare(LiveSyncRecordGlitch record) {
     final event = liveSyncMapGlitch(jsonDecode(record.data));
+    final raw = liveSyncMapGlitch(event['after']);
+    final owner = record.entity.startsWith('work/')
+        ? record.entity
+        : raw['mangaId'] == null
+        ? null
+        : 'work/${raw['mangaId']}';
+    final saved = owner == null ? null : journal.getSync('local', owner);
+    final type = owner == record.entity
+        ? raw['itemType']
+        : saved == null
+        ? null
+        : liveSyncMapGlitch(
+            liveSyncMapGlitch(jsonDecode(saved.data))['value'],
+          )['itemType'];
+    if (owner != null && mediaTaken(owner, type)) {
+      throw const LiveSyncErrorGlitch('identity_conflict');
+    }
+    if (owner != null && owner != record.entity && mediaUnknown(owner)) {
+      throw const LiveSyncErrorGlitch('media_unknown');
+    }
     if (record.sealed) {
       final mutations = event['mutations'] as List;
       final acknowledged = (event['acks'] as List? ?? const []).length;
@@ -306,8 +397,15 @@ class LiveSyncCodecGlitch {
       ];
       return event;
     }
-    final raw = liveSyncMapGlitch(event['after']);
     var entity = identity(record.entity, raw);
+    if (owner != null &&
+        mediaTaken(
+          owner,
+          type,
+          () => owner == record.entity ? entity : identity(owner),
+        )) {
+      throw const LiveSyncErrorGlitch('identity_conflict');
+    }
     var before = liveSyncMapGlitch(event['before']);
     var basis = liveSyncMapGlitch(event['basis']);
     if (record.entity.startsWith('history/')) {

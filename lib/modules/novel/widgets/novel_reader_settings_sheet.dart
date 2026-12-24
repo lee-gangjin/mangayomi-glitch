@@ -247,6 +247,9 @@ class _ReaderSettingsTabState extends ConsumerState<ReaderSettingsTab> {
                   resetTooltip: context.l10n.reset,
                   onChanged: (v) => ref
                       .read(novelFontSizeStateProvider.notifier)
+                      .set(v.round(), end: false),
+                  onChangeEnd: (v) => ref
+                      .read(novelFontSizeStateProvider.notifier)
                       .set(v.round()),
                 ),
                 ShioriSliderRow(
@@ -264,6 +267,9 @@ class _ReaderSettingsTabState extends ConsumerState<ReaderSettingsTab> {
                   resetTooltip: context.l10n.reset,
                   onChanged: (v) => ref
                       .read(novelReaderPaddingStateProvider.notifier)
+                      .set(v.round(), end: false),
+                  onChangeEnd: (v) => ref
+                      .read(novelReaderPaddingStateProvider.notifier)
                       .set(v.round()),
                 ),
                 ShioriSliderRow(
@@ -280,6 +286,9 @@ class _ReaderSettingsTabState extends ConsumerState<ReaderSettingsTab> {
                       .set(1.5),
                   resetTooltip: context.l10n.reset,
                   onChanged: (v) => ref
+                      .read(novelReaderLineHeightStateProvider.notifier)
+                      .set(v, end: false),
+                  onChangeEnd: (v) => ref
                       .read(novelReaderLineHeightStateProvider.notifier)
                       .set(v),
                 ),

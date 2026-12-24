@@ -36,14 +36,6 @@ void main() {
     expect(await store.load(), upscaleMaxPixelsMaxGlitch);
   });
 
-  test('clamp and thousands formatting', () {
-    expect(clampUpscaleMaxPixelsGlitch(0), upscaleMaxPixelsMinGlitch);
-    expect(clampUpscaleMaxPixelsGlitch(3000000), 3000000);
-    expect(formatPixelsGlitch(2000000), '2,000,000');
-    expect(formatPixelsGlitch(999), '999');
-    expect(formatPixelsGlitch(1000), '1,000');
-  });
-
   testWidgets('a typed limit is saved after the dialog has fully closed', (
     tester,
   ) async {

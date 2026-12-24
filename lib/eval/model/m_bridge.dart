@@ -743,24 +743,6 @@ class MBridge {
     return CryptoAES.decryptAESCryptoJS(encrypted, passphrase);
   }
 
-  static Video toVideo(
-    String url,
-    String quality,
-    String originalUrl,
-    String? headers,
-    List<Track>? subtitles,
-    List<Track>? audios,
-  ) {
-    return Video(
-      url,
-      quality,
-      originalUrl,
-      headers: decodeHeaders(headers),
-      subtitles: subtitles ?? [],
-      audios: audios ?? [],
-    );
-  }
-
   /// AES-GCM decryption for extensions (parity with Java's
   /// `Cipher.getInstance("AES/GCM/NoPadding")`).
   ///

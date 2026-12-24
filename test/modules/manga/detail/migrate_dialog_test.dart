@@ -1,3 +1,4 @@
+import '../../../glitch/repositories/settle_database_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 
@@ -134,5 +135,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
+    await settleDatabaseGlitch(tester); // GLITCH
   });
 }

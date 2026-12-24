@@ -16,6 +16,7 @@ import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/glitch/services/isar_size_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
 import 'package:mangayomi/models/sync_preference.dart';
@@ -31,6 +32,7 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/diagnostics_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/glitch/services/engine_workers_glitch.dart';
 
 class LiveSyncWorkerGlitch {
   LiveSyncWorkerGlitch(LiveSyncJournalGlitch journal) {
@@ -87,12 +89,14 @@ class LiveSyncWorkerGlitch {
 
   Future<SendPort> _spawn(List<Object?> boot) async {
     try {
-      await Isolate.spawn(
-        _entry,
-        boot,
-        debugName: 'glitch-live-sync',
-        onError: _events.sendPort,
-        onExit: _events.sendPort,
+      engineWorkerGlitch(
+        await Isolate.spawn(
+          _entry,
+          boot,
+          debugName: 'glitch-live-sync',
+          onError: _events.sendPort,
+          onExit: _events.sendPort,
+        ),
       );
       return await _boot.future;
     } catch (error) {
@@ -393,6 +397,7 @@ class LiveSyncWorkerGlitch {
                 command['progress'] as Map<String, dynamic>,
               );
             case 'close':
+              settingsRepository.forget();
               await db.close();
               commands.close();
           }

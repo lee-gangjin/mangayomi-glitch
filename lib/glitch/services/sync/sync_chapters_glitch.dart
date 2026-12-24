@@ -11,6 +11,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
 import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/client_id.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
@@ -197,7 +198,7 @@ void mergeSyncChaptersGlitch(Chapter keep, Chapter drop) {
           else if (kept == null)
             ChapterPageIndex(chapterId: keep.id, index: page.index),
       ];
-      isar.settings.putSync(settings);
+      settingsRepository.putSyncIn(isar, settings);
     }
   }
   isar.chapters.deleteSync(drop.id!);

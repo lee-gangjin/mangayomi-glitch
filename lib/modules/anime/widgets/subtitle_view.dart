@@ -56,19 +56,9 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
     super.dispose();
   }
 
-  void setPadding(EdgeInsets padding, {Duration duration = ShioriMotion.fast}) {
-    if (this.duration != duration) {
-      setState(() {
-        this.duration = duration;
-      });
-    }
-    setState(() {
-      this.padding = padding;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
+    if (widget.controller.externalDisplayGlitch) return const SizedBox.shrink(); // GLITCH
     subtitle = widget.controller.player.state.subtitle;
     style = widget.configuration.style;
     textAlign = widget.configuration.textAlign;

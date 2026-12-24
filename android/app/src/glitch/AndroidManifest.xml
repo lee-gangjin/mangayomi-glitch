@@ -11,7 +11,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
         android:label="@string/app_name"
-        android:pageSizeCompat="enabled"
+        android:fullBackupContent="@xml/backup_glitch"
+        android:dataExtractionRules="@xml/extraction_glitch"
         tools:replace="android:label">
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
         <uses-native-library android:name="libadsprpc.so" android:required="false" />

@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
 import 'package:mangayomi/services/secure_storage.dart';
 
 void main() {
@@ -31,6 +34,36 @@ void main() {
     await secureStorage.delete(key: 'glitch_live_sync_v1');
     expect(await store.read(), isNull);
   });
+
+  test(
+    'the fresh macOS slot is allowed but optional in migrated bundles',
+    () async {
+      const fresh = E2eeSecretsGlitch.storageKey;
+      final runner = Directory('macos/Runner');
+      expect(
+        File('${runner.path}/SecretStorageChannelGlitch.swift')
+            .readAsStringSync(),
+        contains('key == "$fresh"'),
+      );
+      expect(
+        File('${runner.path}/SecretBundleGlitch.swift').readAsStringSync(),
+        isNot(contains('"$fresh"')),
+      );
+      final slots = {'glitch_e2ee_sync': 'legacy'};
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        final args = call.arguments as Map;
+        final key = args['key'] as String;
+        if (call.method == 'read') return slots[key];
+        expect(key, fresh);
+        slots[key] = args['value'] as String;
+        return null;
+      });
+      expect(await E2eeSecretsGlitch.readStore(), 'legacy');
+      await E2eeSecretsGlitch.writeStore('fresh');
+      expect(await E2eeSecretsGlitch.readStore(), 'fresh');
+      expect(slots['glitch_e2ee_sync'], 'legacy');
+    },
+  );
 
   test('locked or denied keychains remain errors', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {

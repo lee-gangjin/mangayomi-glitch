@@ -109,34 +109,6 @@ class MTorrentServer {
     }
   }
 
-  Future<List<String>> getActiveTorrents() async {
-    try {
-      final res = await http.get(Uri.parse("$_baseUrl/torrent/torrents"));
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        if (decoded is List) {
-          return decoded
-              .map((e) => e['infoHash']?.toString())
-              .whereType<String>()
-              .map(_normalizeInfoHash)
-              .toList();
-        }
-      }
-      return [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<void> removeAllTorrents() async {
-    try {
-      final torrents = await getActiveTorrents();
-      for (final hash in torrents) {
-        await removeTorrent(hash);
-      }
-    } catch (_) {}
-  }
-
   Future<bool> check() async {
     if (_baseUrl == "http://127.0.0.1:0") return false;
     try {

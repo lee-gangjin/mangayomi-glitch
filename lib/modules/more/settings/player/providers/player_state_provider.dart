@@ -50,9 +50,9 @@ class DefaultSkipIntroLengthState extends _$DefaultSkipIntroLengthState {
     return settingsRepository.current.defaultSkipIntroLength ?? 85;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.defaultSkipIntroLength = value);
+    if (end) settingsRepository.update((s) => s.defaultSkipIntroLength = value);
   }
 }
 

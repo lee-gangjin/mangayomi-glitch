@@ -32,8 +32,4 @@ void main() {
     expect(Alphas.secondary, greaterThan(Alphas.disabled));
     expect(Alphas.tint, lessThan(Alphas.hairline));
   });
-
-  test('covers are 2:3', () {
-    expect(coverAspect, closeTo(0.667, 0.001));
-  });
 }

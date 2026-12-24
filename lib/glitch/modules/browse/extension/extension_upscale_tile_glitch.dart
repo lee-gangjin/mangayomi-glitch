@@ -13,12 +13,14 @@ class ExtensionUpscaleTileGlitch<T extends UpscaleChoiceGlitch>
     required this.sourceId,
     required this.provider,
     required this.choices,
+    this.inherited,
   });
 
   final int sourceId;
   final AsyncNotifierProvider<ExtensionUpscaleSettingGlitch<T>, Map<int, T>>
   provider;
   final List<T> choices;
+  final T? inherited;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,12 +28,20 @@ class ExtensionUpscaleTileGlitch<T extends UpscaleChoiceGlitch>
     final setting = ref.watch(provider);
     final mode = setting.asData?.value[sourceId];
     final supported = choices.contains(mode);
+    final fallback = inherited;
+    final useDefault = fallback == null
+        ? ko
+              ? '글리치 기본값 사용'
+              : 'Use Glitch default'
+        : '${ko ? '기본값' : 'Default'} (${fallback.title(ko)})';
     return ShioriValueRow<String>(
       title: ko ? '확장 기본 업스케일' : 'Extension default upscale',
-      value: mode?.name ?? 'default',
+      value: !supported && fallback != null
+          ? 'default'
+          : mode?.name ?? 'default',
       options: [
-        ShioriChoice('default', ko ? '글리치 기본값 사용' : 'Use Glitch default'),
-        if (mode != null && !supported)
+        ShioriChoice('default', useDefault),
+        if (mode != null && !supported && fallback == null)
           ShioriChoice(
             mode.name,
             '${mode.title(ko)} (${ko ? '저장된 설정' : 'Saved setting'})',

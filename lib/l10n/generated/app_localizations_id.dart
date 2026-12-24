@@ -2049,13 +2049,6 @@ class AppLocalizationsId extends AppLocalizations {
       'DNS kustom (biarkan kosong untuk menggunakan DNS sistem)';
 
   @override
-  String get android_proxy_server =>
-      'Server Proxy Android (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'Dapatkan M-Extension-Server';
-
-  @override
   String get get_sync_server => 'Dapatkan Server Sinkronisasi di sini';
 
   @override
@@ -2674,9 +2667,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get background_work_in_progress => 'Sedang berjalan…';
 
   @override
-  String get background_downloading => 'Mengunduh';
-
-  @override
   String get background_updating_library => 'Memperbarui perpustakaan';
 
   @override
@@ -2684,9 +2674,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get background_syncing => 'Menyinkronkan';
-
-  @override
-  String get background_cancel_downloads => 'Batalkan unduhan';
 
   @override
   String get background_stop_update => 'Hentikan pembaruan';
@@ -2801,154 +2788,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get entries => 'Entri';
-
-  @override
-  String get android_proxy_server_mihon => 'Server Proxy Android (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'Unduh dan konfigurasikan server proxy yang diperlukan untuk menggunakan ekstensi Mihon.';
-
-  @override
-  String get mihon_proxy_server => 'Server proxy Mihon';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'Unduh bundel server proxy sebelum menggunakan ekstensi Mihon. Bundel tersebut mencakup JRE dan JAR server ekstensi.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'Unduh JAR server proxy sebelum menggunakan ekstensi Mihon. iOS hanya memerlukan JAR server ekstensi.';
-
-  @override
-  String get checking_files => 'Memeriksa file';
-
-  @override
-  String get files_installed => 'File terpasang';
-
-  @override
-  String get files_missing => 'File hilang';
-
-  @override
-  String get update_files => 'Perbarui file';
-
-  @override
-  String get up_to_date => 'Sudah terbaru';
-
-  @override
-  String get choose_location => 'Pilih lokasi';
-
-  @override
-  String get import_existing_jar => 'Impor JAR yang ada';
-
-  @override
-  String get detect_files_in_selected_folder =>
-      'Deteksi file di folder yang dipilih';
-
-  @override
-  String get preparing_download => 'Menyiapkan unduhan...';
-
-  @override
-  String get app_install_location => 'Lokasi pemasangan aplikasi';
-
-  @override
-  String get install_location => 'Lokasi pemasangan';
-
-  @override
-  String get jre_executable => 'Executable JRE';
-
-  @override
-  String get extension_server_jar => 'JAR server ekstensi';
-
-  @override
-  String get installed_version => 'Versi terpasang';
-
-  @override
-  String get latest_version => 'Versi terbaru';
-
-  @override
-  String get m_extension_server_description =>
-      'Gunakan M-Extension-Server saat Anda memerlukan proxy perangkat Android terpisah. Atur alamat proxy di sini dan unduh APK dari GitHub.';
-
-  @override
-  String get set_proxy_address => 'Atur alamat proxy';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      'Tidak ada versi server proxy baru yang tersedia.';
-
-  @override
-  String get could_not_check_proxy_server_updates =>
-      'Tidak dapat memeriksa pembaruan server proxy.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      'Tidak ada bundel server ekstensi yang tersedia untuk platform ini.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return 'Gagal mengunduh bundel ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      'Bundel yang diunduh tidak berisi file yang diharapkan.';
-
-  @override
-  String get extension_server_files_ready => 'File server ekstensi sudah siap.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'Di iOS, server dipasang di dalam sandbox aplikasi. Gunakan \"Impor JAR yang ada\" untuk memasukkan file yang diunduh.';
-
-  @override
-  String get select_extension_server_folder => 'Pilih folder server ekstensi';
-
-  @override
-  String get selected_folder_does_not_exist => 'Folder yang dipilih tidak ada.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      'Tidak ada file server ekstensi ditemukan di folder yang dipilih.';
-
-  @override
-  String get extension_server_files_linked =>
-      'File server ekstensi telah ditautkan.';
-
-  @override
-  String get select_extension_server_jar => 'Pilih JAR server ekstensi';
-
-  @override
-  String get selected_file_could_not_be_accessed =>
-      'File yang dipilih tidak dapat diakses.';
-
-  @override
-  String get extension_server_jar_imported =>
-      'JAR server ekstensi berhasil diimpor.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'Tidak dapat meluncurkan halaman M-Extension-Server.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      'IP Server (mis. 10.0.0.5 atau https://example.com)';
-
-  @override
-  String get not_configured => 'Belum dikonfigurasi';
-
-  @override
-  String get zero_interpreter => 'Penerjemah Zero';
-
-  @override
-  String get zero_interpreter_description =>
-      'Kendalikan server penerjemah Zero secara otomatis atau manual.';
-
-  @override
-  String get start_server_on_launch => 'Mulai server saat aplikasi dibuka';
-
-  @override
-  String get runtime_status => 'Status runtime';
 
   @override
   String get running => 'Berjalan';

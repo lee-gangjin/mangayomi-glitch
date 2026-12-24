@@ -15,6 +15,7 @@ import 'package:mangayomi/glitch/modules/more/settings/assistant_screen_glitch.d
 import 'package:mangayomi/glitch/modules/more/settings/ai_api_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/live_sync_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/novel_route_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/reader_common/back_dead_zone_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/downloaded_works_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/more/settings/keyboard_shortcuts/keyboard_shortcuts_screen.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -82,7 +83,7 @@ import 'package:mangayomi/modules/more/download_queue/download_queue_screen.dart
 import 'package:mangayomi/modules/more/more_screen.dart';
 import 'package:mangayomi/modules/more/settings/appearance/appearance_screen.dart';
 import 'package:mangayomi/modules/more/settings/browse/browse_screen.dart';
-import 'package:mangayomi/modules/more/settings/browse/extension_server_screen.dart';
+// GLITCH
 import 'package:mangayomi/modules/more/settings/general/general_screen.dart';
 import 'package:mangayomi/modules/more/settings/reader/novel_reader_screen.dart';
 import 'package:mangayomi/modules/more/settings/reader/reader_screen.dart';
@@ -257,7 +258,7 @@ class RouterNotifier extends ChangeNotifier {
       path: "/manga-reader/detail",
       builder: (id) => MangaReaderDetail(mangaId: id),
     ),
-    _genericRoute<int>(
+    readerRouteGlitch<int>( // GLITCH
       name: "mangaReaderView",
       // Keyed by chapter id so a chapter-to-chapter pushReplacement fully
       // remounts instead of reusing the Element and going stale.
@@ -327,14 +328,7 @@ class RouterNotifier extends ChangeNotifier {
     ),
     _genericRoute(name: "novelReaderMode", child: const NovelReaderScreen()),
     _genericRoute(name: "browseS", child: const BrowseSScreen()),
-    _genericRoute(
-      name: "extensionServer",
-      child: const ExtensionServerScreen(),
-    ),
-    _genericRoute<ItemType>(
-      name: "SourceRepositories",
-      builder: (itemType) => SourceRepositories(itemType: itemType),
-    ),
+    _genericRoute(name: "SourceRepositories", child: const SourceRepositories(itemType: ItemType.manga)), // GLITCH
     _genericRoute(name: "downloads", child: const DownloadsScreen()),
     _genericRoute(name: "dataAndStorage", child: const DataAndStorage()),
     _genericRoute(name: "security", child: const SecurityScreen()),

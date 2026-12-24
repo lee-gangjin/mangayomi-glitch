@@ -54,7 +54,9 @@ void main() {
         ),
       ),
     );
-    final tile = wrapper.builder(enhanced, 2, () {}) as MinSubsamplingImage;
+    var shown = 0;
+    final tile =
+        wrapper.builder(enhanced, 2, () => shown++) as MinSubsamplingImage;
     expect(tile.data, same(enhanced));
     expect(tile.imageIdentityGlitch, same(original));
     expect(tile.cropBorders, isFalse);
@@ -62,6 +64,7 @@ void main() {
     expect(tile.rotation, 90);
     tile.onImageLoaded!(400, 800);
     expect(reported, const Size(200, 400));
+    expect(shown, 1);
     tile.failedToLoadImage(true);
     expect(failed, isTrue);
     expect(

@@ -2,6 +2,33 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart';
+import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
+import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
+
+final webviewAgentGlitch = FileSettingGlitch<String>(
+  'glitch_webview_agent',
+  '',
+  (text) => jsonDecode(text) as String,
+);
+
+Future<bool> keepWebviewAgentGlitch(String userAgent) async {
+  final value = userAgentGlitch(userAgent);
+  await webviewAgentGlitch.load();
+  if (value.isNotEmpty && value != webviewAgentGlitch.current) {
+    await webviewAgentGlitch.save(value);
+  }
+  return true;
+}
+
+String clearanceUserAgentGlitch(String? chosen) =>
+    webviewAgentGlitch.current.isNotEmpty
+    ? webviewAgentGlitch.current
+    : userAgentGlitch(chosen);
+
+String pairedUserAgentGlitch(String? cookies, String? chosen) =>
+    (cookies ?? '').contains('cf_clearance=')
+    ? clearanceUserAgentGlitch(chosen)
+    : userAgentGlitch(chosen);
 
 bool applyStoredRequestHeadersGlitch(
   BaseRequest request, {
@@ -15,17 +42,30 @@ bool applyStoredRequestHeadersGlitch(
     ...cookiePairsGlitch(request.headers[HttpHeaders.cookieHeader]),
   };
   final clearance = stored['cf_clearance'];
-  final normalized = userAgentGlitch(userAgent);
+  final normalized = pairedUserAgentGlitch(
+    cookieHeaders[HttpHeaders.cookieHeader],
+    userAgent,
+  );
   if (clearance != null) merged['cf_clearance'] = clearance;
   if (normalized.isNotEmpty &&
       (clearance != null ||
           request.headers[HttpHeaders.userAgentHeader] == null)) {
     request.headers[HttpHeaders.userAgentHeader] = normalized;
   }
-  request.headers[HttpHeaders.cookieHeader] = merged.entries
-      .map((entry) => '${entry.key}=${entry.value}')
-      .join('; ');
+  request.headers[HttpHeaders.cookieHeader] = cookieHeaderGlitch(merged);
   return true;
+}
+
+Map<String, String> imageHeadersGlitch(
+  Map<String, String>? source,
+  Map<String, String>? page,
+) {
+  final named = {...?page?.keys.map((name) => name.toLowerCase())};
+  return SourcePaceGlitch.carry(source, {
+    for (final MapEntry(:key, :value) in (source ?? const {}).entries)
+      if (!named.contains(key.toLowerCase())) key: value,
+    ...?page,
+  });
 }
 
 String userAgentGlitch(String? userAgent) {
@@ -49,3 +89,6 @@ Map<String, String> cookiePairsGlitch(String? header) {
   }
   return pairs;
 }
+
+String cookieHeaderGlitch(Map<String, String> pairs) =>
+    pairs.entries.map((e) => '${e.key}=${e.value}').join('; ');

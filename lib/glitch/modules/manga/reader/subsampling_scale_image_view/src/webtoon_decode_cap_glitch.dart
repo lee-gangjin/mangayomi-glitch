@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart';
 import 'package:mangayomi/glitch/utils/reader_image_residency_glitch.dart';
 
 import 'package:mangayomi/glitch/modules/manga/reader/fit_resize_glitch.dart';
@@ -15,19 +16,21 @@ ImageProvider capWebtoonProviderGlitch(
 }) {
   if (sourceRect != null) return provider;
   final view = View.of(context);
-  final size = MediaQuery.sizeOf(context);
+  final width = UnfoldedPageGlitch.widthOf(context);
   if (FitResizeGlitch.current) {
     final dpr = view.devicePixelRatio > 0 ? view.devicePixelRatio : 1;
     return ResizeImage(
       provider,
-      width: fitHeight ? null : math.max(1, (size.width * dpr).round()),
-      height: fitHeight ? math.max(1, (size.height * dpr).round()) : null,
+      width: fitHeight ? null : math.max(1, (width * dpr).round()),
+      height: fitHeight
+          ? math.max(1, (MediaQuery.sizeOf(context).height * dpr).round())
+          : null,
       policy: ResizeImagePolicy.fit,
       allowUpscaling: false,
     ).inheritReaderImageGlitch(provider);
   }
   final cap = webtoonDecodeWidthCapGlitch(
-    viewportLogicalWidth: size.width,
+    viewportLogicalWidth: width,
     devicePixelRatio: view.devicePixelRatio,
   );
   return ResizeImage(
@@ -44,7 +47,7 @@ int webtoonSampleSizeGlitch(
   int croppedHeight,
 ) {
   final cap = webtoonDecodeWidthCapGlitch(
-    viewportLogicalWidth: MediaQuery.sizeOf(context).width,
+    viewportLogicalWidth: UnfoldedPageGlitch.widthOf(context),
     devicePixelRatio: View.of(context).devicePixelRatio,
   );
   final sample = sampleSizeForWidthGlitch(

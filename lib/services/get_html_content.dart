@@ -7,7 +7,7 @@ import 'package:mangayomi/src/rust/api/epub.dart';
 import 'package:html/parser.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/services/local_folders.dart';
-import 'package:mangayomi/providers/browse_state_provider.dart';
+// GLITCH
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/utils/utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -116,12 +116,10 @@ Future<(String, EpubNovel?)> getHtmlContent(
           chapter.manga.value!.sourceId,
           installedOnly: true,
         );
-        final proxyServer = ref.read(androidProxyServerStateProvider);
         final html = await getIsolateService.get<String>( // GLITCH
           source: source!,
           url: chapter.url!,
           query: chapter.manga.value!.name!,
-          proxyServer: proxyServer,
           serviceType: 'getHtmlContent',
         );
         final stripped =

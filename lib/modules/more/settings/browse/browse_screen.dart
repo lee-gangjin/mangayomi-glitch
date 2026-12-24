@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
 
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,12 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
-import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/main_view/providers/tv_mode_provider.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
-import 'package:mangayomi/modules/browse/widgets/extension_server_warning_banner.dart';
+// GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart';
-import 'package:mangayomi/providers/reader_state_provider.dart';
 
 class BrowseSScreen extends ConsumerWidget {
   const BrowseSScreen({super.key});
@@ -28,17 +26,9 @@ class BrowseSScreen extends ConsumerWidget {
     );
     final autoUpdateExtensions = ref.watch(autoUpdateExtensionsStateProvider);
     final developerMode = ref.watch(developerModeStateProvider);
-    // On the anime-only TV layout, hide the manga & novel repo settings.
+    // GLITCH
     final animeOnly = ref.watch(animeOnlyTvModeProvider);
-    final hideItems = ref.watch(hideItemsStateProvider);
     final l10n = context.l10n;
-    ShioriSettingRow repo(String title, String subtitle, ItemType type) =>
-        ShioriSettingRow(
-          title: title,
-          subtitle: subtitle,
-          trailing: const Icon(Symbols.chevron_forward_rounded),
-          onTap: () => context.push("/SourceRepositories", extra: type),
-        );
     return Scaffold(
       appBar: AppBar(title: Text(l10n.browse)),
       body: ListView(
@@ -62,36 +52,13 @@ class BrowseSScreen extends ConsumerWidget {
           ShioriSettingsGroup(
             title: l10n.extensions,
             children: [
-              const ExtensionServerWarningBanner(),
-              if (!Platform.isAndroid)
-                ShioriSettingRow(
-                  title: isMobile
-                      ? l10n.android_proxy_server
-                      : l10n.android_proxy_server_mihon,
-                  subtitle: isMobile
-                      ? l10n.m_extension_server_description
-                      : l10n.android_proxy_server_mihon_description,
-                  trailing: const Icon(Symbols.chevron_forward_rounded),
-                  onTap: () => context.push('/extensionServer'),
-                ),
-              if (!animeOnly && !hideItems.contains("/MangaLibrary"))
-                repo(
-                  l10n.manga_extensions_repo,
-                  l10n.manage_manga_repo_urls,
-                  ItemType.manga,
-                ),
-              if (!hideItems.contains("/AnimeLibrary"))
-                repo(
-                  l10n.anime_extensions_repo,
-                  l10n.manage_anime_repo_urls,
-                  ItemType.anime,
-                ),
-              if (!animeOnly && !hideItems.contains("/NovelLibrary"))
-                repo(
-                  l10n.novel_extensions_repo,
-                  l10n.manage_novel_repo_urls,
-                  ItemType.novel,
-                ),
+              // GLITCH
+              // GLITCH
+              ShioriSettingRow(
+                title: l10n.repositoriesGlitch,
+                trailing: const Icon(Symbols.chevron_forward_rounded),
+                onTap: () => context.push('/SourceRepositories'),
+              ),
               ShioriSwitchRow(
                 title: l10n.check_for_extension_updates,
                 value: checkForExtensionUpdates,

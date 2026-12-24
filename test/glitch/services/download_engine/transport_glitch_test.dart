@@ -77,6 +77,17 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('a text page is saved locally beside the remote comic', () async {
+    final list = pages(['/png1', '/unused']);
+    list.last.url = 'http://tachiyomi-lib-textinterceptor/Title/Caption';
+    final job = DownloadTransferGlitch(kind: 'images', files: list);
+    await transport.transfer(job, fetch(), (_) {});
+    expect(hits, {'/png1': 1});
+    expect(verifiedDownloadImageGlitch(list.last)?.path, endsWith('001.png'));
+    await transport.transfer(job, fetch(), (_) {});
+    expect(hits, {'/png1': 1});
+  });
+
   test('pages land under their detected type with a receipt', () async {
     final seen = <double>[];
     await transport.transfer(

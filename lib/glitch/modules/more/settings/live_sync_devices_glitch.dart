@@ -223,6 +223,10 @@ String _liveSyncErrorTextGlitch(String code, bool ko) {
       '교체 데이터가 서버 업로드 한도를 초과했습니다.',
       'The replacement exceeds the server upload limit.',
     ),
+    'repositories_unavailable': (
+      '저장소 목록을 동기화할 수 없어 기기에 유지했습니다. 서버 버전과 목록 크기를 확인하세요.',
+      'Repositories were kept on this device. Check the server version and list size.',
+    ),
     'settings_unavailable': (
       '동기화 설정을 불러오지 못했습니다. 다시 시도하세요.',
       'Sync mode settings are unavailable. Try again.',
@@ -325,7 +329,10 @@ class _LiveSyncSettingsScreenGlitchState
     final ko = context.koGlitch;
     final selection = ref.watch(liveSyncSettingsProviderGlitch);
     final runtime = ref.read(liveSyncRuntimeProviderGlitch.notifier);
-    final account = e2eeAccountGlitch(runtime.journal);
+    ref.watch(liveSyncAccountProviderGlitch);
+    final supported = ref
+        .read(liveSyncAccountProviderGlitch.notifier)
+        .supportsE2eeDevices;
     return Scaffold(
       appBar: AppBar(title: Text(ko ? '설정 동기화' : 'Sync settings')),
       body: selection.when(
@@ -342,11 +349,6 @@ class _LiveSyncSettingsScreenGlitchState
                   key: ValueKey('live-sync-share-${group.id}'),
                   icon: group.e2ee ? Symbols.lock_rounded : null,
                   title: group.label(ko),
-                  subtitle: group.id == 'reader'
-                      ? (ko
-                            ? '만화·영상 업스케일과 영상 보간은 기기별로 유지합니다.'
-                            : 'Manga/video upscaling and video interpolation stay on each device.')
-                      : null,
                   value: group.keys.every(
                     (key) => selected.contains(key) || starts.containsKey(key),
                   ),
@@ -360,29 +362,14 @@ class _LiveSyncSettingsScreenGlitchState
               valueListenable: E2eeSecretsGlitch.changed,
               builder: (context, _, _) => ValueListenableBuilder(
                 valueListenable: E2eeSecretsGlitch.notice,
-                builder: (context, notice, _) => Column(
-                  children: [
-                    ShioriSwitchRow(
-                      key: const ValueKey('live-sync-e2ee'),
-                      title: _e2eeTitleGlitch(ko),
-                      subtitle: notice != null
-                          ? (ko
-                                ? '동기화 비밀번호가 다른 기기와 다릅니다. 다시 입력하세요.'
-                                : 'The sync password differs from another device. Enter it again.')
-                          : null,
-                      value: E2eeSecretsGlitch.enabledFor(account),
-                      onChanged: _saving
-                          ? null
-                          : (value) => _toggleE2ee(context, ko, value),
-                    ),
-                    if (E2eeSecretsGlitch.enabledFor(account))
+                builder: (context, notice, _) {
+                  final trusted = E2eeVaultGlitch.enabledFor(
+                    runtime.journal?.scope,
+                  );
+                  final enabled = trusted && supported && notice != 'revoked';
+                  Widget action(String name, String operation) =>
                       ShioriSettingRow(
-                        key: const ValueKey('live-sync-e2ee-password'),
-                        title: notice != null
-                            ? (ko
-                                  ? '동기화 비밀번호 다시 입력'
-                                  : 'Enter sync password again')
-                            : (ko ? '동기화 비밀번호 변경' : 'Change sync password'),
+                        title: name,
                         enabled: !_saving,
                         onTap: _saving
                             ? null
@@ -390,11 +377,39 @@ class _LiveSyncSettingsScreenGlitchState
                                 context,
                                 ko,
                                 true,
-                                reset: notice == null,
+                                operation: operation,
                               ),
+                      );
+                  return Column(
+                    children: [
+                      ShioriSwitchRow(
+                        key: const ValueKey('live-sync-e2ee'),
+                        title: _e2eeTitleGlitch(ko),
+                        value: enabled,
+                        onChanged: _saving
+                            ? null
+                            : (value) => _toggleE2ee(context, ko, value),
                       ),
-                  ],
-                ),
+                      if (trusted && !enabled)
+                        action(
+                          ko ? 'E2EE 다시 연결' : 'Reconnect E2EE',
+                          'reconnect',
+                        )
+                      else if (trusted) ...[
+                        action(ko ? '기기 승인' : 'Approve device', 'approve'),
+                        action(
+                          ko ? '다른 기기 승인 철회' : 'Revoke all other devices',
+                          'rotate',
+                        ),
+                        if (notice != null)
+                          action(
+                            ko ? 'E2EE 다시 연결' : 'Reconnect E2EE',
+                            'reconnect',
+                          ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -407,18 +422,47 @@ class _LiveSyncSettingsScreenGlitchState
     BuildContext context,
     bool ko,
     bool value, {
-    bool reset = false,
+    String operation = 'join',
   }) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
       if (!value) {
-        await E2eeSecretsGlitch.disable();
+        final runtime = ref.read(liveSyncRuntimeProviderGlitch.notifier);
+        final journal = runtime.journal;
+        final session = ref.read(liveSyncAccountProviderGlitch).session;
+        if (journal == null || !E2eeVaultGlitch.enabledFor(journal.scope)) {
+          return;
+        }
+        final vault = runtime.e2eeVault(journal);
+        bool currentSession() =>
+            mounted &&
+            session != null &&
+            session.scope == journal.scope &&
+            identical(
+              ref.read(liveSyncRuntimeProviderGlitch.notifier),
+              runtime,
+            ) &&
+            identical(runtime.journal, journal) &&
+            identical(
+              ref.read(liveSyncAccountProviderGlitch).session,
+              session,
+            ) &&
+            vault.current();
+        final side = await _chooseSettingSideGlitch(
+          context,
+          ko,
+          _e2eeTitleGlitch(ko),
+        );
+        if (side == null || !currentSession()) return;
+        if (E2eeSecretsGlitch.notice.value != 'revoked') {
+          await vault.sync(preferServer: side == 'server');
+        }
+        if (currentSession()) await vault.disable(currentSession);
         return;
       }
       final journal = ref.read(liveSyncRuntimeProviderGlitch.notifier).journal;
-      final scope = e2eeAccountGlitch(journal);
-      if (scope == null || !E2eeSecretsGlitch.synced(journal)) {
+      if (journal == null || !E2eeSecretsGlitch.synced(journal)) {
         botToast(_liveSyncErrorTextGlitch('initial_sync_required', ko));
         return;
       }
@@ -428,43 +472,18 @@ class _LiveSyncSettingsScreenGlitchState
         throw const LiveSyncErrorGlitch('settings_groups_unavailable');
       }
       if (!context.mounted) return;
-      final entered = await _e2eePasswordGlitch(context, ko, reset);
-      if (entered == null) return;
-      final password = entered.password;
-      reset = reset || entered.reset;
-      if (password.length < e2eePasswordMinLengthGlitch) {
-        botToast(
-          ko
-              ? '동기화 비밀번호는 $e2eePasswordMinLengthGlitch자 이상이어야 합니다.'
-              : 'The sync password needs at least $e2eePasswordMinLengthGlitch characters.',
-          second: 5,
-        );
+      if (account.supportsE2eeDevices) {
+        await E2eeSecretsGlitch.load();
+        if (!mounted) return;
+        final vault = ref
+            .read(liveSyncRuntimeProviderGlitch.notifier)
+            .e2eeVault(journal);
+        await _deviceFlow(vault, ko, operation);
         return;
       }
-      var preferServer = false;
-      if (!reset) {
-        if (!context.mounted) return;
-        final side = await _chooseSettingSideGlitch(
-          context,
-          ko,
-          _e2eeTitleGlitch(ko),
-        );
-        if (side == null) return;
-        preferServer = side == 'server';
-      }
-      await ref
-          .read(liveSyncRuntimeProviderGlitch.notifier)
-          .enableE2ee(
-            password,
-            scope,
-            reset: reset,
-            preferServer: preferServer,
-          );
-    } on E2eeUnreadableGlitch {
-      botToast(
-        ko ? '동기화 비밀번호가 맞지 않습니다.' : 'The sync password does not match.',
-        second: 5,
-      );
+      throw const E2eeFailureGlitch('unavailable');
+    } on E2eeFailureGlitch catch (error) {
+      botToast(_deviceError(ko, error.code), second: 5);
     } catch (error) {
       botToast(_settingsErrorTextGlitch(error, ko), second: 5);
     } finally {
@@ -525,6 +544,22 @@ class _LiveSyncSettingsScreenGlitchState
 
 String _settingsErrorTextGlitch(Object error, bool ko) {
   final code = error is LiveSyncErrorGlitch ? error.code : null;
+  if (code == 'passkey_expired') {
+    return ko
+        ? '패스키 확인 시간이 지났습니다. 다시 시도하세요.'
+        : 'Passkey verification expired. Try again.';
+  }
+  if (code == 'passkey_unavailable' || code == 'passkey_failed') {
+    return _liveSyncErrorTextGlitch('passkey_failed', ko);
+  }
+  if (code == 'invalid_credentials' || code == 'rate_limited') {
+    return _liveSyncErrorTextGlitch(code!, ko);
+  }
+  if (code == 'e2ee_conflict') {
+    return ko
+        ? '요청이 만료되었거나 다른 기기에서 변경했습니다. 다시 시도하세요.'
+        : 'The request expired or another device changed the settings. Try again.';
+  }
   return code == 'settings_groups_unavailable'
       ? (ko
             ? '이 설정을 공유하려면 서버를 업데이트하세요.'
@@ -537,63 +572,6 @@ String _settingsErrorTextGlitch(Object error, bool ko) {
 }
 
 String _e2eeTitleGlitch(bool ko) => ko ? 'E2EE 동기화' : 'E2EE sync';
-
-Future<({String password, bool reset})?> _e2eePasswordGlitch(
-  BuildContext context,
-  bool ko,
-  bool reset,
-) {
-  final controller = TextEditingController();
-  return showDialog<({String password, bool reset})>(
-    context: context,
-    builder: (context) => ShioriDialog(
-      title: reset
-          ? (ko ? '새 동기화 비밀번호' : 'New sync password')
-          : (ko ? '동기화 비밀번호' : 'Sync password'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            reset
-                ? (ko
-                      ? '모든 민감한 설정을 새 비밀번호로 다시 암호화해 올립니다. 다른 기기는 새 비밀번호를 입력할 때까지 받지 못합니다.'
-                      : 'All sensitive settings are re-encrypted with the new password. Other devices receive nothing until they enter it.')
-                : (ko
-                      ? '모든 기기에서 같은 비밀번호를 입력합니다($e2eePasswordMinLengthGlitch자 이상). 비밀번호는 저장되지 않으며 잊으면 복구할 수 없습니다. 새 비밀번호로 시작하면 서버의 암호문을 이 기기의 값으로 다시 올립니다.'
-                      : 'Enter the same password on every device ($e2eePasswordMinLengthGlitch characters or more). It is not stored and cannot be recovered. Starting with a new password re-uploads this device’s values.'),
-          ),
-          TextField(
-            controller: controller,
-            autofocus: true,
-            obscureText: true,
-            onSubmitted: (value) =>
-                Navigator.pop(context, (password: value, reset: false)),
-          ),
-        ],
-      ),
-      actions: [
-        ShioriButton.quiet(
-          onPressed: () => Navigator.pop(context),
-          label: ko ? '취소' : 'Cancel',
-        ),
-        if (!reset)
-          ShioriButton.quiet(
-            onPressed: () => Navigator.pop(context, (
-              password: controller.text,
-              reset: true,
-            )),
-            label: ko ? '새 비밀번호로 시작' : 'Start with a new password',
-          ),
-        ShioriButton(
-          onPressed: () =>
-              Navigator.pop(context, (password: controller.text, reset: false)),
-          label: ko ? '확인' : 'OK',
-        ),
-      ],
-    ),
-  );
-}
 
 Future<String?> _chooseSettingSideGlitch(
   BuildContext context,

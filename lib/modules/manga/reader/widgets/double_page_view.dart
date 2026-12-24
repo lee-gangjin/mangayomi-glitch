@@ -4,14 +4,12 @@ import 'dart:async';
 import 'package:mangayomi/modules/manga/reader/image_view_vertical.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
-import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_states.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
-import 'package:mangayomi/modules/more/settings/reader/reader_screen.dart';
 import 'package:photo_view/photo_view.dart';
 
 /// Unified double page view for both paged and continuous reading modes.
@@ -24,9 +22,6 @@ class DoublePageView extends StatefulWidget {
 
   /// Callback when an image is long-pressed.
   final Function(UChapDataPreload data)? onLongPressData;
-
-  /// Background color setting.
-  final BackgroundColor backgroundColor;
 
   /// Callback for image load failure state.
   final Function(bool)? onFailedToLoadImage;
@@ -60,7 +55,6 @@ class DoublePageView extends StatefulWidget {
   const DoublePageView({
     super.key,
     required this.pages,
-    required this.backgroundColor,
     this.onLongPressData,
     this.onFailedToLoadImage,
     this.isPagedMode = true,
@@ -76,7 +70,6 @@ class DoublePageView extends StatefulWidget {
   const DoublePageView.paged({
     super.key,
     required this.pages,
-    required this.backgroundColor,
     this.onLongPressData,
     this.onFailedToLoadImage,
     required this.scrollDirection,
@@ -91,7 +84,6 @@ class DoublePageView extends StatefulWidget {
   const DoublePageView.vertical({
     super.key,
     required this.pages,
-    required this.backgroundColor,
     this.onLongPressData,
     this.onFailedToLoadImage,
     this.addTopPadding = true,
@@ -305,8 +297,7 @@ class _DoublePageViewState extends State<DoublePageView>
               loadingProgress.expectedTotalBytes!
         : 0.0;
 
-    return Container(
-      color: getBackgroundColor(widget.backgroundColor),
+    return SizedBox(
       height: context.height(0.8),
       child: ReaderPageLoading(progress: progress),
     );
@@ -320,8 +311,7 @@ class _DoublePageViewState extends State<DoublePageView>
   Widget _buildFailedState(SubsamplingImageState state, dynamic l10n) {
     widget.onFailedToLoadImage?.call(true);
 
-    return Container(
-      color: getBackgroundColor(widget.backgroundColor),
+    return SizedBox(
       height: context.height(0.8),
       child: ReaderPageError(
         onRetry: () {

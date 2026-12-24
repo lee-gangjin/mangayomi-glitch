@@ -13,32 +13,12 @@ bool sizeWantsNavRail(Size size) =>
     duoRailGlitch(size) || size.shortestSide >= 600; // GLITCH
 
 extension BuildContextExtensions on BuildContext {
-  bool get isLight {
-    return Theme.of(this).brightness == Brightness.light;
-  }
-
   Color get primaryColor {
     return Theme.of(this).primaryColor;
   }
 
-  Color get dynamicThemeColor {
-    return isLight ? secondaryColor : primaryColor;
-  }
-
-  Color get dynamicWhiteBlackColor {
-    return isLight ? Colors.black : Colors.white;
-  }
-
-  Color get dynamicBlackWhiteColor {
-    return isLight ? Colors.white : Colors.black;
-  }
-
   Color get textColor {
     return themeData.textTheme.bodyLarge!.color!;
-  }
-
-  Color get secondaryColor {
-    return Theme.of(this).iconTheme.color!.withValues(alpha: 0.7);
   }
 
   ThemeData get themeData {

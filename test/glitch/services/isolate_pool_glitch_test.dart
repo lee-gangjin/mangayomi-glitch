@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/eval/javascript/service.dart';
 import 'package:mangayomi/eval/model/filter.dart';
+import 'package:mangayomi/eval/model/m_manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/isolate_service.dart';
 import 'package:mangayomi/services/http/m_client.dart' as bridge;
@@ -39,13 +40,28 @@ void workerEntry(dynamic data) {
         'worker': Isolate.current.hashCode,
         'url': url,
         'cfPort': message['cfPort'],
-        'webviewBridgeToken': message['webviewBridgeToken'],
       },
     });
   });
 }
 
 void failedEntry(dynamic data) => Isolate.exit();
+
+void handlerEntry(dynamic data) {
+  final port = ReceivePort();
+  data.sendPort.send(port.sendPort);
+  port.listen((dynamic message) async {
+    final reply = message['responsePort'] as SendPort;
+    try {
+      reply.send({
+        'success': true,
+        'data': await glitchHandleWorkerRequest(message),
+      });
+    } catch (e) {
+      reply.send({'success': false, 'error': e.toString()});
+    }
+  });
+}
 
 void slowEntry(dynamic data) {
   Future<void>.delayed(
@@ -82,26 +98,21 @@ void main() {
 
   test('queued jobs use the recovered bridge port at dispatch time', () async {
     final previous = bridge.cfPort;
-    final previousToken = bridge.webviewBridgeToken;
     final p = pool();
     addTearDown(() async {
       await p.stop();
       bridge.cfPort = previous;
-      bridge.webviewBridgeToken = previousToken;
     });
     await p.start();
     bridge.cfPort = 10001;
-    bridge.webviewBridgeToken = 'old-token';
     final busy = get(p, 'delay:200');
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final queued = get(p, 'queued');
     await Future<void>.delayed(const Duration(milliseconds: 20));
     bridge.cfPort = 10002;
-    bridge.webviewBridgeToken = 'new-token';
     await busy;
     final result = await queued;
     expect(result['cfPort'], 10002);
-    expect(result['webviewBridgeToken'], 'new-token');
   });
 
   test(
@@ -187,6 +198,29 @@ void main() {
   );
 
   test(
+    'an interrupted download frees its worker for the next request',
+    () async {
+      final p = pool(timeout: 3000);
+      addTearDown(p.stop);
+      final first = await get(p, 'first');
+      final cancel = GlitchRequestCancellation(interruptRunning: true);
+      final request = get(
+        p,
+        'delay:2000',
+        cancel: cancel,
+        method: 'getHtmlContent',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      cancel.cancel();
+      await expectLater(
+        request.timeout(const Duration(seconds: 1)),
+        throwsA(isNot(isA<TimeoutException>())),
+      );
+      expect((await get(p, 'next'))['worker'], isNot(first['worker']));
+    },
+  );
+
+  test(
     'cancelling an active request preserves the operation and the worker',
     () async {
       final p = pool();
@@ -262,6 +296,45 @@ void main() {
     );
     expect(burst.map((v) => v['worker']).toSet(), hasLength(3));
   });
+
+  test(
+    'the known chapter hint reaches a real QuickJS getDetail only when given',
+    () async {
+      final p = pool(timeout: 5000, entry: handlerEntry);
+      addTearDown(p.stop);
+      Source extension(int id, String signature) =>
+          Source(id: id, baseUrl: 'https://example.com')
+            ..sourceCodeLanguage = SourceCodeLanguage.javascript
+            ..sourceCode =
+                '''class DefaultExtension extends MProvider {
+        async getDetail($signature) {
+          const second = arguments[1];
+          return {
+            name: JSON.stringify([arguments.length, second === undefined ? null : second]),
+            link: url,
+            chapters: [{name: '1', url: '/1'}],
+          };
+        }
+      }''';
+      Future<MManga> detail(Source source, [List<String>? known]) =>
+          p.get<MManga>(
+            source: source,
+            url: '/work',
+            serviceType: 'getDetail',
+            knownGlitch: known,
+          );
+      final current = extension(31, 'url, hint');
+      expect((await detail(current)).name, '[1,null]');
+      expect(
+        (await detail(current, ['/c "3"', '/b', '/a'])).name,
+        r'[2,{"known":["/c \"3\"","/b","/a"]}]',
+      );
+      expect((await detail(current)).name, '[1,null]');
+      final old = await detail(extension(32, 'url'), ['/c', '/b', '/a']);
+      expect(old.link, '/work');
+      expect(old.chapters?.single.url, '/1');
+    },
+  );
 
   test(
     'real QuickJS metadata crosses an isolate with typed filters and headers',

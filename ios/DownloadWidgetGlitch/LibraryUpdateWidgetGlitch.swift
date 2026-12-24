@@ -63,11 +63,26 @@ struct LibraryUpdateActivityContentGlitch: View {
           .font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
           .contentTransition(.numericText())
       }
-      DownloadActivityBarGlitch(fraction: state.fraction, tint: libraryUpdateTintGlitch)
+      LibraryUpdateBarGlitch(fraction: state.fraction, tint: libraryUpdateTintGlitch)
     }
     .padding(.horizontal, island ? 16 : 20)
     .padding(.top, island ? 4 : 12)
     .padding(.bottom, island ? 12 : 14)
     .dynamicTypeSize(...DynamicTypeSize.large)
+  }
+}
+
+private struct LibraryUpdateBarGlitch: View {
+  let fraction: Double
+  let tint: Color
+  var body: some View {
+    GeometryReader { geometry in
+      ZStack(alignment: .leading) {
+        Capsule().fill(tint.opacity(0.18))
+        Capsule().fill(tint)
+          .frame(width: max(6, geometry.size.width * min(1, max(0, fraction))))
+      }
+    }
+    .frame(height: 6)
   }
 }

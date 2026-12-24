@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/eval/model/m_manga.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/glitch/modules/widgets/browse_cover_glitch.dart';
+import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
 import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -164,6 +165,77 @@ void main() {
     expect(await loadImageFileGlitch(image), isNotNull);
     expect(await file.readAsBytes(), bytes);
   });
+
+  test('an answer that is no picture is downloaded once', () async {
+    bytes = Uint8List.fromList([1, 2, 3, 4]);
+    final failed = Completer<void>();
+    final stream = provider('post').resolve(ImageConfiguration.empty);
+    stream.addListener(
+      ImageStreamListener((_, _) {}, onError: (_, _) => failed.complete()),
+    );
+    await failed.future;
+    expect(requests, 1);
+  });
+
+  test(
+    'a page is not kept as a picture, and a cover nobody shows is dropped',
+    () async {
+      final picture = bytes;
+      bytes = Uint8List.fromList(
+        ' <!DOCTYPE html><html>a post</html>'.codeUnits,
+      );
+      final image = provider('post.html');
+      final file = File(
+        '${directory.path}/cacheimagemanga/${keyToMd5(image.url)}',
+      );
+      expect(await loadImageFileGlitch(image), isNull);
+      expect(file.existsSync(), isFalse);
+
+      await file.writeAsBytes(bytes);
+      bytes = picture;
+      requests = 0;
+      final shown = Completer<void>();
+      image
+          .resolve(ImageConfiguration.empty)
+          .addListener(
+            ImageStreamListener((info, _) {
+              info.dispose();
+              shown.complete();
+            }, onError: shown.completeError),
+          );
+      await shown.future;
+      expect(requests, 1);
+      expect(await file.readAsBytes(), picture);
+
+      final asked = Completer<void>();
+      var left = false;
+      final cover = CustomExtendedNetworkImageProvider(
+        'http://127.0.0.1:${server.port}/cover',
+        timeLimit: const Duration(seconds: 20),
+        headers: SourcePaceGlitch.tie(
+          {'Referer': 'https://source.test/'},
+          Object(),
+          (_) async => (const <(int, Duration)>[], true),
+          null,
+          (url, gone) {
+            asked.complete();
+            return gone!.then((_) {
+              left = true;
+              throw StateError('left');
+            });
+          },
+        ),
+      );
+      final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+      final stream = cover.resolve(ImageConfiguration.empty)
+        ..addListener(listener);
+      await asked.future;
+      stream.removeListener(listener);
+      await pumpEventQueue();
+      expect(left, isTrue);
+      expect(requests, 1);
+    },
+  );
 
   test('browse thumbnail survives database arrival and metadata updates', () {
     final item = MManga(imageUrl: 'https://source.test/latest.jpg');

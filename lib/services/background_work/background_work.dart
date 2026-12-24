@@ -6,14 +6,12 @@ import 'package:mangayomi/utils/localized_message.dart';
 
 /// What the app can be busy with while it is off screen.
 enum BackgroundWorkKind {
-  download,
   libraryUpdate,
   restore,
   sync;
 
   /// The notification button stopping this work, if it can be stopped.
   String? get stopAction => switch (this) {
-    download => 'cancel_downloads',
     libraryUpdate => 'stop_library_update',
     restore || sync => null,
   };
@@ -58,14 +56,6 @@ abstract final class BackgroundWork {
   static void Function(String action)? onAction;
 
   static bool isRunning(BackgroundWorkKind kind) => _work.containsKey(kind);
-
-  /// Whether [report] would reach the notification now, so a caller can skip
-  /// working out progress that would be dropped.
-  static bool get wantsReport =>
-      ForegroundService.isSupported &&
-      _work.isNotEmpty &&
-      (_lastUpdate == null ||
-          DateTime.now().difference(_lastUpdate!) >= _updateInterval);
 
   /// Whether the notification may say what is being worked on.
   static bool get showsDetail =>
@@ -143,17 +133,13 @@ abstract final class BackgroundWork {
         if (kind.stopAction case final action?)
           NotificationButton(
             id: action,
-            text: switch (kind) {
-              BackgroundWorkKind.download => l10n.background_cancel_downloads,
-              _ => l10n.background_stop_update,
-            },
+            text: l10n.background_stop_update,
           ),
     ],
   );
 }
 
 String _label(AppLocalizations l10n, BackgroundWorkKind kind) => switch (kind) {
-  BackgroundWorkKind.download => l10n.background_downloading,
   BackgroundWorkKind.libraryUpdate => l10n.background_updating_library,
   BackgroundWorkKind.restore => l10n.background_restoring,
   BackgroundWorkKind.sync => l10n.background_syncing,

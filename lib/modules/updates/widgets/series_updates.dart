@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,7 +102,7 @@ class _SeriesUpdatesTileState extends ConsumerState<SeriesUpdatesTile> {
                 height: height,
                 builder: (context) => Image(
                   image: manga.customCoverImage != null
-                      ? MemoryImage(manga.customCoverImage as Uint8List)
+                      ? glitchCustomCoverProvider(manga) // GLITCH
                       : coverProvider(
                           toImgUrl(
                             manga.customCoverFromTracker ??

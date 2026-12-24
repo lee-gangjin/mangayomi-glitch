@@ -1866,7 +1866,10 @@ void main() {
         repo: Repo(jsonUrl: 'https://example.com/late'),
       );
       final preferenceIdentity = extensionPreferenceSourceGlitch(lateSource);
-      final prefKey = extensionPreferenceKeyGlitch(preferenceIdentity, 'token');
+      final prefKey = extensionPreferenceKeyGlitch(
+        preferenceIdentity,
+        'quality',
+      );
       final fresh = await api.request(
         server,
         'snapshot',
@@ -1888,8 +1891,8 @@ void main() {
             'reader.readerNavigationLayout': 6,
             prefKey: {
               'source': preferenceIdentity,
-              'key': 'token',
-              'type': 'text',
+              'key': 'quality',
+              'type': 'list',
               'value': 'server value',
             },
           }),
@@ -1915,7 +1918,7 @@ void main() {
       );
       final preference = SourcePreference(
         sourceId: 404,
-        key: 'token',
+        key: 'quality',
         switchPreferenceCompat: SwitchPreferenceCompat(value: false),
       );
       a.writeTxnSync(() => a.sourcePreferences.putSync(preference));
@@ -1953,8 +1956,9 @@ void main() {
         () => a.sourcePreferences.putSync(
           preference
             ..switchPreferenceCompat = null
-            ..editTextPreference = EditTextPreference(
-              value: 'installation default',
+            ..listPreference = ListPreference(
+              entryValues: ['installation default', 'server value'],
+              valueIndex: 0,
             ),
         ),
       );
@@ -1962,9 +1966,9 @@ void main() {
         () =>
             a.sourcePreferences
                 .getSync(preference.id!)
-                ?.editTextPreference
-                ?.value ==
-            'server value',
+                ?.listPreference
+                ?.valueIndex ==
+            1,
       );
       expect(
         runtime.journal!.getSync('control', 'extension_preferences'),

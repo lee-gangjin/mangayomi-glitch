@@ -9,14 +9,10 @@ import 'package:mangayomi/services/get_source_preference.dart';
 
 import 'package:mangayomi/eval/aidoku/aidoku_ext_dart.dart' as aidoku;
 
-void setPreferenceSetting(SourcePreference sourcePreference, Source source) {
-  final sourcePref = sourcePreferenceRepository.findByKey(
-    source.id,
-    sourcePreference.key,
-  );
+void setPreferenceSetting(SourcePreference sourcePreference, Source source, {bool onlyIfAbsent = false}) { // GLITCH
   unawaited(
     sourcePreferenceRepository
-        .save(sourcePreference, source, sourcePref)
+        .save(sourcePreference, source, onlyIfAbsent: onlyIfAbsent) // GLITCH
         .catchError((_) {}),
   );
 
@@ -71,6 +67,7 @@ dynamic getPreferenceValue(int sourceId, String key, {Source? source}) {
 
   if (sourcePreference.listPreference != null) {
     final pref = sourcePreference.listPreference!;
+    if (pref.valueIndex == null) return null; // GLITCH
     return pref.entryValues![pref.valueIndex!];
   } else if (sourcePreference.checkBoxPreference != null) {
     return sourcePreference.checkBoxPreference!.value;
@@ -103,7 +100,7 @@ SourcePreference getSourcePreferenceEntry(
       (element) => element.key == key,
       orElse: () => throw "Error when getting source preference",
     );
-    setPreferenceSetting(sourcePreference, withCode);
+    setPreferenceSetting(sourcePreference, withCode, onlyIfAbsent: true); // GLITCH
   }
 
   return sourcePreference;

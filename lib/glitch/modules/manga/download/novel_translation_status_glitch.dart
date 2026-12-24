@@ -1,4 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
@@ -27,7 +28,8 @@ novelTranslationStatusGlitch(
             ? '원문 저장됨 · 번역 ${translation.running ? "중" : "대기"}'
             : 'Original saved · translation ${translation.running ? "running" : "queued"}')
       : failed
-      ? (ko ? '원문 저장됨 · 번역 실패' : 'Original saved · translation failed')
+      ? aiApiErrorTextGlitch(translation!.error!, ko: ko) ??
+            (ko ? '원문 저장됨 · 번역 실패' : 'Original saved · translation failed')
       : translation?.finished == true && translation?.error == null
       ? (ko ? '원문·번역 저장됨' : 'Original and translation saved')
       : downloaded;

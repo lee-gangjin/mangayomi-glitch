@@ -130,6 +130,9 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       : 19,
                   onChanged: (v) => ref
                       .read(concurrentDownloadsStateProvider.notifier)
+                      .set(v.round(), end: false),
+                  onChangeEnd: (v) => ref
+                      .read(concurrentDownloadsStateProvider.notifier)
                       .set(v.round()),
                 ),
               ShioriSliderRow(
@@ -147,6 +150,9 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     ref.read(downloadDelaySecondsStateProvider.notifier).set(0),
                 resetTooltip: l10n.reset,
                 onChanged: (v) => ref
+                    .read(downloadDelaySecondsStateProvider.notifier)
+                    .set(v.round(), end: false),
+                onChangeEnd: (v) => ref
                     .read(downloadDelaySecondsStateProvider.notifier)
                     .set(v.round()),
               ),

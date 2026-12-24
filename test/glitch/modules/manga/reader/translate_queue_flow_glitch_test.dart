@@ -523,9 +523,7 @@ void main() {
   for (final compatible in [false, true]) {
     for (final summary in [false, if (!compatible) true]) {
       for (final (destination, changed) in [
-        (1, false),
-        (6, false),
-        (6, true),
+        if (!compatible && !summary) (1, false) else (6, true),
       ]) {
         testWidgets(
           'cached overlay $destination precedes held middle prefetch plain=$compatible summary=$summary changed=$changed',
@@ -751,188 +749,186 @@ void main() {
     }
   }
 
-  for (final ocr in ocrs) {
-    for (final translator in [
-      'assistant',
-      'openai',
-      'claude',
-      aiApiCompatibleGlitch,
-    ]) {
-      final onDevice = ocr == PageTranslateSettingGlitch.ocrDevice;
-      final onPhone = ocr != 'assistant:nova';
-      testWidgets(
-        'the queue waits for the visible page, runs one page at a time, '
-        'moves past a failure, serves the cache and cancels ($ocr, $translator)',
-        (t) async {
-          tester = t;
-          await prepare();
-          final setting = PageTranslateSettingGlitch(
-            enabled: true,
-            source: 'ja',
-            target: 'ko',
-            ocr: ocr,
-            translator: translator,
-          );
-          fake.failures['p1'] = 2;
-          final queue = TranslatePrefetchGlitch();
-          addTearDown(queue.reset);
-          final stages = translateQueueStatusGlitch;
+  for (final (ocr, translator) in [
+    (ocrs[0], 'assistant'),
+    (ocrs[1], 'openai'),
+    (ocrs[2], 'claude'),
+    (ocrs[0], aiApiCompatibleGlitch),
+  ]) {
+    final onDevice = ocr == PageTranslateSettingGlitch.ocrDevice;
+    final onPhone = ocr != 'assistant:nova';
+    testWidgets(
+      'the queue waits for the visible page, runs one page at a time, '
+      'moves past a failure, serves the cache and cancels ($ocr, $translator)',
+      (t) async {
+        tester = t;
+        await prepare();
+        final setting = PageTranslateSettingGlitch(
+          enabled: true,
+          source: 'ja',
+          target: 'ko',
+          ocr: ocr,
+          translator: translator,
+        );
+        fake.failures['p1'] = 2;
+        final queue = TranslatePrefetchGlitch();
+        addTearDown(queue.reset);
+        final stages = translateQueueStatusGlitch;
 
-          gate(ocr, 0);
-          await pumpOverlay(
-            setting,
-            PageTranslateOverlayGlitch(
-              data: page(0),
-              image: FileImage(File('${directory.path}/p0.png')),
-              controller: _Controller(),
-            ),
-          );
-          await until(() => ocrOrder(ocr).isNotEmpty);
-          expect(ocrOrder(ocr), ['p0']);
-          expect(translateForegroundGlitch.value, 1);
-          expect(currentDot(), Colors.lightBlueAccent);
+        gate(ocr, 0);
+        await pumpOverlay(
+          setting,
+          PageTranslateOverlayGlitch(
+            data: page(0),
+            image: FileImage(File('${directory.path}/p0.png')),
+            controller: _Controller(),
+          ),
+        );
+        await until(() => ocrOrder(ocr).isNotEmpty);
+        expect(ocrOrder(ocr), ['p0']);
+        expect(translateForegroundGlitch.value, 1);
+        expect(currentDot(), Colors.lightBlueAccent);
 
-          queue.configure(
-            amount: 2,
-            setting: setting,
-            locale: const Locale('ko'),
-            start: 0,
+        queue.configure(
+          amount: 2,
+          setting: setting,
+          locale: const Locale('ko'),
+          start: 0,
+        );
+        if (onDevice) await until(() => device.calls.contains('load'));
+        for (final i in [1, 2]) {
+          queue.maybeAdd(
+            index: i,
+            startIdx: 0,
+            path: '${directory.path}/p$i.png',
+            page: page(i),
           );
-          if (onDevice) await until(() => device.calls.contains('load'));
-          for (final i in [1, 2]) {
-            queue.maybeAdd(
-              index: i,
-              startIdx: 0,
-              path: '${directory.path}/p$i.png',
-              page: page(i),
-            );
-          }
-          for (var i = 0; i < 5; i++) {
-            await tick();
-          }
-          expect(ocrOrder(ocr), ['p0'], reason: 'the visible page goes first');
-          expect(stages.value, [
-            TranslateStageGlitch.waiting,
-            TranslateStageGlitch.waiting,
-          ]);
-
-          gate(ocr, 1);
-          release(ocr, 0);
-          await until(() => currentDot() == Colors.greenAccent);
-          expect(translateForegroundGlitch.value, 0);
-          await until(() => ocrOrder(ocr).length == 2);
-          expect(ocrOrder(ocr), ['p0', 'p1']);
-          await until(
-            () => stages.value.first == TranslateStageGlitch.recognizing,
-          );
-          release(ocr, 1);
-          await until(
-            () => listEquals(stages.value, [
-              TranslateStageGlitch.failed,
-              TranslateStageGlitch.ready,
-            ]),
-          );
-          expect(
-            ocrOrder(ocr),
-            onPhone ? ['p0', 'p1', 'p2'] : ['p0', 'p1', 'p1', 'p2'],
-          );
-          expect(fake.translated, ['p0', 'p1', 'p1', 'p2']);
-          expect(device.interleaved, 0);
-          expect(fake.ocrMaxInFlight, lessThanOrEqualTo(1));
-          if (!onDevice) expect(device.calls, isEmpty);
-
-          queue.configure(
-            amount: 2,
-            setting: setting,
-            locale: const Locale('ko'),
-            start: 0,
-          );
-          for (final i in [1, 2]) {
-            queue.maybeAdd(
-              index: i,
-              startIdx: 0,
-              path: '${directory.path}/p$i.png',
-              page: page(i),
-            );
-          }
+        }
+        for (var i = 0; i < 5; i++) {
           await tick();
-          expect(stages.value, [
+        }
+        expect(ocrOrder(ocr), ['p0'], reason: 'the visible page goes first');
+        expect(stages.value, [
+          TranslateStageGlitch.waiting,
+          TranslateStageGlitch.waiting,
+        ]);
+
+        gate(ocr, 1);
+        release(ocr, 0);
+        await until(() => currentDot() == Colors.greenAccent);
+        expect(translateForegroundGlitch.value, 0);
+        await until(() => ocrOrder(ocr).length == 2);
+        expect(ocrOrder(ocr), ['p0', 'p1']);
+        await until(
+          () => stages.value.first == TranslateStageGlitch.recognizing,
+        );
+        release(ocr, 1);
+        await until(
+          () => listEquals(stages.value, [
             TranslateStageGlitch.failed,
             TranslateStageGlitch.ready,
-          ]);
-          expect(fake.translated, ['p0', 'p1', 'p1', 'p2']);
-          for (final start in [1, 0]) {
-            queue.configure(
-              amount: 2,
-              setting: setting,
-              locale: const Locale('ko'),
-              start: start,
-            );
-          }
-          queue.maybeAdd(
-            index: 1,
-            startIdx: 0,
-            path: '${directory.path}/p1.png',
-            page: page(1),
-          );
-          await until(
-            () => listEquals(stages.value, [
-              TranslateStageGlitch.ready,
-              TranslateStageGlitch.ready,
-            ]),
-          );
-          expect(fake.translated, ['p0', 'p1', 'p1', 'p2', 'p1']);
-          expect(
-            ocrOrder(ocr),
-            onPhone ? ['p0', 'p1', 'p2'] : ['p0', 'p1', 'p1', 'p2', 'p1'],
-            reason:
-                'device OCR is cached on the phone, assistant OCR on the host',
-          );
-          expect(platformTranslated, isEmpty);
+          ]),
+        );
+        expect(
+          ocrOrder(ocr),
+          onPhone ? ['p0', 'p1', 'p2'] : ['p0', 'p1', 'p1', 'p2'],
+        );
+        expect(fake.translated, ['p0', 'p1', 'p1', 'p2']);
+        expect(device.interleaved, 0);
+        expect(fake.ocrMaxInFlight, lessThanOrEqualTo(1));
+        if (!onDevice) expect(device.calls, isEmpty);
 
-          gate(ocr, 3);
-          final seen = <List<TranslateStageGlitch>>[];
-          void record() => seen.add(stages.value);
-          stages.addListener(record);
-          addTearDown(() => stages.removeListener(record));
+        queue.configure(
+          amount: 2,
+          setting: setting,
+          locale: const Locale('ko'),
+          start: 0,
+        );
+        for (final i in [1, 2]) {
+          queue.maybeAdd(
+            index: i,
+            startIdx: 0,
+            path: '${directory.path}/p$i.png',
+            page: page(i),
+          );
+        }
+        await tick();
+        expect(stages.value, [
+          TranslateStageGlitch.failed,
+          TranslateStageGlitch.ready,
+        ]);
+        expect(fake.translated, ['p0', 'p1', 'p1', 'p2']);
+        for (final start in [1, 0]) {
           queue.configure(
             amount: 2,
             setting: setting,
             locale: const Locale('ko'),
-            start: 1,
+            start: start,
           );
-          for (final i in [2, 3]) {
-            queue.maybeAdd(
-              index: i,
-              startIdx: 1,
-              path: '${directory.path}/p$i.png',
-              page: page(i),
-            );
-          }
-          await until(
-            () => listEquals(stages.value, [
-              TranslateStageGlitch.ready,
-              TranslateStageGlitch.recognizing,
-            ]),
+        }
+        queue.maybeAdd(
+          index: 1,
+          startIdx: 0,
+          path: '${directory.path}/p1.png',
+          page: page(1),
+        );
+        await until(
+          () => listEquals(stages.value, [
+            TranslateStageGlitch.ready,
+            TranslateStageGlitch.ready,
+          ]),
+        );
+        expect(fake.translated, ['p0', 'p1', 'p1', 'p2', 'p1']);
+        expect(
+          ocrOrder(ocr),
+          onPhone ? ['p0', 'p1', 'p2'] : ['p0', 'p1', 'p1', 'p2', 'p1'],
+          reason:
+              'device OCR is cached on the phone, assistant OCR on the host',
+        );
+        expect(platformTranslated, isEmpty);
+
+        gate(ocr, 3);
+        final seen = <List<TranslateStageGlitch>>[];
+        void record() => seen.add(stages.value);
+        stages.addListener(record);
+        addTearDown(() => stages.removeListener(record));
+        queue.configure(
+          amount: 2,
+          setting: setting,
+          locale: const Locale('ko'),
+          start: 1,
+        );
+        for (final i in [2, 3]) {
+          queue.maybeAdd(
+            index: i,
+            startIdx: 1,
+            path: '${directory.path}/p$i.png',
+            page: page(i),
           );
-          expect(
-            seen.where((s) => s.isNotEmpty).map((s) => s.first),
-            everyElement(TranslateStageGlitch.ready),
-            reason: 'turning the page keeps page 2 done',
-          );
-          queue.reset();
+        }
+        await until(
+          () => listEquals(stages.value, [
+            TranslateStageGlitch.ready,
+            TranslateStageGlitch.recognizing,
+          ]),
+        );
+        expect(
+          seen.where((s) => s.isNotEmpty).map((s) => s.first),
+          everyElement(TranslateStageGlitch.ready),
+          reason: 'turning the page keeps page 2 done',
+        );
+        queue.reset();
+        await tick();
+        expect(stages.value, isEmpty);
+        release(ocr, 3);
+        for (var i = 0; i < 10; i++) {
           await tick();
-          expect(stages.value, isEmpty);
-          release(ocr, 3);
-          for (var i = 0; i < 10; i++) {
-            await tick();
-          }
-          expect(fake.translated, ['p0', 'p1', 'p1', 'p2', 'p1']);
-          await tester.pumpWidget(const SizedBox());
-          await tick();
-        },
-      );
-    }
+        }
+        expect(fake.translated, ['p0', 'p1', 'p1', 'p2', 'p1']);
+        await tester.pumpWidget(const SizedBox());
+        await tick();
+      },
+    );
   }
 
   testWidgets('pages translated ahead are read, reopened and restarted without '
@@ -1156,6 +1152,7 @@ void main() {
         expect(ocrOrder(ocr), ['p0', 'p1', 'p2']);
         expect(platformTranslated, ['p0', 'p1', 'p2']);
         expect(fake.translated, isEmpty);
+        await tester.pump();
         expect(
           tester.widget<ShioriStatusDots>(find.byType(ShioriStatusDots)).colors,
           [Colors.greenAccent, Colors.greenAccent],

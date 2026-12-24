@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/mihon/media_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/chapter_cache_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
@@ -28,6 +29,7 @@ class ChapterCache {
   static bool _isLoopbackProxyUrl(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null) return false;
+    if (transientMihonGlitch(uri)) return true; // GLITCH
     return (uri.host == '127.0.0.1' ||
             uri.host == 'localhost' ||
             uri.host == '::1') &&

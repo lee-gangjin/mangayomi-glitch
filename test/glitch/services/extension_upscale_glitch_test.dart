@@ -17,6 +17,7 @@ import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';
+import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -113,6 +114,76 @@ void main() {
       expect(wire, isNot(contains('video_enhance')));
       expect(wire, isNot(contains('upscale_options')));
       expect(wire, isNot(contains('download_upscale')));
+    },
+  );
+
+  testWidgets(
+    'player can disable this extension while preserving other choices',
+    (tester) async {
+      await tester.runAsync(() async {
+        final settings = container.read(
+          extensionVideoUpscaleProviderGlitch.notifier,
+        );
+        await container
+            .read(videoUpscaleModeProviderGlitch.notifier)
+            .set(VideoUpscaleModeGlitch.off);
+        await settings.replaceModes({
+          42: VideoUpscaleModeGlitch.anime4k,
+          43: VideoUpscaleModeGlitch.artcnn,
+        });
+      });
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildShioriTheme(
+              brightness: Brightness.dark,
+              colors: FlexColor.schemesList[2].dark,
+              tintSurfaces: false,
+              blendLevel: 10,
+              density: ShioriDensity.phone,
+            ),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: const Scaffold(body: VideoUpscaleTilesGlitch(sourceId: 42)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Anime4K'), findsOneWidget);
+      final row = tester.widget<ShioriValueRow<String>>(
+        find.byType(ShioriValueRow<String>),
+      );
+      expect(row.value, 'anime4k');
+      expect(row.options.first.label, 'Default (Off)');
+      await tester.runAsync(() async {
+        final saved = Completer<void>();
+        container.listen(extensionVideoUpscaleProviderGlitch, (_, next) {
+          if (next.asData?.value[42] == VideoUpscaleModeGlitch.off &&
+              !saved.isCompleted) {
+            saved.complete();
+          }
+        });
+        row.onChanged!('off');
+        await saved.future.timeout(const Duration(seconds: 5));
+        container.invalidate(extensionVideoUpscaleProviderGlitch);
+        await container.read(extensionVideoUpscaleProviderGlitch.future);
+      });
+      await tester.pumpAndSettle();
+      expect(
+        container.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
+        VideoUpscaleModeGlitch.off,
+      );
+      expect(
+        container.read(effectiveVideoUpscaleProviderGlitch(43)).requireValue,
+        VideoUpscaleModeGlitch.artcnn,
+      );
+      expect(
+        container.read(videoUpscaleModeProviderGlitch).requireValue,
+        VideoUpscaleModeGlitch.off,
+      );
+      expect(find.text('Anime4K'), findsNothing);
     },
   );
 

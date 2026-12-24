@@ -31,6 +31,7 @@ import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/catalog_glitch.dart';
@@ -421,6 +422,49 @@ void main() {
       'preference.sni_fragmentation',
       'preference.ignore_certificate_errors',
     });
+  });
+
+  test('library replacement staging is separate from account secrets', () {
+    db.writeTxnSync(() => E2eeJournalGlitch(journal).mark());
+    final staging = LiveSyncJournalGlitch(db, '$scope/replace/temporary');
+    expect(E2eeJournalGlitch(staging).migrated, isFalse);
+    expect(E2eeJournalGlitch(journal).migrated, isTrue);
+  });
+
+  test('initial forced settings survive a queued repository merge', () {
+    const original = LiveSyncSettingsGlitch({'sni_fragmentation': true});
+    const merged = LiveSyncSettingsGlitch({
+      'sni_fragmentation': true,
+      'browse.mangaExtensionsRepo': [],
+    });
+    db.writeTxnSync(() {
+      journal.records.putSync(
+        journal.row('remote', 'settings/glitch', {
+          'entity': {'kind': 'settings', 'url': 'glitch'},
+          'generation': '1',
+          'deleted': false,
+          'fields': {
+            'preference.browse.showNSFW': {
+              'value': {'value': true},
+              'revision': '1',
+            },
+          },
+        }),
+      );
+      LiveSyncApplyGlitch(journal).remember(original);
+      journal.captureSync(merged);
+      journal.captureSync(merged, force: true);
+    });
+    final prepared = db.writeTxnSync(
+      () => LiveSyncCodecGlitch(journal).prepare(outbox().single),
+    );
+    expect(
+      (prepared['mutations'] as List).map((m) => m['field']),
+      unorderedEquals([
+        'preference.sni_fragmentation',
+        'preference.browse.mangaExtensionsRepo',
+      ]),
+    );
   });
 
   test('settings keep only selected keys and coalesce unsent values', () {

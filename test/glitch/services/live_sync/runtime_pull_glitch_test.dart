@@ -18,6 +18,8 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 
+import 'isolated_settings_glitch.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -27,6 +29,7 @@ void main() {
     addTearDown(() => HttpOverrides.global = overrides);
     await Isar.initializeIsarCore(download: true);
     final directory = Directory.systemTemp.createTempSync('live_pull');
+    isolateSyncSettingsGlitch(directory);
     final db = await Isar.open(
       [
         LiveSyncRecordGlitchSchema,
@@ -263,6 +266,7 @@ void main() {
     before = pulls;
     onPull = () async {
       remoteName = 'changed during pull';
+      await event();
       await event();
     };
     runtime.wake(immediate: true);

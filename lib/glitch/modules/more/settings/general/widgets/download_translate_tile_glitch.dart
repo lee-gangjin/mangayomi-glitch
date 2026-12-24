@@ -12,15 +12,19 @@ class DownloadTranslateTileGlitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ko = context.koGlitch;
+    final setting = ref.watch(pageTranslateProviderGlitch).asData?.value;
+    final supported =
+        setting != null &&
+        (!setting.platformTranslator ||
+            ref.watch(appleDefaultTranslationProviderGlitch).asData?.value ==
+                true);
     return ShioriSwitchRow(
       key: const ValueKey('glitch-download-translate'),
       title: ko ? '다운로드 미리 번역' : 'Translate downloads ahead',
       value:
           ref.watch(downloadTranslateSettingProviderGlitch).asData?.value ??
           false,
-      onChanged:
-          ref.watch(pageTranslateProviderGlitch).asData?.value.translator ==
-              PageTranslateSettingGlitch.translatorPlatform
+      onChanged: !supported
           ? null
           : (value) async {
               try {

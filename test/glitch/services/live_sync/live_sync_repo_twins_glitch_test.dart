@@ -206,6 +206,42 @@ void main() {
     );
   });
 
+  test('the repository in the metadata is the one in the key', () {
+    db.writeTxnSync(() {
+      final bare = Source(id: 2, name: 'bare', lang: 'ko');
+      db.sources.putSync(bare);
+      LiveSyncApplyGlitch(journal).remember(bare);
+      db.mangas.liveGlitch.putSync(
+        Manga(
+          source: 'bare',
+          author: '',
+          artist: '',
+          genre: [],
+          imageUrl: '',
+          lang: 'ko',
+          link: '/work/2',
+          name: 'bare',
+          status: Status.unknown,
+          description: '',
+          sourceId: 2,
+          favorite: true,
+        ),
+      );
+    });
+    addLocal(favorite: true);
+    receive([work(first, favorite: false, revision: 5)], expected: false);
+    final repos = {
+      for (final m in push())
+        if (m['field'] == 'metadata' && m['entity']['kind'] == 'work')
+          (jsonDecode(m['entity']['source_key'] as String) as List)[1]:
+              m['value']['source_repo'],
+    };
+    expect(repos, {
+      'builtin': 'builtin',
+      'https://a.example/index.json': 'https://a.example/index.json',
+    });
+  });
+
   test('a work waiting to upload joins the entity of another repository', () {
     addLocal(favorite: true);
     receive([work(first, favorite: false, revision: 5)], expected: false);

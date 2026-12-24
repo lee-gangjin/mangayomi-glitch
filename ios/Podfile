@@ -55,13 +55,7 @@ post_install do |installer|
       end
     end
 
-    next unless target.name == 'm_extension_server'
-
-    # OpenJDK Zero has thousands of native initializers. Keep CocoaPods' embed
-    # step, but let the plugin load it only when startServer is requested.
-    target.frameworks_build_phase.files
-      .select { |file| file.display_name.include?('OpenJDKRuntime') }
-      .each(&:remove_from_project)
+    # GLITCH
   end
 
   if media_kit_libs_target && media_kit_video_target
@@ -94,27 +88,4 @@ post_install do |installer|
     media_kit_video_target.add_dependency(media_kit_libs_target)
   end
 
-end
-
-post_integrate do |installer|
-  runner_project = installer.aggregate_targets
-    .map(&:user_project)
-    .compact
-    .first
-  embed_phase = runner_project&.native_targets
-    .find { |target| target.name == 'Runner' }
-    &.shell_script_build_phases
-    &.find { |phase| phase.name == '[CP] Embed Pods Frameworks' }
-  if embed_phase
-    embed_phase.shell_script += <<~'SH'
-
-      if [ -d "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/OpenJDKRuntime.framework" ]; then
-        identity="${EXPANDED_CODE_SIGN_IDENTITY}"
-        [ -n "${identity}" ] || identity="-"
-        /usr/bin/codesign --force --sign "${identity}" --timestamp=none \
-          "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/OpenJDKRuntime.framework"
-      fi
-    SH
-    runner_project.save
-  end
 end

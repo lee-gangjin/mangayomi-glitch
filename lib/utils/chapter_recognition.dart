@@ -60,6 +60,18 @@ class ChapterRecognition {
     return '$season::$ep::${scanlator ?? ''}';
   }
 
+  static final _remembered = <(String, String), (int, double?)>{};
+
+  static (int, double?) remembered(String mangaTitle, String chapterName) {
+    final key = (mangaTitle, chapterName);
+    final value =
+        _remembered.remove(key) ??
+        ChapterRecognition().rawSeasonAndNumber(mangaTitle, chapterName);
+    _remembered[key] = value;
+    if (_remembered.length > 4096) _remembered.remove(_remembered.keys.first);
+    return value;
+  }
+
   /// Raw (season, episode) pair, unbucketed — season is 0 if none matched.
   /// Episode keeps its fractional part (e.g. 12.5) so callers needing exact
   /// chapter identity (dedup, stable sort of split chapters) don't collide

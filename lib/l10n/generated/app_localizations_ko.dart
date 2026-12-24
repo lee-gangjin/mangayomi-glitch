@@ -2006,12 +2006,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get custom_dns => '사용자 지정 DNS (시스템 DNS를 사용하려면 비워두세요)';
 
   @override
-  String get android_proxy_server => 'Android 프록시 서버 (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'M-Extension-Server 받기';
-
-  @override
   String get get_sync_server => '여기에서 동기화 서버 받기';
 
   @override
@@ -2612,9 +2606,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get background_work_in_progress => '작업 중…';
 
   @override
-  String get background_downloading => '다운로드 중';
-
-  @override
   String get background_updating_library => '보관함 업데이트 중';
 
   @override
@@ -2622,9 +2613,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get background_syncing => '동기화 중';
-
-  @override
-  String get background_cancel_downloads => '다운로드 취소';
 
   @override
   String get background_stop_update => '업데이트 중지';
@@ -2739,149 +2727,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get entries => '항목';
-
-  @override
-  String get android_proxy_server_mihon => 'Android 프록시 서버 (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'Mihon 확장 프로그램을 사용하는 데 필요한 프록시 서버를 다운로드하고 설정합니다.';
-
-  @override
-  String get mihon_proxy_server => 'Mihon 프록시 서버';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'Mihon 확장 프로그램을 사용하기 전에 프록시 서버 번들을 다운로드하세요. 번들에는 JRE 및 확장 프로그램 서버 JAR이 포함되어 있습니다.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'Mihon 확장 프로그램을 사용하기 전에 프록시 서버 JAR을 다운로드하세요. iOS는 확장 프로그램 서버 JAR만 필요합니다.';
-
-  @override
-  String get checking_files => '파일 확인 중';
-
-  @override
-  String get files_installed => '파일 설치됨';
-
-  @override
-  String get files_missing => '파일 누락됨';
-
-  @override
-  String get update_files => '파일 업데이트';
-
-  @override
-  String get up_to_date => '최신 상태';
-
-  @override
-  String get choose_location => '위치 선택';
-
-  @override
-  String get import_existing_jar => '기존 JAR 가져오기';
-
-  @override
-  String get detect_files_in_selected_folder => '선택한 폴더에서 파일 감지';
-
-  @override
-  String get preparing_download => '다운로드 준비 중...';
-
-  @override
-  String get app_install_location => '앱 설치 위치';
-
-  @override
-  String get install_location => '설치 위치';
-
-  @override
-  String get jre_executable => 'JRE 실행 파일';
-
-  @override
-  String get extension_server_jar => '확장 프로그램 서버 JAR';
-
-  @override
-  String get installed_version => '설치된 버전';
-
-  @override
-  String get latest_version => '최신 버전';
-
-  @override
-  String get m_extension_server_description =>
-      '별도의 Android 기기 프록시가 필요한 경우 M-Extension-Server를 사용하세요. 여기에 프록시 주소를 설정하고 GitHub에서 APK를 다운로드하세요.';
-
-  @override
-  String get set_proxy_address => '프록시 주소 설정';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      '사용 가능한 새로운 프록시 서버 릴리스가 없습니다.';
-
-  @override
-  String get could_not_check_proxy_server_updates => '프록시 서버 업데이트를 확인할 수 없습니다.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      '이 플랫폼에서 사용할 수 있는 확장 프로그램 서버 번들이 없습니다.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return '번들을 다운로드하지 못했습니다 ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      '다운로드한 번들에 예상된 파일이 없습니다.';
-
-  @override
-  String get extension_server_files_ready => '확장 프로그램 서버 파일이 준비되었습니다.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'iOS에서는 서버가 앱 샌드박스 내에 설치됩니다. 다운로드한 파일을 가져오려면 \"기존 JAR 가져오기\"를 사용하세요.';
-
-  @override
-  String get select_extension_server_folder => '확장 프로그램 서버 폴더 선택';
-
-  @override
-  String get selected_folder_does_not_exist => '선택한 폴더가 존재하지 않습니다.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      '선택한 폴더에서 확장 프로그램 서버 파일을 찾을 수 없습니다.';
-
-  @override
-  String get extension_server_files_linked => '확장 프로그램 서버 파일이 연결되었습니다.';
-
-  @override
-  String get select_extension_server_jar => '확장 프로그램 서버 JAR 선택';
-
-  @override
-  String get selected_file_could_not_be_accessed => '선택한 파일에 접근할 수 없습니다.';
-
-  @override
-  String get extension_server_jar_imported => '확장 프로그램 서버 JAR을 가져왔습니다.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'M-Extension-Server 페이지를 시작할 수 없습니다.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      '서버 IP (예: 10.0.0.5 또는 https://example.com)';
-
-  @override
-  String get not_configured => '구성되지 않음';
-
-  @override
-  String get zero_interpreter => 'Zero 인터프리터';
-
-  @override
-  String get zero_interpreter_description =>
-      'Zero 인터프리터 서버를 자동으로 또는 수동으로 제어합니다.';
-
-  @override
-  String get start_server_on_launch => '시작 시 서버 시작';
-
-  @override
-  String get runtime_status => '실행 상태';
 
   @override
   String get running => '실행 중';

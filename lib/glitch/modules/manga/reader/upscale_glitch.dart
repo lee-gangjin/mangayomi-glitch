@@ -5,6 +5,7 @@ import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/decoded_page_cache_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/page_translate_overlay_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_status_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_options_glitch.dart';
 
 import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch.dart';
@@ -39,9 +40,7 @@ class MangaUpscaleTileGlitch extends ConsumerWidget {
     return ShioriSettingRow(
       title: title,
       subtitle: mode != null && !mode.remoteOnly && !available.contains(mode)
-          ? (ko
-                ? '모델 설정에서 이 기기에 모델을 다운로드합니다.'
-                : 'Download this model on this device in Model settings.')
+          ? (ko ? '다운로드 필요' : 'Not downloaded')
           : null,
       trailing: Text(
         (setting.asData?.value ?? MangaUpscaleModeGlitch.off).title(ko),
@@ -191,6 +190,9 @@ class _MangaUpscaleGlitchState extends ConsumerState<MangaUpscaleGlitch>
   @override
   void didUpdateWidget(covariant MangaUpscaleGlitch old) {
     super.didUpdateWidget(old);
+    if (!identical(widget.data, old.data)) {
+      spreadUpscaleGlitch.report(this, old.data, null);
+    }
     if (widget.data != old.data || widget.cropBorders != old.cropBorders) {
       if (widget.data == old.data && _enhanced != null) _captureView(0.5);
       _cancel();
@@ -478,6 +480,21 @@ class _MangaUpscaleGlitchState extends ConsumerState<MangaUpscaleGlitch>
               (_job == null
                   ? UpscaleStageGlitch.waiting
                   : UpscaleStageGlitch.processing);
+    final status = _downloaded || mode != MangaUpscaleModeGlitch.off;
+    final spread = SpreadStatusScopeGlitch.of(context);
+    spreadUpscaleGlitch.report(
+      this,
+      widget.data,
+      spread && status
+          ? (
+              label: _downloaded
+                  ? (ko ? '다운로드 업스케일' : 'Download upscaled')
+                  : label,
+              downloaded: _downloaded,
+              stage: stage,
+            )
+          : null,
+    );
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -490,7 +507,7 @@ class _MangaUpscaleGlitchState extends ConsumerState<MangaUpscaleGlitch>
             visible: widget.visible,
           ),
         ),
-        if (_downloaded || mode != MangaUpscaleModeGlitch.off)
+        if (status && !spread)
           Positioned(
             right: ShioriSpace.s12,
             bottom: ShioriSpace.s8,
@@ -510,6 +527,7 @@ class _MangaUpscaleGlitchState extends ConsumerState<MangaUpscaleGlitch>
 
   @override
   void dispose() {
+    spreadUpscaleGlitch.report(this, widget.data, null);
     _cancel();
     _scroll?.isScrollingNotifier.removeListener(_onScroll);
     WidgetsBinding.instance.removeObserver(this);

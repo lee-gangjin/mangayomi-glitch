@@ -15,24 +15,10 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
-		A13500000000000000000001 /* BackgroundDownloadsGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13500000000000000000002 /* BackgroundDownloadsGlitch.swift */; };
-		A13900000000000000000001 /* BackgroundDownloadPathGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13900000000000000000002 /* BackgroundDownloadPathGlitch.swift */; };
-		A1410000000000000000000B /* DownloadActivityStateGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14100000000000000000001 /* DownloadActivityStateGlitch.swift */; };
-		A1410000000000000000000C /* DownloadActivityAttributesGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14100000000000000000002 /* DownloadActivityAttributesGlitch.swift */; };
-		A1410000000000000000000D /* DownloadLiveActivityGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14100000000000000000003 /* DownloadLiveActivityGlitch.swift */; };
-		A14100000000000000000015 /* DownloadActivityStateGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14100000000000000000001 /* DownloadActivityStateGlitch.swift */; };
-		A14100000000000000000016 /* DownloadActivityAttributesGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14100000000000000000002 /* DownloadActivityAttributesGlitch.swift */; };
-		A14100000000000000000018 /* DownloadWidgetGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14100000000000000000004 /* DownloadWidgetGlitch.swift */; };
+		A13500000000000000000001 /* LegacyDownloadsGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13500000000000000000002 /* LegacyDownloadsGlitch.swift */; };
 		A1410000000000000000001A /* DownloadWidgetGlitch.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A14100000000000000000006 /* DownloadWidgetGlitch.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		A14400000000000000000001 /* BackgroundDownloadRetryGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14400000000000000000002 /* BackgroundDownloadRetryGlitch.swift */; };
-		A14400000000000000000003 /* DownloadActivityContentGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14400000000000000000004 /* DownloadActivityContentGlitch.swift */; };
-		A15200000000000000000001 /* BackgroundDownloadFileGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15200000000000000000002 /* BackgroundDownloadFileGlitch.swift */; };
-		A17200000000000000000001 /* DownloadRuntimeGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17200000000000000000002 /* DownloadRuntimeGlitch.swift */; };
-		A17300000000000000000001 /* BackgroundDownloadStoreGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17300000000000000000002 /* BackgroundDownloadStoreGlitch.swift */; };
-		A17300000000000000000003 /* BackgroundDownloadArchiveGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17300000000000000000004 /* BackgroundDownloadArchiveGlitch.swift */; };
 		A19200000000000000000001 /* MetalFXImageGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000002 /* MetalFXImageGlitch.swift */; };
 		A19200000000000000000003 /* MetalFXChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000004 /* MetalFXChannelGlitch.swift */; };
-		A1A700000000000000000001 /* MediaRemoteChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000002 /* MediaRemoteChannelGlitch.swift */; };
 		A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000008 /* PageTranslateGlitch.swift */; };
 		A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */; };
 		A19200000000000000000010 /* ReservedRegionsChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000011 /* ReservedRegionsChannelGlitch.swift */; };
@@ -43,11 +29,10 @@
 		A1A100000000000000000012 /* CastActivityChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A100000000000000000002 /* CastActivityChannelGlitch.swift */; };
 		A1A100000000000000000013 /* CastActivityAttributesGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A100000000000000000001 /* CastActivityAttributesGlitch.swift */; };
 		A1A100000000000000000014 /* CastWidgetGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A100000000000000000003 /* CastWidgetGlitch.swift */; };
+		A1A700000000000000000001 /* MediaRemoteChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000002 /* MediaRemoteChannelGlitch.swift */; };
 		A3045F742B62677C0046BD95 /* Libmtorrentserver.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A3045F732B62677C0046BD95 /* Libmtorrentserver.xcframework */; };
 		A3045F752B62677C0046BD95 /* Libmtorrentserver.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A3045F732B62677C0046BD95 /* Libmtorrentserver.xcframework */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A33AA3042B62949C00A19BF1 /* libresolv.9.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = A33AA3032B62949C00A19BF1 /* libresolv.9.tbd */; };
-		A59500000000000000000011 /* AppleIntelligenceGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59500000000000000000012 /* AppleIntelligenceGlitch.swift */; };
-		A59500000000000000000021 /* AppleIntelligenceChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */; };
 		A64300000000000000000011 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */; };
 		A64300000000000000000012 /* LibraryUpdateActivityChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64300000000000000000002 /* LibraryUpdateActivityChannelGlitch.swift */; };
 		A64300000000000000000013 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */; };
@@ -121,23 +106,11 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9BC6943D730D907414E42A3C /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
-		A13500000000000000000002 /* BackgroundDownloadsGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDownloadsGlitch.swift; sourceTree = "<group>"; };
-		A13900000000000000000002 /* BackgroundDownloadPathGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDownloadPathGlitch.swift; sourceTree = "<group>"; };
-		A14100000000000000000001 /* DownloadActivityStateGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadActivityStateGlitch.swift; sourceTree = "<group>"; };
-		A14100000000000000000002 /* DownloadActivityAttributesGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadActivityAttributesGlitch.swift; sourceTree = "<group>"; };
-		A14100000000000000000003 /* DownloadLiveActivityGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadLiveActivityGlitch.swift; sourceTree = "<group>"; };
-		A14100000000000000000004 /* DownloadWidgetGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadWidgetGlitch.swift; sourceTree = "<group>"; };
+		A13500000000000000000002 /* LegacyDownloadsGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyDownloadsGlitch.swift; sourceTree = "<group>"; };
 		A14100000000000000000005 /* InfoGlitch.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = InfoGlitch.plist; sourceTree = "<group>"; };
 		A14100000000000000000006 /* DownloadWidgetGlitch.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = DownloadWidgetGlitch.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		A14400000000000000000002 /* BackgroundDownloadRetryGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDownloadRetryGlitch.swift; sourceTree = "<group>"; };
-		A14400000000000000000004 /* DownloadActivityContentGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadActivityContentGlitch.swift; sourceTree = "<group>"; };
-		A15200000000000000000002 /* BackgroundDownloadFileGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDownloadFileGlitch.swift; sourceTree = "<group>"; };
-		A17200000000000000000002 /* DownloadRuntimeGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadRuntimeGlitch.swift; sourceTree = "<group>"; };
-		A17300000000000000000002 /* BackgroundDownloadStoreGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDownloadStoreGlitch.swift; sourceTree = "<group>"; };
-		A17300000000000000000004 /* BackgroundDownloadArchiveGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDownloadArchiveGlitch.swift; sourceTree = "<group>"; };
 		A19200000000000000000002 /* MetalFXImageGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MetalFXImageGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000004 /* MetalFXChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MetalFXChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
-		A1A700000000000000000002 /* MediaRemoteChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MediaRemoteChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000008 /* PageTranslateGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageTranslateGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/CoreMLUpscaleGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000011 /* ReservedRegionsChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/ReservedRegionsChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
@@ -147,10 +120,9 @@
 		A1A100000000000000000001 /* CastActivityAttributesGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastActivityAttributesGlitch.swift; sourceTree = "<group>"; };
 		A1A100000000000000000002 /* CastActivityChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/CastActivityChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A1A100000000000000000003 /* CastWidgetGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastWidgetGlitch.swift; sourceTree = "<group>"; };
+		A1A700000000000000000002 /* MediaRemoteChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MediaRemoteChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A3045F732B62677C0046BD95 /* Libmtorrentserver.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Libmtorrentserver.xcframework; path = Frameworks/Libmtorrentserver.xcframework; sourceTree = "<group>"; };
 		A33AA3032B62949C00A19BF1 /* libresolv.9.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.9.tbd; path = usr/lib/libresolv.9.tbd; sourceTree = SDKROOT; };
-		A59500000000000000000012 /* AppleIntelligenceGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/AppleIntelligenceGlitch.swift; sourceTree = SOURCE_ROOT; };
-		A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/AppleIntelligenceChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryUpdateActivityAttributesGlitch.swift; sourceTree = "<group>"; };
 		A64300000000000000000002 /* LibraryUpdateActivityChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/LibraryUpdateActivityChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A64300000000000000000003 /* LibraryUpdateWidgetGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryUpdateWidgetGlitch.swift; sourceTree = "<group>"; };
@@ -270,22 +242,11 @@
 				A19200000000000000000011 /* ReservedRegionsChannelGlitch.swift */,
 				A19200000000000000000013 /* DuoGlassChannelGlitch.swift */,
 				A19200000000000000000008 /* PageTranslateGlitch.swift */,
-				A59500000000000000000012 /* AppleIntelligenceGlitch.swift */,
-				A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */,
 				A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */,
 				A192000000000000000000A0 /* PageOcrGlitch.swift */,
 				A19200000000000000000017 /* DuoSystemBarChannelGlitch.swift */,
 				A19200000000000000000002 /* MetalFXImageGlitch.swift */,
-				A13500000000000000000002 /* BackgroundDownloadsGlitch.swift */,
-				A17200000000000000000002 /* DownloadRuntimeGlitch.swift */,
-				A17300000000000000000002 /* BackgroundDownloadStoreGlitch.swift */,
-				A17300000000000000000004 /* BackgroundDownloadArchiveGlitch.swift */,
-				A13900000000000000000002 /* BackgroundDownloadPathGlitch.swift */,
-				A15200000000000000000002 /* BackgroundDownloadFileGlitch.swift */,
-				A14400000000000000000002 /* BackgroundDownloadRetryGlitch.swift */,
-				A14100000000000000000001 /* DownloadActivityStateGlitch.swift */,
-				A14100000000000000000002 /* DownloadActivityAttributesGlitch.swift */,
-				A14100000000000000000003 /* DownloadLiveActivityGlitch.swift */,
+				A13500000000000000000002 /* LegacyDownloadsGlitch.swift */,
 				A1A100000000000000000001 /* CastActivityAttributesGlitch.swift */,
 				A1A100000000000000000002 /* CastActivityChannelGlitch.swift */,
 				A64300000000000000000001 /* LibraryUpdateActivityAttributesGlitch.swift */,
@@ -298,8 +259,6 @@
 		A1410000000000000000001E /* DownloadWidgetGlitch */ = {
 			isa = PBXGroup;
 			children = (
-				A14100000000000000000004 /* DownloadWidgetGlitch.swift */,
-				A14400000000000000000004 /* DownloadActivityContentGlitch.swift */,
 				A1A100000000000000000003 /* CastWidgetGlitch.swift */,
 				A64300000000000000000003 /* LibraryUpdateWidgetGlitch.swift */,
 				A14100000000000000000005 /* InfoGlitch.plist */,
@@ -467,7 +426,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks.sh\"\n\nif [ -d \"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/OpenJDKRuntime.framework\" ]; then\n  identity=\"${EXPANDED_CODE_SIGN_IDENTITY}\"\n  [ -n \"${identity}\" ] || identity=\"-\"\n  /usr/bin/codesign --force --sign \"${identity}\" --timestamp=none \\\n    \"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/OpenJDKRuntime.framework\"\nfi\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		3B06AD1E1E4923F5004D2608 /* Thin Binary */ = {
@@ -562,21 +521,10 @@
 				A19200000000000000000012 /* DuoGlassChannelGlitch.swift in Sources */,
 				A19200000000000000000016 /* DuoSystemBarChannelGlitch.swift in Sources */,
 				A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */,
-				A59500000000000000000011 /* AppleIntelligenceGlitch.swift in Sources */,
-				A59500000000000000000021 /* AppleIntelligenceChannelGlitch.swift in Sources */,
 				A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */,
 				A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */,
 				A19200000000000000000001 /* MetalFXImageGlitch.swift in Sources */,
-				A13500000000000000000001 /* BackgroundDownloadsGlitch.swift in Sources */,
-				A17200000000000000000001 /* DownloadRuntimeGlitch.swift in Sources */,
-				A17300000000000000000001 /* BackgroundDownloadStoreGlitch.swift in Sources */,
-				A17300000000000000000003 /* BackgroundDownloadArchiveGlitch.swift in Sources */,
-				A13900000000000000000001 /* BackgroundDownloadPathGlitch.swift in Sources */,
-				A15200000000000000000001 /* BackgroundDownloadFileGlitch.swift in Sources */,
-				A14400000000000000000001 /* BackgroundDownloadRetryGlitch.swift in Sources */,
-				A1410000000000000000000B /* DownloadActivityStateGlitch.swift in Sources */,
-				A1410000000000000000000C /* DownloadActivityAttributesGlitch.swift in Sources */,
-				A1410000000000000000000D /* DownloadLiveActivityGlitch.swift in Sources */,
+				A13500000000000000000001 /* LegacyDownloadsGlitch.swift in Sources */,
 				A1A100000000000000000011 /* CastActivityAttributesGlitch.swift in Sources */,
 				A1A100000000000000000012 /* CastActivityChannelGlitch.swift in Sources */,
 				A64300000000000000000011 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */,
@@ -589,10 +537,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A14100000000000000000015 /* DownloadActivityStateGlitch.swift in Sources */,
-				A14100000000000000000016 /* DownloadActivityAttributesGlitch.swift in Sources */,
-				A14100000000000000000018 /* DownloadWidgetGlitch.swift in Sources */,
-				A14400000000000000000003 /* DownloadActivityContentGlitch.swift in Sources */,
 				A1A100000000000000000013 /* CastActivityAttributesGlitch.swift in Sources */,
 				A1A100000000000000000014 /* CastWidgetGlitch.swift in Sources */,
 				A64300000000000000000013 /* LibraryUpdateActivityAttributesGlitch.swift in Sources */,

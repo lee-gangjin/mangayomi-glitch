@@ -13,6 +13,41 @@ void main() {
   late Directory directory;
   late List<UChapDataPreload> pages;
 
+  test(
+    '500 unknown pages scan once per batch, late measurements win',
+    () async {
+      final page = _CountingPage();
+      final units = List.generate(500, (_) => <UChapDataPreload>[page]);
+      for (var i = 0; i < 500; i++) {
+        expect(readerPageAspectGlitch(units, i), isNull);
+      }
+      expect(page.reads, 1000);
+      await Future<void>.value();
+      units.last = [
+        pages.last
+          ..loadedWidth = 10
+          ..loadedHeight = 20,
+      ];
+      page.reads = 0;
+      for (var i = 0; i < 500; i++) {
+        expect(readerPageAspectGlitch(units, i), 2);
+      }
+      expect(page.reads, 998);
+      await Future<void>.value();
+      units.first = [
+        pages.first
+          ..loadedWidth = 10
+          ..loadedHeight = 30,
+      ];
+      page.reads = 0;
+      for (var i = 0; i < 499; i++) {
+        expect(readerPageAspectGlitch(units, i), 3);
+      }
+      expect(readerPageAspectGlitch(units, 499), 2);
+      expect(page.reads, 498);
+    },
+  );
+
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('reader-size-');
     pages = [];
@@ -247,4 +282,14 @@ class _ProbeState extends State<_Probe> {
 
   @override
   Widget build(BuildContext context) => const SizedBox(height: 10);
+}
+
+class _CountingPage extends UChapDataPreload {
+  _CountingPage() : super(null, null, null, null, null, 0, null, 0);
+  int reads = 0;
+  @override
+  double? get loadedWidth {
+    reads++;
+    return super.loadedWidth;
+  }
 }

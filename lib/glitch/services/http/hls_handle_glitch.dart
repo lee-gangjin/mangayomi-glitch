@@ -1,16 +1,34 @@
 part of '../../../services/http/hls_proxy.dart';
 
 extension HlsHandleGlitch on HlsProxyService {
-  void stopPrefetchGlitch() => _prefetch.forgetAll();
+  bool _isPlaylistGlitch(Uri uri) =>
+      uri.scheme == 'http' &&
+      uri.host == '127.0.0.1' &&
+      uri.port == _server?.port &&
+      uri.pathSegments.length == 2 &&
+      uri.pathSegments.last == 'playlist.m3u8';
+
+  void claimPlaybackGlitch(Iterable<String?> urls, Object owner) {
+    for (final uri in urls.nonNulls.map(Uri.tryParse).nonNulls) {
+      if (!_isPlaylistGlitch(uri)) continue;
+      _sessions[uri.pathSegments.first]
+        ?..ownerGlitch = owner
+        ..stoppedGlitch = false;
+    }
+  }
+
+  void stopPrefetchGlitch(Object owner) {
+    for (final MapEntry(key: token, value: session) in _sessions.entries) {
+      if (!identical(session.ownerGlitch, owner)) continue;
+      session
+        ..ownerGlitch = null
+        ..stoppedGlitch = true;
+      _prefetch.forget(token);
+    }
+  }
 
   void setPlaybackStartGlitch(Uri uri, Duration start) {
-    if (uri.scheme != 'http' ||
-        uri.host != '127.0.0.1' ||
-        uri.port != _server?.port ||
-        uri.pathSegments.length != 2 ||
-        uri.pathSegments.last != 'playlist.m3u8') {
-      return;
-    }
+    if (!_isPlaylistGlitch(uri)) return;
     final session = _sessions[uri.pathSegments.first];
     if (session == null || session.isExpired) return;
     if (session.startGlitch != start) _prefetch.forget(uri.pathSegments.first);
@@ -64,15 +82,16 @@ extension HlsHandleGlitch on HlsProxyService {
       }
 
       // GLITCH
-      if (await _prefetch.serve(
-        request,
-        token,
-        upstream,
-        path: segments.length >= 2 ? segments[1] : '',
-        segments: session.segments,
-        headers: session.headers,
-        contentTypeForPath: _contentTypeForPath,
-      )) {
+      if (!session.stoppedGlitch &&
+          await _prefetch.serve(
+            request,
+            token,
+            upstream,
+            path: segments.length >= 2 ? segments[1] : '',
+            segments: session.segments,
+            headers: session.headers,
+            contentTypeForPath: _contentTypeForPath,
+          )) {
         return;
       }
 

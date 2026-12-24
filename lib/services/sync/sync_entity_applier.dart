@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 // Applying a sync response's pulled entities to local storage. Additive
 // only: a row absent from a page never means "delete this", only
 // `tombstones` does. Order matters - categories before manga (manga's
@@ -352,6 +353,7 @@ class SyncEntityApplier {
     final data = Map<String, dynamic>.from(wire['data'] as Map);
     data['updatedAt'] = incomingUpdatedAt;
     final settings = Settings.fromJson(data);
+    keepPrivateRepositoriesGlitch(settings, oldSettings); // GLITCH
     settingsRepository.putSync(
       _preserveDeviceLocalSettings(settings, oldSettings)
         ..cookiesList = oldSettings.cookiesList,

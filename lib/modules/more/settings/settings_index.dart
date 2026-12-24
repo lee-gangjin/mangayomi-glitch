@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/settings_index_glitch.dart'; // GLITCH
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 
@@ -939,40 +940,10 @@ final settingsIndex = <SettingsEntry>[
     route: '/browseS',
   ),
   SettingsEntry(
-    title: (l) => l.manga_extensions_repo,
+    title: (l) => l.repositoriesGlitch, // GLITCH
     subtitle: null,
     section: (l) => l.browse,
-    route: '/browseS',
-  ),
-  SettingsEntry(
-    title: (l) => l.manage_manga_repo_urls,
-    subtitle: null,
-    section: (l) => l.browse,
-    route: '/browseS',
-  ),
-  SettingsEntry(
-    title: (l) => l.anime_extensions_repo,
-    subtitle: null,
-    section: (l) => l.browse,
-    route: '/browseS',
-  ),
-  SettingsEntry(
-    title: (l) => l.manage_anime_repo_urls,
-    subtitle: null,
-    section: (l) => l.browse,
-    route: '/browseS',
-  ),
-  SettingsEntry(
-    title: (l) => l.novel_extensions_repo,
-    subtitle: null,
-    section: (l) => l.browse,
-    route: '/browseS',
-  ),
-  SettingsEntry(
-    title: (l) => l.manage_novel_repo_urls,
-    subtitle: null,
-    section: (l) => l.browse,
-    route: '/browseS',
+    route: '/SourceRepositories',
   ),
   SettingsEntry(
     title: (l) => l.check_for_extension_updates,

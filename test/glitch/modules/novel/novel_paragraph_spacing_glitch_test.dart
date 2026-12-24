@@ -18,6 +18,8 @@ import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
+import '../../repositories/settle_database_glitch.dart';
+
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
   final String path;
@@ -213,12 +215,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
-      for (var i = 0; i < 20; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 10));
-      }
+      await settleDatabaseGlitch(tester);
     });
   });
 }

@@ -82,34 +82,11 @@ class TilingEngine {
     required Function(Tile tile) loadTileCallback,
   }) {
     return refreshRequiredTilesGlitch(scale: scale, vTranslate: vTranslate, viewSize: viewSize, rotation: rotation, sWidth: sWidth, sHeight: sHeight, targetSampleSize: targetSampleSize, loadTileCallback: loadTileCallback); // GLITCH
-    // ignore: dead_code
-    for (final entry in tileMap.entries) {
-      final tiles = entry.value;
-
-      for (final tile in tiles) {
-        if (tile.sampleSize == targetSampleSize) {
-          tile.visible = true;
-          if (!tile.loading && tile.image == null) {
-            loadTileCallback(tile);
-          }
-        } else if (tile.sampleSize != fullImageSampleSize) {
-          tile.visible = false;
-          tile.dispose();
-        }
-      }
-    }
   }
 
   /// Determines if the base layer is completely loaded
   bool isBaseLayerReady() {
     return isBaseLayerReadyGlitch(); // GLITCH
-    // ignore: dead_code
-    final baseGrid = tileMap[fullImageSampleSize];
-    if (baseGrid == null || baseGrid.isEmpty) return false;
-    for (final tile in baseGrid) {
-      if (tile.image == null) return false;
-    }
-    return true;
   }
 
   /// Disposes of all tiles

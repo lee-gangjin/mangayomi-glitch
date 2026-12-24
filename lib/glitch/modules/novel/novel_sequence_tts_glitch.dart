@@ -1,6 +1,5 @@
 part of '../../../modules/novel/novel_reader_view.dart';
 
-/// Reading aloud on the reader sequence: where it starts, the page it follows, and the chapter it moves on to.
 mixin _NovelSequenceTtsGlitch
     on ReaderSequence<_NovelSequenceEntryGlitch>, _NovelTtsAwayGlitch {
   List<RenderParagraph> paragraphs(int id, int part);

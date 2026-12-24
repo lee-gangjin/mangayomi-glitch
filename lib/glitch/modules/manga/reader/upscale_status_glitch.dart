@@ -23,12 +23,14 @@ class UpscaleStatusGlitch extends ConsumerWidget {
     required this.label,
     this.downloaded = false,
     this.stage,
+    this.second,
     super.key,
   });
   final String label;
   final bool downloaded;
 
   final UpscaleStageGlitch? stage;
+  final UpscaleStageGlitch? second;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,6 +50,13 @@ class UpscaleStatusGlitch extends ConsumerWidget {
       builder: (context, stages, _) {
         final dots = showQueue && stages.isNotEmpty;
         final current = showQueue ? stage : null;
+        final second = this.second;
+        String name(UpscaleStageGlitch stage) => switch (stage) {
+          UpscaleStageGlitch.processing => ko ? '처리 중' : 'Processing',
+          UpscaleStageGlitch.ready => ko ? '완료' : 'Completed',
+          UpscaleStageGlitch.failed => ko ? '실패' : 'Failed',
+          UpscaleStageGlitch.waiting => ko ? '대기 중' : 'Waiting',
+        };
         if (!showLabel && !dots && current == null) {
           return const SizedBox.shrink();
         }
@@ -55,16 +64,18 @@ class UpscaleStatusGlitch extends ConsumerWidget {
           children: [
             if (current != null)
               Semantics(
-                label: switch (current) {
-                  UpscaleStageGlitch.processing => ko ? '처리 중' : 'Processing',
-                  UpscaleStageGlitch.ready => ko ? '완료' : 'Completed',
-                  UpscaleStageGlitch.failed => ko ? '실패' : 'Failed',
-                  UpscaleStageGlitch.waiting => ko ? '대기 중' : 'Waiting',
-                },
-                child: ShioriStatusDot(
-                  upscaleStageColorGlitch(current),
-                  key: const ValueKey('upscale-current-stage'),
-                ),
+                label: second == null
+                    ? name(current)
+                    : '${name(current)}, ${name(second)}',
+                child: second == null
+                    ? ShioriStatusDot(
+                        upscaleStageColorGlitch(current),
+                        key: const ValueKey('upscale-current-stage'),
+                      )
+                    : ShioriStatusDots([
+                        upscaleStageColorGlitch(current),
+                        upscaleStageColorGlitch(second),
+                      ], key: const ValueKey('upscale-current-stages')),
               ),
             if (dots)
               Semantics(

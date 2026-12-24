@@ -395,7 +395,7 @@ class SyncEntityApplierGlitch {
       ..libraryLastCategoryIdAnime = oldSettings.libraryLastCategoryIdAnime
       ..libraryLastCategoryIdNovel = oldSettings.libraryLastCategoryIdNovel
       ..cookiesList = oldSettings.cookiesList;
-    isar.settings.putSync(settings);
+    settingsRepository.putSyncIn(isar, settings);
     return true;
   }
 

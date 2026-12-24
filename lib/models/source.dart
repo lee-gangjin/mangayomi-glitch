@@ -65,6 +65,8 @@ class Source {
 
   bool? isManga;
 
+  bool unclassifiedGlitch = false; // GLITCH
+
   @Index(composite: [CompositeIndex('isAdded')])
   @enumerated
   late ItemType itemType;
@@ -90,6 +92,8 @@ class Source {
   Repo? updateRepo;
 
   int? updatedAt;
+
+  String? originApprovalGlitch; // GLITCH
 
   Source({
     this.id = 0,
@@ -147,6 +151,7 @@ class Source {
     isActive = json['isActive'];
     isAdded = json['isAdded'];
     isFullData = json['isFullData'];
+    unclassifiedGlitch = json['unclassifiedGlitch'] == true; // GLITCH
     isManga = json['isManga'];
     itemType = ItemType.values[json['itemType'] ?? 0];
     isNsfw = json['isNsfw'];
@@ -188,6 +193,7 @@ class Source {
     'isActive': isActive,
     'isAdded': isAdded,
     'isFullData': isFullData,
+    if (unclassifiedGlitch) 'unclassifiedGlitch': true, // GLITCH
     'isManga': isManga,
     'itemType': itemType.index,
     'isNsfw': isNsfw,

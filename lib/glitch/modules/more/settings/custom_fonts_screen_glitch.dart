@@ -65,7 +65,6 @@ class CustomFontsScreenGlitch extends ConsumerWidget {
                 ShioriSettingRow(
                   key: const ValueKey('glitch-custom-fonts-add'),
                   title: ko ? '폰트 추가' : 'Add font',
-                  subtitle: 'TTF, OTF, TTC',
                   icon: Symbols.add_rounded,
                   onTap: () => _add(context, ref),
                 ),

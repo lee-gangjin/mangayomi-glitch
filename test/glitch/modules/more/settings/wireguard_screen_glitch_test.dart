@@ -118,38 +118,6 @@ void main() {
 
   bool hasText(Pattern text) => find.textContaining(text).evaluate().isNotEmpty;
 
-  testWidgets('empty screen lists the add rows and the assistant row', (
-    tester,
-  ) async {
-    await prepare(tester);
-    await show(tester);
-    for (final text in [
-      'WireGuard',
-      'Import config file',
-      'Paste config',
-      'No exit nodes',
-      'Assistant exit',
-      'Offered',
-    ]) {
-      expect(find.text(text), findsOneWidget, reason: text);
-    }
-  });
-
-  testWidgets('Korean strings', (tester) async {
-    await prepare(tester);
-    await show(tester, locale: 'ko');
-    for (final text in [
-      '출구 노드',
-      '설정 파일 가져오기',
-      '설정 붙여넣기',
-      '등록된 출구 노드 없음',
-      '어시스턴트 출구',
-      '제공함',
-    ]) {
-      expect(find.text(text), findsOneWidget, reason: text);
-    }
-  });
-
   testWidgets('pasted config is checked before it is saved', (tester) async {
     await prepare(tester);
     await show(tester);
@@ -258,29 +226,5 @@ void main() {
     ExitTunnelsGlitch.instance.stop(node.exit);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('vpn.example\nNot started'), findsOneWidget);
-  });
-
-  test('status text covers every state in both languages', () {
-    expect(exitStatusTextGlitch(false), 'Not started');
-    expect(exitStatusTextGlitch(true), '시작 안 함');
-    expect(exitStatusTextGlitch(false, starting: true), 'Connecting');
-    expect(
-      exitStatusTextGlitch(true, status: const WireguardStatusGlitch()),
-      '연결 중',
-    );
-    expect(
-      exitStatusTextGlitch(
-        true,
-        status: const WireguardStatusGlitch(handshakeAge: Duration(seconds: 9)),
-      ),
-      '연결됨 · 마지막 핸드셰이크 9초 전',
-    );
-    expect(exitStatusTextGlitch(false, failed: 'no answer'), 'no answer');
-    expect(exitEndpointHostGlitch(_config), 'vpn.example');
-    expect(
-      exitEndpointHostGlitch('endpoint=[2001:db8::1]:51820 # x'),
-      '[2001:db8::1]',
-    );
-    expect(exitEndpointHostGlitch('[Interface]'), isNull);
   });
 }

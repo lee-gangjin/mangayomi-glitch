@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,52 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/protocol_v3_glitch.dart';
 
 void main() {
+  test('server progress vectors reconstruct only on a matching base', () async {
+    await Isar.initializeIsarCore(download: true);
+    final directory = Directory.systemTemp.createTempSync('delta_v3');
+    final db = await Isar.open([
+      LiveSyncRecordGlitchSchema,
+    ], directory: directory.path);
+    addTearDown(() async {
+      await db.close(deleteFromDisk: true);
+      directory.deleteSync(recursive: true);
+    });
+    final journal = LiveSyncJournalGlitch(db, 'test');
+    final vectors = jsonDecode(
+      File('test/glitch/services/live_sync/performance_vectors_glitch.json')
+          .readAsStringSync(),
+    ) as List;
+    for (final vector in vectors) {
+      final wire = vector['wire'];
+      final key = 'unmapped/${wire['id']}';
+      void save(Object base) => db.writeTxnSync(() {
+        journal.records.putSync(journal.row('server', key, base));
+      });
+      Map<String, dynamic>? expand({bool socket = false, bool allow = true}) =>
+          liveSyncExpandProgressGlitch(
+            journal,
+            {
+              'changes': [wire],
+            },
+            'changes',
+            allowDelta: allow,
+            socket: socket,
+          );
+      if (wire['delta'] == true) {
+        expect(expand(allow: false), isNull);
+        for (final field in ['id', 'generation', 'work_generation']) {
+          save({...vector['base'] as Map, field: 'other'});
+          expect(expand(), isNull);
+        }
+        save(vector['base']);
+        if (wire['fields']['progress']['revision'] != wire['revision']) {
+          expect(expand(socket: true), isNull);
+        }
+      }
+      expect(expand()?['changes'], [vector['state']], reason: vector['name']);
+    }
+  });
+
   test(
     'only adjacent equal identities share a group and sequence advances',
     () async {

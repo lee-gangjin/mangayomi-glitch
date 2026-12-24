@@ -42,3 +42,5 @@ dependencies {
 if (!rootProject.file('key.properties').exists()) {
     android.buildTypes.release.signingConfig = android.signingConfigs.debug
 }
+
+apply from: "apk_glitch.gradle"

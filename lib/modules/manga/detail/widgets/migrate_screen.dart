@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/dpad_scroll_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -383,6 +385,8 @@ class _MigrationMangaGlobalImageCardState
                 ? l10n.migrate_confirm
                 : l10n.track_library_add_confirm,
             content: switch (preview) {
+              AsyncData(value: MihonDetailGlitch(chapterAccessStatus: final status?)) => // GLITCH
+                Text(chapterAccessLabelGlitch(ctx, status)!),
               AsyncData(value: final preview) => _chapterList(ctx, preview),
               AsyncError(:final error) => ErrorState(
                 compact: true,
@@ -402,6 +406,7 @@ class _MigrationMangaGlobalImageCardState
               ShioriButton(
                 label: widget.trackSearch == null ? l10n.migrate : l10n.add,
                 onPressed: switch (preview) {
+                  AsyncData(value: MihonDetailGlitch(chapterAccessStatus: _?)) => null, // GLITCH
                   AsyncData(value: final preview) => () async {
                     if (widget.trackSearch == null) {
                       await _migrateManga(preview);

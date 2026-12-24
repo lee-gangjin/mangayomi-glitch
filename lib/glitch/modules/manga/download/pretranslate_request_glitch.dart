@@ -33,6 +33,9 @@ Future<void> pretranslateChapterGlitch(
   BuildContext context,
   Chapter chapter, {
   Future<DownloadedChapter?> Function(Chapter) find = findDownloadedChapter,
+  Future<String> Function(PageTranslateSettingGlitch) contextOf =
+      downloadTranslationContextGlitch,
+  bool? ios,
 }) async {
   final id = chapter.id;
   final manga = chapter.manga.value;
@@ -55,9 +58,15 @@ Future<void> pretranslateChapterGlitch(
       await container.read(pageTranslateProviderGlitch.future),
     );
     if (!setting.enabled ||
-        setting.translator == PageTranslateSettingGlitch.translatorPlatform) {
+        !await setting.supportsNovelAndDownloads(container)) {
       botToast(
-        ko ? '이 작품의 오버레이 번역이 꺼져 있거나 번역 수단이 기본입니다.' : 'Overlay translation is off or the translator is Default for this title.',
+        !setting.enabled
+            ? (ko
+                  ? '이 작품의 오버레이 번역이 꺼져 있습니다.'
+                  : 'Overlay translation is off for this title.')
+            : (ko
+                  ? '이 기기의 기본 번역은 미리 번역을 지원하지 않습니다.'
+                  : 'Default translation on this device does not support translating ahead.'),
       );
       return;
     }
@@ -68,7 +77,7 @@ Future<void> pretranslateChapterGlitch(
       botToast(ko ? '글리치 어시스턴트 주소가 없습니다.' : 'No Glitch Assistant address.');
       return;
     }
-    final contextKey = await downloadTranslationContextGlitch(setting);
+    final contextKey = await contextOf(setting);
     final downloaded = await find(chapter);
     cancellation.throwIfCancelled();
     if (downloaded == null) {
@@ -86,19 +95,32 @@ Future<void> pretranslateChapterGlitch(
     downloadTranslateStateGlitch(id, DownloadTranslateStateGlitch.running);
     final owner = pageCacheOwnerGlitch(chapter);
     final cacheVersion = pageTranslationCacheGlitch.version(owner);
-    await translateDownloadedChapterGlitch(
-      chapter: chapter,
-      downloaded: downloaded,
-      setting: setting,
-      locale: locale,
-      archivePages: zipPagesGlitch,
-      translate: translatePageGlitch,
-      cancellation: cancellation,
+    await foregroundTranslationGlitch(
+      cancellation,
+      (attempt) => translateDownloadedChapterGlitch(
+        chapter: chapter,
+        downloaded: downloaded,
+        setting: setting,
+        locale: locale,
+        archivePages: zipPagesGlitch,
+        translate: translatePageGlitch,
+        cancellation: attempt,
+      ),
+      ios: ios,
     );
     cancellation.throwIfCancelled();
-    if (await downloadTranslationContextGlitch(setting) != contextKey) {
-      throw const GlitchRequestCancelled();
-    }
+    final confirmed = await foregroundTranslationGlitch(cancellation, (
+      attempt,
+    ) async {
+      attempt.throwIfCancelled();
+      try {
+        return await contextOf(setting);
+      } catch (_) {
+        attempt.throwIfCancelled();
+        rethrow;
+      }
+    }, ios: ios);
+    if (confirmed != contextKey) throw const GlitchRequestCancelled();
     final marker = await downloadTranslationMarkerGlitch(
       id,
       source: setting.resolvedSource(manga.lang),

@@ -2,6 +2,8 @@ import 'package:mangayomi/glitch/services/live_sync/database_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/glitch/modules/mass_migration/services/migration_glitch.dart';
+import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart';
+import 'package:mangayomi/glitch/eval/mihon/failure_glitch.dart';
 import 'package:mangayomi/eval/model/m_manga.dart';
 import 'package:mangayomi/eval/model/m_chapter.dart';
 import 'package:mangayomi/models/track.dart';
@@ -360,6 +362,36 @@ void main() {
     expect(db.mangas.filter().favoriteEqualTo(true).countSync(), 1);
   });
 
+  test(
+    'access denied cannot replace an existing library or write sync changes',
+    () async {
+      final manga = work();
+      db.writeTxnSync(() {
+        db.sources.putSync(destination);
+        db.mangas.liveGlitch.putSync(manga);
+      });
+      final count = outbox().length;
+      for (final status in [401, 403]) {
+        final denied = MihonDetailGlitch(link: '/new')
+          ..chapterFailure = MihonFailureGlitch.http(status);
+        await expectLater(
+          migrateLibraryItemGlitch(manga, preview(), denied, destination),
+          throwsA(
+            isA<MihonFailureGlitch>()
+                .having(
+                  (error) => error.kind,
+                  'kind',
+                  MihonFailureKindGlitch.http,
+                )
+                .having((error) => error.status, 'status', status),
+          ),
+        );
+        expect(db.mangas.countSync(), 1);
+        expect(db.mangas.getSync(manga.id!)!.favorite, true);
+        expect(outbox(), hasLength(count));
+      }
+    },
+  );
   test('invalid destination chapter rolls back the entire migration', () async {
     final manga = work();
     db.writeTxnSync(() {

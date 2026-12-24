@@ -36,8 +36,7 @@ enum DownloadStageGlitch {
 enum DownloadWaitGlitch {
   retry,
   network,
-  wifi,
-  app;
+  wifi;
 
   static DownloadWaitGlitch of(String? detail) {
     final name = detail?.split('|').first;
@@ -60,7 +59,6 @@ class DownloadJobGlitch {
     this.retryAt = 0,
     this.attempts = 0,
     this.prepared = false,
-    this.direct = false,
   });
   final int id;
   final int generation;
@@ -70,7 +68,6 @@ class DownloadJobGlitch {
   final int retryAt;
   final int attempts;
   final bool prepared;
-  final bool direct;
 }
 
 sealed class DownloadFaultGlitch implements Exception {
@@ -84,17 +81,9 @@ class DownloadCancelledGlitch extends DownloadFaultGlitch {
   const DownloadCancelledGlitch() : super('Download cancelled');
 }
 
-class DownloadBlockedGlitch extends DownloadFaultGlitch {
-  const DownloadBlockedGlitch(this.wait) : super('Download is waiting');
-  final DownloadWaitGlitch wait;
-}
-
 class DownloadHandedGlitch extends DownloadFaultGlitch {
-  const DownloadHandedGlitch() : super('Download handed to the system');
-}
-
-class DownloadPreparedGlitch extends DownloadFaultGlitch {
-  const DownloadPreparedGlitch() : super('Download prepared');
+  const DownloadHandedGlitch()
+    : super('Download delegated to Glitch Assistant');
 }
 
 class DownloadRetryGlitch extends DownloadFaultGlitch {

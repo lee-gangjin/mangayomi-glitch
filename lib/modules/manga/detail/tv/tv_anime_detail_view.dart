@@ -110,6 +110,9 @@ class _TvAnimeDetailViewState extends ConsumerState<TvAnimeDetailView> {
 
   Manga get manga => widget.manga;
 
+  Manga? _chaptersLoadedOf;
+  List<Chapter>? _chaptersLoadedFor;
+
   /// The episode Play/Continue lands on: the one in watch history, else the
   /// first unwatched, else the first.
   Chapter? _resumeEpisode(List<Chapter> reading) {
@@ -133,11 +136,15 @@ class _TvAnimeDetailViewState extends ConsumerState<TvAnimeDetailView> {
     );
     final hasLive = chaptersAsync.asData != null;
     // getFilteredChapters / getChapterListForReading read the manga.chapters
-    // Isar link, which is lazy — load it (refreshed each rebuild the stream
-    // triggers) so the episode list isn't empty.
-    try {
-      manga.chapters.loadSync();
-    } catch (_) {}
+    final live = chaptersAsync.asData?.value;
+    if (!identical(manga, _chaptersLoadedOf) ||
+        !identical(live, _chaptersLoadedFor)) {
+      _chaptersLoadedOf = manga;
+      _chaptersLoadedFor = live;
+      try {
+        manga.chapters.loadSync();
+      } catch (_) {}
+    }
     // Filtered + sorted (ascending) episodes, respecting the scanlator/chapter
     // filters — the same list the classic detail shows.
     final sortGlitch = ref.watch(sortChapterStateProvider(mangaId: manga.id!)); // GLITCH

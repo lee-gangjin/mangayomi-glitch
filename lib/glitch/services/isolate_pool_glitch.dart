@@ -31,7 +31,10 @@ Future<void> _glitchCachedWorkerEntry(_IsolateData isolateData) async {
           if (message is Map<String, dynamic>) {
             final responsePort = message['responsePort'] as SendPort;
             try {
-              final result = await glitchHandleWorkerRequest(message);
+              final result = await GlitchSniProxy.withManagedSni(
+                message['managedSni'] == true,
+                () => glitchHandleWorkerRequest(message),
+              );
               responsePort.send({'success': true, 'data': result});
             } catch (e) {
               responsePort.send({'success': false, 'error': e.toString()});
@@ -51,20 +54,24 @@ Future<dynamic> glitchHandleWorkerRequest(Map<String, dynamic> message) async {
   final query = message['query'] as String?;
   final filterList = message['filterList'] as List?;
   final source = message['source'] as Source;
-  final proxyServer = message['proxyServer'] as String? ?? '';
   final serviceType = message['serviceType'] as String?;
   final useLoggerValue = message['useLogger'] as bool?;
   final port = message['cfPort'] as int?;
   if (port != null) cfPort = port;
-  webviewBridgeToken = message['webviewBridgeToken'] as String? ?? '';
+  final key = message['webviewKey'] as String?;
+  if (key != null) webviewFetchKeyGlitch = key;
   if (useLoggerValue != null) useLogger = useLoggerValue;
   final exit = ExitRouteGlitch.ambient = message['exitGlitch'] as String?;
   return ExitRouteGlitch.run(exit, () async {
-    final service = getCachedExtensionService(source, proxyServer);
+    final service = getCachedExtensionService(source);
     try {
       switch (serviceType) {
         case 'getDetail':
-          return await service.getDetail(url!);
+          return await glitchGetDetail(
+            service,
+            url!,
+            (message['knownGlitch'] as List?)?.cast<String>(),
+          );
         case 'getPopular':
           return await service.getPopular(page!);
         case 'getLatestUpdates':
@@ -146,7 +153,7 @@ class _WorkerGlitch {
         ),
         onExit: events!.sendPort,
         onError: events!.sendPort,
-      ).then((value) => isolate = value);
+      ).then((value) => isolate = engineWorkerGlitch(value));
       final values = await Future.wait<dynamic>([started, handshake]);
       if (stopped != null) throw stopped!;
       port = values[1] as SendPort;
@@ -157,7 +164,11 @@ class _WorkerGlitch {
     }
   }
 
-  Future<dynamic> run(Map<String, dynamic> message, Duration timeout) async {
+  Future<dynamic> run(
+    Map<String, dynamic> message,
+    Duration timeout,
+    GlitchRequestCancellation? interrupt,
+  ) async {
     final replies = ReceivePort();
     final result = response = Completer<dynamic>();
     final sub = replies.listen((value) {
@@ -172,10 +183,16 @@ class _WorkerGlitch {
         result.completeError(StateError('Invalid isolate response: $value'));
       }
     });
+    final detach = interrupt?.listen(() {
+      if (!result.isCompleted) {
+        result.completeError(_GlitchWorkerStopped('download interrupted'));
+      }
+    });
     try {
       port!.send({...message, 'responsePort': replies.sendPort});
       return await result.future.timeout(timeout);
     } finally {
+      detach?.call();
       response = null;
       await sub.cancel();
       replies.close();
@@ -204,6 +221,7 @@ class _RequestGlitch {
   final Map<String, dynamic> message;
   final GlitchRequestPriority priority;
   final result = Completer<dynamic>();
+  GlitchRequestCancellation? interrupt;
   void Function()? detach;
   bool started = false;
   _RequestGlitch(this.message, this.priority);
@@ -289,12 +307,11 @@ class GetIsolateServiceGlitch extends GetIsolateService {
     List<dynamic>? filterList,
     Source? source,
     String? serviceType,
-    String? proxyServer,
     bool? autoUpdateExtensions,
-    String? androidProxyServer,
     bool? useLogger,
     GlitchRequestPriority? priority,
     GlitchRequestCancellation? cancellation,
+    List<String>? knownGlitch,
   }) async {
     final exit = await ensureExitGlitch(source);
     return stampExitResultGlitch(
@@ -305,12 +322,11 @@ class GetIsolateServiceGlitch extends GetIsolateService {
         filterList: filterList,
         source: source,
         serviceType: serviceType,
-        proxyServer: proxyServer,
         autoUpdateExtensions: autoUpdateExtensions,
-        androidProxyServer: androidProxyServer,
         useLogger: useLogger,
         priority: priority,
         cancellation: cancellation,
+        knownGlitch: knownGlitch,
         exit: exit,
       ),
       exit,
@@ -324,12 +340,11 @@ class GetIsolateServiceGlitch extends GetIsolateService {
     List<dynamic>? filterList,
     Source? source,
     String? serviceType,
-    String? proxyServer,
     bool? autoUpdateExtensions,
-    String? androidProxyServer,
     bool? useLogger,
     GlitchRequestPriority? priority,
     GlitchRequestCancellation? cancellation,
+    List<String>? knownGlitch,
     String? exit,
   }) async {
     cancellation?.throwIfCancelled();
@@ -342,9 +357,7 @@ class GetIsolateServiceGlitch extends GetIsolateService {
         filterList: filterList,
         source: source,
         serviceType: serviceType,
-        proxyServer: proxyServer,
         autoUpdateExtensions: autoUpdateExtensions,
-        androidProxyServer: androidProxyServer,
         useLogger: useLogger,
       );
     }
@@ -361,12 +374,12 @@ class GetIsolateServiceGlitch extends GetIsolateService {
       'filterList': ?filterList,
       'serviceType': ?serviceType,
       'source': ?source,
-      'proxyServer': ?proxyServer,
       'useLogger': ?useLogger,
       'cfPort': cfPort,
-      'webviewBridgeToken': webviewBridgeToken,
       'exitGlitch': ?exit,
+      'knownGlitch': ?knownGlitch,
     }, glitchEffectivePriority(priority, serviceType));
+    if (cancellation?.interruptRunning == true) job.interrupt = cancellation;
     _queue.add(job);
     job.detach = cancellation?.listen(() {
       if (!job.started && _queue.remove(job)) {
@@ -433,8 +446,18 @@ class GetIsolateServiceGlitch extends GetIsolateService {
         throw _GlitchWorkerStopped('service stopped');
       }
       job.message['cfPort'] = cfPort;
-      job.message['webviewBridgeToken'] = webviewBridgeToken;
-      final value = await worker.run(job.message, requestTimeout);
+      job.message['webviewKey'] = webviewFetchKeyGlitch;
+      if ((job.message['source'] as Source?)?.sourceCodeLanguage ==
+          SourceCodeLanguage.mihon) {
+        job.message['managedSni'] =
+            GlitchSniProxy.managedPort == glitchSniProxyPort;
+      }
+      job.interrupt?.throwIfCancelled();
+      final value = await worker.run(
+        job.message,
+        requestTimeout,
+        job.interrupt,
+      );
       if (!job.result.isCompleted) job.result.complete(value);
     } catch (error, stack) {
       if (error is TimeoutException || error is _GlitchWorkerStopped) {

@@ -321,6 +321,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
+  cryptography:
+    dependency: "direct main"
+    description:
+      name: cryptography
+      sha256: "3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.9.0"
   csslib:
     dependency: transitive
     description:
@@ -1176,15 +1184,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.3.0"
-  m_extension_server:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: a29368ad65bddb2961ab6f4cc3ca584d7476da60
-      resolved-ref: a29368ad65bddb2961ab6f4cc3ca584d7476da60
-      url: "https://codeflation.com/april/m_extension_server.git"
-    source: git
-    version: "0.1.2"
   mangayomi_sync:
     dependency: "direct main"
     description:
@@ -1236,8 +1235,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "1.2.2"
@@ -1245,8 +1244,8 @@ packages:
     dependency: transitive
     description:
       path: "libs/android/media_kit_libs_android_video"
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "1.3.8"
@@ -1254,8 +1253,8 @@ packages:
     dependency: transitive
     description:
       path: "libs/ios/media_kit_libs_ios_video"
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "1.1.4"
@@ -1263,8 +1262,8 @@ packages:
     dependency: transitive
     description:
       path: "libs/linux/media_kit_libs_linux"
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "1.2.1"
@@ -1272,8 +1271,8 @@ packages:
     dependency: transitive
     description:
       path: "libs/macos/media_kit_libs_macos_video"
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "1.1.4"
@@ -1281,8 +1280,8 @@ packages:
     dependency: "direct main"
     description:
       path: "libs/universal/media_kit_libs_video"
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "1.0.7"
@@ -1290,8 +1289,8 @@ packages:
     dependency: transitive
     description:
       path: "libs/windows/media_kit_libs_windows_video"
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "1.0.11"
@@ -1299,8 +1298,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit_video
-      ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
-      resolved-ref: "006f48eb791d6bceb9ba225e5471bf2cae482d5c"
+      ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
+      resolved-ref: "25579fcd14eb88cfe086f10c381bb1637493003b"
       url: "https://codeflation.com/april/media-kit.git"
     source: git
     version: "2.0.0"
@@ -1529,7 +1528,7 @@ packages:
     source: hosted
     version: "2.1.8"
   pointycastle:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: pointycastle
       sha256: "4be0097fcf3fd3e8449e53730c631200ebc7b88016acecab2b0da2f0149222fe"
@@ -1656,13 +1655,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
-  remote_webview_interceptor:
-    dependency: "direct main"
-    description:
-      path: "packages/remote_webview_interceptor"
-      relative: true
-    source: path
-    version: "1.0.0"
   riverpod:
     dependency: transitive
     description:

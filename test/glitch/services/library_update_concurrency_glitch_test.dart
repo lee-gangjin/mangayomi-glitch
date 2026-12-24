@@ -85,6 +85,23 @@ void main() {
     expect(started, isNot(contains(6)));
   });
 
+  test('single source drains in order without exceeding its cap', () async {
+    var next = 0, running = 0, peak = 0;
+    final failures = await runLibraryUpdateGlitch(
+      mangaList: [for (var i = 0; i < 5000; i++) manga(i, 1)],
+      concurrency: 3,
+      cancelled: () => false,
+      update: (m) async {
+        expect(m.id, next++);
+        if (++running > peak) peak = running;
+        await Future<void>.value();
+        running--;
+      },
+    );
+    expect(failures, isEmpty);
+    expect((peak, next), (2, 5000));
+  });
+
   test('a concurrency of one keeps the list order', () async {
     final list = [for (var i = 1; i <= 5; i++) manga(i, 1)];
     final order = <int>[];

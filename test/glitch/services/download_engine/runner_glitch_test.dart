@@ -19,6 +19,7 @@ import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/repositories/download_repository.dart';
 
 import '../../repositories/download_queue_database_glitch.dart';
+import 'wait_glitch.dart';
 
 void main() {
   final database = DownloadQueueDatabaseGlitch();
@@ -30,12 +31,14 @@ void main() {
   late Map<String, int> hits;
   late Set<String> refused;
   late List<bool> refreshes;
+  late List<bool> fresh;
   var token = 1;
   var archive = false;
   var mode = MangaUpscaleModeGlitch.off;
   var remote = const RemoteUpscaleConfigGlitch();
   var prepareFailures = 0;
   Completer<String>? novelHold;
+  Completer<void>? gate;
   DownloadEngineGlitch? engine;
   final png = Uint8List.fromList([
     0x89,
@@ -109,12 +112,13 @@ void main() {
         ),
         hls: false,
       ),
-      novel: (chapter) => novelHold?.future ?? Future.value('<p>text</p>'),
+      novel: (chapter, run) => novelHold?.future ?? Future.value('<p>text</p>'),
       headers: (manga) => {
+        'User-agent': 'UA',
         'Referer': transport == null ? 'r' : 'r/${manga.sourceId}',
       },
       cookies: (_) => const {},
-      userAgent: () => 'UA',
+      userAgent: () => 'App browser',
       client: () => client,
       transports: [?transport, const DartDownloadTransportGlitch(workers: 2)],
       archive: () => archive,
@@ -144,7 +148,13 @@ void main() {
             mode, {
             required cancelled,
             required onPage,
+            arrived,
           }) async {
+            for (var i = 0; i < count; i++) {
+              await arrived!(i);
+              fresh.add(hits.containsKey('/p$i?t=$token'));
+            }
+            if (cancelled()) throw StateError('stopped');
             events.add('upscale pages $count');
             await onPage(count);
           },
@@ -173,12 +183,14 @@ void main() {
     hits = {};
     refused = {};
     refreshes = [];
+    fresh = [];
     token = 1;
     archive = false;
     mode = MangaUpscaleModeGlitch.off;
     remote = const RemoteUpscaleConfigGlitch();
     prepareFailures = 0;
     novelHold = null;
+    gate = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       final target = request.uri.toString();
@@ -192,6 +204,7 @@ void main() {
         request.response.write('1\n00:00 --> 00:01\nhi\n');
       } else {
         expect(request.headers.value('referer'), 'r');
+        await gate?.future;
         request.response.add(png);
       }
       await request.response.close();
@@ -362,6 +375,60 @@ void main() {
     expect(stage(1), DownloadStageGlitch.complete);
     expect(events, ['upscale pages 3', 'images 3', 'archive 3', 'series']);
   });
+
+  Future<DownloadEngineGlitch> receiving() async {
+    mode = MangaUpscaleModeGlitch.realcugan;
+    await add(1, ItemType.manga);
+    gate = Completer();
+    final running = build();
+    await running.start();
+    await untilGlitch(() => hits.isNotEmpty);
+    return running;
+  }
+
+  test('pausing while pages arrive stops the local upscale too', () async {
+    final running = await receiving();
+    running.pause();
+    gate!.complete();
+    await running.idle();
+    expect(stage(1), DownloadStageGlitch.queued);
+    expect(events, isEmpty);
+    running.resume();
+    await running.idle();
+    expect(stage(1), DownloadStageGlitch.complete);
+    expect(events, ['upscale pages 3', 'images 3', 'series']);
+  });
+
+  test('cancelling while pages arrive stops the local upscale too', () async {
+    final running = await receiving();
+    await downloadRepository.deleteAll([1]);
+    running.cancel(1);
+    gate!.complete();
+    await running.idle();
+    expect(downloadRepository.getById(1), null);
+    expect(events, isEmpty);
+  });
+
+  test(
+    'a page that fails to arrive stops the local upscale until the retry',
+    () async {
+      mode = MangaUpscaleModeGlitch.realcugan;
+      refused.add('/p2?t=1');
+      await add(1, ItemType.manga);
+      final running = build();
+      await running.start();
+      await running.idle();
+      expect(stage(1), DownloadStageGlitch.waiting);
+      expect(events, isEmpty);
+      token = 2;
+      clock = clock.add(const Duration(minutes: 1));
+      running.wake();
+      await running.idle();
+      expect(stage(1), DownloadStageGlitch.complete);
+      expect(events, ['upscale pages 3', 'images 3', 'series']);
+      expect(fresh.sublist(fresh.length - 3), everyElement(true));
+    },
+  );
 
   test(
     'a novel source that never answers frees the slot and is retried',

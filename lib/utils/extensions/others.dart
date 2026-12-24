@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/reader_image_residency_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
@@ -51,9 +53,6 @@ extension MedianExtension on List<int> {
     }
   }
 
-  int arithmeticMean() {
-    return isNotEmpty ? (reduce((e1, e2) => e1 + e2) / length).round() : 0;
-  }
 }
 
 extension ImageProviderExtension on ImageProvider {
@@ -171,21 +170,24 @@ extension UChapDataPreloadExtensions on UChapDataPreload {
                 )
         : CustomExtendedNetworkImageProvider(
             data.pageUrl!.url.trim(),
+            pageResolverGlitch: pageResolverGlitch(data.pageUrl), // GLITCH
             cache: true,
             cacheMaxAge: const Duration(days: 7),
             showCloudFlareError: showCloudFlareError,
             imageCacheFolderName: "cacheimagemanga",
-            headers: {
-              ...data.pageUrl!.headers ?? {},
-              if (ref.context.mounted)
-                ...ref.watch(
-                  headersProvider(
-                    source: data.chapter!.manga.value!.source!,
-                    lang: data.chapter!.manga.value!.lang!,
-                    sourceId: data.chapter!.manga.value!.sourceId,
-                  ),
-                ),
-            },
+            // GLITCH
+            headers: imageHeadersGlitch(
+              ref.context.mounted
+                  ? ref.watch(
+                      headersProvider(
+                        source: data.chapter!.manga.value!.source!,
+                        lang: data.chapter!.manga.value!.lang!,
+                        sourceId: data.chapter!.manga.value!.sourceId,
+                      ),
+                    )
+                  : null,
+              data.pageUrl!.headers,
+            ), // GLITCH
           )) as ImageProvider<Object>).retainReaderImageGlitch(data); // GLITCH
   }
 }

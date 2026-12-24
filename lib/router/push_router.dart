@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/anime/external_display_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/player_orientation_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -59,6 +60,7 @@ void pushReplacementMangaReaderView({
       context.pushReplacement('/mangaReaderView', extra: chapter.id!);
       break;
     case ItemType.anime:
+      ExternalDisplayGlitch.handoff(chapter.id); // GLITCH
       PlayerOrientationGlitch.handoff = true; // GLITCH
       context.pushReplacement('/animePlayerView', extra: chapter.id!);
       break;

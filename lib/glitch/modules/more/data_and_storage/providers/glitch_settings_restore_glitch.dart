@@ -4,6 +4,12 @@ import 'package:mangayomi/glitch/services/cast/assistant_relay_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart';
+import 'package:mangayomi/glitch/providers/back_dead_zone_glitch.dart';
+import 'package:mangayomi/glitch/providers/ocr_compute_units_glitch.dart';
+import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/providers/skip_chapter_page_glitch.dart';
+import 'package:mangayomi/glitch/providers/tts_engine_glitch.dart';
 import 'package:mangayomi/glitch/providers/chapter_number_notice_glitch.dart';
 import 'package:mangayomi/glitch/providers/browse_layout_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
@@ -51,6 +57,11 @@ Future<void> restoreGlitchSettingsGlitch(
     CastAssistantGlitch.store,
     DownloadAssistantGlitch.store,
     FitResizeGlitch.store,
+    BackDeadZoneGlitch.store,
+    PageCurlSettingGlitch.store,
+    SkipChapterPageGlitch.store,
+    OcrComputeUnitsGlitch.store,
+    OcrComputeUnitsGlitch.decodeStore,
     SeekHideGlitch.store,
     ...ChromeOptionGlitch.stores.values,
     NeuralEngineGlitch.store,
@@ -86,6 +97,13 @@ Future<void> restoreGlitchSettingsGlitch(
     translatePrefetchAmountProviderGlitch,
     upscaleLimitGlitchProvider,
     fitResizeProviderGlitch,
+    backDeadZoneProviderGlitch,
+    pageCurlProviderGlitch,
+    skipChapterPageProviderGlitch,
+    unfoldedMarginProviderGlitch,
+    ocrComputeUnitsProviderGlitch,
+    ocrDecodeUnitsProviderGlitch,
+    ttsEngineProviderGlitch,
     seekHideProviderGlitch,
     chromeOptionProviderGlitch,
     neuralEngineProviderGlitch,

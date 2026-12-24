@@ -25,6 +25,7 @@ class DuoSystemBarGlitch {
   static String? _last;
   static Size? _size;
   static Future<void>? _loading;
+  static int _revision = 0;
 
   static bool get vertical => edge.value != 0;
 
@@ -36,10 +37,12 @@ class DuoSystemBarGlitch {
   static Future<void> refresh([Size? size]) async {
     if (size != null && size == _size) return;
     _size = size;
+    final revision = ++_revision;
     try {
-      edge.value = await channel.invokeMethod<int>('supported') ?? 0;
+      final value = await channel.invokeMethod<int>('supported') ?? 0;
+      if (revision == _revision) edge.value = value;
     } catch (_) {
-      edge.value = 0;
+      if (revision == _revision) edge.value = 0;
     }
   }
 
@@ -52,20 +55,27 @@ class DuoSystemBarGlitch {
       case 'turn':
         onTurn?.call(call.arguments as int);
       case 'edge':
+        _revision++;
         edge.value = call.arguments as int;
     }
   }
 
-  static void sync(Map<String, Object?>? state) {
+  static void sync(Map<String, Object?>? state, {bool restore = false}) {
     final key = state == null ? '' : jsonEncode(state);
     if (key == _last) return;
     _last = key;
     unawaited(
-      channel.invokeMethod<void>('update', state).catchError((Object _) {}),
+      channel
+          .invokeMethod<void>(
+            'update',
+            restore && state != null ? {...state, 'restore': true} : state,
+          )
+          .catchError((Object _) {}),
     );
   }
 
   static void reset() {
+    _revision++;
     _last = null;
     _size = null;
   }
@@ -89,8 +99,9 @@ class DuoSystemBarGlitch {
 void duoSystemBarSyncGlitch(
   BuildContext context,
   WidgetRef ref,
-  String location,
-) {
+  String location, {
+  bool restore = false,
+}) {
   final (dest, index) = duoDestinationsGlitch(ref, location);
   final destinations = NavDestinationBuilders().buildNavigationWidgetsDesktop(
     ref,
@@ -120,14 +131,20 @@ void duoSystemBarSyncGlitch(
       selected: index,
       back: canPopGlitch(router.routerDelegate.currentConfiguration),
     ),
+    restore: restore,
   );
 }
 
-Widget duoSystemBarReaderGlitch(GoRouter router, Widget child) {
+Widget duoSystemBarReaderGlitch(
+  GoRouter router,
+  Widget child, {
+  bool active = true,
+}) {
   DuoSystemBarGlitch.onBack = router.pop;
   return ValueListenableBuilder(
     valueListenable: readerChromeVisibleGlitch,
     builder: (context, visible, _) {
+      if (!active) return child;
       DuoSystemBarGlitch.sync(
         DuoSystemBarGlitch.state(
           items: const [],
@@ -164,18 +181,27 @@ Widget duoSystemBarTurnsGlitch(
   return duoSystemBarPageGlitch(context, child);
 }
 
-Widget duoSystemBarPageGlitch(BuildContext context, Widget child) {
+Widget duoSystemBarPageGlitch(
+  BuildContext context,
+  Widget child, {
+  double? right,
+  bool reading = false,
+}) {
   final data = MediaQuery.of(context);
   if (!DuoSystemBarGlitch.vertical) return child;
   return ColoredBox(
     color: Theme.of(context).scaffoldBackgroundColor,
     child: Padding(
-      padding: EdgeInsets.only(right: data.padding.right),
+      padding: EdgeInsets.only(
+        right: reading ? 0 : right ?? data.padding.right,
+      ),
       child: MediaQuery(
-        data: data.copyWith(
-          padding: data.padding.copyWith(top: 0, right: 0),
-          viewPadding: data.viewPadding.copyWith(top: 0, right: 0),
-        ),
+        data: reading
+            ? data
+            : data.copyWith(
+                padding: data.padding.copyWith(top: 0, right: 0),
+                viewPadding: data.viewPadding.copyWith(top: 0, right: 0),
+              ),
         child: child,
       ),
     ),

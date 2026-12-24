@@ -27,6 +27,19 @@ final class PageTranslateChannelGlitch {
         #else
         result(false)
         #endif
+      case "installed":
+        #if canImport(Translation)
+        if #available(iOS 18.0, macOS 15.0, *),
+           let source = args["source"] as? String, let target = args["target"] as? String {
+          Task { @MainActor in
+            let status = await LanguageAvailability().status(
+              from: TranslationHostGlitch.language(source), to: TranslationHostGlitch.language(target))
+            result(status == .installed)
+          }
+          return
+        }
+        #endif
+        result(false)
       case "recognize":
         guard let source = args["source"] as? String else { return result(FlutterError(code: "args", message: nil, details: nil)) }
         let lang = args["lang"] as? String ?? "ja"
@@ -38,15 +51,21 @@ final class PageTranslateChannelGlitch {
             DispatchQueue.main.async { result(FlutterError(code: "recognize", message: error.localizedDescription, details: nil)) }
           }
         }
-      case "translate", "prepare":
-        guard let texts = (call.method == "prepare" ? [] : args["texts"]) as? [String], let target = args["target"] as? String else {
+      case "translate":
+        guard let texts = args["texts"] as? [String], let target = args["target"] as? String else {
           return result(FlutterError(code: "args", message: nil, details: nil))
         }
         #if canImport(Translation)
         if #available(iOS 18.0, macOS 15.0, *) {
           TranslationHostGlitch.shared.translate(texts: texts, source: args["source"] as? String, target: target) { translated, error in
             if let translated { result(translated) } else {
-              result(FlutterError(code: "translate", message: error?.localizedDescription, details: nil))
+              let code: String
+              switch error {
+              case is CancellationError: code = "cancelled"
+              case let error? where TranslationError.unsupportedLanguagePairing ~= error: code = "unsupported_language"
+              default: code = "translate"
+              }
+              result(FlutterError(code: code, message: error?.localizedDescription, details: nil))
             }
           }
           return
@@ -90,12 +109,16 @@ final class TranslationHostGlitch: ObservableObject {
   private var installed = false
   private var running = false
 
+  static func language(_ code: String) -> Locale.Language {
+    Locale.Language(identifier: code == "zh" ? "zh-Hans" : code)
+  }
+
   func translate(texts: [String], source: String?, target: String, done: @escaping ([String]?, Error?) -> Void) {
     DispatchQueue.main.async { [self] in
       install()
       guard installed else { return done(nil, CocoaError(.featureUnsupported)) }
-      let targetLanguage = Locale.Language(identifier: target == "zh" ? "zh-Hans" : target)
-      let sourceLanguage = source.map { Locale.Language(identifier: $0 == "zh" ? "zh-Hans" : $0) }
+      let targetLanguage = Self.language(target)
+      let sourceLanguage = source.map(Self.language)
       pending.append((sourceLanguage, targetLanguage, texts, done))
       if pending.count == 1 { startNext() }
     }
@@ -122,18 +145,13 @@ final class TranslationHostGlitch: ObservableObject {
       }
       defer { pending.removeFirst() }
       do {
-        try await session.prepareTranslation()
-        if job.texts.isEmpty { job.done([], nil); continue }
-        let requests = job.texts.enumerated().map {
-          TranslationSession.Request(sourceText: $0.element, clientIdentifier: "\($0.offset)")
+        if let source = job.source,
+           await LanguageAvailability().status(from: source, to: job.target) == .unsupported {
+          throw TranslationError.unsupportedLanguagePairing
         }
-        var out = job.texts
-        for response in try await session.translations(from: requests) {
-          if let index = response.clientIdentifier.flatMap(Int.init), out.indices.contains(index) {
-            out[index] = response.targetText
-          }
-        }
-        job.done(out, nil)
+        let requests = job.texts.map { TranslationSession.Request(sourceText: $0) }
+        let responses = try await session.translations(from: requests)
+        job.done(responses.map(\.targetText), nil)
       } catch {
         job.done(nil, error)
       }

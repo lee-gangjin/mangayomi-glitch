@@ -1,5 +1,8 @@
 import 'dart:collection';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/glitch/modules/library/providers/library_activity_glitch.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -41,8 +44,12 @@ void main() {
   ) => fakeAsync((async) {
     final source = StreamController<List<Manga>>();
     final emissions = <List<Manga>>[];
+    late List<Manga> rows;
     stabilizeLibraryStreamGlitch(
-      source.stream,
+      source.stream.map<void>((event) {
+        rows = event;
+      }),
+      () async => rows,
       debounce: const Duration(milliseconds: 40),
     ).listen(emissions.add);
     body(async, source, emissions);
@@ -116,7 +123,7 @@ void main() {
       });
     });
 
-    test('a burst only compares the final cover bytes', () {
+    test('a burst reads no cover bytes to compare', () {
       stabilized((async, source, emissions) {
         source.add([manga(1, bytes: List.filled(10000, 1))]);
         async.flushMicrotasks();
@@ -126,8 +133,7 @@ void main() {
         }
         source.close();
         async.flushMicrotasks();
-        expect(covers.take(19).every((cover) => cover.reads == 0), isTrue);
-        expect(covers.last.reads, 10000);
+        expect(covers.every((cover) => cover.reads == 0), isTrue);
         expect(emissions, hasLength(1));
       });
     });
@@ -147,6 +153,91 @@ void main() {
     });
   });
 
+  test('pause drops in-flight rows and resume reads the latest once', () {
+    fakeAsync((async) {
+      final changes = StreamController<void>();
+      final seen = <List<Manga>>[];
+      final gate = Completer<List<Manga>>();
+      var reads = 0, id = 0;
+      final sub = stabilizeLibraryStreamGlitch(changes.stream, () async {
+        if (++reads == 2) return gate.future;
+        return [
+          manga(id, bytes: [id]),
+        ];
+      }).listen(seen.add);
+      changes.add(null);
+      async.flushMicrotasks();
+      for (var i = 0; i < 100; i++) {
+        changes.add(null);
+      }
+      async.elapse(wait);
+      expect(reads, 2);
+      sub.pause();
+      for (var i = 0; i < 100; i++) {
+        id++;
+        changes.add(null);
+        async.elapse(wait);
+      }
+      expect(reads, 2);
+      sub.resume();
+      async.elapse(wait);
+      expect(reads, 2);
+      gate.complete([manga(1)]);
+      async.flushMicrotasks();
+      expect(reads, 3);
+      expect(seen.map((rows) => rows.single.id), [0, 100]);
+      expect(seen.last.single.customCoverImage, [100]);
+      sub.cancel();
+      changes.close();
+    });
+  });
+
+  test(
+    'hidden route and last subscriber pause each stop active reads',
+    () async {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final changes = StreamController<void>();
+      var reads = 0;
+      final provider = StreamProvider<List<Manga>>(
+        (ref) => stabilizeLibraryStreamGlitch(
+          changes.stream,
+          () async => [manga(++reads)],
+          ref: ref,
+          debounce: Duration.zero,
+        ),
+      );
+      final first = c.listen(provider, (_, _) {});
+      final second = c.listen(provider, (_, _) {});
+      changes.add(null);
+      await c.read(provider.future);
+      first.pause();
+      changes.add(null);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(reads, 2);
+      second.pause();
+      for (var i = 0; i < 100; i++) {
+        changes.add(null);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(reads, 2);
+      first.resume();
+      await c.pump();
+      expect(reads, 3);
+      final activity = c.read(libraryActivityGlitchProvider.notifier);
+      activity.setLocation('/novelReaderView');
+      for (var i = 0; i < 100; i++) {
+        changes.add(null);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(reads, 3);
+      activity.setLocation('/NovelLibrary');
+      await c.pump();
+      expect(reads, 4);
+      await changes.close();
+    },
+  );
+
   test('library signature never serializes reading positions', () {
     final settings = Settings()..chapterPageIndexList = [_ThrowingPosition()];
     expect(
@@ -157,21 +248,28 @@ void main() {
   });
 
   test('source completion flushes the final pending list', () async {
+    late List<Manga> rows;
     final values = await stabilizeLibraryStreamGlitch(
       Stream.fromIterable([
         <Manga>[],
         [manga(1)],
-      ]),
+      ]).map<void>((event) {
+        rows = event;
+      }),
+      () async => rows,
     ).toList();
     expect(values.last.single.id, 1);
   });
 
-  test('custom cover bytes are compared by full content', () {
+  test('a custom cover counts as changed by its length or its stamp', () {
     final bytes = List<int>.generate(50000, (i) => i % 251);
     final a = manga(1, bytes: bytes);
     expect(sameMangaGlitch(a, manga(1, bytes: List.of(bytes))), isTrue);
     final changed = List.of(bytes)..[1] = 7;
-    expect(sameMangaGlitch(a, manga(1, bytes: changed)), isFalse);
+    expect(
+      sameMangaGlitch(a, manga(1, bytes: changed)..updatedAt = 1),
+      isFalse,
+    );
     expect(sameMangaGlitch(a, manga(1, bytes: bytes.sublist(1))), isFalse);
     expect(sameMangaGlitch(a, manga(1)), isFalse);
     expect(sameMangaGlitch(manga(1), manga(1, name: 'other')), isFalse);
@@ -183,8 +281,10 @@ void main() {
       onCancel: () => cancelled = true,
     );
     addTearDown(source.close);
-    final subscription = stabilizeLibraryStreamGlitch(source.stream)
-        .listen((_) {});
+    final subscription = stabilizeLibraryStreamGlitch(
+      source.stream,
+      () async => [],
+    ).listen((_) {});
     await Future<void>.delayed(Duration.zero);
     await subscription.cancel();
     expect(cancelled, isTrue);

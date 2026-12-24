@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/modules/browse/extension/source_preference_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/utils/extension_secret_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
@@ -21,6 +23,8 @@ class SourcePreferenceWidget extends StatefulWidget {
 }
 
 class _SourcePreferenceWidgetState extends State<SourcePreferenceWidget> {
+  bool _editingGlitch = false; // GLITCH
+
   void _save(SourcePreference preference, VoidCallback change) {
     setState(change);
     setPreferenceSetting(preference, widget.source);
@@ -32,7 +36,7 @@ class _SourcePreferenceWidgetState extends State<SourcePreferenceWidget> {
         title: pref.title!,
         subtitle: pref.summary,
         onTap: () async {
-          final message = pref.dialogMessage ?? '';
+          final message = mihonPreferenceMessageGlitch(context, widget.source, preference); // GLITCH
           final value = await showShioriPrompt(
             context,
             title: (pref.dialogTitle?.isNotEmpty ?? false)
@@ -41,9 +45,21 @@ class _SourcePreferenceWidgetState extends State<SourcePreferenceWidget> {
             message: message.isEmpty ? null : message,
             confirmLabel: context.l10n.ok,
             initialValue: pref.value ?? '',
+            obscure: privateExtensionKeyGlitch.hasMatch(preference.key ?? ''), // GLITCH
             allowEmpty: true,
           );
-          if (value != null) _save(preference, () => pref.value = value);
+          // GLITCH
+          if (value == null || !mounted || _editingGlitch) return;
+          if (widget.source.sourceCodeLanguage == SourceCodeLanguage.mihon) {
+            setState(() => _editingGlitch = true);
+            final accepted = await acceptMihonPreferenceGlitch(
+              context, widget.source, widget.sourcePreference, preference, value,
+            );
+            if (!mounted) return;
+            setState(() => _editingGlitch = false);
+            if (!accepted) return;
+          }
+          _save(preference, () => pref.value = value);
         },
       );
     }
@@ -64,6 +80,12 @@ class _SourcePreferenceWidgetState extends State<SourcePreferenceWidget> {
       );
     }
     if (preference.listPreference case final pref?) {
+      // GLITCH
+      if (pref.valueIndex == null) {
+        return pendingChoiceGlitch(context, pref, (picked) {
+          if (mounted) _save(preference, () => pref.valueIndex = picked);
+        });
+      }
       return ShioriValueRow<int>(
         title: pref.title!,
         description: (pref.summary?.isNotEmpty ?? false) ? pref.summary : null,
@@ -100,10 +122,13 @@ class _SourcePreferenceWidgetState extends State<SourcePreferenceWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final preference in widget.sourcePreference) _row(preference),
-      ],
+    return AbsorbPointer( // GLITCH
+      absorbing: _editingGlitch,
+      child: Column(
+        children: [
+          for (final preference in widget.sourcePreference) _row(preference),
+        ],
+      ),
     );
   }
 }

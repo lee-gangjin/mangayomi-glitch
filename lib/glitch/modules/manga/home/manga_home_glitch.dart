@@ -4,7 +4,7 @@ mixin _BrowseMetadataStateGlitch on ConsumerState<MangaHomeScreen> {
   _MangaHomeScreenState get _stateGlitch => this as _MangaHomeScreenState;
   List<dynamic> filterListGlitch = [];
   bool openingGenreGlitch = false;
-  bool latestSupportedGlitch = true;
+  bool latestSupportedGlitch = false;
   bool metadataReadyGlitch = false;
   bool genreAppliedGlitch = false;
   bool _initialFiltersApplied = false;
@@ -30,21 +30,21 @@ mixin _BrowseMetadataStateGlitch on ConsumerState<MangaHomeScreen> {
     state.filters = [];
     state._isFiltering =
         widget.genre != null || widget.initialFiltersGlitch != null;
-    if (!widget.isLatest && widget.genre != null) state._selectedIndex = 2;
+    if (widget.isSearch || state._isFiltering) state._selectedIndex = 2;
     unawaited(prepareMetadataGlitch());
   }
 
   Future<void> prepareMetadataGlitch({bool force = false}) async {
     final target = _stateGlitch.source;
-    final proxy = ref.read(androidProxyServerStateProvider);
-    var headerKey = headersKeyGlitch(target, '');
-    var key = (headerKey, proxy);
+    var headerKey = headersKeyGlitch(target);
+    var key = headerKey;
     if (!force && metadataReadyGlitch && key == _metadataKey) return;
     final generation = ++_metadataGeneration;
     _metadataCancellation?.cancel();
     final cancellation = _metadataCancellation = GlitchRequestCancellation();
     setState(() {
       metadataReadyGlitch = false;
+      latestSupportedGlitch = false;
       _metadataError = null;
     });
     try {
@@ -59,17 +59,15 @@ mixin _BrowseMetadataStateGlitch on ConsumerState<MangaHomeScreen> {
       } else {
         var metadata = await getIsolateService.get<BrowseMetadataGlitch>(
           source: target,
-          proxyServer: proxy,
           serviceType: 'getBrowseMetadataGlitch',
           cancellation: cancellation,
         );
-        final updatedKey = headersKeyGlitch(target, '');
+        final updatedKey = headersKeyGlitch(target);
         if (updatedKey != headerKey) {
           headerKey = updatedKey;
-          key = (headerKey, proxy);
+          key = headerKey;
           metadata = await getIsolateService.get<BrowseMetadataGlitch>(
             source: target,
-            proxyServer: proxy,
             serviceType: 'getBrowseMetadataGlitch',
             cancellation: cancellation,
           );
@@ -77,7 +75,7 @@ mixin _BrowseMetadataStateGlitch on ConsumerState<MangaHomeScreen> {
         defaults = metadata.filters;
         latest = metadata.supportsLatest;
         if (!mounted || generation != _metadataGeneration) return;
-        if (headersKeyGlitch(target, '') == headerKey) {
+        if (headersKeyGlitch(target) == headerKey) {
           primeHeadersGlitch(headerKey, target, metadata.headers);
         }
         ref.invalidate(
@@ -100,6 +98,10 @@ mixin _BrowseMetadataStateGlitch on ConsumerState<MangaHomeScreen> {
         filterListGlitch = FilterList.fromJson(FilterList(defaults).toJson())
             .filters;
         latestSupportedGlitch = latest;
+        // Resolve the requested tab before the listing key or any provider is read.
+        if (!latest && _stateGlitch._selectedIndex == 1) {
+          _stateGlitch._selectedIndex = 0;
+        }
         metadataReadyGlitch = true;
         _metadataKey = key;
         _stateGlitch.applyGenreGlitch();
@@ -167,7 +169,7 @@ extension _BrowsePagingGlitch on _MangaHomeScreenState {
   bool get usesFiltersGlitch =>
       (_selectedIndex == 2 && _isSearch && _query.isNotEmpty) || _isFiltering;
 
-  bool get needsMetadataGlitch => usesFiltersGlitch;
+  bool get needsMetadataGlitch => _selectedIndex == 1 || usesFiltersGlitch;
 
   Object get listingKeyGlitch => (
     source,
@@ -226,7 +228,6 @@ extension _BrowsePagingGlitch on _MangaHomeScreenState {
         page: 1,
         filterList: filters,
       );
-      ref.invalidate(provider);
       return ref.read(provider.future);
     }
     if (_selectedIndex == 1) {
@@ -235,7 +236,6 @@ extension _BrowsePagingGlitch on _MangaHomeScreenState {
         cancellation: listingCancellationGlitch,
         page: 1,
       );
-      ref.invalidate(provider);
       return ref.read(provider.future);
     }
     final provider = getPopularProvider(
@@ -243,7 +243,6 @@ extension _BrowsePagingGlitch on _MangaHomeScreenState {
       cancellation: listingCancellationGlitch,
       page: 1,
     );
-    ref.invalidate(provider);
     return ref.read(provider.future);
   }
 
@@ -255,6 +254,10 @@ extension _BrowsePagingGlitch on _MangaHomeScreenState {
       _isLoading = false;
     });
     prepareListingGlitch(listingKeyGlitch, force: true);
+    // The widget subscribes to the new cancellation key before its auto-disposed future is read, even when a cached result completes at once.
+    final request = listingCancellationGlitch;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !identical(request, listingCancellationGlitch)) return;
     try {
       await _reloadListingGlitch();
     } catch (_) {}

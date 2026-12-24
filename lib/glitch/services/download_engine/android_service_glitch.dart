@@ -12,6 +12,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'engine_glitch.dart';
 
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
+import 'package:mangayomi/glitch/services/engine_workers_glitch.dart';
 
 typedef DownloadTitleGlitch = ({String series, String chapter});
 
@@ -79,6 +80,8 @@ class DownloadServiceGlitch with WidgetsBindingObserver {
           if (context != null && context.mounted) {
             unawaited(context.push('/downloadQueue'));
           }
+        case 'release':
+          stopEngineWorkersGlitch();
       }
     });
     _changed();

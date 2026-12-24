@@ -241,13 +241,6 @@ class MangaRepository {
       .isLocalArchiveEqualTo(false)
       .findAll();
 
-  List<Manga> getFavoritesNonLocalArchive() => isar.mangas
-      .where()
-      .favoriteEqualToAnyItemType(true)
-      .filter()
-      .isLocalArchiveEqualTo(false)
-      .findAllSync();
-
   List<Manga> getFavoritesByItemTypeIdNotNull(ItemType itemType) =>
       getFavoritesByItemType(itemType);
 
@@ -297,28 +290,6 @@ class MangaRepository {
 
   Stream<Manga?> watchById(int id) =>
       isar.mangas.watchObject(id, fireImmediately: true);
-
-  // Same query isar_providers.dart already runs; relocated, not changed.
-  Stream<List<Manga>> watchFavorites(ItemType itemType, {int? categoryId}) {
-    final base = isar.mangas.where().favoriteItemTypeEqualTo(true, itemType);
-    return categoryId == null
-        ? base.watch(fireImmediately: true)
-        : base
-              .filter()
-              .categoriesIsNotEmpty()
-              .categoriesElementEqualTo(categoryId)
-              .watch(fireImmediately: true);
-  }
-
-  // Same query isar_providers.dart already runs; relocated, not changed.
-  Stream<List<Manga>> watchFavoritesWithoutCategories(ItemType itemType) {
-    return isar.mangas
-        .where()
-        .favoriteItemTypeEqualTo(true, itemType)
-        .filter()
-        .group((q) => q.categoriesIsEmpty().or().categoriesIsNull())
-        .watch(fireImmediately: true);
-  }
 
   // Local archives get fully wiped (via wipeManga); everything else just unfavorites.
   Future<void> removeFromLibrary(Manga manga) => dbWriteQueue.run(() {

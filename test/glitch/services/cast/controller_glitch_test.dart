@@ -12,6 +12,8 @@ import 'package:mangayomi/glitch/services/cast/transport_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:wakelock_plus_platform_interface/messages.g.dart';
 
+import '../upscale/fake_assistant_token_glitch.dart';
+
 class _Transport extends CastTransportGlitch {
   bool online = true;
   final sessions = StreamController<void>.broadcast();
@@ -97,6 +99,7 @@ void main() {
   Object? postFailure;
 
   setUp(() async {
+    fakeAssistantTokenGlitch();
     activity.clear();
     CastForegroundGlitch.activity = (method, [arguments]) async =>
         activity.add('$method ${arguments?['route'] ?? ''}');

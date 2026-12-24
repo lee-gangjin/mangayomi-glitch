@@ -29,7 +29,7 @@ void main() {
       r'dart run tool/prepare_test_database_glitch.dart "$CI_PROJECT_DIR/build/test-native/libisar.so"',
       'clang++ -std=c++17 -shared -fPIC -DHAVE_LIBPNG lib/ffi/image_decoder.cpp -ldl -o build/test-native/libsubsampling_scale_image_view.so',
       r'export LD_LIBRARY_PATH="$CI_PROJECT_DIR/build/test-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
-      'flutter test --no-pub --concurrency=4',
+      r'flutter test --no-pub --concurrency=4 $(dart run tool/test_bundles_glitch.dart)',
     ]);
     expect(ci['build-android']['resource_group'], 'linux-shell-runner');
     expect(
@@ -64,7 +64,8 @@ void main() {
       signScript,
       contains('leaf=ca2f40aaf6c1da068a753f8ebedbbe7ff2734830\n'),
     );
-    expect(ci.containsKey('build-linux'), isFalse);
+    expect(ci['build-linux']['extends'], '.release-rules');
+    expect(ci['build-linux']['image']['name'], 'ubuntu:24.04');
     final android = ci['build-android']['variables'];
     expect(android['CARGO_BUILD_JOBS'], isNull);
     expect(android['CMAKE_BUILD_PARALLEL_LEVEL'], isNull);
@@ -127,6 +128,7 @@ void main() {
       'build-macos',
       'build-ios',
       'build-windows',
+      'build-linux',
       'pages',
     ]) {
       final job = ci[name] as YamlMap;
@@ -140,6 +142,7 @@ void main() {
         'build-macos',
         'build-ios',
         'build-windows',
+        'build-linux',
       ]),
     );
     for (final name in ['build-android', 'build-macos', 'build-ios']) {
@@ -204,4 +207,42 @@ void main() {
       }
     },
   );
+
+  test('the Linux package stops when a library needs a newer glibc', () async {
+    final check = File('tool/package_linux_glitch.sh')
+        .readAsLinesSync()
+        .singleWhere((line) => line.contains('GLIBC_2'));
+    final directory = await Directory.systemTemp.createTemp('linux-glibc-');
+    try {
+      File('${directory.path}/app/a.so').createSync(recursive: true);
+      final objdump = File('${directory.path}/bin/objdump')
+        ..createSync(recursive: true);
+      Process.runSync('chmod', ['+x', objdump.path]);
+      Future<int> run(String version) async {
+        objdump.writeAsStringSync(
+          '#!/bin/sh\necho "0 DF *UND* ($version) x"\n',
+        );
+        final result = await Process.run(
+          'sh',
+          ['-euc', 'app=app\n$check\necho packaged'],
+          workingDirectory: directory.path,
+          environment: {
+            'PATH': '${directory.path}/bin:${Platform.environment['PATH']}',
+          },
+        );
+        expect(
+          result.stdout,
+          result.exitCode == 0
+              ? endsWith('packaged\n')
+              : isNot(contains('packaged')),
+        );
+        return result.exitCode;
+      }
+
+      expect(await run('GLIBC_2.39'), 0);
+      expect(await run('GLIBC_2.40'), 1);
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
 }

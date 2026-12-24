@@ -388,6 +388,49 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
     return label('${age.inDays}일 전 접속', 'Seen ${age.inDays} d ago');
   }
 
+  bool _confirmingDelete = false;
+
+  bool _canRemoveTool(Map tool) =>
+      !_busy &&
+      tool['removable'] == true &&
+      (tool['removeBlocked'] ?? '') == '' &&
+      _state?['install']?['busy'] != true &&
+      (_state?['update']?['stage'] ?? '') == '' &&
+      _state?['remote']?['busy'] != true;
+
+  Future<void> _removeTool(Map tool) async {
+    if (_confirmingDelete || !_canRemoveTool(tool)) return;
+    _confirmingDelete = true;
+    try {
+      final yes = await showShioriConfirm(
+        context,
+        title: label('모델 삭제', 'Delete model'),
+        message: label(
+          "${tool['name']} 모델이 영구 삭제됩니다. 서버가 재시작되어 진행 중인 업스케일과 번역이 중단됩니다.",
+          "${tool['name']} will be permanently deleted. The server will restart and interrupt ongoing upscaling and translation.",
+        ),
+        confirmLabel: label('삭제', 'Delete'),
+        cancelLabel: label('취소', 'Cancel'),
+        destructive: true,
+      );
+      final current = (_state?['tools'] as List? ?? const [])
+          .whereType<Map>()
+          .where((value) => value['name'] == tool['name'])
+          .firstOrNull;
+      if (yes == true &&
+          mounted &&
+          current != null &&
+          _canRemoveTool(current)) {
+        await _run('/api/tools/delete', {
+          'name': tool['name'],
+          'confirm': true,
+        });
+      }
+    } finally {
+      _confirmingDelete = false;
+    }
+  }
+
   Future<void> _removePeer(Map peer) async {
     final name = '${peer['label'] ?? ''}'.isEmpty
         ? '${peer['address']}'
@@ -814,9 +857,22 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                   ShioriSettingRow(
                     key: ValueKey('assistant-tool-${tool['name']}'),
                     title: '${tool['name']}',
-                    trailing: Icon(
-                      tool['installed'] == true ? Icons.check : Icons.download,
-                    ),
+                    subtitle: (tool['removeBlocked'] ?? '') == ''
+                        ? null
+                        : '${tool['removeBlocked']}',
+                    trailing: tool['removable'] == true
+                        ? IconButton(
+                            tooltip: label('모델 삭제', 'Delete model'),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: _canRemoveTool(tool)
+                                ? () => _removeTool(tool)
+                                : null,
+                          )
+                        : Icon(
+                            tool['installed'] == true
+                                ? Icons.check
+                                : Icons.download,
+                          ),
                     enabled: !_busy && install?['busy'] != true,
                     onTap: () =>
                         _run('/api/tools/install', {'name': tool['name']}),

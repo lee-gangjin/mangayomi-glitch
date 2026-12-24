@@ -18,6 +18,8 @@ import 'package:mangayomi/eval/model/m_manga.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/modules/manga/home/manga_home_screen.dart';
 import 'package:mangayomi/services/get_popular.dart';
+import 'package:mangayomi/services/get_latest_updates.dart';
+import 'package:mangayomi/services/supports_latest.dart';
 import 'package:mangayomi/services/search.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 
@@ -33,7 +35,6 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/reader_common/mixins/chapter_controller_mixin.dart';
 import 'package:mangayomi/utils/chapter_recognition.dart';
-import 'package:mangayomi/glitch/utils/chapter_recognition_glitch.dart';
 import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 import 'package:mangayomi/utils/headers.dart';
 
@@ -121,7 +122,7 @@ void main() {
     });
     sourceExitFileGlitch.file = () async => File('${directory.path}/exit.json');
     await sourceExitFileGlitch.reload();
-    final key = headersKeyGlitch(source, '');
+    final key = headersKeyGlitch(source);
     primeHeadersGlitch(key, source, {
       'Referer': 'prepared',
       'Token': 'one',
@@ -144,7 +145,7 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await container.pump();
-      expect(headersKeyGlitch(source, ''), isNot(key));
+      expect(headersKeyGlitch(source), isNot(key));
       expect(container.read(provider)['Token'], 'two');
       isar.writeTxnSync(
         () =>
@@ -167,11 +168,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await container.pump();
       expect(container.read(provider)['Referer'], 'new-code');
-      expect(
-        headersKeyGlitch(source, 'proxy'),
-        isNot(headersKeyGlitch(source, '')),
-      );
-      final direct = headersKeyGlitch(source, '');
+      final direct = headersKeyGlitch(source);
       final gone = headersProvider(source: 'gone', lang: 'en', sourceId: 99);
       expect(container.read(provider).keys, isNot(contains(exitHeaderGlitch)));
       expect(container.read(gone), isEmpty);
@@ -179,13 +176,13 @@ void main() {
       await exits.set(41, 'node:a');
       await exits.set(99, 'assistant');
       await container.pump();
-      expect(headersKeyGlitch(source, ''), isNot(direct));
+      expect(headersKeyGlitch(source), isNot(direct));
       expect(ExitRouteGlitch.of(container.read(provider)), 'node:a');
       expect(container.read(provider)['Referer'], 'new-code');
       expect(ExitRouteGlitch.of(container.read(gone)), 'assistant');
       await exits.set(41, null);
       await container.pump();
-      expect(headersKeyGlitch(source, ''), direct);
+      expect(headersKeyGlitch(source), direct);
       expect(container.read(provider).keys, isNot(contains(exitHeaderGlitch)));
       await exits.set(99, null);
     } finally {
@@ -307,7 +304,7 @@ void main() {
     for (final title in ['Example', 'Other Title']) {
       for (final chapter in chapters) {
         expect(
-          chapterNumberGlitch(title, chapter.name!),
+          ChapterRecognition.remembered(title, chapter.name!),
           legacy.rawSeasonAndNumber(title, chapter.name!),
         );
       }
@@ -366,6 +363,58 @@ void main() {
     });
   });
 
+  for (final latest in [false, true]) {
+    testWidgets(
+      'latest entry follows capability $latest through retry and refresh',
+      (tester) async {
+        await tester.runAsync(() async {
+          final source = Source(id: 99, name: 'Fixture', lang: 'en')
+            ..sourceCodeLanguage = SourceCodeLanguage.aidoku
+            ..supportLatest = !latest;
+          final calls = <String>[];
+          Future<MPages> list(String tab) async {
+            calls.add(tab);
+            if (calls.length == 1) throw const SocketException('offline');
+            return MPages(list: [], hasNextPage: false);
+          }
+
+          await tester.pumpWidget(
+            ProviderScope(
+              retry: (_, _) => null,
+              overrides: [
+                supportsLatestProvider.overrideWith((ref, args) => latest),
+                getLatestUpdatesProvider.overrideWith(
+                  (ref, args) => list('latest'),
+                ),
+                getPopularProvider.overrideWith((ref, args) => list('popular')),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: MangaHomeScreen(source: source, isLatest: true),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final tab = latest ? 'latest' : 'popular';
+          expect(calls, [tab]);
+          expect(find.text('Latest'), latest ? findsOneWidget : findsNothing);
+          await tester.tap(find.text('Retry'));
+          await tester.pumpAndSettle();
+          expect(calls, [tab, tab]);
+          final refreshed = tester
+              .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+              .onRefresh();
+          await tester.pump();
+          await refreshed;
+          await tester.pumpAndSettle();
+          expect(calls, [tab, tab, tab]);
+          await tester.pumpWidget(const SizedBox.shrink());
+        });
+      },
+    );
+  }
+
   testWidgets(
     'browse keeps Aidoku metadata and discards pagination from the previous query',
     (tester) async {
@@ -405,6 +454,10 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              supportsLatestProvider.overrideWith((ref, args) => false),
+              getLatestUpdatesProvider.overrideWith(
+                (ref, args) => fail('No latest support'),
+              ),
               getPopularProvider.overrideWith((ref, args) {
                 previous = args.cancellation;
                 return args.page == 1
@@ -418,7 +471,7 @@ void main() {
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: MangaHomeScreen(source: source),
+              home: MangaHomeScreen(source: source, isLatest: true),
             ),
           ),
         );

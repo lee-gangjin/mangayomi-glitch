@@ -33,9 +33,6 @@ const float SHEEN = 0.07;
 vec2 uvOf(vec2 q) {
   vec2 uv = q / uSize;
   if (uMirror > 0.5) uv.x = 1.0 - uv.x;
-#ifdef IMPELLER_TARGET_OPENGLES
-  uv.y = 1.0 - uv.y;
-#endif
   return uv;
 }
 
@@ -90,8 +87,6 @@ void main() {
     } else if (!sheet) {
       shadow = max(shadow, SHADOW * (1.0 - smoothstep(0.0, edge, sheetDistance(p))) * height);
     }
-    vec2 under = vec2(uSpread > 0.5 ? uSpine + abs(p.x - uSpine) : p.x, p.y);
-    if (!sheet && sheetDistance(under) > 0.0) shadow = 0.0;
     light *= 1.0 - uLift * shadow;
   }
   vec3 lit = (c.rgb + uBackground * (1.0 - c.a)) * light;

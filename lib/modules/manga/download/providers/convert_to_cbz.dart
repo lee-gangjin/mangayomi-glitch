@@ -100,11 +100,6 @@ List<String> _convertToCBZ(
   (String, String, String, List<String>, ComicInfoData?) datas,
 ) {
   final (chapterDir, mangaDir, chapterName, pageList, comicInfo) = datas;
-  // pageList's individual path strings are decided before download, always
-  // under a placeholder .jpg extension - the real, sniffed extension each
-  // page actually got saved under can differ (see download_isolate_pool.dart
-  // and downloaded_page_file.dart), so only its *length* (the page count)
-  // is trusted here; each page's real file is re-resolved by index.
   final chapterDirectory = Directory(chapterDir);
   final imagesPaths = <String>[];
   for (var index = 0; index < pageList.length; index++) {
@@ -114,50 +109,4 @@ List<String> _convertToCBZ(
   imagesPaths.sort();
 
   return writeCbzGlitch(chapterDir, path.join(mangaDir, "$chapterName.cbz"), imagesPaths, pageList.length, comicInfo: comicInfo == null ? null : _buildComicInfoXml(comicInfo, imagesPaths.length)); // GLITCH
-  // ignore: dead_code
-  if (imagesPaths.isEmpty) return imagesPaths;
-
-  final archive = Archive();
-  final cbzPath = path.join(mangaDir, "$chapterName.cbz");
-  final List<String> missingFiles = [];
-  final List<String> includedFiles = [];
-
-  for (var imagePath in imagesPaths) {
-    final file = File(imagePath);
-    if (!file.existsSync()) {
-      missingFiles.add(imagePath);
-      continue;
-    }
-    final bytes = file.readAsBytesSync();
-    final fileName = path.basename(imagePath);
-    archive.add(ArchiveFile.bytes(fileName, bytes));
-    includedFiles.add(imagePath);
-  }
-
-  // Add ComicInfo.xml if metadata is provided
-  if (comicInfo != null) {
-    final xml = _buildComicInfoXml(comicInfo, includedFiles.length);
-    archive.add(ArchiveFile.bytes('ComicInfo.xml', utf8.encode(xml)));
-  }
-
-  try {
-    final cbzData = ZipEncoder().encode(archive);
-    File(cbzPath).writeAsBytesSync(cbzData);
-  } catch (e) {
-    if (File(cbzPath).existsSync()) File(cbzPath).deleteSync();
-    throw FileSystemException("Failed to create/write CBZ file: $e", cbzPath);
-  }
-  try {
-    Directory(chapterDir).deleteSync(recursive: true);
-  } catch (e) {
-    throw FileSystemException("Failed to delete chapter directory", chapterDir);
-  }
-  if (missingFiles.isNotEmpty) {
-    final missingListStr = missingFiles.join(", ");
-    throw Exception(
-      "CBZ created, but the following pages were missing and not included: $missingListStr",
-    );
-  }
-
-  return includedFiles;
 }

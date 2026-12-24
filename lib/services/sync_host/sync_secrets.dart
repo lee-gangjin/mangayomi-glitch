@@ -66,13 +66,6 @@ class SyncSecrets {
     return identity;
   }
 
-  /// Forgets this device's identity: every device it paired with, or that
-  /// paired with it, has to pair again.
-  Future<void> resetIdentity() async {
-    await _store.delete(_identityKey);
-    await _store.delete(_pairedKey);
-  }
-
   Future<List<PairedDevice>> pairedDevices() async {
     final stored = await _store.read(_pairedKey);
     if (stored == null) return const [];

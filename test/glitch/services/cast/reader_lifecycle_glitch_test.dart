@@ -20,9 +20,10 @@ import 'package:mangayomi/modules/manga/reader/reader_view.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
+
+import '../../repositories/settle_database_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -244,18 +245,7 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 2));
-      var saved = false;
-      dbWriteQueue.run(() {}).then((_) => dbWriteQueue.run(() {})).then((_) {
-        saved = true;
-      });
-      final saveDeadline = DateTime.now().add(const Duration(seconds: 20));
-      while (!saved && DateTime.now().isBefore(saveDeadline)) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(seconds: 2));
-      }
-      expect(saved, isTrue);
+      await settleDatabaseGlitch(tester);
       expect(tester.takeException(), isNull);
       expect(cast.stopped.length, 4);
       expect(cast.stopped.toSet().length, 4);

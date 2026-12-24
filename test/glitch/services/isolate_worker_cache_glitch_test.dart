@@ -30,7 +30,6 @@ void main() {
         'source': s,
         'serviceType': 'getPopular',
         'page': page,
-        'proxyServer': '',
       }) as MPages;
 
   test(
@@ -57,7 +56,6 @@ void main() {
     final metadata = await glitchHandleWorkerRequest({
       'source': s,
       'serviceType': 'getBrowseMetadataGlitch',
-      'proxyServer': '',
     }) as BrowseMetadataGlitch;
     expect(metadata.supportsLatest, isTrue);
     expect(metadata.headers, {'Referer': 'https://example.com'});
@@ -70,7 +68,6 @@ void main() {
       glitchHandleWorkerRequest({
         'source': source(counting, id: 4),
         'serviceType': 'nope',
-        'proxyServer': '',
       }),
       throwsA(isA<Exception>()),
     );

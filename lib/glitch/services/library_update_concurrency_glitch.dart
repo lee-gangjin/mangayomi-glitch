@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,6 +32,7 @@ class LibraryUpdateConfigGlitch {
     this.concurrency = libraryUpdateConcurrencyDefaultGlitch,
     this.perSource = libraryUpdatePerSourceDefaultGlitch,
     this.hideToast = false,
+    this.refreshOnOpen = false,
   });
 
   final int concurrency;
@@ -38,6 +40,8 @@ class LibraryUpdateConfigGlitch {
   final int perSource;
 
   final bool hideToast;
+
+  final bool refreshOnOpen;
 
   static const defaults = LibraryUpdateConfigGlitch();
 
@@ -60,6 +64,7 @@ class LibraryUpdateConfigGlitch {
           libraryUpdatePerSourceChoicesGlitch,
         ),
         hideToast: json['hide_toast'] == true,
+        refreshOnOpen: json['refresh_on_open'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -71,10 +76,12 @@ class LibraryUpdateConfigGlitch {
     int? concurrency,
     int? perSource,
     bool? hideToast,
+    bool? refreshOnOpen,
   }) => LibraryUpdateConfigGlitch(
     concurrency: concurrency ?? this.concurrency,
     perSource: perSource ?? this.perSource,
     hideToast: hideToast ?? this.hideToast,
+    refreshOnOpen: refreshOnOpen ?? this.refreshOnOpen,
   );
 
   @override
@@ -82,10 +89,12 @@ class LibraryUpdateConfigGlitch {
       other is LibraryUpdateConfigGlitch &&
       other.concurrency == concurrency &&
       other.perSource == perSource &&
-      other.hideToast == hideToast;
+      other.hideToast == hideToast &&
+      other.refreshOnOpen == refreshOnOpen;
 
   @override
-  int get hashCode => Object.hash(concurrency, perSource, hideToast);
+  int get hashCode =>
+      Object.hash(concurrency, perSource, hideToast, refreshOnOpen);
 }
 
 class LibraryUpdateConfigStoreGlitch {
@@ -117,6 +126,7 @@ class LibraryUpdateConfigStoreGlitch {
     await writeJsonFileGlitch(file, {
       ...config.toJson(),
       'hide_toast': config.hideToast,
+      'refresh_on_open': config.refreshOnOpen,
     });
   }
 }
@@ -149,11 +159,13 @@ class LibraryUpdateConfigNotifierGlitch
     int? concurrency,
     int? perSource,
     bool? hideToast,
+    bool? refreshOnOpen,
   }) => _update(
     (current) => current.copyWith(
       concurrency: concurrency,
       perSource: perSource,
       hideToast: hideToast,
+      refreshOnOpen: refreshOnOpen,
     ),
   );
 
@@ -188,6 +200,13 @@ Future<List<UpdateError>> runLibraryUpdateGlitch({
 }) async {
   final total = mangaList.length;
   final pending = List<Manga>.of(mangaList);
+  final queues = <int?, Queue<int>>{};
+  final ready = SplayTreeSet<int>();
+  for (final (index, manga) in pending.indexed) {
+    final queue = queues.putIfAbsent(manga.sourceId, Queue<int>.new);
+    if (queue.isEmpty) ready.add(index);
+    queue.add(index);
+  }
   final active = <int?, int>{};
   final failures = <UpdateError>[];
   final finished = Completer<void>();
@@ -197,16 +216,16 @@ Future<List<UpdateError>> runLibraryUpdateGlitch({
   final sourceLimit = perSource < 1 ? 1 : perSource;
 
   void pump() {
-    while (running < limit && !cancelled()) {
-      final index = pending.indexWhere(
-        (m) => (active[m.sourceId] ?? 0) < sourceLimit,
-      );
-      if (index < 0) break;
-      final manga = pending.removeAt(index);
-      active[manga.sourceId] = (active[manga.sourceId] ?? 0) + 1;
+    while (running < limit && ready.isNotEmpty && !cancelled()) {
+      final index = ready.first;
+      ready.remove(index);
+      final manga = pending[index];
+      final source = manga.sourceId;
+      final queue = queues[source]!..removeFirst();
+      final count = active[source] = (active[source] ?? 0) + 1;
+      if (count < sourceLimit && queue.isNotEmpty) ready.add(queue.first);
       running++;
-      update(manga)
-          .then<void>((_) {})
+      Future.sync(() => update(manga))
           .catchError((Object e) {
             AppLogger.log(
               'Failed to update $itemtype:',
@@ -222,7 +241,10 @@ Future<List<UpdateError>> runLibraryUpdateGlitch({
             );
           })
           .whenComplete(() {
-            active[manga.sourceId] = (active[manga.sourceId] ?? 1) - 1;
+            if (active[source] == sourceLimit && queue.isNotEmpty) {
+              ready.add(queue.first);
+            }
+            active[source] = active[source]! - 1;
             running--;
             done++;
             onDone?.call(manga);

@@ -1,12 +1,15 @@
 import 'dart:convert';
 
 import 'package:isar_community/isar.dart';
+import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart';
 import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
+import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
 import 'package:mangayomi/glitch/utils/custom_cover_glitch.dart';
@@ -50,7 +53,7 @@ void liveSyncReaderPageIndexesGlitch(
         ChapterPageIndex(chapterId: entry.key, index: entry.value),
   ];
   if (markUpdated) settings.updatedAt = DateTime.now().millisecondsSinceEpoch;
-  db.settings.putSync(settings);
+  settingsRepository.putSyncIn(db, settings);
 }
 
 class LiveSyncApplyGlitch {
@@ -61,7 +64,7 @@ class LiveSyncApplyGlitch {
 
   Map<int, int>? _readerIndexes;
   Map<int, Map<String, List<int>>>? _chapterURLs;
-  Map<int, Map<String, Manga>>? _unmappedWorks;
+  Map<int, Map<String, List<Manga>>>? _unmappedWorks;
   bool _noPending = false;
   String? deferredReason;
 
@@ -212,9 +215,9 @@ class LiveSyncApplyGlitch {
                 0);
   }
 
-  String? _workKey(Map<String, dynamic> entity) {
+  String? _workKey(Map<String, dynamic> entity, [String? media]) {
     final key = mapped(entity);
-    if (key != null) return key;
+    if (key != null && !_otherMedia(key, media)) return key;
     Object? source;
     try {
       source = jsonDecode(entity['source_key'] as String);
@@ -224,10 +227,20 @@ class LiveSyncApplyGlitch {
         : null;
     if (id == null) return null;
     final index = _unmappedWorks;
-    final work = (index == null
-        ? _worksByURL(id)
-        : index[id] ??= _worksByURL(id))[entity['url']];
+    final work =
+        (index == null
+                ? _worksByURL(id)
+                : index[id] ??= _worksByURL(id))[entity['url']]
+            ?.where((work) => media == null || work.itemType.name == media)
+            .firstOrNull;
     return work == null ? null : 'work/${work.id}';
+  }
+
+  bool _otherMedia(String key, String? media) {
+    final work = key.startsWith('work/')
+        ? db.mangas.getSync(int.tryParse(key.substring(5)) ?? -1)
+        : null;
+    return media != null && work != null && work.itemType.name != media;
   }
 
   void map(Map<String, dynamic> entity, String local) {
@@ -295,7 +308,9 @@ class LiveSyncApplyGlitch {
       return true;
     }
     final deleted = state['deleted'] == true;
-    var key = kind == 'work' && !deleted ? _workKey(entity) : mapped(entity);
+    var key = kind == 'work' && !deleted
+        ? _workKey(entity, liveSyncMediaGlitch(state))
+        : mapped(entity);
     if (key != null && _shadowed(state, key)) return true;
     if (reading &&
         (['chapter', 'settings'].contains(kind) ||
@@ -390,7 +405,10 @@ class LiveSyncApplyGlitch {
             remember(work);
           }
         } else {
-          final source = _source(entity, meta);
+          final type = meta['item_type'] is String
+              ? _itemType(meta['item_type'])
+              : work?.itemType ?? ItemType.manga;
+          final source = _source(entity, meta, type);
           work ??= Manga(
             source: meta['source_name'] as String? ?? '',
             author: '',
@@ -420,7 +438,7 @@ class LiveSyncApplyGlitch {
                 status < Status.values.length) {
               work.status = Status.values[status];
             }
-            work.itemType = _itemType(meta['item_type']);
+            work.itemType = type;
             work.genre =
                 (meta['genres'] as List?)?.whereType<String>().toList() ??
                 work.genre;
@@ -456,7 +474,9 @@ class LiveSyncApplyGlitch {
           }
           work.updatedAt = now;
           _put(db.mangas, work);
-          _unmappedWorks?[work.sourceId]?[entity['url'] as String] ??= work;
+          _unmappedWorks?[int.tryParse('${meta['source_id']}') ?? work.sourceId]
+              ?.putIfAbsent(entity['url'] as String, () => [])
+              .add(work);
           remember(work);
           key = 'work/${work.id}';
         }
@@ -503,7 +523,9 @@ class LiveSyncApplyGlitch {
         if (chapter != null && chapter.mangaId != work.id) {
           final parent = db.mangas.getSync(chapter.mangaId ?? -1);
           if (parent != null &&
-              (parent.sourceId != work.sourceId || parent.link != work.link)) {
+              (parent.sourceId != work.sourceId ||
+                  parent.link != work.link ||
+                  parent.itemType != work.itemType)) {
             chapter = null;
           }
         }
@@ -663,6 +685,7 @@ class LiveSyncApplyGlitch {
           }
           settings.updatedAt = now;
           _put(db.settings, settings);
+          settingsRepository.invalidate();
           remember(settings);
         }
     }
@@ -681,20 +704,28 @@ class LiveSyncApplyGlitch {
     return true;
   }
 
-  Map<String, Manga> _worksByURL(int source) {
-    final works = <String, Manga>{};
+  Map<String, List<Manga>> _worksByURL(int source) {
+    final works = <String, List<Manga>>{};
     for (final candidate
         in db.mangas
             .filter()
-            .sourceIdEqualTo(source)
+            .anyOf(
+              sharedSourceIdsGlitch(db.sources.getSync, source),
+              (q, id) => q.sourceIdEqualTo(id),
+            )
             .not()
             .isLocalArchiveEqualTo(true)
             .findAllSync()) {
       try {
-        works.putIfAbsent(
-          normalizeLiveSyncURLGlitch(candidate.link ?? '', lenient: _lenient),
-          () => candidate,
-        );
+        works
+            .putIfAbsent(
+              normalizeLiveSyncURLGlitch(
+                candidate.link ?? '',
+                lenient: _lenient,
+              ),
+              () => [],
+            )
+            .add(candidate);
       } catch (_) {}
     }
     for (final entry in works.entries.toList()) {
@@ -771,8 +802,15 @@ class LiveSyncApplyGlitch {
     'novel' => ItemType.novel,
     _ => ItemType.manga,
   };
-  int? _source(Map<String, dynamic> entity, Map<String, dynamic> meta) {
-    final id = int.tryParse('${meta['source_id'] ?? ''}');
+  int? _source(
+    Map<String, dynamic> entity,
+    Map<String, dynamic> meta,
+    ItemType type,
+  ) {
+    final catalog = int.tryParse('${meta['source_id'] ?? ''}');
+    final id = catalog == null
+        ? null
+        : localSourceIdGlitch(db.sources.getSync, catalog, type);
     if (id != null && journal.getSync('local', 'source/$id') == null) {
       Object? source;
       try {
@@ -783,6 +821,7 @@ class LiveSyncApplyGlitch {
           journal.row('local', 'source/$id', {
             'value': {
               'id': id,
+              if (id != catalog) 'catalog': catalog,
               'name': meta['source_name'],
               'lang': source[3],
               'repo': source[1] == 'builtin' ? null : source[1],

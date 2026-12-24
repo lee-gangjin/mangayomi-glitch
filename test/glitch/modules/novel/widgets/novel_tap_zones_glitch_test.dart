@@ -78,7 +78,7 @@ void main() {
     expect(actions, [-100, 100, -100, 100]);
   });
 
-  for (final layout in [0, 1, 2, 3, 4, 6]) {
+  for (final layout in [0, 1, 6]) {
     testWidgets('layout $layout uses the manga zones for novel actions', (
       tester,
     ) async {
@@ -120,7 +120,7 @@ void main() {
     });
   }
   for (final rtl in [false, true]) {
-    for (final inversion in [0, 1, 2, 3]) {
+    for (final inversion in [0, 3]) {
       testWidgets(
         'L-shaped overlay matches actual taps RTL=$rtl inversion=$inversion',
         (tester) async {

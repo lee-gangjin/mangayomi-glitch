@@ -126,6 +126,14 @@ extension _SubsamplingScaleImageViewGlitch on _SubsamplingScaleImageViewState {
           if (_loadState != LoadState.completed && engine.isBaseLayerReady()) {
             _releaseRetainedImageGlitch();
             _loadState = LoadState.completed;
+            final base = engine.tileMap[engine.fullImageSampleSize]!;
+            if (base.every((part) => part.image != null)) {
+              sampleReaderEdgeGlitch(
+                widget.imageIdentityGlitch ?? widget.preloadData,
+                [for (final part in base) (part.image!, part.sRect)],
+                ui.Size(_sWidth.toDouble(), _sHeight.toDouble()),
+              );
+            }
             _notifyStateChanged();
             widget.onReady?.call();
             widget.onImageLoaded?.call(_sWidth, _sHeight);

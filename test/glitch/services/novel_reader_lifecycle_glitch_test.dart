@@ -21,8 +21,9 @@ import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_bottom_bar.dart';
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import '../repositories/settle_database_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -252,21 +253,6 @@ void main() {
             ),
           ),
         );
-        Future<void> drain() async {
-          var done = false;
-          dbWriteQueue
-              .run(() {})
-              .then((_) => dbWriteQueue.run(() {}))
-              .then((_) => done = true);
-          for (var attempt = 0; attempt < 2000 && !done; attempt++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
-            );
-            await tester.pump(const Duration(milliseconds: 10));
-          }
-          expect(done, true);
-        }
-
         final html = List.generate(
           scenario.$2,
           (i) =>
@@ -305,7 +291,7 @@ void main() {
             );
             await tester.pump(const Duration(milliseconds: 100));
           }
-          await drain();
+          await settleDatabaseGlitch(tester);
           expect(tester.takeException(), isNull);
           return state;
         }
@@ -318,7 +304,7 @@ void main() {
             await tester.pump();
           }
           await tester.pump(const Duration(milliseconds: 600));
-          await drain();
+          await settleDatabaseGlitch(tester);
           expect(tester.takeException(), isNull);
           expect(find.byType(NovelWebView), findsNothing);
         }
@@ -389,13 +375,13 @@ void main() {
         }
         navigator.currentState!.pop();
         await tester.pump();
-        await drain();
+        await settleDatabaseGlitch(tester);
         expect(
           double.parse(db.chapters.getSync(chapter.id!)!.lastPageRead!),
           closeTo(savedPosition, 0.001),
         );
         await tester.pump(const Duration(milliseconds: 600));
-        await drain();
+        await settleDatabaseGlitch(tester);
         expect(
           double.parse(db.chapters.getSync(chapter.id!)!.lastPageRead!),
           closeTo(savedPosition, 0.001),
@@ -429,7 +415,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.inactive,
         );
-        await drain();
+        await settleDatabaseGlitch(tester);
         expect(
           double.parse(db.chapters.getSync(chapter.id!)!.lastPageRead!),
           closeTo(backgroundPosition, 0.001),
@@ -451,7 +437,7 @@ void main() {
         }
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 3));
-        await drain();
+        await settleDatabaseGlitch(tester);
       }
     },
   );
@@ -495,11 +481,6 @@ void main() {
     expect(scroll.offset, before);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
-    for (var i = 0; i < 20; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 10));
-    }
+    await settleDatabaseGlitch(tester);
   });
 }

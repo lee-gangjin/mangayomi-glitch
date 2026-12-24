@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
@@ -67,15 +68,21 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
+    // GLITCH
+    Repo typed(ItemType type) => classifyRepoGlitch(
+      Repo(jsonUrl: 'https://example.com/${type.name}.json'),
+      [Source(itemType: type)],
+    );
+
     await Future.wait([
       container.read(extensionsRepoStateProvider(ItemType.manga).notifier).set([
-        Repo(jsonUrl: 'https://example.com/manga.json'),
+        typed(ItemType.manga),
       ]),
       container.read(extensionsRepoStateProvider(ItemType.anime).notifier).set([
-        Repo(jsonUrl: 'https://example.com/anime.json'),
+        typed(ItemType.anime),
       ]),
       container.read(extensionsRepoStateProvider(ItemType.novel).notifier).set([
-        Repo(jsonUrl: 'https://example.com/novel.json'),
+        typed(ItemType.novel),
       ]),
     ]);
 

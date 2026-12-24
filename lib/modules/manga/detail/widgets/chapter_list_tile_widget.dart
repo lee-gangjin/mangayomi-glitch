@@ -1,5 +1,3 @@
-import 'package:mangayomi/glitch/modules/manga/detail/widgets/chapter_selection_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/detail/widgets/chapter_title_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/detail/widgets/chapter_translate_mark_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/haptics.dart';
@@ -65,7 +63,12 @@ class ChapterListTileWidget extends ConsumerWidget {
             ? c.fgMuted.withValues(alpha: Alphas.secondary)
             : c.fgMuted;
         return Material(
-          color: watchChapterSelectedGlitch(ref, chapter) // GLITCH
+          color:
+              ref.watch(
+                chaptersListStateProvider.select(
+                  (selected) => selected.any((c) => c.id == chapter.id),
+                ),
+              )
               ? c.accent.withValues(alpha: Alphas.accentTint)
               : (chapter.isFiller ?? false)
               ? c.accent.withValues(alpha: Alphas.tint)
@@ -255,30 +258,13 @@ class ChapterListTileWidget extends ConsumerWidget {
 
   Widget _buildTitle(String text, BuildContext context) {
     final tokens = context.shiori;
-    final style = tokens.text.row.copyWith(
-      color: chapter.isRead! ? tokens.color.fgMuted : tokens.color.fg,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double availableWidth = constraints.maxWidth;
-        if (availableWidth <= 0) return const SizedBox.shrink();
-        final textPainter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          maxLines: 1,
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: availableWidth);
-
-        final isOverflowing = textPainter.didExceedMaxLines;
-
-        if (isOverflowing && availableWidth > 50) {
-          return ChapterTitleGlitch(
-            text: text,
-            style: style, // GLITCH
-          );
-        } else {
-          return Text(text, style: style, overflow: TextOverflow.ellipsis);
-        }
-      },
+    return Text(
+      text,
+      style: tokens.text.row.copyWith(
+        color: chapter.isRead! ? tokens.color.fgMuted : tokens.color.fg,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 

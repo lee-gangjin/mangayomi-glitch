@@ -48,6 +48,3 @@ List<String> writeCbzGlitch(
     if (temporary.existsSync()) temporary.deleteSync();
   }
 }
-
-String comicInfoXmlGlitch(ComicInfoData info, int pageCount) =>
-    _buildComicInfoXml(info, pageCount);

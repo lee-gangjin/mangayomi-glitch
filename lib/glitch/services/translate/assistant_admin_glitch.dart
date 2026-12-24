@@ -20,6 +20,9 @@ Future<Map<String, dynamic>> assistantAdminGlitch(
   if (reply is! Map || reply['status'] is! int || reply['body'] is! String) {
     throw const HttpException('bad_response');
   }
+  if (reply['status'] == 404) {
+    throw const HttpException('assistant_update_required');
+  }
   final dynamic data = jsonDecode(reply['body'] as String);
   if (data is! Map<String, dynamic>) throw const HttpException('bad_response');
   if (reply['status'] != 200 && reply['status'] != 202) {

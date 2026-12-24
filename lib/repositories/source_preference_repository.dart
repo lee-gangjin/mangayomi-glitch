@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/repositories/db.dart';
+import 'package:mangayomi/glitch/repositories/source_preference_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/utils/error_toast.dart';
@@ -11,11 +11,7 @@ import 'package:mangayomi/utils/error_toast.dart';
 class SourcePreferenceRepository {
   SourcePreference? findByKey(int? sourceId, String? key) {
     try {
-      return isar.sourcePreferences
-          .filter()
-          .sourceIdEqualTo(sourceId)
-          .keyEqualTo(key)
-          .findFirstSync();
+      return isar.preferenceGlitch(sourceId, key); // GLITCH
     } catch (error, stackTrace) {
       recordError(
         error,
@@ -79,36 +75,20 @@ class SourcePreferenceRepository {
   // Also updates the source's embedded preferenceList alongside the top-level SourcePreference row.
   Future<void> save(
     SourcePreference sourcePreference,
-    Source source,
-    SourcePreference? existing,
-  ) => dbWriteQueue.run(
-    () => isar.writeTxn(() async {
-      if ((source.sourceCodeLanguage == SourceCodeLanguage.mihon ||
-              source.sourceCodeLanguage == SourceCodeLanguage.aidoku) &&
-          source.preferenceList != null) {
-        final prefs = (jsonDecode(source.preferenceList!) as List)
-            .map((e) => SourcePreference.fromJson(e))
-            .toList();
-        final idx = prefs.indexWhere((e) => e.key == sourcePreference.key);
-        if (idx != -1) {
-          prefs[idx] = sourcePreference..id = null;
-          await isar.sources.put(
-            source
-              ..preferenceList = jsonEncode(
-                prefs.map((e) => e.toJson()).toList(),
-              ),
-          );
-        }
-      }
-      if (existing != null) {
-        await isar.sourcePreferences.put(sourcePreference);
-      } else {
-        await isar.sourcePreferences.put(
-          sourcePreference..sourceId = source.id,
-        );
-      }
-    }),
-  );
+    Source source, {
+    bool onlyIfAbsent = false, // GLITCH
+  }) {
+    final db = isar; // GLITCH
+    final refreshed = takeRefreshedPreferencesGlitch(source); // GLITCH
+    return dbWriteQueue.run(() => db.writeTxn(() async {
+      final existing = await db.consolidatePreferenceGlitch(source.id, sourcePreference.key); // GLITCH
+      if (onlyIfAbsent && existing != null) return; // GLITCH
+      if (!await db.saveEmbeddedPreferenceGlitch(source, sourcePreference, refreshed)) return; // GLITCH
+      await db.sourcePreferences.put(sourcePreference // GLITCH
+        ..id = existing?.id ?? Isar.autoIncrement
+        ..sourceId = source.id);
+    }));
+  }
 
   Future<void> saveStringValue(
     int sourceId,

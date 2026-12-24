@@ -91,9 +91,11 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
     return value;
   }
 
-  Future<void> _save(AiApiSettingGlitch value) async {
+  Future<void> _save(AiApiSettingGlitch value, {String? previousUrl}) async {
     try {
-      await ref.read(aiApiProviderGlitch.notifier).set(value);
+      await ref
+          .read(aiApiProviderGlitch.notifier)
+          .set(value, expectedUrl: previousUrl ?? value.compatibleUrl);
     } catch (_) {
       if (mounted) toastSaveFailedGlitch(context);
     }
@@ -101,8 +103,14 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
 
   Future<void> _pickModel(String provider, AiApiSettingGlitch setting) async {
     final ko = context.koGlitch;
-    final key = _keys[provider] ?? '';
     final compatible = provider == aiApiCompatibleGlitch;
+    final key = await AiApiKeysGlitch.read(provider);
+    if (!mounted ||
+        compatible &&
+            ref.read(aiApiProviderGlitch).value?.compatibleUrl !=
+                setting.compatibleUrl) {
+      return;
+    }
     var models = [
       for (final id in aiApiDefaultModelsGlitch[provider]!) (id: id, title: id),
     ];
@@ -205,6 +213,7 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
                       }
                       await _save(
                         setting.copyWith(compatibleUrl: url?.toString() ?? ''),
+                        previousUrl: setting.compatibleUrl,
                       );
                     },
                   ),
@@ -214,15 +223,28 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
                   subtitle: (_keys[provider] ?? '').isEmpty ? '—' : '••••••',
                   enabled: _keys.containsKey(provider),
                   onTap: () async {
+                    final currentKey = await AiApiKeysGlitch.read(provider);
+                    if (!mounted) return;
                     final value = await _edit(
                       ko
                           ? '${_name(provider)} API 키'
                           : '${_name(provider)} API key',
-                      _keys[provider] ?? '',
+                      currentKey,
                       secret: true,
                     );
                     if (value == null || !mounted) return;
                     try {
+                      if (await AiApiKeysGlitch.read(provider) != currentKey ||
+                          !mounted ||
+                          provider == aiApiCompatibleGlitch &&
+                              ref
+                                      .read(aiApiProviderGlitch)
+                                      .value
+                                      ?.compatibleUrl !=
+                                  setting.compatibleUrl) {
+                        if (context.mounted) toastSaveFailedGlitch(context);
+                        return;
+                      }
                       await AiApiKeysGlitch.write(provider, value.trim());
                       if (mounted) {
                         setState(() => _keys[provider] = value.trim());

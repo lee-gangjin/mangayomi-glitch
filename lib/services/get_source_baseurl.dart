@@ -1,7 +1,7 @@
 import 'package:mangayomi/eval/lib.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/source_code_errors.dart';
-import 'package:mangayomi/providers/browse_state_provider.dart';
+// GLITCH
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'get_source_baseurl.g.dart';
@@ -12,7 +12,7 @@ String sourceBaseUrl(Ref ref, {required Source source}) {
   try {
     return getCachedExtensionService(
       source,
-      ref.read(androidProxyServerStateProvider),
+    // GLITCH
     ).sourceBaseUrl;
   } catch (e, stack) {
     SourceCodeErrors.report(source, 'Base URL', e, stack);

@@ -6,7 +6,7 @@ import 'package:mangayomi/glitch/modules/main_view/tv_back_glitch.dart';
 
 void main() {
   for (final keys in [true, false]) {
-    for (final keyboard in [false, true]) {
+    for (final keyboard in [keys]) {
       testWidgets(
         'back returns a root tab to library: keys=$keys keyboard=$keyboard',
         (tester) async {

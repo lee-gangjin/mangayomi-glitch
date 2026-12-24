@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
-import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/main.dart' as app;
@@ -87,7 +86,6 @@ void main() {
     () async {
       final overrides = HttpOverrides.current;
       HttpOverrides.global = null;
-      final originalPageTurnDuration = GlitchReaderMotion.pageTurnDuration;
       final root = Directory.systemTemp.createTempSync('live_initial');
       final client = _MeasuredClient();
       final api = LiveSyncApiGlitch(client);
@@ -417,13 +415,25 @@ void main() {
           expect(shared.userAgent, 'shared-agent');
           expect(container.read(autoLibraryUpdateIntervalStateProvider), 24);
           expect(container.read(showNSFWStateProvider), true);
-          expect(
-            container
-                .read(extensionsRepoStateProvider(ItemType.manga))
-                .single
-                .jsonUrl,
-            'https://repo.invalid/index.json',
-          );
+          void expectRepositories() {
+            final settings = databases[device].settings.getSync(227)!;
+            expect(
+              settings.mangaExtensionsRepo!.single.jsonUrl,
+              'https://repo.invalid/index.json',
+            );
+            expect(
+              container!
+                  .read(extensionsRepoStateProvider(ItemType.manga))
+                  .map((repo) => repo.jsonUrl),
+              [
+                'https://repo.invalid/index.json',
+                'https://repo.invalid/anime.json',
+                'https://repo.invalid/novel.json',
+              ],
+            );
+          }
+
+          expectRepositories();
           expect(shared.animeExtensionsRepo!.single.hidden, true);
           expect(
             shared.novelExtensionsRepo!.single.jsonUrl,
@@ -444,7 +454,6 @@ void main() {
           ) {
             await Future<void>.delayed(const Duration(milliseconds: 20));
           }
-          expect(GlitchReaderMotion.pageTurnDuration, originalPageTurnDuration);
           final peer = sessions.first;
           final info = await api.request(
             server,
@@ -525,7 +534,6 @@ void main() {
           ) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
           }
-          expect(GlitchReaderMotion.pageTurnDuration, originalPageTurnDuration);
           expect(
             container.read(hideChapterNumberNoticeProviderGlitch).value,
             false,
@@ -546,13 +554,7 @@ void main() {
             await Future<void>.delayed(const Duration(milliseconds: 20));
           }
           expect(container.read(autoLibraryUpdateIntervalStateProvider), 48);
-          expect(
-            container
-                .read(extensionsRepoStateProvider(ItemType.manga))
-                .single
-                .jsonUrl,
-            'https://repo.invalid/index.json',
-          );
+          expectRepositories();
           expect(container.read(liveSyncRuntimeProviderGlitch).pending, 0);
           await settingsRepository.update(
             (s) => s.userAgent = 'changed-locally',

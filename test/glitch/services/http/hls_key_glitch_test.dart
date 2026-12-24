@@ -138,9 +138,9 @@ void main() {
       'Referer': 'https://example.com/',
     };
     expect(HlsKeyGlitch.strip(headers), {'Referer': 'https://example.com/'});
-    expect(HlsKeyGlitch.keyOf(headers), List.generate(16, (i) => i));
+    expect(HlsKeyGlitch(headers).key, List.generate(16, (i) => i));
     expect(HlsKeyGlitch.strip(null), isNull);
-    expect(HlsKeyGlitch.keyOf({'Referer': 'x'}), isNull);
+    expect(HlsKeyGlitch({'Referer': 'x'}).key, isNull);
   });
 }
 

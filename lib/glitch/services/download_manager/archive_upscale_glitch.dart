@@ -6,8 +6,6 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/glitch/services/upscale/janai_auto_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
-import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/services/download_manager/m3u8/models/download.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
 import 'package:path/path.dart' as p;
 
@@ -16,11 +14,6 @@ import 'upscaled_image_glitch.dart';
 const archiveManifestGlitch = 'GlitchUpscale.json';
 final archiveUpscaleStagesGlitch = ValueNotifier<Map<int, String>>({});
 Future<void> _archiveQueue = Future.value();
-
-class ArchiveUpscaleProgressGlitch extends DownloadProgress {
-  ArchiveUpscaleProgressGlitch(int completed, int total, {bool done = false})
-    : super(completed, total, ItemType.manga, isCompleted: done);
-}
 
 Future<void> queueArchiveUpscaleGlitch({
   required int id,

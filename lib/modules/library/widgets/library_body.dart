@@ -213,6 +213,7 @@ class LibraryBody extends ConsumerWidget {
 /// Uses the cached filtering provider for consistent results without
 /// re-running the filter logic.
 class CategoryBadge extends ConsumerWidget {
+  final int? countGlitch; // GLITCH
   final ItemType itemType;
   final int categoryId;
   final int downloadFilterType;
@@ -228,6 +229,7 @@ class CategoryBadge extends ConsumerWidget {
   final List<String> sourceIds;
 
   const CategoryBadge({
+    this.countGlitch, // GLITCH
     super.key,
     required this.itemType,
     required this.categoryId,
@@ -246,6 +248,7 @@ class CategoryBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (countGlitch case final count?) return categoryBadgeGlitch(count); // GLITCH
     final mangas = ref.watch(
       getAllMangaStreamProvider(categoryId: null, itemType: itemType),
     );

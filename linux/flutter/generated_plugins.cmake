@@ -8,7 +8,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_qjs
   flutter_secure_storage_linux
   isar_community_flutter_libs
-  m_extension_server
   media_kit_libs_linux
   screen_retriever_linux
   url_launcher_linux

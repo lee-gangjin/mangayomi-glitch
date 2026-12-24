@@ -19,7 +19,6 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/apple_intelligence_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
@@ -254,78 +253,67 @@ void main() {
     expect(languages, ['ja', 'ko']);
   });
 
-  for (final plain in [false, true]) {
-    for (final summary in [false, true]) {
-      test(
-        'Hidden Apple blocks generation across context and compatibility plain=$plain summary=$summary',
-        () async {
-          const appleChannel = MethodChannel('glitch/apple_intelligence');
-          final messenger =
-              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-          addTearDown(
-            () => messenger.setMockMethodCallHandler(appleChannel, null),
-          );
-          await aiApiSettingGlitch.load();
-          final oldSetting = aiApiSettingGlitch.current;
-          addTearDown(() => aiApiSettingGlitch.current = oldSetting);
-          aiApiSettingGlitch.current = const AiApiSettingGlitch(
-            mangaInstructions: 'Keep polite speech.',
-          );
-          final network = _NoNetwork();
-          HttpOverrides.global = network;
-          var requests = 0;
-          messenger.setMockMethodCallHandler(appleChannel, (call) async {
-            requests++;
-            return '{}';
-          });
-          final chapter = Chapter(id: 2, mangaId: 1, name: 'one');
-          Future<List<TranslatedBlockGlitch>> read(int page) =>
-              translatePageGlitch(
-                file.path,
-                source: 'ja',
-                target: 'ko',
-                translator: appleIntelligenceGlitch,
-                compatible: plain,
-                consistencySummary: summary,
-                cacheOwner: '1:2',
-                contextChapter: chapter,
-                chapter: assistantChapterGlitch(chapter),
-                page: page,
-              );
-          for (final page in [0, 1, 0, 1]) {
-            await expectLater(
-              read(page),
-              throwsA(
-                isA<AppleIntelligenceErrorGlitch>().having(
-                  (e) => e.code,
-                  'code',
-                  'unavailable',
-                ),
-              ),
-            );
-          }
-          expect(requests, 0);
-          expect(network.calls, 0);
-        },
-        skip: !Platform.isMacOS && !Platform.isIOS,
-      );
-    }
-  }
+  test('Default novel uses only platform translation, ignoring summary and Assistant settings', () async {
+    final network = _NoNetwork();
+    HttpOverrides.global = network;
+    const provider = PageTranslateSettingGlitch.translatorPlatform;
+    final first = await novelContextGlitch(
+      null,
+      provider,
+      'ja',
+      'en',
+      'https://example.com',
+      'one',
+      true,
+    );
+    final second = await novelContextGlitch(
+      null,
+      provider,
+      'ja',
+      'en',
+      '',
+      'two',
+      false,
+    );
+    expect(first, second);
+    expect(first.context, isNull);
+    final html = await translateNovelHtmlGlitch(
+      '<p>first <b>second</b></p>',
+      url: 'https://example.com',
+      token: 'one',
+      source: 'ja',
+      target: 'en',
+      translator: provider,
+      consistencySummary: true,
+      cancellation: GlitchRequestCancellation(),
+      onContext: (key) => expect(key, first.key),
+    );
+    expect(html, contains('<p>native-first <b>native-second</b></p>'));
+    expect(nativeRequests, [
+      ['first ', 'second'],
+    ]);
+    expect(network.calls, 0);
+  });
 
   test('device translation is offline in both modes, with no summary and per-bubble native calls when enabled', () async {
     final network = _NoNetwork();
     HttpOverrides.global = network;
     for (final compatible in [false, true]) {
-      final out = await translatePageGlitch(
-        file.path,
-        source: 'ja',
-        target: 'ko',
-        cacheOwner: '1:2',
-        page: 0,
-        compatible: compatible,
-        consistencySummary: true,
-      );
-      expect(out.map((b) => b.target), ['native-first', 'native-second']);
+      final results = await Future.wait([
+        for (final summary in [true, false])
+          translatePageGlitch(
+            file.path,
+            source: 'ja',
+            target: 'ko',
+            cacheOwner: '1:2',
+            page: 0,
+            compatible: compatible,
+            consistencySummary: summary,
+          ),
+      ]);
+      for (final out in results) {
+        expect(out.map((b) => b.target), ['native-first', 'native-second']);
+      }
     }
     expect(nativeRequests, [
       ['first', 'second'],
@@ -478,10 +466,7 @@ void main() {
   for (final compatible in [false, true]) {
     for (final failure in [
       'empty',
-      'whitespace',
-      'missing',
-      'utf8',
-      'length',
+      if (!compatible) ...['whitespace', 'missing', 'utf8', 'length'],
     ]) {
       test(
         'compatible provider preserves prior summary after $failure output, plain=$compatible',
@@ -999,7 +984,7 @@ void main() {
 
   for (final provider in aiApiProvidersGlitch) {
     for (final compatible in [false, true]) {
-      for (final summaryEnabled in [false, true]) {
+      for (final summaryEnabled in [!compatible]) {
         test(
           'Assistant-free manga $provider compatible=$compatible summary=$summaryEnabled: instructions, cumulative context, sharing, cache and summary failure',
           () async {

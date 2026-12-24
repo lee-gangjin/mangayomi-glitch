@@ -328,10 +328,6 @@ class DiscoveryMedia {
   /// Preferred display title: English, then Romaji, then Native.
   String get title => english ?? romaji ?? native ?? "Unknown";
 
-  /// Search term to bridge to installed sources (extensions match by title, so
-  /// Romaji is usually the safest key, with English as a fallback).
-  String get searchTitle => romaji ?? english ?? native ?? "";
-
   /// AniList type is ANIME or MANGA (novels are MANGA with format NOVEL).
   bool get isAnime => type == "ANIME";
 

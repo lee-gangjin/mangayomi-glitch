@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/mihon/failure_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/wireguard/exit_error_glitch.dart'; // GLITCH
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/core/navigation/app_navigator.dart';
@@ -29,6 +30,7 @@ void recordError(
   String? detail,
   LogLevel level = LogLevel.error,
 }) {
+  if (error is MihonFailureGlitch) detail ??= error.cause; // GLITCH
   if (detail != null) error = '$error\n$detail';
   CrashReports.record(source: source, error: error, stack: stack);
   if (kDebugMode || _developerMode()) {

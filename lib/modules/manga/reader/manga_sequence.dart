@@ -8,6 +8,7 @@ part of 'reader_view.dart';
 class _MangaSequence extends ReaderSequence<ReaderEntry> {
   _MangaSequence(this.reader);
   final _MangaChapterPageGalleryState reader;
+  int marginGlitch = 0; // GLITCH
 
   /// The first page of what is on show: its place is found again when the list changes around it.
   UChapDataPreload? shown;
@@ -233,18 +234,10 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
   double estimate(ReaderEntry entry, int part) {
     if (!continuous) return height;
     final own = units(entry.chapter.id);
-    double? aspect(UChapDataPreload? page) =>
-        page?.loadedWidth != null &&
-            page?.loadedHeight != null &&
-            page!.loadedWidth! > 0
-        ? page.loadedHeight! / page.loadedWidth!
-        : null;
     // A page not loaded yet is taken to be as tall as one of its chapter that is.
-    final known =
-        aspect(own.elementAtOrNull(part)?.first) ??
-        own.map((unit) => aspect(unit.first)).nonNulls.firstOrNull;
+    final known = readerPageAspectGlitch(own, part); // GLITCH
     if (_horizontal) return height / (known ?? 1 / 0.7);
-    return width *
+    return unfoldedPageWidthGlitch(width, marginGlitch) * // GLITCH
         (known ?? (reader._cachedReaderMode == ReaderMode.webtoon ? 2.5 : 1.4));
   }
 
@@ -295,12 +288,22 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
   }
 
   @override
-  Widget page(BuildContext context, ReaderEntry entry, int part) {
+  bool printed(ReaderEntry entry, int part, bool left) {
+    final unit = units(entry.chapter.id).elementAtOrNull(part);
+    return unit != null &&
+        unit.length == 2 &&
+        unit[left != reverse ? 0 : 1].loadedWidth != null;
+  }
+
+  @override
+  Widget page(BuildContext context, ReaderEntry entry, int part) =>
+      unfoldedPageGlitch(marginGlitch, _page(context, entry, part)); // GLITCH
+
+  Widget _page(BuildContext context, ReaderEntry entry, int part) {
     final unit = units(entry.chapter.id).elementAtOrNull(part);
     if (unit == null) return const SizedBox.shrink();
     final all = reader.pages;
     final index = all.indexOf(unit.first);
-    final background = reader.ref.watch(backgroundColorStateProvider);
     if (continuous) {
       return WebtoonItem(
         unit: unit,
@@ -311,7 +314,6 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
             reader.ref.watch(showPageGapsStateProvider) &&
             reader._cachedReaderMode != ReaderMode.webtoon &&
             part < units(entry.chapter.id).length - 1,
-        backgroundColor: background,
         onLongPressData: (data) => ImageActionsDialog.show(
           context: context,
           data: data,
@@ -344,16 +346,14 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
           pageController: pages,
           controller: reader._pageControllerFor(unit.first),
           isVisible: index == visible,
-          backgroundColor: background,
           onFailedToLoadImage: reader._onFailedToLoadImage,
           onWidePage: reader.splitWidePage,
           onWideSinglePageLoaded: reader._onWideSinglePageLoaded,
         ),
-      );
+      ).wrapGlitch((child) => SpreadStatusScopeGlitch(child: child)); // GLITCH
     }
     return DoublePageView.paged(
       pages: reverse ? unit.reversed.toList() : unit,
-      backgroundColor: background,
       scrollDirection: axis,
       onZoomChanged: (zoomed) {
         if (identical(unit.first, reader.currentZoomPage) &&
@@ -387,7 +387,7 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
         manga: reader.chapter.manga.value!,
         chapterName: reader.chapter.name!,
       ),
-    );
+    ).wrapGlitch((child) => SpreadStatusScopeGlitch(child: child)); // GLITCH
   }
 
   @override

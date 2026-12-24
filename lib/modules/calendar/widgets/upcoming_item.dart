@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -46,7 +46,7 @@ class UpcomingItem extends ConsumerWidget {
 
   ImageProvider _getImageProvider(WidgetRef ref) {
     if (manga.customCoverImage != null) {
-      return MemoryImage(manga.customCoverImage as Uint8List);
+      return glitchCustomCoverProvider(manga); // GLITCH
     }
     return coverProvider(
       toImgUrl(manga.customCoverFromTracker ?? manga.imageUrl ?? ''),

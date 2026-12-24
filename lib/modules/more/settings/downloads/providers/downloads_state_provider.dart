@@ -77,9 +77,9 @@ class ConcurrentDownloadsState extends _$ConcurrentDownloadsState {
     return settingsRepository.current.concurrentDownloads ?? 1;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.concurrentDownloads = value);
+    if (end) settingsRepository.update((s) => s.concurrentDownloads = value);
   }
 }
 
@@ -97,28 +97,15 @@ class AllowConcurrentDownloadsState extends _$AllowConcurrentDownloadsState {
 }
 
 @riverpod
-class AskDownloadDestinationState extends _$AskDownloadDestinationState {
-  @override
-  bool build() {
-    return settingsRepository.current.askDownloadDestination ?? true;
-  }
-
-  void set(bool value) {
-    state = value;
-    settingsRepository.update((s) => s.askDownloadDestination = value);
-  }
-}
-
-@riverpod
 class DownloadDelaySecondsState extends _$DownloadDelaySecondsState {
   @override
   int build() {
     return settingsRepository.current.downloadDelaySeconds ?? 0;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.downloadDelaySeconds = value);
+    if (end) settingsRepository.update((s) => s.downloadDelaySeconds = value);
   }
 }
 

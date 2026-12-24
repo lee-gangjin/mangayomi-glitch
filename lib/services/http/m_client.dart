@@ -1,5 +1,8 @@
 import 'package:mangayomi/glitch/services/http/cookie_host_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/sni_webview_proxy_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart'; // GLITCH
 import '../../glitch/services/http/loopback_server_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
@@ -16,7 +19,7 @@ import 'package:mangayomi/eval/model/m_bridge.dart';
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
+// GLITCH
 
 import 'package:mangayomi/eval/model/m_source.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
@@ -30,7 +33,7 @@ import 'package:mangayomi/services/http/rhttp/rhttp.dart' as rhttp;
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
 import 'package:mangayomi/services/http/doh/doh_custom_store.dart';
 import 'package:mangayomi/services/http/cf_proxy_store.dart';
-import 'package:mangayomi/services/remote_webview/remote_webview_host.dart';
+// GLITCH
 import 'package:mangayomi/utils/localized_message.dart';
 import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/error_toast.dart';
@@ -127,7 +130,7 @@ class MClient {
       retryPolicy: ResolveCloudFlareChallenge(showCloudFlareError),
       interceptors: [
         MCookieManager(reqcopyWith, useDefaultUserAgent: useDefaultUserAgent),
-        LoggerInterceptor(showCloudFlareError),
+        LoggerInterceptor(showCloudFlareError, quietGlitch: reqcopyWith?['repositoryGlitch'] == true), // GLITCH
       ],
     );
   }
@@ -186,6 +189,7 @@ class MClient {
     flutter_inappwebview.InAppWebViewController? webViewController, {
     String? cookie,
   }) async {
+    if ((cookie ?? '').isEmpty && !Platform.isLinux) return _saveWebviewCookiesGlitch(url, ua, webViewController); // GLITCH
     List<String> cookies = [];
     // if incoming cookie is not empty, use it first
     if (cookie != null && cookie.isNotEmpty) {
@@ -216,6 +220,7 @@ class MClient {
       );
       await settingsRepository.update((s) => s.cookiesList = filteredCookies);
     }
+    if (await keepWebviewAgentGlitch(ua)) return; // GLITCH
     ua = normalizeUserAgent(ua);
     if (ua.isNotEmpty) {
       await settingsRepository.update((s) => s.userAgent = ua);
@@ -235,7 +240,7 @@ class MClient {
     final oldCookies = settingsRepository.current.cookiesList ?? [];
     final host = Uri.parse(url).host;
     final newCookies = removeCookiesForHost(oldCookies, host);
-    await settingsRepository.update((s) => s.cookiesList = newCookies);
+    await E2eeSecretsGlitch.clearCookies(host, () => settingsRepository.update((s) => s.cookiesList = newCookies.where((c) => !E2eeCookiesGlitch.sameSite(host, cookieHostGlitch(c.host ?? ''))).toList())); // GLITCH
   }
 }
 
@@ -247,6 +252,7 @@ class MCookieManager extends InterceptorContract {
 
   @override
   Future<BaseRequest> interceptRequest({required BaseRequest request}) async {
+    await E2eeCookiesGlitch.fresh('${request.url}'); // GLITCH
     final settings = settingsRepository.currentOrNull;
     final cookie = MClient.getCookiesPref(
       request.url.toString(),
@@ -362,13 +368,14 @@ String redactHeadersInText(String text) =>
     text.replaceAllMapped(_redactedHeaderInText, (m) => '${m[1]}: <redacted>');
 
 class LoggerInterceptor extends InterceptorContract {
-  LoggerInterceptor(this.showCloudFlareError);
+  LoggerInterceptor(this.showCloudFlareError, {this.quietGlitch = false}); // GLITCH
+  final bool quietGlitch;
   bool showCloudFlareError;
   @override
   Future<BaseRequest> interceptRequest({required BaseRequest request}) async {
     final head = "----- Request -----\n${request.toString()}\nheaders: ";
 
-    if (kDebugMode || useLogger) {
+    if (!quietGlitch && (kDebugMode || useLogger)) { // GLITCH
       // The console keeps the real headers for debugging; only the log file,
       // which gets shared, has them redacted.
       // ignore: avoid_print
@@ -388,7 +395,7 @@ class LoggerInterceptor extends InterceptorContract {
       final content =
           "----- Response -----\n${response.request?.method}: ${response.request?.url}, statusCode: ${response.statusCode} ${cloudflare ? "Failed to bypass Cloudflare" : ""}";
 
-      if (kDebugMode || useLogger) {
+      if (!quietGlitch && (kDebugMode || useLogger)) { // GLITCH
         // ignore: avoid_print
         print(content);
         Logger.add(LoggerLevel.info, content);
@@ -576,80 +583,9 @@ Future<bool> solveWithCfProxy(String proxyUrl, String targetUrl) async {
 
 int cfPort = 0;
 
-/// Secret the extension server presents to drive WebViews over
-/// [RemoteWebViewHost.path]; regenerated every time the server starts.
-String webviewBridgeToken = '';
-HttpServer? _cfServer;
-
-String _newWebviewBridgeToken() {
-  final random = Random.secure();
-  return List.generate(
-    32,
-    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-  ).join();
-}
-
-/// Cloudflare Resolution Webview Server
-Future<void> webviewServer() async {
-  return startWebviewServerGlitch(); // GLITCH
-  // ignore: dead_code
-  try {
-    _cfServer = await HttpServer.bind(InternetAddress.loopbackIPv4, cfPort);
-    cfPort = _cfServer!.port;
-    webviewBridgeToken = _newWebviewBridgeToken();
-    _cfServer!.listen(
-      (HttpRequest request) {
-        if (request.uri.path == RemoteWebViewHost.path) {
-          unawaited(
-            RemoteWebViewHost.accept(request, token: webviewBridgeToken),
-          );
-        } else if (request.method == 'POST' &&
-            request.uri.path == '/resolve_cf') {
-          _handleResolveCf(request);
-        } else if (request.method == 'POST' &&
-            request.uri.path == '/evaluateJavascriptViaWebview') {
-          _evaluateJavascriptViaWebview(request);
-        } else {
-          request.response
-            ..statusCode = HttpStatus.notFound
-            ..write('Not Found')
-            ..close();
-        }
-      },
-      onError: (e, st) {
-        if (kDebugMode) {
-          debugPrint("CF server listener error: $e\n$st");
-        }
-      },
-      cancelOnError: false,
-    );
-  } catch (e, st) {
-    if (kDebugMode) {
-      debugPrint(
-        "Couldn't start Cloudflare Resolution Webview Server: $e\n$st",
-      );
-    }
-    botToast(
-      localizedMessage(
-        (l10n) => l10n.cloudflare_resolution_webview_server_start_failed,
-      ),
-    );
-  }
-}
-
-Future<void> stopwebviewServer() async {
-  return stopWebviewServerGlitch(); // GLITCH
-  // ignore: dead_code
-  final server = _cfServer;
-  if (server == null) return;
-  try {
-    await server.close(force: true);
-  } finally {
-    _cfServer = null;
-    cfPort = 0;
-    webviewBridgeToken = '';
-  }
-}
+// GLITCH
+Future<void> webviewServer() => startWebviewServerGlitch();
+Future<void> stopwebviewServer() => stopWebviewServerGlitch();
 
 Future<void> _handleResolveCf(HttpRequest request) async {
   return _handleResolveCfGlitch(request); // GLITCH

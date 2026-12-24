@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/settings.dart';
@@ -53,11 +55,26 @@ class NovelScrollProgressBanner extends StatelessWidget {
     required this.maxOffset,
   });
 
+  String _label() {
+    final pagination = cachedPagination();
+    if (!isContinuous && pagination != null && pagination.pageCount > 0) {
+      return effectivePageMode == PageMode.doublePage
+          ? pagination.pageLabelForSpread(currentSpreadIndex())
+          : pagination.pageLabelForIndex(currentSpreadIndex());
+    }
+    final curMax = maxOffset();
+    final scrollPercentage = curMax > 0
+        ? ((offset() / curMax) * 100).clamp(0, 100).toInt()
+        : 0;
+    return '$scrollPercentage %';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<double>(
+    return _LabelBuilder( // GLITCH
       stream: rebuildStream,
-      builder: (context, asyncSnapshot) {
+      label: _label,
+      builder: (context, displayLabel) {
         return Consumer(
           builder: (context, ref, child) {
             final customBackgroundColor = ref.watch(
@@ -66,21 +83,6 @@ class NovelScrollProgressBanner extends StatelessWidget {
             final customTextColor = ref.watch(
               novelReaderTextColorStateProvider,
             );
-            final pagination = cachedPagination();
-            final String displayLabel;
-            if (!isContinuous &&
-                pagination != null &&
-                pagination.pageCount > 0) {
-              displayLabel = effectivePageMode == PageMode.doublePage
-                  ? pagination.pageLabelForSpread(currentSpreadIndex())
-                  : pagination.pageLabelForIndex(currentSpreadIndex());
-            } else {
-              final curMax = maxOffset();
-              final scrollPercentage = curMax > 0
-                  ? ((offset() / curMax) * 100).clamp(0, 100).toInt()
-                  : 0;
-              displayLabel = '$scrollPercentage %';
-            }
             return Row(
               children: [
                 Expanded(
@@ -118,4 +120,52 @@ class NovelScrollProgressBanner extends StatelessWidget {
       },
     );
   }
+}
+
+class _LabelBuilder extends StatefulWidget {
+  const _LabelBuilder({
+    required this.stream,
+    required this.label,
+    required this.builder,
+  });
+  final Stream<double> stream;
+  final String Function() label;
+  final Widget Function(BuildContext context, String label) builder;
+
+  @override
+  State<_LabelBuilder> createState() => _LabelBuilderState();
+}
+
+class _LabelBuilderState extends State<_LabelBuilder> {
+  StreamSubscription<double>? _events;
+  String? _shown;
+
+  void _listen() {
+    _events?.cancel();
+    _events = widget.stream.listen((_) {
+      if (widget.label() != _shown) setState(() {});
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(_LabelBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stream != widget.stream) _listen();
+  }
+
+  @override
+  void dispose() {
+    _events?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _shown = widget.label());
 }

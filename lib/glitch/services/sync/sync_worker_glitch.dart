@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/models/sync_preference.dart';
 import 'package:mangayomi/providers/sync_providers.dart';
@@ -12,6 +13,7 @@ import 'package:mangayomi/services/sync/sync_change_collector.dart';
 import 'package:mangayomi/glitch/services/sync/sync_entity_applier_glitch.dart';
 import 'package:mangayomi/glitch/services/sync/sync_chapters_glitch.dart';
 import 'package:mangayomi/utils/log/logger.dart';
+import 'package:mangayomi/glitch/services/engine_workers_glitch.dart';
 
 class _Boot {
   final SendPort sendPort;
@@ -83,10 +85,8 @@ class GlitchSyncWorker {
         }
       }
     });
-    _isolate = await Isolate.spawn(
-      _entry,
-      boot,
-      debugName: 'glitch-sync-worker',
+    _isolate = engineWorkerGlitch(
+      await Isolate.spawn(_entry, boot, debugName: 'glitch-sync-worker'),
     );
     _commands = await ready.future.timeout(const Duration(seconds: 30));
   }
@@ -180,6 +180,7 @@ class GlitchSyncWorker {
             );
             boot.sendPort.send({'id': id, 'ok': true, 'data': changed});
           case 'stop':
+            settingsRepository.forget();
             await isar.close();
             boot.sendPort.send({'id': id, 'ok': true, 'data': null});
             port.close();

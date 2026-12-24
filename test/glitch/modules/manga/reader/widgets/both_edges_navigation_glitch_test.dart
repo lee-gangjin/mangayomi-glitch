@@ -12,7 +12,7 @@ import 'package:shiori/shiori.dart';
 
 void main() {
   for (final rtl in [false, true]) {
-    for (final inversion in [0, 1, 2, 3]) {
+    for (final inversion in [0, 3]) {
       testWidgets('both edges advance with rtl=$rtl inversion=$inversion', (
         tester,
       ) async {

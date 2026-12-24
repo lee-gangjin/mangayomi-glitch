@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/services/secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/glitch/services/live_sync/traffic_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
 import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -60,6 +61,8 @@ bool isInsecureLiveSyncServerGlitch(String value) {
   return uri.host != 'localhost' &&
       !(InternetAddress.tryParse(uri.host)?.isLoopback ?? false);
 }
+
+typedef ResetVerificationGlitch = ({String proof, String flow, int expires});
 
 class LiveSyncSessionGlitch {
   LiveSyncSessionGlitch(this.server, this.data) {
@@ -149,6 +152,7 @@ class LiveSyncApiGlitch {
     Map<String, dynamic> body = const {},
     String? token,
     int protocol = 3,
+    Set<String> features = const {},
   }) async {
     if (protocol != 3) throw const LiveSyncErrorGlitch('incompatible_server');
     final abort = Completer<void>();
@@ -162,7 +166,10 @@ class LiveSyncApiGlitch {
     request.headers['Content-Type'] = 'application/json';
     await LiveSyncDiagnosticsGlitch.ready;
     request.headers['User-Agent'] = liveSyncUserAgentGlitch;
-    request.headers['X-Live-Sync-Features'] = 'lenient_identity';
+    request.headers['X-Live-Sync-Features'] = {
+      'lenient_identity',
+      ...features,
+    }.join(',');
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (method != 'GET') request.body = jsonEncode(body);
     if ((path == 'push' || path == 'replace-library') &&
@@ -212,6 +219,8 @@ class LiveSyncApiGlitch {
             'busy',
             'unavailable',
             'device_limit',
+            'e2ee_conflict',
+            'e2ee_busy',
             'cursor_expired',
             'snapshot_expired',
             'invalid_cursor',
@@ -359,24 +368,15 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
   Set<String> _capabilities = {};
   int get syncProtocol => 3;
   bool get supportsMangaUpscale => _capabilities.contains('manga_upscale');
-  bool get supportsRealCugan =>
-      supportsMangaUpscale && _capabilities.contains('realcugan');
-  bool get supportsRealEsrgan =>
-      supportsMangaUpscale && _capabilities.contains('realesrgan');
-  bool supportsUpscaleMode(String mode) => switch (mode) {
-    'metalfx' || 'remote' => false,
-    'janaiSpan' => supportsMangaUpscale && _capabilities.contains('janai_span'),
-    'realcugan' => supportsRealCugan,
-    'realesrgan' => supportsRealEsrgan,
-    'mangajanai' || 'illustrationjanai' =>
-      supportsMangaUpscale && _capabilities.contains('janai'),
-    _ => supportsMangaUpscale,
-  };
   bool get supportsDetailVisibility =>
       _capabilities.contains('detail_visibility');
   bool get supportsLibraryUpdate => _capabilities.contains('library_update');
   bool get supportsLenientIdentity =>
       _capabilities.contains('lenient_identity');
+  bool get supportsProgressDelta => _capabilities.contains('progress_delta_v1');
+  bool get supportsCompactReceipt =>
+      _capabilities.contains('compact_receipt_v1');
+  bool get supportsSocketChanges => _capabilities.contains('ws_changes_v1');
   bool get supportsLibraryReplace => _capabilities.contains('library_replace');
   bool get supportsExtensionPreferences =>
       _capabilities.contains('extension_preferences');
@@ -389,6 +389,15 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
   bool get supportsExtensionVersions =>
       _capabilities.contains('extension_versions');
 
+  bool get supportsE2eeResetPasskey =>
+      supportsE2eeReset &&
+      _capabilities.contains('passkeys') &&
+      _capabilities.contains('e2ee_reset_passkey_v1');
+  bool get supportsE2eeReset =>
+      supportsE2eeDevices && _capabilities.contains('e2ee_reset_v1');
+  bool get supportsE2eeDevices =>
+      _capabilities.contains(e2eeSasGlitch) &&
+      _capabilities.contains(e2eeVaultDomainGlitch);
   bool get supportsClientSettings => _capabilities.contains('client_settings');
 
   bool get supportsSettingsGroups => _capabilities.contains('settings_groups');
@@ -425,6 +434,14 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     });
   }
 
+  Future<void> withSecretSession(String scope, Future<void> Function() write) =>
+      _exclusive(() async {
+        if (state.session?.scope != scope || _storageFailed) {
+          throw const LiveSyncErrorGlitch('session_changed');
+        }
+        await write();
+      });
+
   Future<void> _operations = Future.value();
   Future<T> _exclusive<T>(Future<T> Function() operation) {
     final result = _operations.then((_) => operation());
@@ -438,15 +455,46 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     String method = 'GET',
     Map<String, dynamic> body = const {},
     int protocol = 3,
+    Set<String> features = const {},
   }) async {
     await ready;
     return _exclusive(() {
       if (state.session?.scope != scope || _storageFailed) {
         throw const LiveSyncErrorGlitch('unauthorized');
       }
-      return _authorized(path, method: method, body: body, protocol: protocol);
+      return _authorized(
+        path,
+        method: method,
+        body: body,
+        protocol: protocol,
+        features: features,
+      );
     });
   }
+
+  Future<Map<String, dynamic>> pairingRequest(
+    LiveSyncSessionGlitch original,
+    String path,
+    Map<String, dynamic> body,
+  ) => _exclusive(() {
+    final session = state.session;
+    if (session == null ||
+        session.scope != original.scope ||
+        session.accessToken != original.accessToken ||
+        _storageFailed ||
+        !supportsE2eeDevices ||
+        path == 'reset' && !supportsE2eeReset ||
+        (path.startsWith('reset-') || body.containsKey('reset_proof')) &&
+            !supportsE2eeResetPasskey) {
+      throw const LiveSyncErrorGlitch('session_changed');
+    }
+    return _api.request(
+      session.server,
+      'e2ee-fresh/$path',
+      body: body,
+      token: session.accessToken,
+    );
+  });
 
   Future<LiveSyncSessionGlitch> eventSession(
     String scope, {
@@ -636,6 +684,128 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     await _loadDevices();
   }
 
+  static (String, String) _passkeyCodes() {
+    final random = Random.secure();
+    final verifier = base64UrlEncode(
+      List.generate(32, (_) => random.nextInt(256)),
+    ).replaceAll('=', '');
+    final challenge = base64UrlEncode(
+      sha256.convert(ascii.encode(verifier)).bytes,
+    ).replaceAll('=', '');
+    return (verifier, challenge);
+  }
+
+  static (String, Uri) _passkeyDestination(
+    String server,
+    Map<String, dynamic> started,
+  ) {
+    final flow = started['flow'];
+    final destination = Uri.tryParse(
+      started['authorization_url'] as String? ?? '',
+    );
+    final origin = Uri.parse(server);
+    if (flow is! String ||
+        !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(flow) ||
+        destination == null ||
+        !destination.hasAuthority ||
+        destination.scheme != origin.scheme ||
+        destination.origin != origin.origin ||
+        destination.userInfo.isNotEmpty ||
+        destination.hasFragment ||
+        destination.path != '/passkeys/app' ||
+        destination.queryParametersAll.length != 1 ||
+        destination.queryParametersAll['flow']?.length != 1 ||
+        destination.queryParameters['flow'] != flow) {
+      throw const LiveSyncErrorGlitch('invalid_response');
+    }
+    return (flow, destination);
+  }
+
+  Future<void> cancelResetPasskey(
+    LiveSyncSessionGlitch session,
+    String flow,
+  ) async {
+    try {
+      await pairingRequest(session, 'reset-cancel', {'flow': flow});
+    } catch (_) {}
+  }
+
+  Future<ResetVerificationGlitch?> verifyResetPasskey(
+    LiveSyncSessionGlitch session,
+    E2eeSnapshotGlitch snapshot, {
+    required Future<bool> Function(Uri) openBrowser,
+    required bool Function() active,
+  }) async {
+    if (!supportsE2eeResetPasskey ||
+        isInsecureLiveSyncServerGlitch(session.server)) {
+      throw const LiveSyncErrorGlitch('passkey_unavailable');
+    }
+    bool current() =>
+        ref.mounted && identical(state.session, session) && active();
+    if (!current()) return null;
+    final (verifier, challenge) = _passkeyCodes();
+    final start = await pairingRequest(session, 'reset-start', {
+      'code_challenge': challenge,
+      'generation': snapshot.generation,
+      'version': snapshot.version,
+    });
+    final (flow, destination) = _passkeyDestination(session.server, start);
+    var verified = false;
+    try {
+      if (!current()) return null;
+      final ttl = start['expires_in'];
+      if (ttl is! int || ttl < 1 || ttl > 300) {
+        throw const LiveSyncErrorGlitch('invalid_response');
+      }
+      final deadline = DateTime.now().add(Duration(seconds: ttl));
+      var retry = true;
+      if (!await openBrowser(destination)) {
+        throw const LiveSyncErrorGlitch('passkey_unavailable');
+      }
+      while (current()) {
+        if (!DateTime.now().isBefore(deadline)) {
+          throw const LiveSyncErrorGlitch('passkey_expired');
+        }
+        final Map<String, dynamic> result;
+        try {
+          result = await pairingRequest(session, 'reset-exchange', {
+            'flow': flow,
+            'code_verifier': verifier,
+          });
+        } on LiveSyncErrorGlitch catch (e) {
+          if (!retry || e.code != 'network_error') rethrow;
+          retry = false;
+          continue;
+        }
+        if (!current()) return null;
+        if (result['pending'] != true) {
+          final proof = result['reset_proof'], seconds = result['expires_in'];
+          if (proof is! String ||
+              !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(proof) ||
+              seconds is! int ||
+              seconds > 300) {
+            throw const LiveSyncErrorGlitch('invalid_response');
+          }
+          if (seconds <= 0 || !DateTime.now().isBefore(deadline)) {
+            throw const LiveSyncErrorGlitch('passkey_expired');
+          }
+          verified = true;
+          return (
+            proof: proof,
+            flow: flow,
+            expires:
+                DateTime.now().millisecondsSinceEpoch ~/ 1000 +
+                min<int>(270, seconds),
+          );
+        }
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+      return null;
+    } finally {
+      if (!verified) unawaited(cancelResetPasskey(session, flow));
+    }
+  }
+
   bool _passkeyCancelled = false;
   void cancelPasskey() => _passkeyCancelled = true;
 
@@ -657,34 +827,13 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     }
     _checkedServer = server;
     _capabilities = (info['capabilities'] as List).whereType<String>().toSet();
-    final random = Random.secure();
-    final verifier = base64UrlEncode(
-      List.generate(32, (_) => random.nextInt(256)),
-    ).replaceAll('=', '');
-    final challenge = base64UrlEncode(
-      sha256.convert(ascii.encode(verifier)).bytes,
-    ).replaceAll('=', '');
+    final (verifier, challenge) = _passkeyCodes();
     final started = await api.request(
       server,
       'passkeys/start',
       body: {'device_name': device, 'code_challenge': challenge},
     );
-    final flow = started['flow'];
-    final destination = Uri.tryParse(
-      started['authorization_url'] as String? ?? '',
-    );
-    final origin = Uri.parse(server);
-    if (flow is! String ||
-        !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(flow) ||
-        destination == null ||
-        destination.origin != origin.origin ||
-        destination.userInfo.isNotEmpty ||
-        destination.hasFragment ||
-        destination.path != '/passkeys/app' ||
-        destination.queryParameters.length != 1 ||
-        destination.queryParameters['flow'] != flow) {
-      throw const LiveSyncErrorGlitch('invalid_response');
-    }
+    final (flow, destination) = _passkeyDestination(server, started);
     if (_passkeyCancelled || !ref.mounted) return;
     if (!await openBrowser(destination)) {
       throw const LiveSyncErrorGlitch('passkey_unavailable');
@@ -778,6 +927,7 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     String method = 'GET',
     Map<String, dynamic> body = const {},
     int protocol = 3,
+    Set<String> features = const {},
   }) async {
     var session = state.session;
     if (session == null) throw const LiveSyncErrorGlitch('unauthorized');
@@ -818,6 +968,7 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
           body: body,
           token: session.accessToken,
           protocol: protocol,
+          features: features,
         );
       } on LiveSyncErrorGlitch catch (error) {
         if (renewed || error.code != 'unauthorized') rethrow;
@@ -829,6 +980,7 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
           body: body,
           token: session.accessToken,
           protocol: protocol,
+          features: features,
         );
       }
     } on LiveSyncErrorGlitch catch (error) {
@@ -868,20 +1020,20 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
               'linux',
             ].contains(device['name'])) {
           final name = await ref.read(liveSyncDeviceNameProviderGlitch.future);
-          await _authorized(
-            'devices/current',
-            method: 'PATCH',
-            body: {'name': name},
-          );
-          _set(
-            devices: [
-              for (final item in state.devices)
-                {...item, if (item['current'] == true) 'name': name},
-            ],
-          );
+          await _nameThisDevice(name);
         }
       }
     }
+  }
+
+  Future<void> _nameThisDevice(String name) async {
+    await _authorized('devices/current', method: 'PATCH', body: {'name': name});
+    _set(
+      devices: [
+        for (final item in state.devices)
+          {...item, if (item['current'] == true) 'name': name},
+      ],
+    );
   }
 
   Future<void> renameAccount(String username, String password) =>
@@ -931,17 +1083,7 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
       if (!_capabilities.contains('device_names')) {
         throw const LiveSyncErrorGlitch('device_names_unavailable');
       }
-      await _authorized(
-        'devices/current',
-        method: 'PATCH',
-        body: {'name': name},
-      );
-      _set(
-        devices: [
-          for (final item in state.devices)
-            {...item, if (item['current'] == true) 'name': name},
-        ],
-      );
+      await _nameThisDevice(name);
     }
     await ref.read(liveSyncDeviceNameProviderGlitch.notifier).save(name);
   }, needsSecrets: false);

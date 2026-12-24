@@ -6,7 +6,7 @@ import 'package:mangayomi/repositories/download_repository.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/local_folders.dart';
-import 'package:mangayomi/providers/browse_state_provider.dart';
+// GLITCH
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/services/downloaded_chapter.dart';
@@ -101,7 +101,7 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
       episode.manga.value!.sourceId,
       installedOnly: true,
     );
-    final proxyServer = ref.read(androidProxyServerStateProvider);
+// GLITCH
 
     final isMihonTorrent =
         source?.sourceCodeLanguage == SourceCodeLanguage.mihon &&
@@ -136,7 +136,7 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
           url: episode.url!,
           source: source,
           serviceType: 'getVideoList',
-          proxyServer: proxyServer,
+        // GLITCH
         );
       } catch (e, stackTrace) {
         recordError(e, stack: stackTrace, source: 'get_video_list');
@@ -179,7 +179,7 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
         url: episode.url!,
         source: source,
         serviceType: 'getVideoList',
-        proxyServer: proxyServer,
+      // GLITCH
       );
       final videos = <Video>[];
       final qualityCounts = <String, int>{};

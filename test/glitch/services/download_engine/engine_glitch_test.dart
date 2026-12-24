@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:mangayomi/glitch/modules/manga/download/providers/downloads_glitch.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/download_engine/engine_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/repositories/download_repository.dart';
+import 'package:mangayomi/services/download_manager/download_queue_order.dart';
 
 import '../../repositories/download_queue_database_glitch.dart';
 import 'wait_glitch.dart';
@@ -16,7 +19,6 @@ void main() {
   late DownloadNetworkGlitch network;
   late List<String> log;
   late Map<int, Completer<void>> gates;
-  late Map<int, Completer<void>> prepares;
   late Map<int, List<Object>> faults;
   DownloadEngineGlitch? engine;
 
@@ -54,43 +56,30 @@ void main() {
     await downloadRepository.enqueue(database.isar.chapters.getSync(id)!);
   }
 
-  DownloadEngineGlitch build({
-    int concurrent = 2,
-    bool wifiOnly = false,
-    int ahead = 0,
-    bool parallel = false,
-  }) => engine = DownloadEngineGlitch(
-    prepareAhead: () => ahead,
-    transferParallel: () => parallel,
-    limits: () => (concurrent: concurrent, delaySeconds: 0, wifiOnly: wifiOnly),
-    network: () => network,
-    now: () => clock,
-    runner: (run) async {
-      if (run.prepareOnly) {
-        log.add('prepare ${run.job.id}');
-        await run.stage(DownloadStageGlitch.preparing);
-        final hold = prepares[run.job.id];
-        if (hold != null) await hold.future;
-        await run.plan('plan');
-        throw const DownloadPreparedGlitch();
-      }
-      log.add('start ${run.job.id}');
-      await run.stage(DownloadStageGlitch.transferring);
-      final fault = faults[run.job.id];
-      if (fault != null && fault.isNotEmpty) throw fault.removeAt(0);
-      final gate = gates[run.job.id];
-      if (gate != null) {
-        final remove = run.onCancel(() {
-          if (!gate.isCompleted) {
-            gate.completeError(const DownloadCancelledGlitch());
+  DownloadEngineGlitch build({int concurrent = 2, bool wifiOnly = false}) =>
+      engine = DownloadEngineGlitch(
+        limits: () =>
+            (concurrent: concurrent, delaySeconds: 0, wifiOnly: wifiOnly),
+        network: () => network,
+        now: () => clock,
+        runner: (run) async {
+          log.add('start ${run.job.id}');
+          await run.stage(DownloadStageGlitch.transferring);
+          final fault = faults[run.job.id];
+          if (fault != null && fault.isNotEmpty) throw fault.removeAt(0);
+          final gate = gates[run.job.id];
+          if (gate != null) {
+            final remove = run.onCancel(() {
+              if (!gate.isCompleted) {
+                gate.completeError(const DownloadCancelledGlitch());
+              }
+            });
+            await gate.future;
+            remove();
           }
-        });
-        await gate.future;
-        remove();
-      }
-      log.add('done ${run.job.id}');
-    },
-  );
+          log.add('done ${run.job.id}');
+        },
+      );
 
   DownloadStageGlitch stage(int id) =>
       DownloadStageGlitch.of(downloadRepository.getById(id)!);
@@ -100,7 +89,6 @@ void main() {
     network = (online: true, unmetered: true);
     log = [];
     gates = {};
-    prepares = {};
     faults = {};
   });
 
@@ -128,64 +116,27 @@ void main() {
     expect([1, 2, 3].map(stage), everyElement(DownloadStageGlitch.complete));
   });
 
-  test('preparation runs ahead of transfers when lanes are split', () async {
-    for (final id in [1, 2, 3, 4]) {
+  test('queued downloads start in the order the queue screen lists, a '
+      'manual order first', () async {
+    for (final id in [110, 109, 108, 101]) {
       await add(id);
     }
-    gates[1] = Completer();
-    final running = build(concurrent: 1, ahead: 100);
-    await running.start();
-    await untilGlitch(
-      () =>
-          log.contains('start 1') &&
-          [2, 3, 4].every(
-            (id) => downloadRepository.getById(id)!.transferPlan == 'plan',
-          ),
-    );
-    expect(log.where((entry) => entry.startsWith('prepare')), [
-      'prepare 1',
-      'prepare 2',
-      'prepare 3',
-      'prepare 4',
+    await DownloadQueueOrder.setOrder([109]);
+    await build(concurrent: 1).start();
+    await engine!.idle();
+    expect(log.where((line) => line.startsWith('start')), [
+      'start 109',
+      'start 101',
+      'start 108',
+      'start 110',
     ]);
-    expect(log.where((entry) => entry.startsWith('start')), ['start 1']);
-    expect(
-      [2, 3, 4].map((id) => downloadRepository.getById(id)!.transferPlan),
-      everyElement('plan'),
-    );
-    gates[1]!.complete();
-    await running.idle();
-    expect([1, 2, 3, 4].map(stage), everyElement(DownloadStageGlitch.complete));
   });
 
-  test(
-    'split transfers ignore the source lock when they may run together',
-    () async {
-      for (final id in [1, 2]) {
-        await add(id);
-        gates[id] = Completer();
-      }
-      final running = build(concurrent: 2, ahead: 100, parallel: true);
-      await running.start();
-      await untilGlitch(
-        () => log.where((entry) => entry.startsWith('start')).length == 2,
-      );
-      expect(log.where((entry) => entry.startsWith('start')).toSet(), {
-        'start 1',
-        'start 2',
-      });
-      gates[1]!.complete();
-      gates[2]!.complete();
-      await running.idle();
-    },
-  );
-
-  test('a novel skips the preparation lane and keeps its source serial even '
-      'when transfers may run together', () async {
+  test('novels keep their source serial', () async {
     await add(1, type: ItemType.novel);
     await add(2, type: ItemType.novel);
     gates[1] = Completer();
-    final running = build(concurrent: 2, ahead: 100, parallel: true);
+    final running = build(concurrent: 2);
     await running.start();
     await untilGlitch(() => log.contains('start 1'));
     await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -194,25 +145,6 @@ void main() {
     await running.idle();
     expect(log, ['start 1', 'done 1', 'start 2', 'done 2']);
     expect([1, 2].map(stage), everyElement(DownloadStageGlitch.complete));
-  });
-
-  test('the prepared backlog is bounded', () async {
-    for (final id in [1, 2, 3, 4]) {
-      await add(id);
-    }
-    gates[1] = Completer();
-    final running = build(concurrent: 1, ahead: 1);
-    await running.start();
-    await untilGlitch(
-      () =>
-          log.contains('start 1') &&
-          downloadRepository.getById(2)!.transferPlan == 'plan',
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(log.where((entry) => entry.startsWith('prepare')).length, 2);
-    gates[1]!.complete();
-    await running.idle();
-    expect([1, 2, 3, 4].map(stage), everyElement(DownloadStageGlitch.complete));
   });
 
   test('a transient failure waits, retries and then gives up', () async {
@@ -337,8 +269,7 @@ void main() {
     expect(stage(1), DownloadStageGlitch.complete);
   });
 
-  test('the queue counts handed, blocked and backed-off rows as idle, not '
-      'running or waiting-for-a-slot rows', () async {
+  test('pause and resume preserve the backoff of waiting rows', () async {
     await add(1);
     await add(2);
     await add(3, manga: 2);
@@ -353,14 +284,12 @@ void main() {
     await running.start();
     await untilGlitch(() => log.contains('start 1'));
     expect(running.queue.value.pending, {1, 2, 3});
-    expect(running.queue.value.idle, 1);
     running.pause();
-    await untilGlitch(() => running.queue.value.idle == 3);
+    await running.idle();
     gates.remove(1);
     running.resume();
     await running.idle();
     expect(running.queue.value.pending, {2});
-    expect(running.queue.value.idle, 1);
   });
 
   test('pause stops a running job and resume runs it again', () async {
@@ -424,6 +353,108 @@ void main() {
     await running.start();
     await running.idle();
     expect(stage(1), DownloadStageGlitch.complete);
+  });
+
+  test(
+    'iOS only holds hidden downloads and resumes once after cancellation',
+    () async {
+      await add(1);
+      gates[1] = Completer();
+      final running = build();
+      void state(AppLifecycleState value, {bool ios = true}) =>
+          downloadLifecycleGlitch(running, value, ios: ios);
+      await running.start();
+      await untilGlitch(
+        () =>
+            running.activity.value[1]?.stage ==
+            DownloadStageGlitch.transferring,
+      );
+      state(AppLifecycleState.inactive);
+      state(AppLifecycleState.paused, ios: false);
+      expect(running.held, isFalse);
+      expect(gates[1]!.isCompleted, isFalse);
+      state(AppLifecycleState.hidden);
+      state(AppLifecycleState.paused);
+      await add(2, manga: 2);
+      running.request(2);
+      await running.settled(2);
+      await running.idle();
+      expect(stage(1), DownloadStageGlitch.queued);
+      expect(log, ['start 1']);
+      expect(downloadRepository.getById(1)!.attempts, 0);
+      state(AppLifecycleState.inactive);
+      expect(running.held, isTrue);
+      gates.clear();
+      state(AppLifecycleState.resumed);
+      state(AppLifecycleState.resumed);
+      await running.idle();
+      expect(
+        log.where((e) => e.startsWith('done')),
+        unorderedEquals(['done 1', 'done 2']),
+      );
+    },
+  );
+
+  test(
+    'a paused restart reclaims handed work without reviving manual stops',
+    () async {
+      for (var id = 1; id <= 4; id++) {
+        await add(id);
+      }
+      const probe = DownloadStoreGlitchProbe();
+      await probe.seed(1, 'saved plan');
+      await probe.phase(1, 'handed');
+      final running = build();
+      final gen = downloadRepository.getById(1)!.generation;
+      await running.store.progress(1, gen, 52);
+      await running.store.pause([2]);
+      await running.store.complete(
+        3,
+        downloadRepository.getById(3)!.generation,
+      );
+      await downloadRepository.save(
+        downloadRepository.getById(4)!
+          ..phase = 'waiting'
+          ..detail = 'app',
+      );
+      await database.reopen();
+      downloadLifecycleGlitch(running, AppLifecycleState.paused, ios: true);
+      await running.start(paused: true);
+      downloadLifecycleGlitch(running, AppLifecycleState.resumed, ios: true);
+      await running.idle();
+      expect(log, isEmpty);
+      expect(running.paused, isTrue);
+      expect(stage(4), DownloadStageGlitch.queued);
+      final row = downloadRepository.getById(1)!;
+      expect(
+        [row.phase, row.transferPlan, row.generation, row.succeeded],
+        ['queued', 'saved plan', gen, 52],
+      );
+      running.resume();
+      await running.idle();
+      expect(log, ['start 1', 'done 1', 'start 4', 'done 4']);
+      expect(stage(2), DownloadStageGlitch.paused);
+      expect(stage(3), DownloadStageGlitch.complete);
+    },
+  );
+
+  test('closing an active queue settles and restarts from disk once', () async {
+    await add(1);
+    gates[1] = Completer();
+    final running = build();
+    await running.start();
+    await untilGlitch(
+      () =>
+          running.activity.value[1]?.stage == DownloadStageGlitch.transferring,
+    );
+    await running.close().timeout(const Duration(seconds: 3));
+    expect(stage(1), DownloadStageGlitch.queued);
+    await database.reopen();
+    gates.clear();
+    final replacement = build();
+    await replacement.start();
+    await replacement.idle();
+    expect(log, ['start 1', 'start 1', 'done 1']);
   });
 
   test('a user pause keeps the row out of the queue', () async {

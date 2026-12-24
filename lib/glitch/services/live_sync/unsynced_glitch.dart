@@ -20,6 +20,7 @@ const liveSyncRetryReasonsGlitch = {
   'identity_changed',
   'local_change_too_large',
   'identity_conflict',
+  'media_unknown',
   'stale_deleted',
 };
 
@@ -234,6 +235,27 @@ Map<String, List<LiveSyncUnsyncedItemGlitch>> liveSyncUnsyncedGroupsGlitch(
     (groups[item.reason] ??= []).add(item);
   }
   return groups;
+}
+
+void liveSyncRetryKnownMediaGlitch(
+  LiveSyncJournalGlitch j,
+  Object? Function(String key) local,
+) {
+  final retried = <String>{};
+  for (final row
+      in j.records
+          .where()
+          .scopeKindEqualTo(j.scope, 'excluded')
+          .filter()
+          .dataContains('"media_unknown"')
+          .findAllSync()) {
+    final data = liveSyncMapGlitch(jsonDecode(row.data));
+    final after = liveSyncMapGlitch(liveSyncMapGlitch(data['event'])['after']);
+    if (data['reason'] == 'media_unknown' &&
+        !LiveSyncCodecGlitch(j).mediaUnknown('work/${after['mangaId']}')) {
+      liveSyncRetryRowGlitch(j, row, retried, local);
+    }
+  }
 }
 
 void liveSyncRetryRowGlitch(

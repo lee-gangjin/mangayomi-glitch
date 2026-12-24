@@ -291,6 +291,8 @@ class _HlsProxySession {
   final Map<String, String> headers;
   final HlsKeyGlitch keyGlitch; // GLITCH
   Duration startGlitch; // GLITCH
+  Object? ownerGlitch; // GLITCH
+  bool stoppedGlitch = false; // GLITCH
   List<Uri> segments = []; // GLITCH
   ({Uri upstream, Future<_PreparedPlaylistGlitch?> result})? warmGlitch; // GLITCH
   final keysGlitch = <Uri, Future<Uint8List?>>{};

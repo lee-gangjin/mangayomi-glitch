@@ -17,6 +17,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -35,6 +36,7 @@ object BackgroundDownloadsGlitch {
 
     fun attach(host: FlutterFragmentActivity, value: FlutterEngine) {
         activity = WeakReference(host)
+        if (engine !== value) release()
         engine = value
         val context = host.applicationContext
         channel = MethodChannel(value.dartExecutor.binaryMessenger,
@@ -91,16 +93,33 @@ object BackgroundDownloadsGlitch {
     }
 
     private fun releaseIfDetached() {
-        handler.post {
-            if (!hasWork && activity.get() == null) {
-                val old = engine
-                engine = null
-                channel?.setMethodCallHandler(null)
-                channel = null
-                old?.destroy()
+        handler.post { if (!hasWork && activity.get() == null) release() }
+    }
+
+    private fun release() {
+        val old = engine ?: return
+        val bridge = channel
+        engine = null
+        channel = null
+        bridge?.setMethodCallHandler(null)
+        var destroyed = false
+        val destroy = Runnable {
+            if (!destroyed) {
+                destroyed = true
+                old.destroy()
             }
         }
+        handler.postDelayed(destroy, 3_000)
+        bridge?.invokeMethod("release", null, object : MethodChannel.Result {
+            override fun success(result: Any?) { handler.post(destroy) }
+            override fun error(code: String, message: String?, details: Any?) { handler.post(destroy) }
+            override fun notImplemented() { handler.post(destroy) }
+        })
     }
+}
+
+class RetainedFlutterFragmentGlitch : FlutterFragment() {
+    override fun shouldDestroyEngineWithHost() = false
 }
 
 data class DownloadNoticeGlitch(

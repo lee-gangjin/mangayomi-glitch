@@ -86,18 +86,6 @@ void main() {
     });
   });
 
-  group('losing the network', () {
-    test('is not the same as a service refusing', () {
-      // Otherwise a tunnel or a flaky wifi puts every service on the naughty
-      // list for ten minutes.
-      expect(
-        isNetworkFailure(const SocketExceptionStub('Failed host lookup')),
-        true,
-      );
-      expect(isNetworkFailure(StateError('nope')), false);
-    });
-  });
-
   group('the Kitsu fallback', () {
     // Captured from kitsu.io/api/edge, 2026-08-22.
     final relations = jsonDecode('''

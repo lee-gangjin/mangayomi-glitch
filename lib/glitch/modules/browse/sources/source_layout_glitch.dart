@@ -121,9 +121,6 @@ class SourceLayoutGlitch extends ConsumerWidget {
             ),
           ShioriSettingRow(
             title: ko ? '소스 표시 및 순서' : 'Source visibility and order',
-            subtitle: ko
-                ? '드래그로 순서 지정, 최근 사용·고정·언어 구분 없음'
-                : 'Drag to order; no recents, pins or language groups',
             trailing: ShioriButton.quiet(
               onPressed: !settings.hasValue || order.isEmpty
                   ? null

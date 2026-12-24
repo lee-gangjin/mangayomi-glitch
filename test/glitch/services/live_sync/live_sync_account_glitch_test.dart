@@ -17,6 +17,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/device_name_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
 
 class _DeviceNameForTest extends LiveSyncDeviceNameGlitch {
   @override
@@ -108,6 +109,224 @@ void main() {
             .toUtc()
             .toIso8601String(),
       };
+
+  test('SAS rejects a stale token or old capability without contacting the pairing endpoint', () async {
+    var capability = ['e2ee_devices_v1'];
+    var sent = 0;
+    final container = ProviderContainer(
+      overrides: [
+        liveSyncStoreProviderGlitch.overrideWithValue(
+          LiveSyncStoreGlitch(
+            read: () async => jsonEncode({
+              'server': 'https://sync.example',
+              'session': session(),
+            }),
+            write: (_) async {},
+            readMode: () async => true,
+            writeMode: (_) async {},
+          ),
+        ),
+        liveSyncApiProviderGlitch.overrideWithValue(
+          LiveSyncApiGlitch(
+            MockClient((request) async {
+              if (request.url.path.endsWith('/info')) {
+                return http.Response(
+                  jsonEncode({
+                    'protocol': 3,
+                    'capabilities': ['sync_v3', 'accounts', ...capability],
+                  }),
+                  200,
+                );
+              }
+              expect(request.url.path, endsWith('/e2ee-fresh/state'));
+              expect(request.headers['Authorization'], 'Bearer access-A');
+              sent++;
+              return http.Response('{}', 200);
+            }),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final account = container.read(liveSyncAccountProviderGlitch.notifier);
+    await account.negotiate();
+    final current = container.read(liveSyncAccountProviderGlitch).session!;
+    expect(account.supportsE2eeDevices, false);
+    await expectLater(
+      account.pairingRequest(current, 'state', {}),
+      throwsA(isA<LiveSyncErrorGlitch>()),
+    );
+    capability = ['e2ee_sas_v1'];
+    await account.negotiate(refresh: true);
+    expect(account.supportsE2eeDevices, false);
+    capability = ['e2ee_sas_v1', 'e2ee_fresh_v1'];
+    await account.negotiate(refresh: true);
+    expect(account.supportsE2eeDevices, true);
+    expect(account.supportsE2eeReset, false);
+    await expectLater(
+      account.pairingRequest(current, 'reset', {}),
+      throwsA(isA<LiveSyncErrorGlitch>()),
+    );
+    capability = [...capability, 'e2ee_reset_v1'];
+    await account.negotiate(refresh: true);
+    expect(account.supportsE2eeReset, true);
+    expect(account.supportsE2eeResetPasskey, false);
+    await expectLater(
+      account.pairingRequest(current, 'reset-start', {}),
+      throwsA(isA<LiveSyncErrorGlitch>()),
+    );
+    final stale = LiveSyncSessionGlitch(current.server, {
+      ...current.data,
+      'access_token': 'expired',
+    });
+    await expectLater(
+      account.pairingRequest(stale, 'state', {}),
+      throwsA(isA<LiveSyncErrorGlitch>()),
+    );
+    expect(sent, 0);
+    await account.pairingRequest(current, 'state', {});
+    expect(sent, 1);
+  });
+
+  test(
+    'reset passkey stays bound to the session, even after a lost exchange',
+    () async {
+      const server = 'https://sync.example';
+      final flow = newE2eeCodeGlitch(), proof = newE2eeCodeGlitch();
+      var challenge = '', exchanges = 0, cancels = 0;
+      final snapshot = E2eeSnapshotGlitch({
+        'domain': e2eeVaultDomainGlitch,
+        'generation': 2,
+        'version': 7,
+        'verify_key': newE2eeCodeGlitch(),
+        'vault': newE2eeCodeGlitch(),
+        'recovery': 'A' * 80,
+      });
+      final container = ProviderContainer(
+        overrides: [
+          liveSyncStoreProviderGlitch.overrideWithValue(
+            LiveSyncStoreGlitch(
+              read: () async =>
+                  jsonEncode({'server': server, 'session': session()}),
+              write: (_) async {},
+              readMode: () async => true,
+              writeMode: (_) async {},
+            ),
+          ),
+          liveSyncApiProviderGlitch.overrideWithValue(
+            LiveSyncApiGlitch(
+              MockClient((request) async {
+                http.Response ok(Object body) =>
+                    http.Response(jsonEncode(body), 200);
+                final route = request.url.pathSegments.last;
+                switch (route) {
+                  case 'info':
+                    return ok({
+                      'protocol': 3,
+                      'capabilities': [
+                        'accounts',
+                        'sync_v3',
+                        e2eeSasGlitch,
+                        e2eeVaultDomainGlitch,
+                        'e2ee_reset_v1',
+                        'passkeys',
+                        'e2ee_reset_passkey_v1',
+                      ],
+                    });
+                  case 'logout':
+                    return ok({});
+                  case 'login':
+                    return ok(session(account: 'B'));
+                  case 'devices':
+                    return ok({'devices': []});
+                }
+                expect(request.headers['Authorization'], 'Bearer access-A');
+                final body = jsonDecode(request.body) as Map;
+                switch (route) {
+                  case 'reset-start':
+                    challenge = body['code_challenge'] as String;
+                    expect(body, {
+                      'generation': 2,
+                      'version': 7,
+                      'code_challenge': challenge,
+                    });
+                    return ok({
+                      'flow': flow,
+                      'authorization_url': '$server/passkeys/app?flow=$flow',
+                      'expires_in': 300,
+                    });
+                  case 'reset-exchange':
+                    expect(body['flow'], flow);
+                    final verifier = body['code_verifier'] as String;
+                    expect(
+                      base64Url
+                          .encode(sha256.convert(ascii.encode(verifier)).bytes)
+                          .replaceAll('=', ''),
+                      challenge,
+                    );
+                    if (++exchanges == 1) throw const SocketException('lost');
+                    return ok({'reset_proof': proof, 'expires_in': 90});
+                  case 'reset-cancel':
+                    expect(body, {'flow': flow});
+                    cancels++;
+                    return ok({});
+                  default:
+                    fail('Unexpected request: $route');
+                }
+              }),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final account = container.read(liveSyncAccountProviderGlitch.notifier);
+      await account.negotiate();
+      final original = container.read(liveSyncAccountProviderGlitch).session!;
+      var active = true;
+      Future<ResetVerificationGlitch?> verify(
+        Future<bool> Function(Uri) open,
+      ) => account.verifyResetPasskey(
+        original,
+        snapshot,
+        openBrowser: open,
+        active: () => active,
+      );
+      expect(
+        await verify((_) async {
+          active = false;
+          return true;
+        }),
+        isNull,
+      );
+      active = true;
+      final result = await verify(
+        (url) async => url.toString() == '$server/passkeys/app?flow=$flow',
+      );
+      expect(result?.proof, proof);
+      expect(exchanges, 2);
+      expect(cancels, 1);
+      expect(
+        container.read(liveSyncAccountProviderGlitch).session,
+        same(original),
+      );
+      await account.cancelResetPasskey(original, flow);
+      expect(
+        await verify((_) async {
+          await account.logout();
+          await account.login(server, 'B', 'fixture', 'B');
+          return true;
+        }),
+        isNull,
+      );
+      await account.negotiate();
+      expect(
+        container.read(liveSyncAccountProviderGlitch).session?.accountId,
+        'B',
+      );
+      expect(exchanges, 2);
+      expect(cancels, 2);
+    },
+  );
 
   test(
     'renaming login ID preserves tokens, account scope and stored login',
@@ -331,12 +550,6 @@ void main() {
       expect(account.supportsExtensionReading, false);
       expect(account.supportsExtensionUpscale, false);
       expect(account.supportsReaderBothEdges, false);
-      expect(account.supportsUpscaleMode('anime4k'), true);
-      expect(account.supportsUpscaleMode('janaiSpan'), false);
-      expect(account.supportsUpscaleMode('metalfx'), false);
-      expect(account.supportsUpscaleMode('remote'), false);
-      expect(account.supportsUpscaleMode('realcugan'), false);
-      expect(account.supportsUpscaleMode('realesrgan'), false);
       expect(account.supportsReaderKeys, false);
       extendedSettings = true;
       await account.negotiate(refresh: true);
@@ -359,10 +572,6 @@ void main() {
       await account.negotiate(refresh: true);
       expect(account.supportsPageTranslate, false);
       expect(account.supportsBrowseLayout, false);
-      expect(account.supportsUpscaleMode('realcugan'), true);
-      expect(account.supportsUpscaleMode('janaiSpan'), true);
-      expect(account.supportsUpscaleMode('realesrgan'), false);
-      expect(account.supportsUpscaleMode('mangajanai'), false);
       expect(account.supportsRemoteUpscale, false);
       expect(account.supportsReaderKeys, true);
       expect(account.syncProtocol, 3);
@@ -377,7 +586,6 @@ void main() {
       expect(account.supportsSettingsGroups, true);
       expect(account.supportsPageTranslate, true);
       expect(account.supportsBrowseLayout, true);
-      expect(account.supportsUpscaleMode('remote'), false);
       v3 = false;
       await expectLater(
         account.negotiate(refresh: true),

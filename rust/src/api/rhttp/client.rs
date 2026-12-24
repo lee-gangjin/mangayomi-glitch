@@ -120,7 +120,8 @@ impl RequestClient {
 ///
 /// Bundling the roots is what the app did before v0.8.9, needs no platform
 /// setup, and behaves the same on every target.
-fn webpki_tls_config() -> Result<rustls::ClientConfig, RhttpError> {
+pub(crate) fn webpki_tls_config() -> Result<rustls::ClientConfig, RhttpError> {
+    // GLITCH
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
 

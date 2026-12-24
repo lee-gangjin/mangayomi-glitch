@@ -26,7 +26,7 @@ extension FfiImageDecoderPoolGlitch on FfiImageDecoder {
         if (message is SendPort && !ready.isCompleted) ready.complete(message);
       });
       pool.ports.add(await ready.future);
-      pool.isolates.add(isolate);
+      pool.isolates.add(engineWorkerGlitch(isolate));
       pool.receivePorts.add(receivePort);
     }
     _pools[this] = pool;

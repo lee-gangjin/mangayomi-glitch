@@ -11,13 +11,12 @@ import 'lnreader/service.dart';
 import 'aidoku/service.dart';
 part '../glitch/eval/preference_cache_glitch.dart'; // GLITCH
 
-ExtensionService getExtensionService(Source source, String androidProxyServer) {
+ExtensionService getExtensionService(Source source) {
   return switch (source.sourceCodeLanguage) {
     SourceCodeLanguage.dart => DartExtensionService(source),
     SourceCodeLanguage.javascript => JsExtensionService(source),
     SourceCodeLanguage.mihon => MihonExtensionService(
       source,
-      androidProxyServer,
     ),
     SourceCodeLanguage.lnreader => LNReaderExtensionService(source),
     SourceCodeLanguage.aidoku => AidokuExtensionService(source),
@@ -34,17 +33,17 @@ final _serviceCache = <String, ExtensionService>{};
 
 ExtensionService getCachedExtensionService(
   Source source,
-  String androidProxyServer,
 ) {
   final key =
-      '${source.id}|${source.version}|${source.sourceCode?.hashCode}|$androidProxyServer'
+      '${source.id}|${source.version}|${source.sourceCode?.hashCode}'
       '|${extensionCacheFingerprintGlitch(source)}'; // GLITCH
   final cached = _serviceCache.remove(key);
-  if (cached != null) {
+  if (cached != null && (cached is! MihonExtensionService || cached.source.sourceCode == source.sourceCode)) { // GLITCH
     _serviceCache[key] = cached; // re-insert as most recently used
     return cached;
   }
-  final service = getExtensionService(source, androidProxyServer);
+  cached?.dispose(); // GLITCH
+  final service = getExtensionService(source);
   _serviceCache[key] = service;
   if (_serviceCache.length > _cachedServiceLimit) {
     _serviceCache.remove(_serviceCache.keys.first)?.dispose();
@@ -54,10 +53,9 @@ ExtensionService getCachedExtensionService(
 
 Future<T> withExtensionService<T>(
   Source source,
-  String proxyServer,
   Future<T> Function(ExtensionService service) action,
 ) async {
-  final service = getExtensionService(source, proxyServer);
+  final service = getExtensionService(source);
   try {
     return await exitScopeGlitch(source, () => action(service)); // GLITCH
   } finally {

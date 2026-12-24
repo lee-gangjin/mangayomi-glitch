@@ -37,11 +37,11 @@ double duoBackTopGlitch(BuildContext context, List<Rect> regions) {
   return top;
 }
 
-double duoRailWidthGlitch(BuildContext context) => math.max(
+double duoRailWidthGlitch(BuildContext context, [double? right]) => math.max(
   ShioriLayout.columnCenter +
       context.shiori.density.minTarget / 2 +
       ShioriSpace.s4,
-  MediaQuery.paddingOf(context).right,
+  right ?? MediaQuery.paddingOf(context).right,
 );
 
 double duoRailMarginGlitch(double width) =>
@@ -102,26 +102,39 @@ class DuoChromeGlitch extends ConsumerWidget {
     return Overlay.wrap(
       child: _RouteWatchGlitch(
         router: router,
-        builder: (context) {
-          final location = locationGlitch(router);
+        builder: (context, watch) {
+          final size = MediaQuery.sizeOf(context);
+          final location = watch.location(size);
           final reading = _readingScreens.contains(location);
           if (!reading) syncReaderChromeGlitch(false);
           final turns =
               _pagedScreens.contains(location) &&
               chromeOptionGlitch(ref, ChromeOptionGlitch.duoReaderRail) &&
-              duoFoldedGlitch(MediaQuery.sizeOf(context));
-          if (DuoSystemBarGlitch.vertical && !reading) {
-            duoSystemBarSyncGlitch(context, ref, location);
-            return duoSystemBarPageGlitch(context, child);
-          }
+              duoFoldedGlitch(size);
           if (DuoSystemBarGlitch.vertical) {
-            return turns
-                ? duoSystemBarTurnsGlitch(context, router, child)
-                : duoSystemBarReaderGlitch(router, child);
+            if (turns) return duoSystemBarTurnsGlitch(context, router, child);
+            if (!reading) {
+              duoSystemBarSyncGlitch(
+                context,
+                ref,
+                location,
+                restore: watch._restoring,
+              );
+            }
+            return duoSystemBarReaderGlitch(
+              router,
+              duoSystemBarPageGlitch(
+                context,
+                child,
+                right: watch.right,
+                reading: reading,
+              ),
+              active: reading && watch._reader?.isActive != false,
+            );
           }
           DuoSystemBarGlitch.sync(null);
           final shown = folded && (!reading || turns);
-          final width = duoRailWidthGlitch(context);
+          final width = duoRailWidthGlitch(context, watch.right);
           final margin = duoRailMarginGlitch(width);
           return ValueListenableBuilder(
             valueListenable: DuoReservedRegionsGlitch.regions,
@@ -196,7 +209,11 @@ class _DuoLeavingPageGlitchState extends State<DuoLeavingPageGlitch> {
   @override
   Widget build(BuildContext context) {
     if (!DuoGlitch.current) return widget.child;
-    final leaving = ModalRoute.of(context)?.isActive == false;
+    final route = ModalRoute.of(context);
+    final watch = context.findAncestorStateOfType<_RouteWatchGlitchState>();
+    if (route != null && route.isCurrent) watch?.track(route);
+    final leaving =
+        route?.isActive == false || (watch?.covered(route) ?? false);
     final live = MediaQuery.of(context);
     final media = leaving ? _media ?? live : _media = live;
     return LayoutBuilder(
@@ -230,7 +247,7 @@ class _RouteWatchGlitch extends StatefulWidget {
   const _RouteWatchGlitch({required this.router, required this.builder});
 
   final GoRouter router;
-  final WidgetBuilder builder;
+  final Widget Function(BuildContext, _RouteWatchGlitchState) builder;
 
   @override
   State<_RouteWatchGlitch> createState() => _RouteWatchGlitchState();
@@ -238,6 +255,66 @@ class _RouteWatchGlitch extends StatefulWidget {
 
 class _RouteWatchGlitchState extends State<_RouteWatchGlitch> {
   bool _scheduled = false;
+  ModalRoute<dynamic>? _reader;
+  (Size, int)? _geometry;
+  int _revision = 0;
+  double? _right;
+  double? get right => _restoring ? _right : null;
+  bool _restoring = false;
+
+  void track(ModalRoute<dynamic> route) {
+    final router = widget.router;
+    final size = _geometry!.$1;
+    final page = route.settings;
+    final matches = router.routerDelegate.currentConfiguration.matches;
+    if (_reader == route ||
+        !duoFoldedGlitch(size) ||
+        duoReaderRailGlitch(size) ||
+        locationGlitch(router) != '/mangaReaderView' ||
+        page is! Page ||
+        page.key != matches.lastOrNull?.pageKey) {
+      return;
+    }
+    final revision = ++_revision;
+    _reader = route;
+    _restoring = false;
+    route.completed.then((_) {
+      if (!mounted || _reader != route || revision != _revision) return;
+      setState(() {
+        _reader = null;
+        _restoring = !_readingScreens.contains(locationGlitch(widget.router));
+      });
+    });
+  }
+
+  bool covered(ModalRoute<dynamic>? route) =>
+      _reader != null &&
+      route != _reader &&
+      (_reader!.isCurrent || !_reader!.isActive);
+
+  String location(Size size) {
+    final geometry = (size, DuoSystemBarGlitch.edge.value);
+    if (_geometry != geometry) {
+      _revision++;
+      _geometry = geometry;
+      _reader = null;
+      _restoring = false;
+      _right = null;
+    }
+    final current = locationGlitch(widget.router);
+    if (_reader != null && duoReaderRailGlitch(size)) {
+      _reader = null;
+      _revision++;
+    }
+    if (_reader?.isActive == false && !_readingScreens.contains(current)) {
+      return '/mangaReaderView';
+    }
+    if (!_readingScreens.contains(current) && _reader == null) {
+      final live = MediaQuery.paddingOf(context).right;
+      if (!_restoring) _right = live;
+    }
+    return current;
+  }
 
   @override
   void initState() {
@@ -264,7 +341,14 @@ class _RouteWatchGlitchState extends State<_RouteWatchGlitch> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context);
+  Widget build(BuildContext context) {
+    final chrome = widget.builder(context, this);
+    if (_restoring &&
+        (_right == null || _right == MediaQuery.paddingOf(context).right)) {
+      _restoring = false;
+    }
+    return chrome;
+  }
 }
 
 class _DuoRailGlitch extends ConsumerWidget {

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
@@ -41,6 +42,7 @@ class _Enabled extends DownloadTranslateSettingNotifierGlitch {
 }
 
 class _Runtime extends NovelTranslationRuntimeGlitch {
+  _Runtime({super.ios});
   int remaining = 0;
   int checks = 0;
   @override
@@ -138,13 +140,17 @@ void main() {
         await request.response.close();
         if (!requested.isCompleted) requested.complete();
       });
-      final runtime = _Runtime();
+      final runtime = _Runtime(ios: true);
       final container = ProviderContainer(
         overrides: [
+          pageTranslateSupportedProviderGlitch.overrideWith((_) async => false),
           downloadTranslateSettingProviderGlitch.overrideWith(_Enabled.new),
           downloadTranslateRunnerProviderGlitch.overrideWith((ref) {
-            final runner = DownloadTranslateGlitch(ref, runtime: runtime)
-              ..start();
+            final runner = DownloadTranslateGlitch(
+              ref,
+              runtime: runtime,
+              debounce: const Duration(seconds: 1),
+            )..start();
             ref.onDispose(runner.dispose);
             return runner;
           }),
@@ -190,6 +196,16 @@ void main() {
         );
         await baseline.parent.create(recursive: true);
         await baseline.writeAsString('[]');
+        await container
+            .read(pageTranslateOverrideProviderGlitch(7).notifier)
+            .set(
+              const PageTranslateSettingGlitch(
+                enabled: true,
+                ocr: 'assistant:nova',
+                target: 'ko',
+                translator: 'platform',
+              ),
+            );
         await downloadRepository.enqueue(chapter);
         await downloadRepository.enqueue(second);
         await container.read(downloadTranslateSettingProviderGlitch.future);
@@ -231,8 +247,10 @@ void main() {
           1,
           reason: 'retain lease through the queued handoff',
         );
-        await Future<void>.delayed(const Duration(seconds: 4));
+        await Future<void>.delayed(const Duration(seconds: 2));
         expect(requests, 0);
+        expect(downloadTranslateJobsGlitch, isEmpty);
+        expect(downloadTranslateStatesGlitch.value, isEmpty);
         readingSessionActiveGlitch = true;
         await container
             .read(pageTranslateOverrideProviderGlitch(7).notifier)
@@ -243,7 +261,7 @@ void main() {
                 target: 'ko',
               ),
             );
-        await Future<void>.delayed(const Duration(seconds: 4));
+        await Future<void>.delayed(const Duration(seconds: 2));
         expect(requests, 0);
         readingSessionActiveGlitch = false;
         await requested.future.timeout(const Duration(seconds: 10));
@@ -269,7 +287,17 @@ void main() {
           error: 'failed',
         ));
         expect(downloadTranslateStatesGlitch.value[4], isNull);
+        final binding = TestWidgetsFlutterBinding.instance;
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         downloadTranslateJobsGlitch[3]!.retry!();
+        await Future<void>.delayed(const Duration(seconds: 2));
+        expect(requests, 3, reason: 'iPhone starts nothing in the background');
+        expect(markers.listSync(), hasLength(1));
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         // The marker can appear before its Future clears the queue state.
         for (
           var i = 0;
@@ -311,7 +339,7 @@ void main() {
                 target: 'en',
               ),
             );
-        await Future<void>.delayed(const Duration(seconds: 4));
+        await Future<void>.delayed(const Duration(seconds: 2));
         expect(
           requests,
           4,

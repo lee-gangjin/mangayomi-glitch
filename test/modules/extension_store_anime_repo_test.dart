@@ -6,13 +6,14 @@ import 'package:http/testing.dart';
 import 'package:http_interceptor/http_interceptor.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/services/extension_store_service.dart';
+import '../glitch/modules/extension_store_anime_repo_glitch.dart'; // GLITCH
 
 void main() {
   group('ExtensionStoreService anime repo parsing', () {
     test('fetches and converts anime repo extensions even when sources list is empty', () async {
-      final client = InterceptedClient.build(interceptors: []);
-      const url =
-          'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json';
+      final client = animeRepoClientGlitch(); // GLITCH
+      addTearDown(client.close);
+      const url = 'https://repo.invalid/repo/index.min.json';
 
       final result = await ExtensionStoreService.fetchStore(url, client);
 
@@ -20,6 +21,7 @@ void main() {
       expect(result!.name, 'Yūzōnō');
       expect(result.sources, isNotEmpty);
       expect(result.sources.length, greaterThanOrEqualTo(200));
+      expect(result.sources.map((s) => s.name).toSet(), hasLength(200)); // GLITCH
 
       final first = result.sources.firstWhere(
         (s) => s.name == 'AnimeOnsen',
@@ -29,6 +31,7 @@ void main() {
       expect(first.itemType, ItemType.anime);
       expect(first.lang, 'all');
       expect(first.sourceCodeUrl, contains('.apk'));
+      expect(first.sourceCodeUrl, 'https://repo.invalid/repo/apk/animeonsen.apk'); // GLITCH
     });
 
     test('strips Aniyomi: prefix and parses legacy JSON when sources list is empty', () async {

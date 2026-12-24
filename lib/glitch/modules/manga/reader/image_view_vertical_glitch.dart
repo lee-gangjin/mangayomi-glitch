@@ -21,8 +21,10 @@ extension ImageViewVerticalGlitch on MinSubsamplingImage {
       failedToLoadImage: failedToLoadImage,
       loadStateChanged: loadStateChanged,
       rotation: rotation,
-      onImageLoaded: (width, height) =>
-          onImageLoaded?.call(width / scale, height / scale),
+      onImageLoaded: (width, height) {
+        ready();
+        onImageLoaded?.call(width / scale, height / scale);
+      },
     ),
   );
 }

@@ -14,8 +14,6 @@ import '../translate/serve_glitch.dart';
 
 class _Fallback implements DownloadTransportGlitch {
   @override
-  bool get detached => false;
-  @override
   bool accepts(DownloadTransferGlitch transfer) => true;
   @override
   Future<void> transfer(

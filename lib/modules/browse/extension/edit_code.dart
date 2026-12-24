@@ -15,7 +15,7 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/manga/home/widget/filter_widget.dart';
 import 'package:mangayomi/modules/browse/extension/widgets/extension_code_selection_toolbar.dart';
 import 'package:mangayomi/modules/more/settings/appearance/providers/app_font_family.dart';
-import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
+// GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/get_filter_list.dart';
 import 'package:mangayomi/services/isolate_service.dart';
@@ -205,7 +205,7 @@ class _CodeEditorPageState extends ConsumerState<CodeEditorPage> {
     if (source != null) await sourceRepository.save(source!);
     _startRun();
     if (source == null) return;
-    final proxyServer = ref.read(androidProxyServerStateProvider);
+    // GLITCH
     try {
       Future<dynamic> Function(ExtensionService service)? serviceFunc;
       switch (_serviceIndex) {
@@ -220,7 +220,7 @@ class _CodeEditorPageState extends ConsumerState<CodeEditorPage> {
               1 => 'getLatestUpdates',
               _ => 'search',
             },
-            proxyServer: proxyServer,
+            // GLITCH
             useLogger: true,
           );
           result = pages!.toJson();
@@ -229,7 +229,7 @@ class _CodeEditorPageState extends ConsumerState<CodeEditorPage> {
             url: _url,
             source: source,
             serviceType: 'getDetail',
-            proxyServer: proxyServer,
+            // GLITCH
             useLogger: true,
           );
           result = manga.toJson();
@@ -250,7 +250,8 @@ class _CodeEditorPageState extends ConsumerState<CodeEditorPage> {
           serviceFunc = (service) => service.cleanHtmlContent(_html);
       }
       if (serviceFunc != null) {
-        result = await withExtensionService(source!, proxyServer, serviceFunc);
+        // GLITCH
+        result = await withExtensionService(source!, serviceFunc);
       }
       if (mounted) setState(() => _isLoading = false);
     } catch (e) {

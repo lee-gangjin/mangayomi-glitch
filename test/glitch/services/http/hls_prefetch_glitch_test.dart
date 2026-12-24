@@ -198,10 +198,79 @@ void main() {
     expect(requested, ['6.ts', '7.ts']);
   });
 
+  test('a player that left cannot restart its prefetch', () async {
+    final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final requested = <String>[];
+    upstream.listen((request) async {
+      final name = request.uri.pathSegments.last;
+      if (name.endsWith('.m3u8')) {
+        final prefix = name.split('.').first;
+        request.response.write(
+          '#EXTM3U\n${List.generate(12, (i) => '#EXTINF:6,\n$prefix$i.ts\n').join()}#EXT-X-ENDLIST\n',
+        );
+      } else {
+        requested.add(name);
+        request.response.add([1, 2]);
+      }
+      await request.response.close();
+    });
+    final client = HttpClient();
+    final proxy = HlsProxyService.instance;
+    final leaving = Object(), next = Object();
+    addTearDown(() async {
+      proxy
+        ..stopPrefetchGlitch(leaving)
+        ..stopPrefetchGlitch(next);
+      client.close(force: true);
+      await upstream.close(force: true);
+    });
+    Future<List<int>> read(Uri url) async =>
+        (await (await client.getUrl(url)).close()).expand((b) => b).toList();
+    Future<List<Uri>> segments(String url) async => const LineSplitter()
+        .convert(utf8.decode(await read(Uri.parse(url))))
+        .where((line) => line.startsWith('http://'))
+        .map(Uri.parse)
+        .toList();
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 300));
+
+    final old = await proxy.createUrl(
+      'http://127.0.0.1:${upstream.port}/old.m3u8',
+      {},
+    );
+    await playbackUrlGlitch(old, {}, isLocal: false, owner: leaving);
+    final list = await segments(old);
+    proxy.stopPrefetchGlitch(leaving);
+    await settle();
+    requested.clear();
+    expect(await read(list[1]), [1, 2]);
+    await segments(old);
+    await settle();
+    expect(requested, ['old1.ts']);
+
+    final fresh = await proxy.createUrl(
+      'http://127.0.0.1:${upstream.port}/new.m3u8',
+      {},
+    );
+    await playbackUrlGlitch(fresh, {}, isLocal: false, owner: next);
+    await segments(fresh);
+    proxy.stopPrefetchGlitch(leaving);
+    await settle();
+    expect(requested, contains('new11.ts'));
+
+    requested.clear();
+    await playbackUrlGlitch(old, {}, isLocal: false, owner: next);
+    proxy.stopPrefetchGlitch(leaving);
+    await segments(old);
+    await settle();
+    expect(requested, contains('old11.ts'));
+  });
+
   test('prefetch follows the variant the player reads segments from', () async {
     final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final requested = <String>[];
     final release = Completer<void>();
+    final player = Object();
     upstream.listen((request) async {
       final name = request.uri.pathSegments.last;
       if (name == 'master.m3u8') {
@@ -223,7 +292,7 @@ void main() {
     });
     final client = HttpClient();
     addTearDown(() async {
-      HlsProxyService.instance.stopPrefetchGlitch();
+      HlsProxyService.instance.stopPrefetchGlitch(player);
       client.close(force: true);
       await upstream.close(force: true);
     });

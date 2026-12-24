@@ -120,9 +120,13 @@ class _TtsSettingsTabState extends ConsumerState<TtsSettingsTab> {
             },
             resetTooltip: context.l10n.reset,
             onChanged: (value) {
-              ref.read(ttsSpeechRateStateProvider.notifier).set(value);
+              ref
+                  .read(ttsSpeechRateStateProvider.notifier)
+                  .set(value, end: false);
               NovelTtsService.instance.setSpeed(value);
             },
+            onChangeEnd: (value) =>
+                ref.read(ttsSpeechRateStateProvider.notifier).set(value),
           ),
           ShioriSliderRow(
             icon: Symbols.tune_rounded,
@@ -139,9 +143,11 @@ class _TtsSettingsTabState extends ConsumerState<TtsSettingsTab> {
             },
             resetTooltip: context.l10n.reset,
             onChanged: (value) {
-              ref.read(ttsPitchStateProvider.notifier).set(value);
+              ref.read(ttsPitchStateProvider.notifier).set(value, end: false);
               NovelTtsService.instance.setPitch(value);
             },
+            onChangeEnd: (value) =>
+                ref.read(ttsPitchStateProvider.notifier).set(value),
           ),
           if (_loaded)
             ShioriValueRow<String>(

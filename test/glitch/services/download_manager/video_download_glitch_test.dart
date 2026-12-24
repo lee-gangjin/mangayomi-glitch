@@ -5,15 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mangayomi/models/chapter.dart';
-import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/models/video.dart';
-import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
-import 'package:mangayomi/services/download_manager/m3u8/m3u8_downloader.dart';
-import 'package:mangayomi/services/download_manager/m_downloader.dart';
 import 'package:mangayomi/glitch/services/download_manager/video_download_glitch.dart';
-import 'package:mangayomi/src/rust/frb_generated.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 
 void main() {
@@ -140,100 +133,4 @@ void main() {
     expect(await selectDownloadVideoGlitch([video('html')], client), isNull);
     expect(paths, contains('/redirect'));
   });
-
-  test('native pool saves signed HLS and MP4 to complete files', () async {
-    await RustLib.init();
-    final directory = await Directory.systemTemp.createTemp('glitch-video-');
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final client = IOClient();
-    addTearDown(() async {
-      DownloadIsolatePool.instance.dispose();
-      client.close();
-      await server.close(force: true);
-      await directory.delete(recursive: true);
-    });
-    final base = 'http://127.0.0.1:${server.port}';
-    const expected = [1, 2, 3, 4, 5, 6];
-    server.listen((request) async {
-      expect(request.headers.value('referer'), 'https://source.test/');
-      if (request.uri.path == '/master.m3u8') {
-        request.response.write(
-          '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nmedia.m3u8\n',
-        );
-      } else if (request.uri.path == '/media.m3u8') {
-        request.response.write(
-          '#EXTM3U\n#EXTINF:4,\n1.ts\n#EXTINF:4,\n2.ts\n#EXT-X-ENDLIST\n',
-        );
-      } else {
-        request.response.add(
-          request.uri.path == '/1.ts'
-              ? expected.sublist(0, 3)
-              : request.uri.path == '/2.ts'
-              ? expected.sublist(3)
-              : expected,
-        );
-      }
-      await request.response.close();
-    });
-    final chapter = Chapter(id: 69, mangaId: 1, name: 'Episode 1')
-      ..manga.value = Manga(
-        id: 1,
-        name: 'Test',
-        itemType: ItemType.anime,
-        source: 'test',
-        sourceId: 1,
-        lang: 'en',
-        link: '/test',
-        imageUrl: '',
-        description: '',
-        author: '',
-        artist: '',
-        genre: [],
-        status: Status.ongoing,
-      );
-    final hls = (await selectDownloadVideoGlitch([
-      Video(
-        '$base/master.m3u8?token=secret',
-        '720p',
-        'watch',
-        headers: {'Referer': 'https://source.test/'},
-      ),
-    ], client))!;
-    expect(hls.hls, isTrue);
-    var completed = false;
-    await M3u8Downloader(
-      m3u8Url: hls.video.url,
-      downloadDir: directory.path,
-      fileName: '${directory.path}/hls.mp4',
-      chapter: chapter,
-      subtitles: [],
-      headers: hls.video.headers,
-    ).download((progress) => completed |= progress.isCompleted);
-    expect(completed, isTrue);
-    expect(await File('${directory.path}/hls.mp4').readAsBytes(), expected);
-    final mp4 = (await selectDownloadVideoGlitch([
-      Video(
-        '$base/episode.mp4?token=secret',
-        '720p',
-        'watch',
-        headers: hls.video.headers,
-      ),
-    ], client))!;
-    expect(mp4.hls, isFalse);
-    completed = false;
-    await MDownloader(
-      chapter: chapter,
-      pageUrls: [
-        PageUrl(
-          mp4.video.url,
-          headers: mp4.video.headers,
-          fileName: '${directory.path}/direct.mp4',
-        ),
-      ],
-      subtitles: [],
-      subDownloadDir: directory.path,
-    ).download((progress) => completed |= progress.isCompleted);
-    expect(completed, isTrue);
-    expect(await File('${directory.path}/direct.mp4').readAsBytes(), expected);
-  }, skip: !const bool.fromEnvironment('GLITCH_NATIVE_DOWNLOAD_TEST'));
 }

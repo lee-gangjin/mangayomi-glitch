@@ -8,10 +8,8 @@ import 'package:mangayomi/services/source_code_errors.dart';
 /// build.
 List<dynamic> getFilterList({required Source source}) {
   try {
-    final filters = getCachedExtensionService(
-      source,
-      "",
-    ).getFilterList().filters;
+    // GLITCH
+    final filters = getCachedExtensionService(source).getFilterList().filters;
     SourceCodeErrors.clear(source.id);
     return filters;
   } catch (e, stack) {

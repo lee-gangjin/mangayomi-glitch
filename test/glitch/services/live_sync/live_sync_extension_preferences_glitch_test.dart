@@ -70,15 +70,67 @@ void main() {
     )..sourceCodeLanguage = SourceCodeLanguage.javascript;
     final p = SourcePreference(
       sourceId: 9,
-      key: 'token',
-      editTextPreference: EditTextPreference(title: 'Token', value: 'saved'),
+      key: 'quality',
+      listPreference: ListPreference(
+        entryValues: [
+          'saved',
+          'local',
+          'other repo',
+          'latest',
+          'edited after restore',
+        ],
+        valueIndex: 0,
+      ),
     );
     db.writeTxnSync(() {
       db.sources.putSync(source);
       db.sourcePreferences.putSync(p);
+      db.sourcePreferences.putSync(
+        SourcePreference(
+          sourceId: 9,
+          key: 'token',
+          editTextPreference: EditTextPreference(
+            title: 'Token',
+            value: 'fixture-only',
+          ),
+        ),
+      );
+      db.sourcePreferences.putSync(
+        SourcePreference(
+          sourceId: 9,
+          key: 'note',
+          editTextPreference: EditTextPreference(value: 'fixture-only'),
+        ),
+      );
+      db.sourcePreferences.putSync(
+        SourcePreference(
+          sourceId: 9,
+          key: 'apiKey',
+          listPreference: ListPreference(
+            valueIndex: 0,
+            entryValues: ['fixture-only'],
+          ),
+        ),
+      );
     });
     final wire = liveSyncExtensionPreferencesGlitch(db);
     expect(wire, hasLength(1));
+    expect(jsonEncode(wire), isNot(contains('fixture-only')));
+    final identity = extensionPreferenceSourceGlitch(source);
+    for (final name in ['token', 'api_key', 'note']) {
+      expect(
+        validExtensionPreferenceGlitch(
+          extensionPreferenceKeyGlitch(identity, name),
+          {
+            'source': identity,
+            'key': name,
+            'type': name == 'note' ? 'text' : 'list',
+            'value': 'fixture-only',
+          },
+        ),
+        isFalse,
+      );
+    }
     final key = wire.keys.single;
     expect(validExtensionPreferenceGlitch(key, wire[key]), isTrue);
     expect(
@@ -86,20 +138,24 @@ void main() {
       isFalse,
     );
     db.writeTxnSync(() {
-      db.sourcePreferences.putSync(p..editTextPreference!.value = 'local');
+      db.sourcePreferences.putSync(p..listPreference!.valueIndex = 1);
       applyLiveSyncExtensionPreferencesGlitch(db, wire);
     });
     expect(
-      db.sourcePreferences.getSync(p.id!)!.editTextPreference!.value,
+      extensionPreferenceValueGlitch(
+        db.sourcePreferences.getSync(p.id!)!,
+      )!['value'],
       'saved',
     );
     db.writeTxnSync(() {
       db.sources.putSync(source..repo = Repo(jsonUrl: 'https://repo/b'));
-      db.sourcePreferences.putSync(p..editTextPreference!.value = 'other repo');
+      db.sourcePreferences.putSync(p..listPreference!.valueIndex = 2);
       applyLiveSyncExtensionPreferencesGlitch(db, wire);
     });
     expect(
-      db.sourcePreferences.getSync(p.id!)!.editTextPreference!.value,
+      extensionPreferenceValueGlitch(
+        db.sourcePreferences.getSync(p.id!)!,
+      )!['value'],
       'other repo',
     );
 
@@ -138,18 +194,20 @@ void main() {
       expect(applyDeferredExtensionPreferencesGlitch(journal, {}), {source.id});
     });
     expect(
-      db.sourcePreferences.getSync(p.id!)!.editTextPreference!.value,
+      extensionPreferenceValueGlitch(
+        db.sourcePreferences.getSync(p.id!)!,
+      )!['value'],
       'latest',
     );
     expect(journal.getSync('control', 'extension_preferences'), isNull);
     db.writeTxnSync(() {
-      db.sourcePreferences.putSync(
-        p..editTextPreference!.value = 'edited after restore',
-      );
+      db.sourcePreferences.putSync(p..listPreference!.valueIndex = 4);
       expect(applyDeferredExtensionPreferencesGlitch(journal, {}), isEmpty);
     });
     expect(
-      db.sourcePreferences.getSync(p.id!)!.editTextPreference!.value,
+      extensionPreferenceValueGlitch(
+        db.sourcePreferences.getSync(p.id!)!,
+      )!['value'],
       'edited after restore',
     );
   });

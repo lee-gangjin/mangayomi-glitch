@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 
@@ -53,6 +54,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
     // (e.g. router/back) without going through _popWebviewRoute — otherwise the
     // periodic timer keeps hitting a closed WebView and pins this State.
     _cookieTimer?.cancel();
+    if (isNotWebviewWindow) E2eeCookiesGlitch.captureWebview(_url); // GLITCH
     if (Platform.isLinux) {
       _closeDesktopWebview();
     } else {
@@ -147,6 +149,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
           final cookie = cookieList
               .map((e) => "${e.name}=${e.value}")
               .join(";");
+          await noteCookieExpiryGlitch(Uri.parse(widget.url).host, {for (final e in cookieList) e.name: (e.value, e.expires?.millisecondsSinceEpoch)}); // GLITCH
           await MClient.setCookie(widget.url, ua, null, cookie: cookie);
           // location.href is the main frame's URL; the plugin's URL requests
           // also include iframes (ads, captchas).
@@ -197,6 +200,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
           if (mounted) Navigator.pop(context);
         },
       );
+      await E2eeCookiesGlitch.prepareWebview(widget.url); // GLITCH
       await browser!.openUrlRequest(
         urlRequest: URLRequest(url: WebUri(widget.url)),
         settings: InAppBrowserClassSettings(
@@ -397,6 +401,8 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                       webViewEnvironment: webViewEnvironment,
                       onWebViewCreated: (controller) async {
                         _webViewController = controller;
+                        await E2eeCookiesGlitch.prepareWebview(widget.url); // GLITCH
+                        if (mounted) await controller.loadUrl(urlRequest: URLRequest(url: WebUri(widget.url))); // GLITCH
                       },
                       onLoadStart: (controller, url) async {
                         setState(() {
@@ -428,6 +434,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                             _url = url.toString();
                           });
                         }
+                        await MClient.setCookie(url.toString(), '${await controller.evaluateJavascript(source: 'navigator.userAgent') ?? ''}', controller); // GLITCH
                       },
                       onProgressChanged: (controller, progress) async {
                         if (mounted) {
@@ -461,7 +468,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                               });
                             }
                           },
-                      initialUrlRequest: URLRequest(url: WebUri(widget.url)),
+                      // GLITCH
                     ),
                   ),
                 ),

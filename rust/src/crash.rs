@@ -226,6 +226,8 @@ mod tests {
     use super::*;
     use std::ffi::CString;
 
+    static INSTALLING: std::sync::Mutex<()> = std::sync::Mutex::new(()); // GLITCH
+
     /// Crashes a child process for real and reads back what the handler left.
     ///
     /// This forks rather than raising in the test process, because the handler
@@ -233,7 +235,9 @@ mod tests {
     fn crash_child(sig: c_int, path: &str, context: Option<&str>) -> String {
         let c_path = CString::new(path).unwrap();
         unsafe {
+            let installing = INSTALLING.lock().unwrap(); // GLITCH
             let pid = libc::fork();
+            drop(installing); // GLITCH
             assert!(pid >= 0, "fork failed");
             if pid == 0 {
                 mangayomi_install_crash_handler(c_path.as_ptr());
@@ -305,6 +309,7 @@ mod tests {
 
     #[test]
     fn installing_twice_is_harmless() {
+        let _installing = INSTALLING.lock().unwrap(); // GLITCH
         assert!(imp::install("/tmp/mangayomi_crash_twice"));
         assert!(imp::install("/tmp/mangayomi_crash_twice"));
     }

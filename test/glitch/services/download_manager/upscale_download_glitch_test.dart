@@ -19,6 +19,8 @@ import 'package:mangayomi/modules/manga/download/providers/convert_to_cbz.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/upscale_download_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
 import 'package:mangayomi/utils/reg_exp_matcher.dart';
 
@@ -43,6 +45,8 @@ int _failSecond((String, String, int, int, String) request) =>
     request.$1.endsWith('${padIndex(1)}.jpg')
     ? _fail(request)
     : _enlarge(request);
+int _limitSecond((String, String, int, int, String) request) =>
+    request.$1.endsWith('${padIndex(1)}.jpg') ? -2 : _enlarge(request);
 int _badOutput((String, String, int, int, String) request) {
   File(request.$2).writeAsStringSync('not a PNG');
   return 1;
@@ -57,8 +61,12 @@ Future<int> _heldRemoteDownload(
   File('${request.$1}.started').writeAsStringSync('1');
   var stop = false;
   unawaited(cancelled.then((_) => stop = true));
-  while (File('${request.$1}.hold').existsSync()) {
-    if (stop) return 0;
+  final hold = File('${request.$1}.hold');
+  while (hold.existsSync()) {
+    if (stop) {
+      hold.deleteSync();
+      return 0;
+    }
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
   if (stop) return 0;
@@ -272,6 +280,9 @@ void main() {
       );
       cancelled = true;
       await assertion;
+      await _until(
+        () => files.every((f) => !File('${f.path}.hold').existsSync()),
+      );
       expect(progress, isEmpty);
       expect(files.every((f) => f.existsSync()), isTrue);
       expect(
@@ -348,6 +359,9 @@ void main() {
         );
         File('${files.first.path}.hold').deleteSync();
         await assertion;
+        await _until(
+          () => files.every((f) => !File('${f.path}.hold').existsSync()),
+        );
         expect(files.skip(1).every((f) => f.existsSync()), isTrue);
         expect(
           pages.listSync().any((f) => f.path.endsWith('.upscale-part')),
@@ -601,5 +615,122 @@ void main() {
     );
     expect(done, 0);
     expect(original.existsSync(), true);
+  });
+  test(
+    'pages are upscaled as they arrive and survive a page that never does',
+    () async {
+      var arrival = Completer<bool>();
+      void signal(bool more) {
+        final current = arrival;
+        if (more) arrival = Completer<bool>();
+        current.complete(more);
+      }
+
+      PageUrl page(int i) =>
+          PageUrl('u$i', fileName: '${pages.path}/${padIndex(i)}');
+      Future<void> receive(int i) async {
+        await writeDownloadReceipt(page(i), source(i), extension: '.jpg');
+        signal(true);
+      }
+
+      final progress = <int>[];
+      final task =
+          DownloadUpscalerGlitch(
+            cancelled: () => false,
+            engine: engine(),
+          ).process(
+            pages,
+            3,
+            3,
+            onPage: (done) async => progress.add(done),
+            arrived: (i) async {
+              while (true) {
+                final more = arrival.future;
+                if (verifiedDownloadImageGlitch(page(i)) != null ||
+                    !await more) {
+                  return;
+                }
+              }
+            },
+          );
+      final failure = expectLater(task, throwsA(isA<FileSystemException>()));
+      await receive(1);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(progress, isEmpty);
+      await receive(0);
+      await _until(() => progress.length == 2);
+      signal(false);
+      await failure;
+      for (var i = 0; i < 2; i++) {
+        final saved = verifiedDownloadImageGlitch(page(i))!;
+        expect(saved.path, endsWith('.png'));
+        expect(await isUpscaledImageGlitch(saved.path), true);
+      }
+    },
+  );
+
+  test(
+    'a page over the size limit stays original and the rest continue',
+    () async {
+      final files = List.generate(3, source);
+      final original = files[1].readAsBytesSync();
+      await DownloadUpscalerGlitch(
+        cancelled: () => false,
+        engine: engine(_limitSecond),
+      ).process(pages, 3, 3, onPage: (_) async {});
+      expect(files[1].readAsBytesSync(), original);
+      for (final i in [0, 2]) {
+        expect(
+          await isUpscaledImageGlitch('${pages.path}/${padIndex(i)}.png'),
+          true,
+        );
+      }
+    },
+  );
+
+  test(
+    'a generated result leaves the reader cache and a reader result is reused',
+    () async {
+      final files = List.generate(2, source);
+      final cache = Directory('${root.path}/upscale_glitch_v1');
+      final shared = engine();
+      final read = File('${root.path}/read.jpg')
+        ..writeAsBytesSync(files[0].readAsBytesSync());
+      final reader = UpscaleJobGlitch();
+      expect(await shared.run(reader, read.path, 3), isNotNull);
+      shared.cancel(reader);
+      final made = cache.listSync().single.path;
+      await DownloadUpscalerGlitch(
+        cancelled: () => false,
+        engine: shared,
+      ).process(pages, 2, 3, onPage: (_) async {});
+      expect(cache.listSync().map((file) => file.path), [made]);
+      expect(File('${files[0].path}.calls').existsSync(), false);
+      expect(File('${files[1].path}.calls').readAsStringSync(), '3');
+      for (var i = 0; i < 2; i++) {
+        expect(
+          await isUpscaledImageGlitch('${pages.path}/${padIndex(i)}.png'),
+          true,
+        );
+      }
+    },
+  );
+
+  test('a result stays in the cache while a reader page is open', () async {
+    source(0);
+    final shared = engine();
+    final read = File('${root.path}/read.jpg')
+      ..writeAsBytesSync(img.encodeJpg(img.Image(width: 9, height: 9)));
+    final reader = UpscaleJobGlitch();
+    await shared.run(reader, read.path, 3);
+    await DownloadUpscalerGlitch(
+      cancelled: () => false,
+      engine: shared,
+    ).process(pages, 1, 3, onPage: (_) async {});
+    expect(
+      Directory('${root.path}/upscale_glitch_v1').listSync(),
+      hasLength(2),
+    );
+    shared.cancel(reader);
   });
 }

@@ -55,7 +55,14 @@ Future<HistoryDataGlitch> resolveHistoryDataGlitch(
   );
 });
 
-final _historyRevisionGlitchProvider = StreamProvider.autoDispose<int>((ref) {
+final _historyRevisionGlitchProvider = StreamProvider.autoDispose<int>(
+  (ref) => collectionRevisionsGlitch(ref, [
+    app.isar.historys.watchLazy(),
+    app.isar.mangas.watchLazy(),
+  ]),
+);
+
+Stream<int> collectionRevisionsGlitch(Ref ref, List<Stream<void>> changes) {
   final controller = StreamController<int>();
   var revision = 0;
   Timer? timer;
@@ -66,10 +73,7 @@ final _historyRevisionGlitchProvider = StreamProvider.autoDispose<int>((ref) {
     });
   }
 
-  final subscriptions = [
-    app.isar.historys.watchLazy().listen(changed),
-    app.isar.mangas.watchLazy().listen(changed),
-  ];
+  final subscriptions = [for (final stream in changes) stream.listen(changed)];
   ref.onDispose(() {
     timer?.cancel();
     for (final sub in subscriptions) {
@@ -78,4 +82,4 @@ final _historyRevisionGlitchProvider = StreamProvider.autoDispose<int>((ref) {
     controller.close();
   });
   return controller.stream;
-});
+}

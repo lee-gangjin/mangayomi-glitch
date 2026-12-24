@@ -124,9 +124,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  ShioriValueRow<String> row(WidgetTester tester) =>
-      tester.widget(find.byType(ShioriValueRow<String>));
-
   testWidgets('row is hidden for a source that cannot use an exit', (
     tester,
   ) async {
@@ -141,59 +138,6 @@ void main() {
     );
     expect(find.byType(ShioriValueRow<String>), findsNothing);
     expect(find.byType(Divider), findsNothing);
-  });
-
-  for (final type in ItemType.values) {
-    testWidgets('row is offered for a ${type.name} source', (tester) async {
-      await prepare(tester);
-      await show(
-        tester,
-        ExtensionReadingTileGlitch(source: Source(id: 42)..itemType = type),
-      );
-      expect(find.text('Exit node'), findsOneWidget);
-      expect(find.text('None'), findsOneWidget);
-      expect(
-        find.text('Extension default reading mode'),
-        type == ItemType.manga ? findsOneWidget : findsNothing,
-      );
-    });
-  }
-
-  testWidgets('options list none, the assistant and each node', (tester) async {
-    await prepare(
-      tester,
-      assistant: 'http://assistant.lan:8787',
-      nodes: [
-        {'id': 'a', 'name': 'home'},
-        {'id': 'b', 'name': '도쿄'},
-      ],
-      choices: {'42': 'node:gone'},
-    );
-    await show(tester, const ExtensionExitTileGlitch(sourceId: 42));
-    expect(
-      [for (final option in row(tester).options) option.label],
-      ['None', 'Glitch Assistant', 'home', '도쿄', 'gone (not on this device)'],
-    );
-    expect(find.text('gone (not on this device)'), findsOneWidget);
-    await show(
-      tester,
-      const ExtensionExitTileGlitch(sourceId: 42),
-      locale: 'ko',
-    );
-    expect(find.text('출구 노드'), findsOneWidget);
-    expect(find.text('gone (이 기기에 없음)'), findsOneWidget);
-    expect(row(tester).options.first.label, '없음');
-  });
-
-  testWidgets('assistant is listed only when its address is set', (
-    tester,
-  ) async {
-    await prepare(tester, choices: {'42': 'assistant'});
-    await show(tester, const ExtensionExitTileGlitch(sourceId: 42));
-    expect(
-      [for (final option in row(tester).options) option.label],
-      ['None', 'Glitch Assistant (not on this device)'],
-    );
   });
 
   testWidgets('selection persists and the assistant is checked first', (

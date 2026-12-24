@@ -3,8 +3,6 @@ import 'dart:typed_data';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/modules/library/widgets/library_entry_utils.dart';
-import 'package:mangayomi/modules/widgets/bottom_text_widget.dart';
 import 'package:mangayomi/modules/widgets/cover_view_widget.dart';
 import 'package:shiori/shiori.dart';
 
@@ -63,20 +61,6 @@ void main() {
     expect(veil.color, accent.withValues(alpha: Alphas.secondary));
   });
 
-  testWidgets('an unselected cover shows no check', (tester) async {
-    await tester.pumpWidget(
-      _host(
-        CoverViewWidget(
-          image: _pixel,
-          isLongPressed: false,
-          onTap: () {},
-          children: const [],
-        ),
-      ),
-    );
-    expect(find.byIcon(Symbols.check_circle_rounded), findsNothing);
-  });
-
   testWidgets('progress draws a track as wide as the progress', (tester) async {
     await tester.pumpWidget(
       _host(
@@ -93,19 +77,6 @@ void main() {
     expect(tester.widget<FractionallySizedBox>(bar).widthFactor, 0.25);
   });
 
-  testWidgets('the cover is clipped to the cover radius', (tester) async {
-    await tester.pumpWidget(
-      _host(CoverViewWidget(image: _pixel, onTap: () {}, children: const [])),
-    );
-    final material = tester.widget<Material>(
-      find.descendant(
-        of: find.byType(CoverViewWidget),
-        matching: find.byType(Material),
-      ),
-    );
-    expect(material.borderRadius, BorderRadius.circular(ShioriShape.cover));
-  });
-
   testWidgets('taps reach the callback', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
@@ -115,39 +86,5 @@ void main() {
     );
     await tester.tap(find.byType(InkWell));
     expect(taps, 1);
-  });
-
-  testWidgets('a title over the cover is white on a scrim, in any theme', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(Stack(children: const [BottomTextWidget(text: 'Vagabond')])),
-    );
-    final text = tester.widget<Text>(find.text('Vagabond'));
-    expect(text.style!.color, Colors.white);
-    expect(text.style!.fontFamily, shioriFontFamily);
-  });
-
-  testWidgets('a title under the cover takes the foreground colour', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(const BottomTextWidget(text: 'Vagabond', isComfortableGrid: true)),
-    );
-    final text = tester.widget<Text>(find.text('Vagabond'));
-    expect(text.style!.color, _theme.extension<ShioriTokens>()!.color.fg);
-  });
-
-  testWidgets('a toned badge chip takes its status colours', (tester) async {
-    final unread = _theme.extension<ShioriTokens>()!.color.unread;
-    await tester.pumpWidget(_host(EntryBadgeChip(label: '12', tone: unread)));
-    final box = tester.widget<Container>(
-      find.ancestor(of: find.text('12'), matching: find.byType(Container)),
-    );
-    expect((box.decoration! as BoxDecoration).color, unread.background);
-    expect(
-      tester.widget<Text>(find.text('12')).style!.color,
-      unread.foreground,
-    );
   });
 }

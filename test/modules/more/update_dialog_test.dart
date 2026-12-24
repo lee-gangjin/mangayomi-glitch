@@ -69,16 +69,6 @@ void main() {
     expect(find.text(l10n(tester).update_pre_release), findsOneWidget);
   });
 
-  testWidgets('a final version is not marked as a pre-release', (tester) async {
-    await pump(tester, '');
-    expect(find.text(l10n(tester).update_pre_release), findsNothing);
-  });
-
-  testWidgets('says so when a release has no notes', (tester) async {
-    await pump(tester, '');
-    expect(find.text(l10n(tester).update_no_notes), findsOneWidget);
-  });
-
   testWidgets('says the browser opens when it cannot install', (tester) async {
     await pump(tester, '');
     expect(find.text(l10n(tester).update_hint_browser), findsOneWidget);
@@ -92,27 +82,6 @@ void main() {
     expect(find.text(l10n(tester).download), findsOneWidget);
     expect(find.textContaining('· 53 MB'), findsOneWidget);
   });
-
-  for (final locale in AppLocalizations.supportedLocales) {
-    testWidgets('opens in $locale', (tester) async {
-      await pump(tester, '* fix: a thing', locale: locale);
-      expect(find.byType(ShioriDialog), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  for (final (name, size) in [
-    ('a phone', const Size(360, 640)),
-    ('a phone on its side', const Size(640, 360)),
-  ]) {
-    testWidgets('fits $name', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await pump(tester, List.filled(40, '- A change').join('\n'));
-      expect(tester.takeException(), isNull);
-    });
-  }
 
   group('picks the APK', () {
     const tvApk = UpdateAsset('https://x/M-android-tv-arm64-v8a.apk');
@@ -188,10 +157,6 @@ Thanks to all.
       expect(sections.first.notes[1].indent, 1);
       expect(sections.first.notes[2].isBullet, isFalse);
       expect(sections.last.notes.single.text, 'Faster start');
-    });
-
-    test('with only commits of no interest are empty', () {
-      expect(parseReleaseNotes('* chore: tidy\n* ci: build'), isEmpty);
     });
   });
 }

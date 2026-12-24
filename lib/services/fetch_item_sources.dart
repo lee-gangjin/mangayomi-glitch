@@ -18,8 +18,9 @@ Future<void> fetchItemSourcesList(
   required ItemType itemType,
 }) async {
   if (!(ref.watch(checkForExtensionsUpdateStateProvider) || reFresh)) return;
-  final repos = ref.watch(extensionsRepoStateProvider(itemType));
-  final androidProxyServer = ref.watch(androidProxyServerStateProvider);
+  // GLITCH
+  final repositories = extensionsRepoStateProvider(itemType);
+  final repos = reFresh && id == null ? ref.read(repositories) : ref.watch(repositories);
 
   if (id != null) {
     final existingSource = await sourceRepository.findByIdAsync(id);
@@ -27,8 +28,7 @@ Future<void> fetchItemSourcesList(
       await installExtensionUpdate(
         installed: existingSource,
         repos: repos,
-        androidProxyServer: androidProxyServer,
-        itemType: itemType,
+        itemType: existingSource.itemType, // GLITCH
       );
       return;
     }
@@ -38,7 +38,7 @@ Future<void> fetchItemSourcesList(
       // Avoids fetching and parsing all remote repository indexes!
       await updateSource(
         existingSource,
-        androidProxyServer,
+        // GLITCH
         existingSource.repo,
         itemType,
       );
@@ -51,7 +51,8 @@ Future<void> fetchItemSourcesList(
         itemType: itemType,
       )).where((s) => s.id == id).firstOrNull;
       if (listing == null || (listing.sourceCodeUrl ?? '').isEmpty) continue;
-      await updateSource(listing, androidProxyServer, repo, itemType);
+      // GLITCH
+      await updateSource(listing, repo, itemType);
       return;
     }
     return;
@@ -73,7 +74,7 @@ Future<void> fetchItemSourcesList(
     } catch (e, st) {
       // The user just sees no sources for the repo.
       AppLogger.log(
-        'fetchItemSources: repo fetch failed: $e\n$st',
+        'fetchItemSources: repo fetch failed: ${e.runtimeType}\n$st', // GLITCH
         logLevel: LogLevel.error,
       );
     }
@@ -88,7 +89,7 @@ Future<void> fetchItemSourcesList(
     offers: offers,
     readRepos: readRepos,
     autoUpdate: ref.watch(autoUpdateExtensionsStateProvider),
-    androidProxyServer: androidProxyServer,
+    // GLITCH
     itemType: itemType,
   );
 }

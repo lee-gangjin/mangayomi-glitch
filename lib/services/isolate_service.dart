@@ -1,3 +1,6 @@
+import 'package:mangayomi/glitch/services/engine_workers_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart'; // GLITCH
@@ -127,18 +130,15 @@ class GetIsolateService {
                 final query = message['query'] as String?;
                 final filterList = message['filterList'] as List?;
                 final source = message['source'] as Source?;
-                final proxyServer = message['proxyServer'] as String?;
+                // GLITCH
                 final serviceType = message['serviceType'] as String?;
                 final useLoggerValue = message['useLogger'] as bool?;
                 cfPort = message['cfPort'] as int;
-                webviewBridgeToken =
-                    message['webviewBridgeToken'] as String? ?? '';
                 if (useLoggerValue != null) {
                   useLogger = useLoggerValue;
                 }
                 final result = await withExtensionService(
                   source!,
-                  proxyServer ?? '',
                   (service) async {
                     switch (serviceType) {
                       case 'getDetail':
@@ -213,14 +213,12 @@ class GetIsolateService {
     List<dynamic>? filterList,
     Source? source,
     String? serviceType,
-    String? proxyServer,
     bool? autoUpdateExtensions,
-    String? androidProxyServer,
     bool? useLogger,
   }) async {
     if (!glitchRunsInWorker(source)) {
       // GLITCH
-      return withExtensionService(source!, proxyServer ?? '', (service) async {
+      return withExtensionService(source!, (service) async {
         switch (serviceType) {
           case 'getDetail':
             return (await service.getDetail(url!)) as T;
@@ -285,11 +283,10 @@ class GetIsolateService {
         'filterList': ?filterList,
         'serviceType': ?serviceType,
         'source': ?source,
-        'proxyServer': ?proxyServer,
+        // GLITCH
         'responsePort': responsePort.sendPort,
         'useLogger': ?useLogger,
         'cfPort': cfPort,
-        'webviewBridgeToken': webviewBridgeToken,
       });
     } catch (e) {
       timer.cancel();

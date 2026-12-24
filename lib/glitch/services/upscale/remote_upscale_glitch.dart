@@ -146,16 +146,20 @@ class RemoteUpscaleConfigGlitch {
 class RemoteUpscaleConfigStoreGlitch {
   RemoteUpscaleConfigStoreGlitch._();
 
-  static const tokenKey = 'glitch_assistant_token';
+  static const tokenKey = 'glitch_assistant_pair';
+  static const _oldTokenKey = 'glitch_assistant_token';
   static Future<File> Function() fileProvider = () async => File(
     '${(await getApplicationSupportDirectory()).path}/glitch_remote_upscale.json',
   );
-  static Future<String?> Function() readToken = () =>
-      secureStorage.read(key: tokenKey);
-  static Future<void> Function(String? value) writeToken = (value) =>
-      value == null
-      ? secureStorage.delete(key: tokenKey)
-      : secureStorage.write(key: tokenKey, value: value);
+  static Future<String?> Function() readToken = () => _storedToken();
+  static Future<String?> _storedToken() async =>
+      await secureStorage.read(key: tokenKey) ??
+      await secureStorage.read(key: _oldTokenKey);
+  static Future<void> Function(String? value) writeToken = (value) async {
+    if (value != null) await secureStorage.write(key: tokenKey, value: value);
+    await secureStorage.delete(key: _oldTokenKey);
+    if (value == null) await secureStorage.delete(key: tokenKey);
+  };
   static Future<RemoteUpscaleConfigGlitch>? _cached;
   static String? _token;
 
@@ -167,7 +171,15 @@ class RemoteUpscaleConfigStoreGlitch {
         Error.throwWithStackTrace(error, stack);
       });
 
-  static Future<String> token() async => _token ??= (await readToken()) ?? '';
+  static String _pair(RemoteUpscaleConfigGlitch config) =>
+      'pair-v1:${jsonEncode([config.url, config.token])}';
+  static Future<String> token() async {
+    if (_token == null) {
+      _cached = null;
+      await read();
+    }
+    return _token!;
+  }
 
   static Future<RemoteUpscaleConfigGlitch> _read() async {
     var config = const RemoteUpscaleConfigGlitch();
@@ -178,28 +190,40 @@ class RemoteUpscaleConfigStoreGlitch {
         jsonDecode(await file.readAsString()) as Map<String, dynamic>,
       );
     } catch (_) {}
-    if (config.token.isNotEmpty) {
-      _token = config.token;
+    final stored = await readToken();
+    if (stored != null && stored.startsWith('pair-v1:')) {
+      final [String url, String token] =
+          jsonDecode(stored.substring(8)) as List;
+      final scrub = config.token.isNotEmpty;
+      config = config.copyWith(url: url.trim(), token: token);
+      if (scrub) await writeJsonFileGlitch(file!, config.toJson());
+    } else if (config.token.isNotEmpty || stored != null && stored.isNotEmpty) {
+      final scrub = config.token.isNotEmpty;
+      if (!scrub) config = config.copyWith(token: stored);
       try {
-        await writeToken(config.token);
-        await writeJsonFileGlitch(file!, config.toJson());
+        await writeToken(_pair(config));
+        if (scrub) await writeJsonFileGlitch(file!, config.toJson());
       } catch (_) {}
-    } else {
-      config = config.copyWith(token: await token());
     }
+    _token = config.token;
     return current = config;
   }
 
   static Future<void> write(RemoteUpscaleConfigGlitch config) async {
     final file = await fileProvider();
     if (config.token.isNotEmpty) {
-      await writeToken(config.token);
+      await writeToken(_pair(config));
       _token = config.token;
     } else if (current.token.isNotEmpty) {
       await writeToken(null);
       _token = '';
     }
-    await writeJsonFileGlitch(file, config.toJson());
+    try {
+      await writeJsonFileGlitch(file, config.toJson());
+    } catch (_) {
+      reset();
+      rethrow;
+    }
     current = config;
     _cached = Future.value(config);
     ExitTunnelsGlitch.instance.stopStale();
@@ -231,7 +255,13 @@ class RemoteUpscaleConfigNotifierGlitch
       RemoteUpscaleConfigStoreGlitch.read();
 
   Future<void> set(RemoteUpscaleConfigGlitch config) => writeGlitch(() async {
-    await RemoteUpscaleConfigStoreGlitch.write(config);
+    Future<void> save() => RemoteUpscaleConfigStoreGlitch.write(config);
+    if (config.token.isNotEmpty &&
+        RemoteUpscaleConfigStoreGlitch.current.token != config.token) {
+      await E2eeVaultGlitch.saveLocal(e2eeAssistantKeyGlitch, save);
+    } else {
+      await save();
+    }
     return config;
   });
 }

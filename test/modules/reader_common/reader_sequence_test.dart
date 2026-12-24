@@ -11,7 +11,6 @@ class _Entry extends ReaderEntry {
   int? pages;
 }
 
-/// Five chapters of plain boxes: the engine with no text or image code behind it.
 class _Sequence extends ReaderSequence<_Entry> {
   _Sequence(this.host);
   final State host;
@@ -24,8 +23,11 @@ class _Sequence extends ReaderSequence<_Entry> {
   final prepared = <int>[];
   double progress = 0;
   int? missing;
+  int built = 0; // GLITCH
+  final let = <int>[]; // GLITCH
+  @override
+  void released(_Entry entry) => let.add(entry.chapter.id!); // GLITCH
 
-  /// Heights of pages at the width the tests open with; a page keeps its shape when the view is resized.
   final heights = <String, double>{};
 
   @override
@@ -68,6 +70,7 @@ class _Sequence extends ReaderSequence<_Entry> {
   Object layoutKey(BuildContext context) => 0;
   @override
   Widget page(BuildContext context, _Entry entry, int part) {
+    built++; // GLITCH
     final name = '${entry.chapter.name} p$part';
     return AspectRatio(
       aspectRatio: 400 / (heights[name] ?? 500),
@@ -150,12 +153,11 @@ void main() {
   }
 
   _singlePageGlitch((tester) => open(tester, paged: true, skip: true)); // GLITCH
+  _settledGlitch((tester) => open(tester, paged: false, pages: 12)); // GLITCH
 
   Offset where(WidgetTester tester, String text) =>
       tester.getTopLeft(find.text(text));
 
-  // With the page between two chapters left out, the last page stands at the end; the chapter before still waits
-  // for its loading page.
   for (final skip in [false, true]) {
     final between = skip
         ? 'no page between chapters'
@@ -189,7 +191,6 @@ void main() {
         await tester.pump();
         expect(shown(skip ? 'c2 loading' : 'c3 boundary'), true);
         expect(sequence.prepared, [3, 4, 2]);
-        // The chapter joins late: the page on show stays where it is.
         final held = where(tester, 'c3 p0');
         sequence.lay(2, 6);
         await tester.pump();
@@ -214,7 +215,6 @@ void main() {
         expect(sequence.prepared.toSet(), {3});
         await tester.pumpAndSettle();
         expect(find.text('c3 p2'), findsOneWidget);
-        // The last page comes on show.
         await turn(true);
         expect(sequence.prepared.contains(4), skip);
         await tester.pumpAndSettle();
@@ -257,7 +257,6 @@ void main() {
     'scroll: chapters join, change and leave without moving the page',
     (tester) async {
       final sequence = await open(tester, paged: false);
-      // The previous chapter is laid out while its loading page is half on screen.
       sequence.scroll.jumpTo(-250);
       await tester.pump();
       final first = where(tester, 'c3 boundary');
@@ -268,7 +267,6 @@ void main() {
       expect(find.text('c2 p5'), findsOneWidget);
       expect(find.text('c2 loading'), findsNothing);
 
-      // Reading on: the next chapter takes over once the finger is up, while the scroll still coasts, and nothing jumps.
       sequence.scroll.jumpTo(2300);
       await tester.pumpAndSettle();
       sequence.lay(4, 4);
@@ -305,7 +303,6 @@ void main() {
     tester,
   ) async {
     final sequence = await open(tester, paged: false);
-    // Below the origin, pages above the reader grow and shrink as their images arrive.
     sequence.scroll.jumpTo(600 + 500 * 2 + 120);
     await tester.pump();
     expect(where(tester, 'c3 p2').dy, -120);
@@ -313,7 +310,6 @@ void main() {
     await tester.pump();
     expect(where(tester, 'c3 p2').dy, -120);
 
-    // Under the finger and while the scroll coasts on, the same.
     final gesture = await tester.startGesture(const Offset(200, 300));
     await gesture.moveBy(const Offset(0, -30));
     await tester.pump();
@@ -339,7 +335,6 @@ void main() {
     expect(sequence.scroll.position.activity!.velocity, greaterThan(0));
     await tester.pumpAndSettle();
 
-    // Above the origin a chapter grows upward: there the pages below the reader are the ones on its way to the origin.
     sequence.scroll.jumpTo(-250);
     await tester.pump();
     sequence.lay(2, 6);
@@ -389,7 +384,6 @@ void main() {
       expect(sequence.activated, isEmpty);
       await gesture.up();
       await tester.pumpAndSettle();
-      // The boundary page is a page like any other: one more turn reaches the chapter behind it.
       expect(find.text('c3 boundary'), findsOneWidget);
       sequence.turn(false);
       await tester.pumpAndSettle();
@@ -414,7 +408,6 @@ void main() {
     sequence.turn(false);
     await tester.pumpAndSettle();
     expect(find.text('c3 boundary'), findsOneWidget);
-    // A jump to the progress a page reported lands on that page.
     sequence.jump(3, 3 / 4);
     await tester.pumpAndSettle();
     expect(find.text('c3 p3'), findsOneWidget);

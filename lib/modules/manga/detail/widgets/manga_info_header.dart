@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/cover_hero_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/thumbnail_provider_glitch.dart'; // GLITCH
@@ -79,6 +81,7 @@ class _MangaInfoHeaderState extends ConsumerState<MangaInfoHeader> {
   @override
   Widget build(BuildContext context) {
     final l10n = l10nLocalizations(context)!;
+    final accessGlitch = chapterAccessLabelGlitch(context, ref.watch(chapterAccessGlitch(widget.manga.id!))); // GLITCH
     return Stack(
       children: [
         Container(
@@ -199,13 +202,13 @@ class _MangaInfoHeaderState extends ConsumerState<MangaInfoHeader> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      widget.manga.itemType != ItemType.anime
+                                      accessGlitch ?? (widget.manga.itemType != ItemType.anime // GLITCH
                                           ? l10n.n_chapters(
                                               widget.chapterLength,
                                             )
                                           : l10n.n_episodes(
                                               widget.chapterLength,
-                                            ),
+                                            )),
                                       style: context.shiori.text.section
                                           .copyWith(
                                             color: context.shiori.color.fg,
@@ -332,7 +335,9 @@ class _MangaInfoHeaderState extends ConsumerState<MangaInfoHeader> {
       child: ColoredBox(
         color: context.shiori.color.ink2,
         child: Image(
-          image: thumbnailProviderGlitch(imageProvider), // GLITCH
+          image: widget.manga.customCoverImage != null // GLITCH
+              ? glitchCustomCoverProvider(widget.manga)
+              : thumbnailProviderGlitch(imageProvider),
           fit: BoxFit.cover,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => const SizedBox.shrink(),

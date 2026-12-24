@@ -192,7 +192,7 @@ void main() {
                 for (final r in [_origin, _fork, _other]) r.jsonUrl!,
               },
           autoUpdate: false,
-          androidProxyServer: '',
+          // GLITCH
           itemType: ItemType.manga,
         );
 
@@ -330,7 +330,7 @@ void main() {
           offers: byId,
           readRepos: {moved.jsonUrl!},
           autoUpdate: false,
-          androidProxyServer: '',
+          // GLITCH
           itemType: ItemType.manga,
         );
       }
@@ -406,7 +406,7 @@ void main() {
         },
         readRepos: {_origin.jsonUrl!, _fork.jsonUrl!},
         autoUpdate: true,
-        androidProxyServer: '',
+        // GLITCH
         itemType: ItemType.manga,
       );
       expect(stored().version, '1.0.0');

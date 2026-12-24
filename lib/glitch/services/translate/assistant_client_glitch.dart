@@ -25,8 +25,10 @@ Future<Map<String, dynamic>> assistantHealthGlitch(
   String url,
   String token, {
   Duration timeout = const Duration(seconds: 15),
+  HttpClient? shared,
 }) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  final client =
+      shared ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
   try {
     return await (() async {
       final request = await client.getUrl(
@@ -50,7 +52,7 @@ Future<Map<String, dynamic>> assistantHealthGlitch(
       return jsonDecode(utf8.decode(bytes.takeBytes())) as Map<String, dynamic>;
     })().timeout(timeout);
   } finally {
-    client.close(force: true);
+    if (shared == null) client.close(force: true);
   }
 }
 
@@ -60,8 +62,9 @@ Future<(int, Uint8List)> assistantRequestGlitch(
   String token, {
   Map<String, Object?>? body,
   int maxBytes = 8 << 20,
+  HttpClient? shared,
 }) async {
-  final request = await assistantClientGlitch.openUrl(method, url);
+  final request = await (shared ?? assistantClientGlitch).openUrl(method, url);
   if (token.isNotEmpty) {
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
   }

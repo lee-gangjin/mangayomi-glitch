@@ -134,5 +134,60 @@ Future<ui.Codec?> _cachedCodecGlitch(
     } catch (_) {}
   }
   final data = result.bytes ?? await file?.readAsBytes();
-  return data == null ? null : key.instantiateImageCodec(data, decode);
+  if (data == null) return null;
+  try {
+    return await key.instantiateImageCodec(data, decode);
+  } catch (_) {
+    if (result.bytes != null) return null;
+    try {
+      await file?.delete();
+    } catch (_) {}
+    return _cachedCodecGlitch(key, events, cacheKey, decode);
+  }
+}
+
+final _leftGlitch = Expando<Completer<void>>();
+
+class _WatchedGlitch extends MultiFrameImageStreamCompleter {
+  _WatchedGlitch(
+    StreamController<ImageChunkEvent> events, {
+    required super.codec,
+    required super.scale,
+    super.debugLabel,
+    super.chunkEvents,
+    super.informationCollector,
+  }) : _left = _leftGlitch[events] = Completer<void>();
+
+  final Completer<void> _left;
+  var _watched = false;
+  var _listeners = 0;
+  var _kept = 0;
+
+  @override
+  ImageStreamCompleterHandle keepAlive() {
+    _kept++;
+    return super.keepAlive();
+  }
+
+  @override
+  void addListener(ImageStreamListener listener) {
+    if (++_listeners > 1) _watched = true;
+    super.addListener(listener);
+  }
+
+  @override
+  void removeListener(ImageStreamListener listener) {
+    super.removeListener(listener);
+    if (--_listeners <= 1 && _watched && _kept <= 1 && !_left.isCompleted) {
+      _left.complete();
+    }
+  }
+}
+
+bool _markupGlitch(Uint8List bytes) {
+  for (final byte in bytes.take(64)) {
+    if (byte == 0x3c) return true;
+    if (byte > 0x20) return false;
+  }
+  return false;
 }

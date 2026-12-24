@@ -30,9 +30,6 @@ int? _nativeRoute(String exit) {
   }
 }
 
-bool exitBlocksNativeGlitch(Iterable<Map<String, String>?> headers) =>
-    headers.any((headers) => ExitRouteGlitch.of(headers) != null);
-
 class ExitRouteGlitch {
   static String? ambient;
   static int? Function(String exit) lookup = _nativeRoute;

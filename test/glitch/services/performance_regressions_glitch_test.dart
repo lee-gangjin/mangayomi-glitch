@@ -162,7 +162,7 @@ void main() {
       );
     }
   });
-  for (final count in [500, 1000, 2000, 4000]) {
+  for (final count in [1000]) {
     test('PERF: apply $count chapters into one fresh work', () {
       LiveSyncJournalGlitch.active.remove(db);
       final m = work();

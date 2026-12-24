@@ -9,6 +9,7 @@ import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 
 void main() {
@@ -248,6 +249,23 @@ void main() {
     expect(ranges.length, 3);
   });
 
+  test('abort while waiting for headers does not wait for a stall', () async {
+    final arrived = Completer<void>();
+    handler = (request) async => arrived.complete();
+    final pending = fetch().bytes(url(), null);
+    await arrived.future;
+    cancelled = true;
+    for (final abort in aborts.toList()) {
+      abort();
+    }
+    await expectLater(
+      pending.timeout(const Duration(seconds: 2)),
+      throwsA(isA<DownloadCancelledGlitch>()),
+    );
+    expect(ranges, [null]);
+    expect(aborts, isEmpty);
+  });
+
   test('cancel stops the transfer and keeps what arrived', () async {
     final release = Completer<void>();
     handler = (request) async {
@@ -303,5 +321,52 @@ void main() {
     release.complete();
     expect(data, body);
     expect(calls, 2);
+  });
+
+  test('a source that limits its own requests also limits downloads', () async {
+    handler = (request) async {
+      request.response.write('ok');
+      await request.response.close();
+    };
+    final asked = <String>[];
+    final paced = DownloadFetchGlitch(
+      client,
+      cancelled: () => false,
+      onCancel: (_) => () {},
+      pace: SourcePaceGlitch((url) async {
+        asked.add(url.host);
+        return ([(1, const Duration(milliseconds: 300))], false);
+      }),
+    );
+    final clock = Stopwatch()..start();
+    await Future.wait([for (var i = 0; i < 3; i++) paced.bytes(url(), null)]);
+    expect(clock.elapsedMilliseconds, greaterThanOrEqualTo(590));
+    expect(asked, ['127.0.0.1']);
+  });
+
+  test('a 429 is asked again after the wait the server gave', () async {
+    final waits = <Duration?>[];
+    var requests = 0;
+    handler = (request) async {
+      if (++requests == 1) {
+        request.response
+          ..statusCode = 429
+          ..headers.set('retry-after', '7');
+      } else {
+        request.response.add([1, 2, 3]);
+      }
+      await request.response.close();
+    };
+    final bytes = await DownloadFetchGlitch(
+      client,
+      cancelled: () => false,
+      onCancel: (_) => () {},
+      pause: (_, {retryAfter}) {
+        waits.add(retryAfter);
+        return Duration.zero;
+      },
+    ).bytes(url(), null);
+    expect(bytes, [1, 2, 3]);
+    expect(waits, [const Duration(seconds: 7)]);
   });
 }

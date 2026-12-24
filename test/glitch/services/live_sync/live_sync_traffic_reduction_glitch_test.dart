@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/category.dart';
@@ -20,6 +22,8 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import 'isolated_settings_glitch.dart';
 
 class _Harness {
   late Isar db;
@@ -35,6 +39,14 @@ class _Harness {
   final userAgents = <String?>{};
   final sent = <Map<String, dynamic>>[];
   bool allowConnection = true;
+  Duration? poll;
+  bool liveData = false;
+  String? upgrade;
+  final pushHeaders = <String?>[];
+  final pushBodies = <String>[];
+  final pullHeaders = <String?>[];
+  final pullCursors = <String>[];
+  Map<String, dynamic>? missingBase;
   String readyCursor = '';
   String? receiptCursor;
   int pushStatus = 200;
@@ -48,12 +60,13 @@ class _Harness {
       container.read(liveSyncRuntimeProviderGlitch);
   String get cursor => jsonDecode(journal.getSync('control', 'cursor')!.data);
 
-  Future<void> start(String name) async {
+  Future<void> start(String name, {Future<File>? selection}) async {
     final overrides = HttpOverrides.current;
     HttpOverrides.global = null;
     addTearDown(() => HttpOverrides.global = overrides);
     await Isar.initializeIsarCore(download: true);
     directory = Directory.systemTemp.createTempSync('live_traffic_$name');
+    isolateSyncSettingsGlitch(directory, enabled: selection != null);
     db = await Isar.open(
       [
         LiveSyncRecordGlitchSchema,
@@ -76,6 +89,7 @@ class _Harness {
         await request.response.close();
         return;
       }
+      upgrade = request.headers.value('x-live-sync-features');
       final socket = await WebSocketTransformer.upgrade(request);
       sockets.add(socket);
       socket.listen((_) {}, onDone: () => closed.add(socket));
@@ -134,6 +148,7 @@ class _Harness {
         journal.row('control', 'twin_rule', 1),
         journal.row('control', 'sync_protocol', 3),
         journal.row('control', 'cursor', '0'),
+        journal.row('control', 'library_epoch', 'epoch'),
         journal.row('control', 'conflict_policy', 'server'),
         journal.row('control', 'catalog_repaired', 2),
         journal.row('control', 'ghost_chapters_repaired', true),
@@ -149,14 +164,29 @@ class _Harness {
             return http.Response('{}', 200);
           case 'info':
             return http.Response(
-              '{"protocol":3,"capabilities":["sync_v3","accounts"]}',
+              jsonEncode({
+                'protocol': 3,
+                'capabilities': [
+                  'sync_v3',
+                  'accounts',
+                  if (liveData) ...[
+                    'ws_changes_v1',
+                    'progress_delta_v1',
+                    'compact_receipt_v1',
+                  ],
+                ],
+              }),
               200,
             );
           case 'pull':
             pulls++;
+            pullHeaders.add(request.headers['x-live-sync-features']);
+            pullCursors.add(jsonDecode(request.body)['cursor']);
+            final delta = missingBase;
+            missingBase = null;
             return http.Response(
               jsonEncode({
-                'changes': [],
+                'changes': [?delta],
                 'next_cursor': '${++revision}',
                 'has_more': false,
               }),
@@ -165,6 +195,10 @@ class _Harness {
         }
         expect(path, 'push');
         pushes++;
+        pushHeaders.add(request.headers['x-live-sync-features']);
+        pushBodies.add(request.body);
+        final delta = missingBase;
+        missingBase = null;
         final callback = onPush;
         onPush = null;
         await callback?.call();
@@ -186,7 +220,7 @@ class _Harness {
           jsonEncode({
             'id': body['id'],
             'sequence': body['sequence'],
-            'states': [],
+            'states': [?delta],
             'acks': [
               for (final m in mutations)
                 {'id': m['id'], 'status': 'accepted', 'revision': '1'},
@@ -199,6 +233,8 @@ class _Harness {
     );
     container = ProviderContainer(
       overrides: [
+        if (selection != null)
+          liveSyncSettingsFileProviderGlitch.overrideWithValue(selection),
         liveSyncStoreProviderGlitch.overrideWithValue(
           LiveSyncStoreGlitch(
             read: () async => jsonEncode({'server': server, 'session': data}),
@@ -208,6 +244,10 @@ class _Harness {
           ),
         ),
         liveSyncApiProviderGlitch.overrideWithValue(api),
+        if (poll != null)
+          liveSyncRuntimeProviderGlitch.overrideWith(
+            () => LiveSyncRuntimeGlitch(poll: poll!),
+          ),
       ],
     );
     addTearDown(() async {
@@ -274,11 +314,107 @@ void main() {
     buildSignature: '',
   );
 
+  test('legacy pulls finish before settings selection is ready', () async {
+    final h = _Harness();
+    final selection = Completer<File>();
+    await h.start('legacy', selection: selection.future);
+    expect(h.pushes, 0);
+    selection.complete(
+      File('${h.directory.path}/glitch_live_sync_settings.json'),
+    );
+    await h.container.read(liveSyncSettingsProviderGlitch.future);
+    h.runtime.wake(immediate: true);
+    await h.settle();
+    expect(
+      h.sent.map((change) => change['field']),
+      unorderedEquals([
+        'preference.sni_fragmentation',
+        'preference.ignore_certificate_errors',
+      ]),
+    );
+  });
+
+  test(
+    'direct changes require continuity and recover with the unchanged cursor',
+    () async {
+      final h = _Harness()..liveData = true;
+      await h.start('frames');
+      expect(h.upgrade, contains('ws_changes_v1'));
+      expect(h.pullHeaders.last, contains('progress_delta_v1'));
+      final before = h.pulls;
+      final state = {
+        'id': 'category-peer',
+        'entity': {'kind': 'category', 'url': 'peer-category'},
+        'generation': '1',
+        'read_generation': '1',
+        'revision': '1',
+        'deleted': false,
+        'fields': {
+          'metadata': {
+            'value': {'item_type': 'manga', 'name': 'direct'},
+          },
+        },
+      };
+      void frame(
+        String from,
+        String cursor, {
+        String epoch = 'epoch',
+        Object? item,
+      }) {
+        h.sockets.last.add(
+          jsonEncode({
+            'type': 'changed',
+            'from_cursor': from,
+            'cursor': cursor,
+            'library_epoch': epoch,
+            'changes': [item ?? state],
+          }),
+        );
+      }
+
+      final start = h.cursor;
+      frame(start, 'direct');
+      await h.waitFor(() => h.cursor == 'direct' && !h.status.busy);
+      expect(h.db.categorys.where().findAllSync().single.name, 'direct');
+      frame(start, 'direct');
+      await h.settle();
+      expect(h.pulls, before);
+      frame(start, 'gap');
+      await h.waitFor(() => h.pulls == before + 1 && !h.status.busy);
+      expect(h.pullCursors.last, 'direct');
+      frame(h.cursor, 'wrong-epoch', epoch: 'other');
+      await h.waitFor(() => h.pulls == before + 2 && !h.status.busy);
+      final saved = h.cursor;
+      final wire = jsonDecode(
+        File('test/glitch/services/live_sync/performance_vectors_glitch.json')
+            .readAsStringSync(),
+      )[0]['wire'];
+      h.missingBase = wire;
+      frame(saved, 'no-base', item: wire);
+      await h.waitFor(() => h.pulls == before + 4 && !h.status.busy);
+      expect(h.pullCursors.reversed.take(2), [saved, saved]);
+      expect(h.pullHeaders.last, 'lenient_identity');
+      expect(h.cursor, isNot('no-base'));
+
+      h.missingBase = wire;
+      h.receiptCursor = 'retry';
+      h.edit();
+      h.runtime.wake(immediate: true);
+      await h.waitFor(() => h.pushes == 2 && !h.status.busy);
+      expect(h.pushBodies.first, h.pushBodies.last);
+      expect(h.pushHeaders.first, contains('compact_receipt_v1'));
+      expect(h.pushHeaders.last, 'lenient_identity');
+      expect(h.cursor, 'retry');
+    },
+  );
+
   test(
     'push receipts and event cursors decide whether a pull follows',
     () async {
       final h = _Harness();
       await h.start('cursor');
+      expect(h.upgrade, isNull);
+      expect(h.pullHeaders.last, 'lenient_identity');
       expect(h.paths, isNot(contains('account')));
       expect(
         h.userAgents.whereType<String>(),
@@ -371,18 +507,18 @@ void main() {
   test(
     'polling pauses while the websocket is connected and resumes without it',
     () async {
-      final h = _Harness();
+      final h = _Harness()..poll = const Duration(seconds: 1);
       await h.start('poll');
       final before = h.pulls;
-      await Future<void>.delayed(const Duration(seconds: 17));
-      expect(h.pulls, before, reason: 'no 15 s poll while connected');
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(h.pulls, before, reason: 'no poll while connected');
       h.allowConnection = false;
       await h.sockets.single.close();
       await h.waitFor(() => !h.status.connected);
       final dropped = h.pulls;
       await h.waitFor(
         () => h.pulls > dropped,
-        timeout: const Duration(seconds: 17),
+        timeout: const Duration(seconds: 3),
       );
     },
   );

@@ -7,8 +7,12 @@ import 'package:image/image.dart' as img;
 const liveSyncCoverEdgeGlitch = 600;
 const liveSyncCoverBytesGlitch = 70 * 1024;
 
+final _coverHashes = Expando<String>();
+
 String liveSyncCoverHashGlitch(List<int>? bytes) =>
-    bytes == null || bytes.isEmpty ? '' : sha1.convert(bytes).toString();
+    bytes == null || bytes.isEmpty
+    ? ''
+    : _coverHashes[bytes] ??= sha1.convert(bytes).toString();
 
 Uint8List? liveSyncCoverShrinkGlitch(List<int> bytes) {
   final source = Uint8List.fromList(bytes);

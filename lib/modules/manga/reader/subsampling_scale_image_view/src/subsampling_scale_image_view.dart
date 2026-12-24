@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/manga/reader/adaptive_ground_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/rgba_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/widgets/custom_extended_image_provider.dart'; // GLITCH
 import '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/page_drag_glitch.dart'; // GLITCH
@@ -890,91 +891,6 @@ class _SubsamplingScaleImageViewState extends State<SubsamplingScaleImageView>
 
   void _loadTile(Tile tile) {
     return _loadTileGlitch(tile); // GLITCH
-    // ignore: dead_code
-    if (_resolvedFilePath == null) return;
-    tile.loading = true;
-
-    final transformer = CoordinateTransformer(
-      scale: _scale,
-      vTranslate: _vTranslate,
-      rotation: widget.rotation,
-      sWidth: _sWidth,
-      sHeight: _sHeight,
-    );
-
-    var fileRect = transformer.fileSRect(tile.sRect);
-    if (widget.srcRect != null) {
-      fileRect = fileRect.translate(widget.srcRect!.left, widget.srcRect!.top);
-    }
-
-    final params = DecodeParams(
-      filePath: _resolvedFilePath!,
-      left: fileRect.left.toInt(),
-      top: fileRect.top.toInt(),
-      right: fileRect.right.toInt(),
-      bottom: fileRect.bottom.toInt(),
-      sampleSize: tile.sampleSize,
-      cropBorders: widget.cropBorders,
-    );
-    ffiImageDecoder.decodeRegionAsync(params, cancelToken: tile).then((result) {
-      if (result == null) return;
-      if (result.pointerAddress != null) {
-        final int left = fileRect.left.toInt();
-        final int top = fileRect.top.toInt();
-        final int right = fileRect.right.toInt();
-        final int bottom = fileRect.bottom.toInt();
-        final int destWidth = (right - left) ~/ tile.sampleSize;
-        final int destHeight = (bottom - top) ~/ tile.sampleSize;
-
-        final pointer = Pointer<Uint8>.fromAddress(result.pointerAddress!);
-        final bytes = pointer.asTypedList(destWidth * destHeight * 4);
-
-        if (!mounted) {
-          calloc.free(pointer);
-          return;
-        }
-
-        try {
-          ui.decodeImageFromPixels(
-            bytes,
-            destWidth,
-            destHeight,
-            ui.PixelFormat.rgba8888,
-            (ui.Image img) {
-              calloc.free(pointer);
-              if (!mounted) {
-                img.dispose();
-                return;
-              }
-              tile.image = img;
-              tile.loading = false;
-              if (_loadState != LoadState.completed) {
-                _loadState = LoadState.completed;
-                _notifyStateChanged();
-                widget.onReady?.call();
-                widget.onImageLoaded?.call(_sWidth, _sHeight);
-              }
-              _scheduleBatchRebuild();
-            },
-          );
-        } catch (e) {
-          calloc.free(pointer);
-          tile.loading = false;
-          if (mounted) {
-            setState(() {});
-          }
-        }
-      } else {
-        tile.loading = false;
-        final msg = result.error ?? 'Unknown error';
-        if (msg != 'Cancelled') {
-          if (kDebugMode) {
-            debugPrint('SubsamplingScaleImageView: Tile decoding failed: $msg');
-          }
-          widget.onTileError?.call(msg);
-        }
-      }
-    });
   }
   // ── Batch Rebuild ──────────────────────────────────────────────────────────
 

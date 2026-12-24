@@ -21,15 +21,33 @@ extension _NovelProgressViewGlitch on _NovelWebViewState {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) return;
       readingStopwatch.stop();
-      _saveNovelProgressGlitch();
+      _saveNovelProgressGlitch(popping: true);
     },
     child: child,
   );
 
-  void _saveNovelProgressGlitch() {
+  void _saveNovelProgressGlitch({
+    bool popping = false,
+    bool disposing = false,
+  }) {
     if (scrolled) readerController.setChapterOffset(offset, maxOffset, true);
     final seconds = readingStopwatch.elapsed.inSeconds;
     readingStopwatch.reset();
-    unawaited(readerController.setHistoryUpdate(elapsedSeconds: seconds));
+    final controller = readerController;
+    if (disposing && identical(_popHistoryGlitch, controller) && seconds == 0) {
+      return;
+    }
+    final write = controller.setHistoryUpdate(elapsedSeconds: seconds);
+    if (popping) {
+      _popHistoryGlitch = controller;
+      unawaited(
+        write.catchError(
+          (Object error) =>
+              controller.setHistoryUpdate(elapsedSeconds: seconds),
+        ),
+      );
+    } else {
+      unawaited(write);
+    }
   }
 }

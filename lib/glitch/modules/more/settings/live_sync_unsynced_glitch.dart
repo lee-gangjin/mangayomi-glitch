@@ -7,8 +7,12 @@ String liveSyncUnsyncedReasonTextGlitch(String code, bool ko) {
   switch (code) {
     case 'duplicate':
       return ko ? '같은 작품이 중복되어 있음' : 'Duplicate of another item';
-    case 'identity_conflict':
+    case 'identity_conflict' || 'media_mismatch':
       return ko ? '다른 항목과 주소가 겹칩니다.' : 'The address is used by another item.';
+    case 'media_unknown':
+      return ko
+          ? '서버 항목의 종류를 확인할 수 없습니다.'
+          : 'The kind of the server item is unknown.';
     case 'batch_too_large' || 'request_too_large':
       code = 'local_change_too_large';
     case 'base_revision' ||

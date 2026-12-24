@@ -2,8 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:http/http.dart';
+import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart';
 import 'package:mangayomi/glitch/models/download_plan_glitch.dart';
+import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
+import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/archive_upscale_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/upscale_download_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/video_download_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
@@ -12,7 +16,6 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/models/video.dart';
-import 'package:mangayomi/services/download_manager/m3u8/m3u8_downloader.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 import 'package:mangayomi/utils/reg_exp_matcher.dart';
 import 'package:path/path.dart' as p;
@@ -20,6 +23,7 @@ import 'package:path/path.dart' as p;
 import 'assistant_transport_glitch.dart';
 import 'engine_glitch.dart';
 import 'fetch_glitch.dart';
+import 'hls_glitch.dart';
 
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 
@@ -41,11 +45,9 @@ class DownloadEnvironmentGlitch {
     required this.transports,
     required this.archive,
     required this.writeArchive,
-    this.comicInfo,
     this.remoteUpscale = RemoteUpscaleConfigStoreGlitch.read,
     this.archiveUpscale = queueArchiveUpscaleGlitch,
     this.pageUpscale = _upscalePages,
-    this.active = _active,
     this.translate = _noTranslate,
     required this.upscaleMode,
     required this.finishImages,
@@ -58,7 +60,7 @@ class DownloadEnvironmentGlitch {
   final Future<List<PageUrl>> Function(Chapter, {required bool refresh}) pages;
   final Future<DownloadVideoGlitch?> Function(Chapter, {required bool refresh})
   video;
-  final Future<String> Function(Chapter) novel;
+  final Future<String> Function(Chapter, DownloadRunGlitch) novel;
   final Map<String, String>? Function(Manga) headers;
   final Map<String, String> Function(String url) cookies;
   final String Function() userAgent;
@@ -71,7 +73,6 @@ class DownloadEnvironmentGlitch {
     int pages,
   )
   writeArchive;
-  final String? Function(Chapter chapter, int pages)? comicInfo;
   final Future<RemoteUpscaleConfigGlitch> Function() remoteUpscale;
   final Future<void> Function({
     required int id,
@@ -88,9 +89,9 @@ class DownloadEnvironmentGlitch {
     int mode, {
     required bool Function() cancelled,
     required Future<void> Function(int) onPage,
+    Future<void> Function(int)? arrived,
   })
   pageUpscale;
-  final bool Function() active;
   final Future<DownloadTranslateRequestGlitch?> Function(Chapter, Manga)
   translate;
   final Future<MangaUpscaleModeGlitch> Function(Chapter) upscaleMode;
@@ -104,8 +105,6 @@ class DownloadEnvironmentGlitch {
   finishSeries;
   final Duration timeout;
 
-  static bool _active() => true;
-
   static Future<DownloadTranslateRequestGlitch?> _noTranslate(
     Chapter chapter,
     Manga manga,
@@ -117,9 +116,10 @@ class DownloadEnvironmentGlitch {
     int mode, {
     required bool Function() cancelled,
     required Future<void> Function(int) onPage,
+    Future<void> Function(int)? arrived,
   }) =>
       DownloadUpscalerGlitch(cancelled: cancelled)
-          .process(directory, count, mode, onPage: onPage);
+          .process(directory, count, mode, onPage: onPage, arrived: arrived);
 }
 
 class DownloadRunnerGlitch {
@@ -153,18 +153,28 @@ class DownloadRunnerGlitch {
       '${manga.sourceId}|${manga.source}|${manga.lang}|${chapter.url}|'
       '${manga.itemType.name}';
 
-  Map<String, String> _headers(Manga manga, PageUrl page) => {
-    ...?env.headers(manga),
-    'User-Agent': env.userAgent(),
-    ...env.cookies(page.url),
-    ...?page.headers,
-  };
+  Map<String, String> _headers(Manga manga, PageUrl page) {
+    final request = Request('GET', Uri.parse(page.url))
+      ..headers.addAll(imageHeadersGlitch(env.headers(manga), page.headers));
+    applyStoredRequestHeadersGlitch(
+      request,
+      cookieHeaders: env.cookies(page.url),
+      userAgent: env.userAgent(),
+    );
+    request.headers.putIfAbsent(
+      HttpHeaders.userAgentHeader,
+      () => userAgentGlitch(env.userAgent()),
+    );
+    return Map.of(request.headers);
+  }
 
-  DownloadFetchGlitch _fetch(DownloadRunGlitch run) => DownloadFetchGlitch(
-    env.client(),
-    onCancel: run.onCancel,
-    cancelled: () => run.cancelled,
-  );
+  DownloadFetchGlitch _fetch(DownloadRunGlitch run, [SourcePaceGlitch? pace]) =>
+      DownloadFetchGlitch(
+        pace: pace,
+        env.client(),
+        onCancel: run.onCancel,
+        cancelled: () => run.cancelled,
+      );
 
   Future<DownloadPlan> _plan(
     DownloadRunGlitch run,
@@ -195,24 +205,21 @@ class DownloadRunnerGlitch {
       );
     }
     await run.plan(plan.encode());
-    if (run.prepareOnly) throw const DownloadPreparedGlitch();
     return plan;
   }
 
   Future<void> _transfer(
     DownloadRunGlitch run,
     DownloadTransferGlitch transfer,
-    void Function(double) progress,
-  ) async {
+    void Function(double) progress, [
+    SourcePaceGlitch? pace,
+  ]) async {
     await run.stage(DownloadStageGlitch.transferring);
     final transport = env.transports.firstWhere(
       (candidate) => candidate.accepts(transfer),
       orElse: () => throw const DownloadFatalGlitch('No transport available'),
     );
-    if (!transport.detached && !env.active()) {
-      throw const DownloadBlockedGlitch(DownloadWaitGlitch.app);
-    }
-    await transport.transfer(transfer, _fetch(run), progress);
+    await transport.transfer(transfer, _fetch(run, pace), progress);
     run.check();
   }
 
@@ -228,13 +235,20 @@ class DownloadRunnerGlitch {
       if (pages.isEmpty || pages.any((page) => page.url.trim().isEmpty)) {
         return null;
       }
+      final files = <PageUrl>[];
+      for (final item in pages) {
+        run.check();
+        var page = item;
+        if (item is MihonPageGlitch) {
+          final (url, headers) = await item.resolve();
+          page = PageUrl('$url', headers: headers ?? item.headers);
+        }
+        files.add(PageUrl(page.url.trim(), headers: _headers(manga, page)));
+      }
       return DownloadPlan(
         identity: identity,
         kind: 'images',
-        pages: [
-          for (final page in pages)
-            PageUrl(page.url.trim(), headers: _headers(manga, page)),
-        ],
+        pages: files,
         createdAt: DateTime.now().millisecondsSinceEpoch,
       );
     });
@@ -251,40 +265,79 @@ class DownloadRunnerGlitch {
     final batch = upscale && !mode.localOnly && config!.active;
     final share = upscale && (batch || !archived) ? 0.5 : 1.0;
     final count = plan.pages.length;
-    if (!archived) {
-      await _transfer(
-        run,
-        DownloadTransferGlitch(
-          kind: 'images',
-          identity: identity,
-          id: chapter.id!,
-          generation: run.job.generation,
-          title: chapter.name!,
-          series: manga.name ?? '',
-          wifiOnly: run.wifiOnly,
-          system: !upscale,
-          translate: await env.translate(chapter, manga),
-          archive: env.archive() && !upscale
-              ? (
-                  path: archive.path,
-                  directory: folders.chapter.path,
-                  comicInfo: env.comicInfo?.call(chapter, count),
-                )
-              : null,
-          files: [
-            for (var index = 0; index < count; index++)
-              PageUrl(
-                plan.pages[index].url,
-                headers: plan.pages[index].headers,
-                fileName: p.join(folders.chapter.path, padIndex(index)),
-              ),
-          ],
+    var received = archived ? 1.0 : 0.0;
+    var done = 0;
+    void report() =>
+        run.progress(share * received + (1 - share) * done / count);
+    var arrival = Completer<bool>();
+    void signal(bool more) {
+      if (arrival.isCompleted) return;
+      arrival.complete(more);
+      if (more) arrival = Completer<bool>();
+    }
+
+    final files = [
+      for (var index = 0; index < count; index++)
+        PageUrl(
+          plan.pages[index].url,
+          headers: plan.pages[index].headers,
+          fileName: p.join(folders.chapter.path, padIndex(index)),
         ),
-        (fraction) => run.progress(fraction * share),
-      );
+    ];
+    var failed = false;
+    Future<void>? upscaling;
+    if (!archived) {
+      if (upscale && !batch) {
+        upscaling = env.pageUpscale(
+          folders.chapter,
+          count,
+          mode.nativeMode,
+          cancelled: () => failed || run.cancelled,
+          onPage: (pages) async {
+            done = pages;
+            report();
+          },
+          arrived: (index) async {
+            while (true) {
+              final more = arrival.future;
+              if (verifiedDownloadImageGlitch(files[index]) != null ||
+                  !await more) {
+                return;
+              }
+            }
+          },
+        )..ignore();
+      }
+      try {
+        await _transfer(
+          run,
+          DownloadTransferGlitch(
+            kind: 'images',
+            identity: identity,
+            id: chapter.id!,
+            generation: run.job.generation,
+            title: chapter.name!,
+            translate: await env.translate(chapter, manga),
+            files: files,
+          ),
+          (fraction) {
+            received = fraction;
+            report();
+            signal(true);
+          },
+          SourcePaceGlitch.of(env.headers(manga)),
+        );
+      } catch (_) {
+        failed = true;
+        signal(false);
+        await upscaling?.catchError((_) {});
+        rethrow;
+      }
+      signal(false);
     }
     await run.stage(DownloadStageGlitch.finalizing);
-    run.progress(share);
+    received = 1;
+    report();
     if (batch) {
       if (!archived) await env.writeArchive(chapter, folders, count);
       if (!archive.existsSync()) {
@@ -306,15 +359,8 @@ class DownloadRunnerGlitch {
       return;
     }
     if (archived) return;
-    if (upscale) {
-      await env.pageUpscale(
-        folders.chapter,
-        count,
-        mode.nativeMode,
-        cancelled: () => run.cancelled,
-        onPage: (done) async =>
-            run.progress(share + (1 - share) * done / count),
-      );
+    if (upscaling != null) {
+      await upscaling;
       run.check();
     }
     await env.finishImages(chapter, folders, plan.pages);
@@ -355,17 +401,13 @@ class DownloadRunnerGlitch {
         id: chapter.id!,
         generation: run.job.generation,
         title: chapter.name!,
-        series: manga.name ?? '',
         identity: identity,
         subtitles: plan.video?.subtitles ?? const [],
-        wifiOnly: run.wifiOnly,
         files: [PageUrl(source.url, headers: source.headers, fileName: output)],
         temp: Directory(
           p.join(
             folders.series.path,
-            m3u8TempDirectoryName(
-              '${chapter.id}:${source.url.split('?').first}',
-            ),
+            hlsTempNameGlitch('${chapter.id}:${source.url.split('?').first}'),
           ),
         ),
       ),
@@ -392,6 +434,7 @@ class DownloadRunnerGlitch {
         .whereType<AssistantDownloadTransportGlitch>()
         .firstOrNull;
     for (final track in tracks) {
+      run.check();
       final content = track.file?.trim() ?? '';
       final label = track.label?.trim() ?? '';
       if (content.isEmpty || label.isEmpty) continue;
@@ -429,7 +472,7 @@ class DownloadRunnerGlitch {
     await run.stage(DownloadStageGlitch.transferring);
     final String html;
     try {
-      html = await env.novel(chapter).timeout(env.timeout);
+      html = await env.novel(chapter, run).timeout(env.timeout);
     } on DownloadFaultGlitch {
       rethrow;
     } catch (error) {

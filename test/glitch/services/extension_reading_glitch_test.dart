@@ -16,6 +16,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/manga/reader/providers/reader_controller_provider.dart';
 import 'package:mangayomi/repositories/db.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:shiori/shiori.dart';
 
 class _FailingStore extends ExtensionReadingStoreGlitch {
@@ -137,6 +138,7 @@ void main() {
             ],
         ),
       );
+      settingsRepository.invalidate();
       expect(reader.getReaderMode(), ReaderMode.webtoon);
     },
   );

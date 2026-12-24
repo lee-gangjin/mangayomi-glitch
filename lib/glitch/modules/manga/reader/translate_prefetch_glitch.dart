@@ -67,6 +67,7 @@ class TranslatePrefetchGlitch {
   int _generation = 0;
   int _amount = 0;
   int _start = 0;
+  int _shown = 1;
   PageTranslateSettingGlitch? _setting;
   Locale? _locale;
   final _pending =
@@ -96,7 +97,10 @@ class TranslatePrefetchGlitch {
     final generation = _generation;
     scheduleMicrotask(() {
       if (_owner == this && generation == _generation) {
-        translateQueueStatusGlitch.value = List.unmodifiable(_stages.values);
+        translateQueueStatusGlitch.value = List.unmodifiable([
+          for (final entry in _stages.entries)
+            if (entry.key >= _start + _shown) entry.value,
+        ]);
       }
     });
   }
@@ -115,6 +119,7 @@ class TranslatePrefetchGlitch {
     required PageTranslateSettingGlitch? setting,
     required Locale locale,
     required int start,
+    int shown = 1,
   }) {
     if (!identical(setting, _setting) ||
         locale != _locale ||
@@ -136,18 +141,29 @@ class TranslatePrefetchGlitch {
     _setting = setting;
     _locale = locale;
     _start = start;
+    _shown = shown;
     _publish();
   }
 
-  void beginSession(WidgetRef ref, int start, int? mangaId) => configure(
-    amount: ref.read(translatePrefetchAmountProviderGlitch).asData?.value ?? 0,
-    setting: ref
+  void beginSession(WidgetRef ref, int start, int? mangaId, {int shown = 1}) {
+    final setting = ref
         .read(effectivePageTranslateProviderGlitch(mangaId))
         .asData
-        ?.value,
-    locale: ref.read(l10nLocaleStateProvider),
-    start: start,
-  );
+        ?.value;
+    final blocked =
+        setting?.platformTranslator == true &&
+        (setting?.translator == PageTranslateSettingGlitch.legacyApple ||
+            ref.read(pageTranslateSupportedProviderGlitch).asData?.value !=
+                true);
+    configure(
+      amount:
+          ref.read(translatePrefetchAmountProviderGlitch).asData?.value ?? 0,
+      setting: blocked ? null : setting,
+      locale: ref.read(l10nLocaleStateProvider),
+      start: start,
+      shown: shown,
+    );
+  }
 
   void listenSettings(
     WidgetRef ref,
@@ -159,6 +175,7 @@ class TranslatePrefetchGlitch {
       if (ref.context.mounted) unawaited(refresh());
     }
 
+    ref.listenManual(pageTranslateSupportedProviderGlitch, (_, _) => changed());
     ref.listenManual(
       translatePrefetchAmountProviderGlitch,
       (_, _) => changed(),

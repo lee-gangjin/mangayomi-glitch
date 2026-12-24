@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/main_view/post_launch_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart'; // GLITCH
@@ -37,7 +39,6 @@ import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/models/custom_button.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/repositories/custom_button_repository.dart';
 import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
@@ -61,8 +62,7 @@ import 'package:mangayomi/utils/legacy_material.dart';
 import 'package:mangayomi/services/library_updater.dart';
 import 'package:mangayomi/services/sync_server.dart';
 import 'package:mangayomi/services/http/m_client.dart';
-import 'package:mangayomi/services/m_extension_server.dart';
-import 'package:mangayomi/services/download_manager/m_downloader.dart';
+// GLITCH
 import 'package:mangayomi/src/rust/frb_generated.dart';
 import 'package:mangayomi/utils/discord_rpc.dart';
 import 'package:mangayomi/services/crash_native.dart';
@@ -78,10 +78,6 @@ import 'package:mangayomi/services/secure_screen.dart';
 import 'package:mangayomi/modules/manga/download/providers/download_provider.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:mangayomi/services/background_work/background_work.dart';
-import 'package:mangayomi/services/background_work/download_work.dart';
-import 'package:mangayomi/repositories/chapter_repository.dart';
-import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
-import 'package:mangayomi/services/download_manager/download_gate.dart';
 import 'package:mangayomi/modules/more/settings/security/providers/security_state_provider.dart';
 import 'package:mangayomi/modules/more/settings/security/app_lock_screen.dart';
 import 'package:media_kit/media_kit.dart';
@@ -284,7 +280,6 @@ Future<void> _postLaunchInit(StorageProvider storage) async {
   // launch rather than gating on a version check - once caught up it's just
   // six empty indexed lookups, so there's no real cost to checking again.
   unawaited(backfillMissingClientIds());
-  if (DownloadsGlitch.upstreamPool) unawaited(MDownloader.initializeIsolatePool(poolSize: 6)); // GLITCH
   unawaited(_deleteLegacyHiveCache());
   if (isDesktop && !kDebugMode) {
     discordRpc = DiscordRPC(applicationId: "1395040506677039157");
@@ -364,10 +359,6 @@ class _MyAppState extends ConsumerState<MyApp>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(DownloadsGlitch.start(ref)); // GLITCH
-      if (!Platform.isIOS ||
-          ref.read(autoStartExtensionServerOnLaunchStateProvider)) {
-        MExtensionServerPlatform(ref).startServer();
-      }
       if (ref.read(clearChapterCacheOnAppLaunchStateProvider)) {
         // Watch before calling clearcache to keep it alive, so that _getTotalDiskSpace completes safely
         ref.watch(totalChapterCacheSizeStateProvider);
@@ -562,30 +553,24 @@ class _MyAppState extends ConsumerState<MyApp>
   /// The notification shown while the app works in the background, and
   /// what its buttons do.
   void _initBackgroundWork() {
-    DownloadWork.instance.start();
     FlutterForegroundTask.addTaskDataCallback(BackgroundWork.handleAction);
     BackgroundWork.onAction = (action) {
       switch (action) {
         case 'stop_library_update':
           ref.read(libraryUpdateProvider.notifier).requestCancel();
-        case 'cancel_downloads':
-          for (final id in scheduledDownloads.value) {
-            chapterRepository.findByIdSync(id)?.cancelDownloads(id);
-          }
       }
     };
   }
 
   @override
   void dispose() {
-    DownloadWork.instance.dispose();
     FlutterForegroundTask.removeTaskDataCallback(BackgroundWork.handleAction);
     WidgetsBinding.instance.removeObserver(this);
     if (!isMobile) {
       windowManager.removeListener(this);
       unawaited(WindowGeometryStore.save());
     }
-    MExtensionServerPlatform(ref).stopServer();
+    // GLITCH
     _linkSubscription?.cancel();
     discordRpc?.destroy();
     stopwebviewServer();
@@ -625,24 +610,15 @@ class _MyAppState extends ConsumerState<MyApp>
         case "add-repo":
           final repoName = uri.queryParameters["repo_name"];
           final repoUrl = uri.queryParameters["repo_url"];
-          final mangaRepoUrls = uri.queryParametersAll["manga_url"];
-          final animeRepoUrls = uri.queryParametersAll["anime_url"];
-          final novelRepoUrls = uri.queryParametersAll["novel_url"];
+          // GLITCH
+          final urls = repoLinksGlitch(uri);
           final context = navigatorKey.currentContext;
           if (context == null || !context.mounted) return;
           final l10n = context.l10n;
           // repo_name and repo_url are only labels the link chooses for
           // itself; the *_url lists are what actually gets installed. Show
           // those, or a link can borrow a trusted repo's name for its own.
-          final sourcesToAdd = [
-            for (final url in mangaRepoUrls ?? const <String>[])
-              (l10n.manga, url),
-            for (final url in animeRepoUrls ?? const <String>[])
-              (l10n.anime, url),
-            for (final url in novelRepoUrls ?? const <String>[])
-              (l10n.novel, url),
-          ];
-          if (sourcesToAdd.isEmpty) return;
+          if (urls.isEmpty) return; // GLITCH
           showDialog(
             context: navigatorKey.currentContext!,
             builder: (BuildContext context) {
@@ -654,17 +630,17 @@ class _MyAppState extends ConsumerState<MyApp>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l10n.label_value(l10n.name, repoName ?? l10n.unknown),
+                        l10n.label_value(l10n.name, repoDisplayGlitch(repoName ?? l10n.unknown)),
                       ),
                       const SizedBox(height: 8),
-                      Text(l10n.label_value(l10n.url, repoUrl ?? l10n.unknown)),
+                      Text(l10n.label_value(l10n.url, repoDisplayGlitch(repoUrl ?? l10n.unknown))),
                       const SizedBox(height: 16),
-                      Text(l10n.add_repo_sources_to_add),
+                      Text(l10n.repositoriesGlitch), // GLITCH
                       const SizedBox(height: 4),
-                      for (final (type, url) in sourcesToAdd)
+                      for (final url in urls) // GLITCH
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: SelectableText(l10n.label_value(type, url)),
+                          child: SelectableText(repoDisplayGlitch(url)),
                         ),
                       const SizedBox(height: 16),
                       Text(
@@ -686,60 +662,23 @@ class _MyAppState extends ConsumerState<MyApp>
                     onPressed: () async {
                       if (context.mounted) Navigator.of(context).pop();
 
-                      final validUrls = await _checkValidUrls([
-                        ...mangaRepoUrls ?? [],
-                        ...animeRepoUrls ?? [],
-                        ...novelRepoUrls ?? [],
-                      ]);
-
-                      if (!validUrls) {
-                        botToast(l10n.unsupported_repo);
-                        return;
+                      // GLITCH
+                      final additions = <Repo>[];
+                      for (final url in urls) {
+                        if (!validRepoUrlGlitch(url)) {
+                          botToast(l10n.unsupported_repo);
+                          return;
+                        }
+                        final repo = await ref.read(getRepoInfosProvider(jsonUrl: url).future);
+                        if (!mounted) return;
+                        if (repo == null) {
+                          botToast(l10n.unsupported_repo);
+                          return;
+                        }
+                        additions.add(repo);
                       }
-
-                      Future<void> addRepos(
-                        ItemType type,
-                        List<String>? urls,
-                      ) async {
-                        if (urls == null) return;
-                        final current = ref.read(
-                          extensionsRepoStateProvider(type),
-                        );
-                        final existingUrls = current
-                            .map((r) => r.jsonUrl?.trim().toLowerCase())
-                            .whereType<String>()
-                            .toSet();
-                        final newRepos = urls
-                            .where((e) {
-                              final clean = e.trim().toLowerCase();
-                              return !existingUrls.contains(clean) &&
-                                  !existingUrls.contains('$clean/') &&
-                                  !existingUrls.contains(
-                                    clean.endsWith('/')
-                                        ? clean.substring(0, clean.length - 1)
-                                        : clean,
-                                  );
-                            })
-                            .map(
-                              (e) => Repo(
-                                name: repoName,
-                                jsonUrl: e,
-                                website: repoUrl,
-                              ),
-                            )
-                            .toList();
-                        if (newRepos.isEmpty) return;
-                        final updated = [...current, ...newRepos];
-                        await ref
-                            .read(extensionsRepoStateProvider(type).notifier)
-                            .set(updated);
-                      }
-
-                      await Future.wait([
-                        addRepos(ItemType.manga, mangaRepoUrls),
-                        addRepos(ItemType.anime, animeRepoUrls),
-                        addRepos(ItemType.novel, novelRepoUrls),
-                      ]);
+                      final provider = extensionsRepoStateProvider(ItemType.manga);
+                      await ref.read(provider.notifier).set([...ref.read(provider), ...additions]);
                       botToast(l10n.repo_added);
                     },
                   ),
@@ -846,25 +785,7 @@ class _MyAppState extends ConsumerState<MyApp>
     });
   }
 
-  Future<bool> _checkValidUrls(List<String> urls) async {
-    final http = MClient.init(reqcopyWith: {'useDartHttpClient': true});
-    for (final url in urls) {
-      try {
-        final req = await http.get(Uri.parse(url));
-        final sourceList = (jsonDecode(req.body) as List).map(
-          (e) => Source.fromJson(e),
-        );
-        if (sourceList.firstOrNull?.name == null) {
-          return false;
-        }
-      } catch (err, stackTrace) {
-        recordError(err, stack: stackTrace, source: 'main');
-        return false;
-      }
-    }
-    return true;
-  }
-
+  // GLITCH
   Future<void> _setupMpvConfig() async {
     try {
       final provider = StorageProvider();
@@ -949,21 +870,3 @@ class _MouseBackButtonHandler extends StatelessWidget {
   }
 }
 
-class AllowScrollBehavior extends MaterialScrollBehavior {
-  // This allows the scrollable widgets to be scrolled with touch, mouse, stylus,
-  // inverted stylus, trackpad, and unknown pointer devices.
-  // This is useful for accessibility purposes, such as when using VoiceAccess,
-  // which sends pointer events with unknown type when scrolling scrollables.
-  // This is also useful for desktop platforms, where touch, stylus, and trackpad
-  // interactions are common, and we want to ensure a consistent scrolling experience
-  // across all devices.
-  @override
-  Set<PointerDeviceKind> get dragDevices => {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.stylus,
-    PointerDeviceKind.invertedStylus,
-    PointerDeviceKind.trackpad,
-    PointerDeviceKind.unknown,
-  };
-}

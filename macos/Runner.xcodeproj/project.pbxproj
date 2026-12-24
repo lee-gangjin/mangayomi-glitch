@@ -35,8 +35,6 @@
 		A19200000000000000000003 /* MetalFXChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000004 /* MetalFXChannelGlitch.swift */; };
 		A1A700000000000000000001 /* MediaRemoteChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000002 /* MediaRemoteChannelGlitch.swift */; };
 		A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000008 /* PageTranslateGlitch.swift */; };
-		A59500000000000000000011 /* AppleIntelligenceGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59500000000000000000012 /* AppleIntelligenceGlitch.swift */; };
-		A59500000000000000000021 /* AppleIntelligenceChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */; };
 		A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */; };
 		A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A192000000000000000000A0 /* PageOcrGlitch.swift */; };
 		A62100000000000000000001 /* SecretBundleGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62100000000000000000002 /* SecretBundleGlitch.swift */; };
@@ -107,8 +105,6 @@
 		A19200000000000000000004 /* MetalFXChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MetalFXChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A1A700000000000000000002 /* MediaRemoteChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MediaRemoteChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000008 /* PageTranslateGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageTranslateGlitch.swift; sourceTree = SOURCE_ROOT; };
-		A59500000000000000000012 /* AppleIntelligenceGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/AppleIntelligenceGlitch.swift; sourceTree = SOURCE_ROOT; };
-		A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/AppleIntelligenceChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/CoreMLUpscaleGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A192000000000000000000A0 /* PageOcrGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageOcrGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A62100000000000000000002 /* SecretBundleGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretBundleGlitch.swift; sourceTree = "<group>"; };
@@ -206,8 +202,6 @@
 				A19200000000000000000004 /* MetalFXChannelGlitch.swift */,
 				A1A700000000000000000002 /* MediaRemoteChannelGlitch.swift */,
 				A19200000000000000000008 /* PageTranslateGlitch.swift */,
-				A59500000000000000000012 /* AppleIntelligenceGlitch.swift */,
-				A59500000000000000000022 /* AppleIntelligenceChannelGlitch.swift */,
 				A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */,
 				A192000000000000000000A0 /* PageOcrGlitch.swift */,
 				A19200000000000000000002 /* MetalFXImageGlitch.swift */,
@@ -483,8 +477,6 @@
 				A19200000000000000000003 /* MetalFXChannelGlitch.swift in Sources */,
 				A1A700000000000000000001 /* MediaRemoteChannelGlitch.swift in Sources */,
 				A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */,
-				A59500000000000000000011 /* AppleIntelligenceGlitch.swift in Sources */,
-				A59500000000000000000021 /* AppleIntelligenceChannelGlitch.swift in Sources */,
 				A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */,
 				A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */,
 				A19200000000000000000001 /* MetalFXImageGlitch.swift in Sources */,

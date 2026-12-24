@@ -22,8 +22,8 @@ Future<ChapterWithPages> mangaReader(Ref ref, int chapterId) async {
 
   final pagesProvider = getChapterPagesProvider(chapter: chap);
   // Keeps the auto-dispose sub-provider alive while we await it.
-  ref.listen(pagesProvider, (_, _) {}, onError: (_, _) {});
-  final pages = await ref.read(pagesProvider.future);
+  final sub = ref.listen(pagesProvider, (_, _) {}, onError: (_, _) {}); // GLITCH
+  final pages = await ref.read(pagesProvider.future).whenComplete(sub.close); // GLITCH
 
   return ChapterWithPages(chapter: chap, pages: pages);
 }

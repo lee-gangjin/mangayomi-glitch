@@ -1,30 +1,49 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'library_activity_glitch.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/glitch/repositories/library_query_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 
+Stream<List<Manga>> libraryFavoritesGlitch(
+  ItemType type, {
+  Ref? ref,
+  int? categoryId,
+  bool uncategorized = false,
+}) {
+  final query = favoriteQueryGlitch(
+    type,
+    categoryId: categoryId,
+    uncategorized: uncategorized,
+  );
+  return stabilizeLibraryStreamGlitch(
+    query.watchLazy(fireImmediately: true),
+    query.findAll,
+    ref: ref,
+  );
+}
+
 Stream<List<Manga>> stabilizeLibraryStreamGlitch(
-  Stream<List<Manga>> source, {
+  Stream<void> changes,
+  Future<List<Manga>> Function() read, {
+  Ref? ref,
   Duration debounce = const Duration(milliseconds: 80),
 }) {
   late StreamController<List<Manga>> controller;
-  StreamSubscription<List<Manga>>? subscription;
+  late StreamSubscription<void> subscription;
   Timer? timer;
   var previous = <int, Manga>{};
-  List<Manga>? emitted, pending;
-
-  void emit(List<Manga> list) {
-    pending = null;
-    emitted = list;
-    if (!controller.isClosed) controller.add(list);
-  }
+  List<Manga>? emitted;
+  var reading = false, dirty = false, done = false, cancelled = false;
+  var generation = 0;
+  var active = ref?.read(libraryActivityGlitchProvider) ?? true;
 
   void merge(List<Manga> incoming) {
-    pending = null;
     final merged = <Manga>[];
     final next = <int, Manga>{};
     for (final manga in incoming) {
@@ -35,36 +54,82 @@ Stream<List<Manga>> stabilizeLibraryStreamGlitch(
       if (id != null) next[id] = kept;
     }
     previous = next;
-    if (emitted == null || !_sameList(emitted!, merged)) emit(merged);
+    if (emitted == null || !_sameList(emitted!, merged)) {
+      emitted = merged;
+      controller.add(merged);
+    }
   }
 
-  void onData(List<Manga> incoming) {
-    if (emitted == null) {
-      merge(incoming);
+  Future<void> refresh() async {
+    if (!active || cancelled || controller.isPaused || reading) return;
+    if (!dirty) {
+      if (done) await controller.close();
       return;
     }
-    pending = incoming;
-    if (timer?.isActive == true) return;
-    timer = Timer(debounce, () {
-      if (pending case final incoming?) merge(incoming);
-    });
+    dirty = false;
+    reading = true;
+    final start = generation;
+    try {
+      final rows = await read();
+      if (!cancelled && generation == start) merge(rows);
+    } catch (error, stack) {
+      if (!cancelled && generation == start) {
+        emitted = null;
+        controller.addError(error, stack);
+      }
+    } finally {
+      reading = false;
+      if (done || (dirty && timer?.isActive != true)) unawaited(refresh());
+    }
   }
 
+  void pause() {
+    generation++;
+    timer?.cancel();
+  }
+
+  void resume() {
+    dirty = true;
+    unawaited(refresh());
+  }
+
+  ref?.listen(libraryActivityGlitchProvider, (_, next) {
+    if (active == next) return;
+    active = next;
+    if (active) {
+      resume();
+    } else {
+      pause();
+    }
+  });
+
   controller = StreamController<List<Manga>>(
+    sync: true,
     onListen: () {
-      subscription = source.listen(
-        onData,
+      subscription = changes.listen(
+        (_) {
+          if (!active || controller.isPaused) return;
+          dirty = true;
+          if (emitted == null && !reading) {
+            unawaited(refresh());
+          } else if (timer?.isActive != true) {
+            timer = Timer(debounce, refresh);
+          }
+        },
         onError: controller.addError,
         onDone: () {
+          done = true;
           timer?.cancel();
-          if (pending != null) merge(pending!);
-          controller.close();
+          unawaited(refresh());
         },
       );
     },
+    onPause: pause,
+    onResume: resume,
     onCancel: () {
+      cancelled = true;
       timer?.cancel();
-      return subscription?.cancel();
+      return subscription.cancel();
     },
   );
   return controller.stream;
@@ -103,10 +168,8 @@ bool sameMangaGlitch(Manga a, Manga b) {
       a.smartUpdateDays == b.smartUpdateDays &&
       a.updatedAt == b.updatedAt &&
       a.sourceId == b.sourceId &&
-      _sameBytes(a.customCoverImage, b.customCoverImage);
+      a.customCoverImage?.length == b.customCoverImage?.length;
 }
-
-bool _sameBytes(List<int>? a, List<int>? b) => listEquals(a, b);
 
 const librarySettingsChurnKeysGlitch = <String>{
   'updatedAt',

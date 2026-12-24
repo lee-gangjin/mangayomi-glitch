@@ -13,7 +13,7 @@ def api(path, method='GET'):
 
 jobs = json.loads(api('projects/326/pipelines/' + pipeline + '/jobs?per_page=100'))
 current = [j for j in jobs if j.get('artifacts_file', {}).get('size', 0) > 0]
-assert {'pages', 'build-ios', 'build-macos', 'build-windows', 'build-android'} <= {j['name'] for j in current}
+assert {'pages', 'build-ios', 'build-macos', 'build-windows', 'build-android', 'build-linux'} <= {j['name'] for j in current}
 assert all(j['status'] == 'success' for j in current)
 (root / 'artifact-plan.json').write_text(json.dumps({'keep': [j['id'] for j in current], 'delete': [], 'reason': 'User requested archive preservation'}, indent=2))
 for job in current:

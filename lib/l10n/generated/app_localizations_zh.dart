@@ -1985,12 +1985,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get custom_dns => '自定义 DNS（留空使用系统 DNS）';
 
   @override
-  String get android_proxy_server => 'Android 代理服务器（M-Extension-Server）';
-
-  @override
-  String get get_m_extension_server => '获取 M-Extension-Server';
-
-  @override
   String get get_sync_server => '在此获取同步服务器';
 
   @override
@@ -2579,9 +2573,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get background_work_in_progress => '处理中…';
 
   @override
-  String get background_downloading => '下载中';
-
-  @override
   String get background_updating_library => '正在更新图书馆';
 
   @override
@@ -2589,9 +2580,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get background_syncing => '同步中';
-
-  @override
-  String get background_cancel_downloads => '取消下载';
 
   @override
   String get background_stop_update => '停止更新';
@@ -2702,145 +2690,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get entries => '条目';
-
-  @override
-  String get android_proxy_server_mihon => 'Android 代理服务器（Mihon）';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      '下载并配置使用 Mihon 扩展所需的代理服务器。';
-
-  @override
-  String get mihon_proxy_server => 'Mihon 代理服务器';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      '在使用 Mihon 扩展前请先下载代理服务器包。该包内含 JRE 和扩展服务器 JAR。';
-
-  @override
-  String get extension_server_intro_ios =>
-      '在使用 Mihon 扩展前请先下载代理服务器 JAR。iOS 仅需扩展服务器 JAR。';
-
-  @override
-  String get checking_files => '正在检查文件';
-
-  @override
-  String get files_installed => '文件已安装';
-
-  @override
-  String get files_missing => '文件缺失';
-
-  @override
-  String get update_files => '更新文件';
-
-  @override
-  String get up_to_date => '已是最新';
-
-  @override
-  String get choose_location => '选择路径';
-
-  @override
-  String get import_existing_jar => '导入现有 JAR';
-
-  @override
-  String get detect_files_in_selected_folder => '在选定文件夹中检测文件';
-
-  @override
-  String get preparing_download => '正在准备下载...';
-
-  @override
-  String get app_install_location => '应用安装路径';
-
-  @override
-  String get install_location => '安装位置';
-
-  @override
-  String get jre_executable => 'JRE 可执行文件';
-
-  @override
-  String get extension_server_jar => '扩展服务器 JAR';
-
-  @override
-  String get installed_version => '当前版本';
-
-  @override
-  String get latest_version => '最新版本';
-
-  @override
-  String get m_extension_server_description =>
-      '当您需要独立的 Android 设备代理时，请使用 M-Extension-Server。在此设置代理地址，并从 GitHub 下载 APK。';
-
-  @override
-  String get set_proxy_address => '设置代理地址';
-
-  @override
-  String get no_newer_proxy_server_release_available => '没有可用的新代理服务器版本。';
-
-  @override
-  String get could_not_check_proxy_server_updates => '无法检查代理服务器更新。';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      '当前平台没有可用的扩展服务器包。';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return '下载包失败 ($statusCode)。';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files => '下载的项目不包含预期文件。';
-
-  @override
-  String get extension_server_files_ready => '扩展服务器文件已就绪。';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      '在 iOS 上，服务器安装在应用沙盒内。请使用“导入现有 JAR”来导入已下载的文件。';
-
-  @override
-  String get select_extension_server_folder => '选择扩展服务器文件夹';
-
-  @override
-  String get selected_folder_does_not_exist => '选定文件夹不存在。';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      '在选定文件夹中未找到扩展服务器文件。';
-
-  @override
-  String get extension_server_files_linked => '扩展服务器文件已链接。';
-
-  @override
-  String get select_extension_server_jar => '选择扩展服务器 JAR';
-
-  @override
-  String get selected_file_could_not_be_accessed => '选定文件无法访问。';
-
-  @override
-  String get extension_server_jar_imported => '扩展服务器 JAR 已导入。';
-
-  @override
-  String get could_not_launch_apk_bridge_page => '无法启动 M-Extension-Server 页面。';
-
-  @override
-  String get proxy_server_ip_hint =>
-      '服务器 IP（例如 10.0.0.5 或 https://example.com）';
-
-  @override
-  String get not_configured => '未配置';
-
-  @override
-  String get zero_interpreter => 'Zero 解释器';
-
-  @override
-  String get zero_interpreter_description => '自动或手动控制 Zero 解释器服务。';
-
-  @override
-  String get start_server_on_launch => '启动时开启服务';
-
-  @override
-  String get runtime_status => '运行状态';
 
   @override
   String get running => '运行中';

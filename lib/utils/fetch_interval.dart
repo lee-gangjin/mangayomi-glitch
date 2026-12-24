@@ -13,9 +13,6 @@ class FetchInterval {
   /// Maximum interval in days.
   static const int maxInterval = 28;
 
-  /// Grace period in days for the fetch window.
-  static const int _gracePeriod = 1;
-
   /// Calculates the fetch interval in days from a list of chapters.
   ///
   /// - Takes the last N **distinct** dates (N = 3 if ≤8 chapters, else 10)
@@ -63,55 +60,6 @@ class FetchInterval {
 
     // ── Not enough data → default 7 days ──
     return 7;
-  }
-
-  /// Computes the next expected update timestamp (milliseconds since epoch)
-  /// for a manga.
-  ///
-  /// [lastUpdate]    – epoch millis when chapters were last synced
-  /// [interval]      – fetch interval in days (from [calculateInterval])
-  /// [currentNextUpdate] – previously stored next-update epoch millis (0 if none)
-  /// [now]           – current DateTime (injectable for testing)
-  static int calculateNextUpdate({
-    required int lastUpdate,
-    required int interval,
-    int currentNextUpdate = 0,
-    DateTime? now,
-  }) {
-    final dateTime = now ?? DateTime.now();
-
-    // If existing nextUpdate is within the grace window, keep it.
-    if (currentNextUpdate > 0) {
-      final window = getWindow(dateTime);
-      if (currentNextUpdate >= window.$1 &&
-          currentNextUpdate <= window.$2 + 1) {
-        return currentNextUpdate;
-      }
-    }
-
-    final latestDate = lastUpdate > 0
-        ? DateTime.fromMillisecondsSinceEpoch(lastUpdate)
-        : dateTime;
-    final latestDay = DateTime(
-      latestDate.year,
-      latestDate.month,
-      latestDate.day,
-    );
-
-    final nowDay = DateTime(dateTime.year, dateTime.month, dateTime.day);
-    final timeSinceLatest = nowDay.difference(latestDay).inDays;
-
-    final effectiveInterval = interval < 0
-        ? interval.abs()
-        : _increaseInterval(interval, timeSinceLatest, increaseWhenOver: 10);
-
-    final cycle = effectiveInterval > 0
-        ? timeSinceLatest ~/ effectiveInterval
-        : 0;
-
-    return latestDay
-        .add(Duration(days: (cycle + 1) * interval.abs()))
-        .millisecondsSinceEpoch;
   }
 
   /// Computes the expected next update [DateTime] for a manga, suitable
@@ -163,15 +111,6 @@ class FetchInterval {
         ? timeSinceLatest ~/ effectiveInterval
         : 0;
     return latestDay.add(Duration(days: (cycle + 1) * interval));
-  }
-
-  /// Returns the fetch window as (lowerBound, upperBound) in epoch millis.
-  /// Today ± [_gracePeriod] day(s).
-  static (int, int) getWindow(DateTime dateTime) {
-    final today = DateTime(dateTime.year, dateTime.month, dateTime.day);
-    final lower = today.subtract(Duration(days: _gracePeriod));
-    final upper = today.add(Duration(days: _gracePeriod));
-    return (lower.millisecondsSinceEpoch, upper.millisecondsSinceEpoch - 1);
   }
 
   // ── Private helpers ──

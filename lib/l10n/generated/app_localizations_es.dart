@@ -2068,13 +2068,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'DNS personalizado (dejar en blanco para usar DNS del sistema)';
 
   @override
-  String get android_proxy_server =>
-      'Servidor proxy de Android (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'Obtener M-Extension-Server';
-
-  @override
   String get get_sync_server => 'Obtener servidor de sincronización aquí';
 
   @override
@@ -2702,9 +2695,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get background_work_in_progress => 'Trabajando…';
 
   @override
-  String get background_downloading => 'Descargando';
-
-  @override
   String get background_updating_library => 'Actualizando biblioteca';
 
   @override
@@ -2712,9 +2702,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get background_syncing => 'Sincronizando';
-
-  @override
-  String get background_cancel_downloads => 'Cancelar descargas';
 
   @override
   String get background_stop_update => 'Detener actualización';
@@ -2830,158 +2817,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get entries => 'Entradas';
-
-  @override
-  String get android_proxy_server_mihon => 'Servidor Proxy Android (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'Descargue y configure el servidor proxy necesario para usar las extensiones de Mihon.';
-
-  @override
-  String get mihon_proxy_server => 'Servidor proxy Mihon';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'Descarga el paquete del servidor proxy antes de usar extensiones Mihon. El paquete incluye JRE y el archivo JAR del servidor.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'Descarga el archivo JAR del servidor proxy antes de usar extensiones Mihon. iOS solo necesita el archivo JAR del servidor.';
-
-  @override
-  String get checking_files => 'Comprobando archivos';
-
-  @override
-  String get files_installed => 'Archivos instalados';
-
-  @override
-  String get files_missing => 'Archivos faltantes';
-
-  @override
-  String get update_files => 'Actualizar archivos';
-
-  @override
-  String get up_to_date => 'Actualizado';
-
-  @override
-  String get choose_location => 'Elegir ubicación';
-
-  @override
-  String get import_existing_jar => 'Importar JAR existente';
-
-  @override
-  String get detect_files_in_selected_folder =>
-      'Detectar archivos en la carpeta seleccionada';
-
-  @override
-  String get preparing_download => 'Preparando descarga...';
-
-  @override
-  String get app_install_location => 'Ubicación de instalación de la app';
-
-  @override
-  String get install_location => 'Ubicación de instalación';
-
-  @override
-  String get jre_executable => 'Ejecutable JRE';
-
-  @override
-  String get extension_server_jar => 'JAR de servidor de extensiones';
-
-  @override
-  String get installed_version => 'Versión instalada';
-
-  @override
-  String get latest_version => 'Última versión';
-
-  @override
-  String get m_extension_server_description =>
-      'Usa M-Extension-Server cuando necesites un proxy de dispositivo Android separado. Configura la dirección del proxy aquí y descarga el APK de GitHub.';
-
-  @override
-  String get set_proxy_address => 'Establecer dirección proxy';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      'No hay una versión más reciente del servidor proxy disponible.';
-
-  @override
-  String get could_not_check_proxy_server_updates =>
-      'No se pudo comprobar si hay actualizaciones del servidor proxy.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      'No hay paquete de servidor de extensiones disponible para esta plataforma.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return 'Error al descargar el paquete ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      'El paquete descargado no contiene los archivos esperados.';
-
-  @override
-  String get extension_server_files_ready =>
-      'Archivos del servidor de extensiones listos.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'En iOS el servidor se instala dentro del sandbox de la app. Usa \"Importar JAR existente\" para traer un archivo descargado.';
-
-  @override
-  String get select_extension_server_folder =>
-      'Seleccionar carpeta del servidor de extensiones';
-
-  @override
-  String get selected_folder_does_not_exist =>
-      'La carpeta seleccionada no existe.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      'No se encontraron archivos en la carpeta seleccionada.';
-
-  @override
-  String get extension_server_files_linked =>
-      'Archivos del servidor vinculados.';
-
-  @override
-  String get select_extension_server_jar =>
-      'Seleccionar JAR del servidor de extensiones';
-
-  @override
-  String get selected_file_could_not_be_accessed =>
-      'No se pudo acceder al archivo seleccionado.';
-
-  @override
-  String get extension_server_jar_imported =>
-      'Archivo JAR importado con éxito.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'No se pudo abrir la página de M-Extension-Server.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      'IP del servidor (ej: 10.0.0.5 o https://example.com)';
-
-  @override
-  String get not_configured => 'No configurado';
-
-  @override
-  String get zero_interpreter => 'Intérprete Zero';
-
-  @override
-  String get zero_interpreter_description =>
-      'Controlar el servidor del intérprete Zero de forma automática o manual.';
-
-  @override
-  String get start_server_on_launch => 'Iniciar servidor al arrancar';
-
-  @override
-  String get runtime_status => 'Estado de ejecución';
 
   @override
   String get running => 'En ejecución';
@@ -7041,13 +6876,6 @@ class AppLocalizationsEs419 extends AppLocalizationsEs {
       'DNS personalizado (dejar en blanco para usar DNS del sistema)';
 
   @override
-  String get android_proxy_server =>
-      'Servidor proxy de Android (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'Obtener M-Extension-Server';
-
-  @override
   String get get_sync_server => 'Obtener servidor de sincronización aquí';
 
   @override
@@ -7675,9 +7503,6 @@ class AppLocalizationsEs419 extends AppLocalizationsEs {
   String get background_work_in_progress => 'Trabajando…';
 
   @override
-  String get background_downloading => 'Descargando';
-
-  @override
   String get background_updating_library => 'Actualizando biblioteca';
 
   @override
@@ -7685,9 +7510,6 @@ class AppLocalizationsEs419 extends AppLocalizationsEs {
 
   @override
   String get background_syncing => 'Sincronizando';
-
-  @override
-  String get background_cancel_downloads => 'Cancelar descargas';
 
   @override
   String get background_stop_update => 'Detener actualización';
@@ -7802,157 +7624,6 @@ class AppLocalizationsEs419 extends AppLocalizationsEs {
 
   @override
   String get entries => 'Entradas';
-
-  @override
-  String get android_proxy_server_mihon => 'Servidor Proxy Android (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'Descargue y configure el servidor proxy necesario para usar las extensiones de Mihon.';
-
-  @override
-  String get mihon_proxy_server => 'Servidor proxy Mihon';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'Descarga el paquete del servidor proxy antes de usar extensiones Mihon. El paquete incluye JRE y el archivo JAR del servidor.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'Descarga el archivo JAR del servidor proxy antes de usar extensiones Mihon. iOS solo necesita el archivo JAR del servidor.';
-
-  @override
-  String get checking_files => 'Comprobando archivos';
-
-  @override
-  String get files_installed => 'Archivos instalados';
-
-  @override
-  String get files_missing => 'Archivos faltantes';
-
-  @override
-  String get update_files => 'Actualizar archivos';
-
-  @override
-  String get up_to_date => 'Actualizado';
-
-  @override
-  String get choose_location => 'Elegir ubicación';
-
-  @override
-  String get import_existing_jar => 'Importar JAR existente';
-
-  @override
-  String get detect_files_in_selected_folder =>
-      'Detectar archivos en la carpeta seleccionada';
-
-  @override
-  String get preparing_download => 'Preparando descarga...';
-
-  @override
-  String get app_install_location => 'Ubicación de instalación de la app';
-
-  @override
-  String get install_location => 'Ubicación de instalación';
-
-  @override
-  String get jre_executable => 'Ejecutable JRE';
-
-  @override
-  String get extension_server_jar => 'JAR de servidor de extensiones';
-
-  @override
-  String get installed_version => 'Versión instalada';
-
-  @override
-  String get latest_version => 'Última versión';
-
-  @override
-  String get m_extension_server_description =>
-      'Usa M-Extension-Server cuando necesites un proxy de dispositivo Android separado. Configura la dirección del proxy aquí y descarga el APK de GitHub.';
-
-  @override
-  String get set_proxy_address => 'Establecer dirección proxy';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      'No hay una versión más reciente del servidor proxy disponible.';
-
-  @override
-  String get could_not_check_proxy_server_updates =>
-      'No se pudo comprobar si hay actualizaciones del servidor proxy.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      'No hay paquete de servidor de extensiones disponible para esta plataforma.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return 'Error al descargar el paquete ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      'El paquete descargado no contiene los archivos esperados.';
-
-  @override
-  String get extension_server_files_ready =>
-      'Archivos del servidor de extensiones listos.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'En iOS el servidor se instala dentro del sandbox de la app. Usa \"Importar JAR existente\" para traer un archivo descargado.';
-
-  @override
-  String get select_extension_server_folder =>
-      'Seleccionar carpeta del servidor de extensiones';
-
-  @override
-  String get selected_folder_does_not_exist =>
-      'La carpeta seleccionada no existe.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      'No se encontraron archivos en la carpeta seleccionada.';
-
-  @override
-  String get extension_server_files_linked =>
-      'Archivos del servidor vinculados.';
-
-  @override
-  String get select_extension_server_jar =>
-      'Seleccionar JAR del servidor de extensiones';
-
-  @override
-  String get selected_file_could_not_be_accessed =>
-      'No se pudo acceder al archivo seleccionado.';
-
-  @override
-  String get extension_server_jar_imported => 'Archivo JAR importado.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'No se pudo abrir la página de M-Extension-Server.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      'IP del servidor (ej: 10.0.0.5 o https://example.com)';
-
-  @override
-  String get not_configured => 'No configurado';
-
-  @override
-  String get zero_interpreter => 'Intérprete Zero';
-
-  @override
-  String get zero_interpreter_description =>
-      'Controlar el servidor del intérprete Zero de forma automática o manual.';
-
-  @override
-  String get start_server_on_launch => 'Iniciar servidor al arrancar';
-
-  @override
-  String get runtime_status => 'Estado de ejecución';
 
   @override
   String get running => 'En ejecución';

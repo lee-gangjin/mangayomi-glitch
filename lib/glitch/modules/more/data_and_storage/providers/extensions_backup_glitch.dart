@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mangayomi/models/settings.dart';
@@ -27,9 +28,11 @@ void restoreExtensionRepositoriesGlitch(
 }) {
   final section = backup['extension_repositories'];
   if (section == null && (!merge || legacy == null)) return;
-  List<Repo>? decode(Object? value) => (value as List?)
-      ?.map((row) => Repo.fromJson(Map<String, dynamic>.from(row as Map)))
-      .toList();
+  List<Repo>? decode(Object? value) => value is String
+      ? [Repo(jsonUrl: value)]
+      : (value as List?)
+            ?.map((row) => Repo.fromJson(Map<String, dynamic>.from(row as Map)))
+            .toList();
   final incoming = section == null
       ? legacy!
       : Settings(
@@ -40,12 +43,7 @@ void restoreExtensionRepositoriesGlitch(
   final current = settingsRepository.currentOrNull ?? Settings();
   List<Repo>? combine(List<Repo>? existing, List<Repo>? restored) {
     if (restored == null) return existing;
-    if (!merge) return restored;
-    final urls = <String?>{};
-    return [
-      for (final repo in [...?existing, ...restored])
-        if (urls.add(repo.jsonUrl)) repo,
-    ];
+    return distinctReposGlitch([if (merge) ...?existing, ...restored]);
   }
 
   settingsRepository.putSync(

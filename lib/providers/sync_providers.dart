@@ -138,12 +138,6 @@ class Synching extends _$Synching {
     ref.invalidateSelf();
   }
 
-  Future<void> setServer(String? server) async {
-    if (await updateSyncPreferenceGlitch(ref, syncId!, (value) => value.server = server)) return; // GLITCH
-    syncPreferenceRepository.save(state..server = server);
-    ref.invalidateSelf();
-  }
-
   Future<void> setSyncOn(bool value) async {
     if (await updateSyncPreferenceGlitch(ref, syncId!, (prefs) => prefs.syncOn = value)) return; // GLITCH
     syncPreferenceRepository.save(state..syncOn = value);
@@ -155,8 +149,6 @@ class Synching extends _$Synching {
     syncPreferenceRepository.save(state..autoSyncFrequency = value);
     ref.invalidateSelf();
   }
-
-  List<ChangedPart> getAllChangedParts() => changedPartRepository.getAll();
 
   List<ChangedPart> getChangedParts(List<ActionType> actionTypes) =>
       changedPartRepository.getByActions(actionTypes);

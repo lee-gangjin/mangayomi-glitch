@@ -17,7 +17,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shiori/shiori.dart';
 
 class DownloadTranslationMarksGlitch {
-  const DownloadTranslationMarksGlitch(
+  DownloadTranslationMarksGlitch(
     this.setting,
     this.target,
     this.assistant,
@@ -28,17 +28,20 @@ class DownloadTranslationMarksGlitch {
   final String assistant;
   final Set<String> names;
 
-  bool done(Chapter chapter, Manga manga) => names.contains(
-    downloadTranslationMarkerNameGlitch(
-      chapter.id!,
-      source: setting.resolvedSource(manga.lang),
-      target: target,
-      ocr: setting.ocr,
-      assistant: assistant,
-      compatible: setting.compatible,
-      consistencySummary: setting.effectiveConsistencySummary,
-    ),
-  );
+  final _done = <int, bool>{};
+
+  bool done(Chapter chapter, Manga manga) =>
+      _done[chapter.id!] ??= names.contains(
+        downloadTranslationMarkerNameGlitch(
+          chapter.id!,
+          source: setting.resolvedSource(manga.lang),
+          target: target,
+          ocr: setting.ocr,
+          assistant: assistant,
+          compatible: setting.compatible,
+          consistencySummary: setting.effectiveConsistencySummary,
+        ),
+      );
 }
 
 final downloadTranslationMarksProviderGlitch = FutureProvider.autoDispose
@@ -95,7 +98,7 @@ final downloadTranslationMarksProviderGlitch = FutureProvider.autoDispose
       });
     });
 
-class ChapterTranslateMarkGlitch extends ConsumerWidget {
+class ChapterTranslateMarkGlitch extends ConsumerStatefulWidget {
   const ChapterTranslateMarkGlitch({
     super.key,
     required this.chapter,
@@ -105,7 +108,45 @@ class ChapterTranslateMarkGlitch extends ConsumerWidget {
   final Manga manga;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChapterTranslateMarkGlitch> createState() =>
+      _ChapterTranslateMarkGlitchState();
+}
+
+class _ChapterTranslateMarkGlitchState
+    extends ConsumerState<ChapterTranslateMarkGlitch> {
+  DownloadTranslateProgressGlitch? _progress;
+
+  DownloadTranslateProgressGlitch? get _current =>
+      downloadTranslateStatesGlitch.value[widget.chapter.id];
+
+  void _changed() {
+    final next = _current;
+    if (next != _progress) setState(() => _progress = next);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _progress = _current;
+    downloadTranslateStatesGlitch.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(ChapterTranslateMarkGlitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _progress = _current;
+  }
+
+  @override
+  void dispose() {
+    downloadTranslateStatesGlitch.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chapter = widget.chapter;
+    final manga = widget.manga;
     if (manga.itemType != ItemType.manga || chapter.id == null) {
       return const SizedBox.shrink();
     }
@@ -113,53 +154,48 @@ class ChapterTranslateMarkGlitch extends ConsumerWidget {
         .watch(downloadTranslationMarksProviderGlitch(manga.id!))
         .asData
         ?.value;
-    return ValueListenableBuilder<Map<int, DownloadTranslateProgressGlitch>>(
-      valueListenable: downloadTranslateStatesGlitch,
-      builder: (context, states, _) {
-        final ko = context.koGlitch;
-        final tokens = context.shiori;
-        final c = tokens.color;
-        final Color color;
-        final String label;
-        final progress = states[chapter.id];
-        switch (progress?.state) {
-          case DownloadTranslateStateGlitch.running:
-            color = c.newChapter.foreground;
-            label = ko ? '번역 중' : 'Translating';
-          case DownloadTranslateStateGlitch.failed:
-          case DownloadTranslateStateGlitch.paused:
-            color = c.error.foreground;
-            label = ko ? '번역 실패' : 'Translation failed';
-          case null:
-          case DownloadTranslateStateGlitch.queued:
-            if (marks?.done(chapter, manga) != true) {
-              return const SizedBox.shrink();
-            }
-            color = c.completed.foreground;
-            label = ko ? '번역됨' : 'Translated';
+    final ko = context.koGlitch;
+    final tokens = context.shiori;
+    final c = tokens.color;
+    final Color color;
+    final String label;
+    final progress = _progress;
+    switch (progress?.state) {
+      case DownloadTranslateStateGlitch.running:
+        color = c.newChapter.foreground;
+        label = ko ? '번역 중' : 'Translating';
+      case DownloadTranslateStateGlitch.failed:
+      case DownloadTranslateStateGlitch.paused:
+        color = c.error.foreground;
+        label = ko ? '번역 실패' : 'Translation failed';
+      case null:
+      case DownloadTranslateStateGlitch.queued:
+        if (marks?.done(chapter, manga) != true) {
+          return const SizedBox.shrink();
         }
-        return Row(
-          children: [
-            const Text(' · '),
-            Icon(
-              Symbols.translate_rounded,
-              fill: 1,
-              size: tokens.scaled(16),
-              color: color,
-              semanticLabel: label,
-            ),
-            if (progress
-                case (
-                  state: DownloadTranslateStateGlitch.running,
-                  :final done,
-                  :final total,
-                  error: _,
-                )
-                when total > 0)
-              Text(' $done/$total'),
-          ],
-        );
-      },
+        color = c.completed.foreground;
+        label = ko ? '번역됨' : 'Translated';
+    }
+    return Row(
+      children: [
+        const Text(' · '),
+        Icon(
+          Symbols.translate_rounded,
+          fill: 1,
+          size: tokens.scaled(16),
+          color: color,
+          semanticLabel: label,
+        ),
+        if (progress
+            case (
+              state: DownloadTranslateStateGlitch.running,
+              :final done,
+              :final total,
+              error: _,
+            )
+            when total > 0)
+          Text(' $done/$total'),
+      ],
     );
   }
 }

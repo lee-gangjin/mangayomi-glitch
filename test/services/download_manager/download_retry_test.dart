@@ -1,13 +1,7 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
 import 'package:mangayomi/services/download_manager/download_retry.dart';
-import 'package:mangayomi/services/download_manager/m3u8/models/download.dart';
-import 'package:mangayomi/services/download_manager/m3u8/models/ts_info.dart';
 
 /// A server answering 429 is waited on rather than asked again at once
 /// (#1087).
@@ -68,54 +62,5 @@ void main() {
         maxRetryDelay,
       );
     });
-  });
-
-  test('a segment refused with 429 is fetched once the wait is over', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    var requests = 0;
-    server.listen((request) async {
-      requests++;
-      if (requests == 1) {
-        request.response
-          ..statusCode = 429
-          ..headers.set('retry-after', '1');
-      } else {
-        request.response.add([1, 2, 3, 4]);
-      }
-      await request.response.close();
-    });
-    final dir = Directory.systemTemp.createTempSync('m3u8_retry');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final port = ReceivePort();
-    addTearDown(port.close);
-    final client = http.Client();
-    addTearDown(client.close);
-
-    final started = DateTime.now();
-    await processM3u8Download(
-      M3u8DownloadParams(
-        segments: [TsInfo('TS_1', 'http://127.0.0.1:${server.port}/s.ts')],
-        tempDir: dir.path,
-        key: null,
-        iv: null,
-        mediaSequence: null,
-        concurrentDownloads: 1,
-        headers: null,
-        itemType: ItemType.anime,
-      ),
-      port.sendPort,
-      client,
-    );
-    final messages = await port.take(2).toList();
-
-    expect(messages.last, isA<DownloadComplete>());
-    expect(requests, 2);
-    expect(
-      DateTime.now().difference(started),
-      greaterThanOrEqualTo(const Duration(seconds: 1)),
-      reason: 'the wait the server asked for',
-    );
-    expect(File('${dir.path}/TS_1.ts').readAsBytesSync(), [1, 2, 3, 4]);
   });
 }

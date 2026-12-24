@@ -152,23 +152,6 @@ class DiscordRPC {
     );
   }
 
-  Future<void> showLargeImage() async {
-    await updateActivity(
-      assets: const RPCAssets(largeImage: "app-icon", largeText: "Mangayomi"),
-    );
-  }
-
-  Future<void> showSmallImage(String largeImage, String largeText) async {
-    await updateActivity(
-      assets: RPCAssets(
-        largeImage: largeImage,
-        largeText: largeText,
-        smallImage: "app-icon",
-        smallText: "Mangayomi",
-      ),
-    );
-  }
-
   Future<void> showOriginalTimestamp() async {
     await updateActivity(timestamps: RPCTimestamps(start: startAt));
   }

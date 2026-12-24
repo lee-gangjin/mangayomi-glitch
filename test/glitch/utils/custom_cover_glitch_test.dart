@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mangayomi/glitch/utils/custom_cover_glitch.dart';
@@ -24,6 +25,15 @@ void main() {
     expect(liveSyncCoverShrinkGlitch(large), shrunk);
     expect(liveSyncCoverHashGlitch(null), '');
     expect(liveSyncCoverEncodeGlitch(large), base64Encode(shrunk));
+  });
+
+  test('a cover hashes by what it holds, each time it is asked', () {
+    final cover = [1, 2, 3];
+    final first = liveSyncCoverHashGlitch(cover);
+    expect(first, sha1.convert(cover).toString());
+    expect(liveSyncCoverHashGlitch(cover), first);
+    expect(liveSyncCoverHashGlitch([1, 2, 3]), first);
+    expect(liveSyncCoverHashGlitch([1, 2, 4]), isNot(first));
   });
 
   test('apply keeps the original when the remote copy is its own shrink', () {

@@ -31,7 +31,7 @@ import UniformTypeIdentifiers
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    DownloadRuntimeGlitch.shared.register() // GLITCH
+    LegacyDownloadsGlitch.retire() // GLITCH
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -40,11 +40,9 @@ import UniformTypeIdentifiers
     let messenger = engineBridge.applicationRegistrar.messenger()
     MetalFXChannelGlitch.shared.attach(messenger) // GLITCH
     PageTranslateChannelGlitch.shared.attach(messenger) // GLITCH
-    AppleIntelligenceChannelGlitch.shared.attach(messenger) // GLITCH
     PageOcrChannelGlitch.shared.attach(messenger) // GLITCH
     ReservedRegionsChannelGlitch.shared.attach(messenger) // GLITCH
     DuoSystemBarChannelGlitch.shared.attach(messenger) // GLITCH
-    BackgroundDownloadsGlitch.shared.attach(messenger) // GLITCH
     CastActivityChannelGlitch.shared.attach(messenger) // GLITCH
     LibraryUpdateActivityChannelGlitch.shared.attach(messenger) // GLITCH
     MediaRemoteChannelGlitch.shared.attach(messenger) // GLITCH
@@ -177,16 +175,6 @@ import UniformTypeIdentifiers
         result(FlutterMethodNotImplemented)
       }
     })
-  }
-
-  // GLITCH
-  override func application(_ application: UIApplication,
-    handleEventsForBackgroundURLSession identifier: String,
-    completionHandler: @escaping () -> Void) {
-    if !BackgroundDownloadsGlitch.shared.handleEvents(identifier, completion: completionHandler) {
-      super.application(application, handleEventsForBackgroundURLSession: identifier,
-        completionHandler: completionHandler)
-    }
   }
 
   private func enableVolumeKeys() {

@@ -8,26 +8,20 @@ Source? getSource(
   bool installedOnly = false,
 }) {
   try {
-    final sourcesList = sourceRepository.getAllOrInstalled(
+    final byId = sourceId == null ? null : sourceRepository.getById(sourceId);
+    if (byId?.sourceCode != null &&
+        (!installedOnly || (byId!.isActive == true && byId.isAdded == true))) {
+      return byId;
+    }
+    // The exact id is gone - e.g. the same source got reinstalled from a
+    // different repo (mangayomi-native vs. Mihon/ApkBridge), which
+    // generates a different id for what's still the same source. Fall
+    // back to matching by name+lang among what's actually installed,
+    // same as when a manga was never bound to a source id at all.
+    return sourceRepository.findWithCodeByNameAndLang(
+      name,
+      lang,
       installedOnly: installedOnly,
-    );
-    bool byNameAndLang(Source element) =>
-        element.name!.toLowerCase() == name.toLowerCase() &&
-        element.lang == lang &&
-        element.sourceCode != null;
-    return sourcesList.firstWhere(
-      (element) => sourceId != null
-          ? element.id == sourceId && element.sourceCode != null
-          : byNameAndLang(element),
-      orElse: () {
-        if (sourceId == null) throw ("Error when getting source");
-        // The exact id is gone - e.g. the same source got reinstalled from a
-        // different repo (mangayomi-native vs. Mihon/ApkBridge), which
-        // generates a different id for what's still the same source. Fall
-        // back to matching by name+lang among what's actually installed,
-        // same as when a manga was never bound to a source id at all.
-        return sourcesList.firstWhere(byNameAndLang);
-      },
     );
   } catch (_) {
     return null;

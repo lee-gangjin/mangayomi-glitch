@@ -17,12 +17,14 @@ class LibraryUpdateConcurrencyTileGlitch extends ConsumerWidget {
       int? concurrency,
       int? perSource,
       bool? hideToast,
+      bool? refreshOnOpen,
     }) async {
       try {
         await notifier.updateValues(
           concurrency: concurrency,
           perSource: perSource,
           hideToast: hideToast,
+          refreshOnOpen: refreshOnOpen,
         );
       } catch (_) {
         if (context.mounted) {
@@ -55,6 +57,11 @@ class LibraryUpdateConcurrencyTileGlitch extends ConsumerWidget {
           title: ko ? '보관함 갱신 알림 끄기' : 'Hide library update toast',
           value: config.hideToast,
           onChanged: (v) => save(hideToast: v),
+        ),
+        ShioriSwitchRow(
+          title: ko ? '시리즈 열람 시 갱신' : 'Refresh when opening a series',
+          value: config.refreshOnOpen,
+          onChanged: (v) => save(refreshOnOpen: v),
         ),
       ],
     );

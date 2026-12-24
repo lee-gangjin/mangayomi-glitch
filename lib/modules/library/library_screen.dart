@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 
+import '../../glitch/modules/library/providers/library_counts_glitch.dart'; // GLITCH
 import '../../glitch/modules/library/widgets/continue_shelf_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/library/providers/library_stream_glitch.dart'; // GLITCH
 import 'dart:async';
@@ -329,8 +330,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   );
                 }
 
+                late final Map<int, int> totalsGlitch; // GLITCH
                 Widget badgeForCategory(int categoryId) {
                   return CategoryBadge(
+                    countGlitch: totalsGlitch[categoryId] ?? 0, // GLITCH
                     itemType: widget.itemType,
                     categoryId: categoryId,
                     downloadFilterType: downloadFilterType,
@@ -370,6 +373,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 );
 
                 if (data.isNotEmpty && showCategoryTabs) {
+                  if (showNumbersOfItems) totalsGlitch = categoryTotalsGlitch(numberOfItemsList); // GLITCH
                   return _buildWithCategories(
                     data: data,
                     withoutCategory: withoutCategory,

@@ -155,7 +155,7 @@ class MainActivity: FlutterFragmentActivity() {
 
     // GLITCH
     override fun provideFlutterEngine(context: Context): FlutterEngine? = BackgroundDownloadsGlitch.retainedEngine
-    override fun shouldDestroyEngineWithHost(): Boolean = false
+    override fun createFlutterFragment() = RetainedFlutterFragmentGlitch().also { it.arguments = super.createFlutterFragment().arguments }
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         BackgroundDownloadsGlitch.detach(this)
         super.cleanUpFlutterEngine(flutterEngine)
@@ -164,6 +164,8 @@ class MainActivity: FlutterFragmentActivity() {
         super.onNewIntent(intent)
         BackgroundDownloadsGlitch.open(intent)
     }
+    override fun getSystemService(name: String): Any? =
+        (if (name == Context.UI_MODE_SERVICE) applicationContext?.getSystemService(name) else null) ?: super.getSystemService(name)
 
     // The window's own brightness when one is set, else the system's.
     private fun currentBrightness(): Double {

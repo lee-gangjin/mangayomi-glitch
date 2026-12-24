@@ -12,7 +12,6 @@ String loopback(String origin) =>
     '${base64UrlEncode(utf8.encode(origin)).replaceAll('=', '')}';
 
 void main() {
-  fakeAssistantTokenGlitch();
   late Directory directory;
   final posts = <Map<String, Object?>>[];
   var healthCalls = 0;
@@ -20,11 +19,12 @@ void main() {
   dynamic postAnswer;
 
   setUp(() async {
+    fakeAssistantTokenGlitch();
     directory = await Directory.systemTemp.createTemp('cast-assistant-');
     CastAssistantGlitch.store.file = () async =>
         File('${directory.path}/glitch_cast_assistant')
           ..writeAsStringSync('true');
-    CastAssistantGlitch.store.current = true;
+    await CastAssistantGlitch.store.reload();
     RemoteUpscaleConfigStoreGlitch.fileProvider = () async =>
         File('${directory.path}/assistant.json')..writeAsStringSync(
           jsonEncode({
@@ -167,6 +167,11 @@ void main() {
       'url': 'http://100.1.2.3/c/s/media?url=x',
       'type': 'video/mp4',
     };
+    expect((await CastAssistantGlitch.session(source, const {}, 't'))?.id, 's');
+    expect(posts, hasLength(1));
+    posts.clear();
+    fakeAssistantTokenGlitch();
+    RemoteUpscaleConfigStoreGlitch.reset();
     await expectNone();
   });
 

@@ -40,9 +40,6 @@ class HlsKeyGlitch {
   static Map<String, String>? strip(Map<String, String>? source) =>
       source == null ? null : HlsKeyGlitch(source).headers;
 
-  static Uint8List? keyOf(Map<String, String>? source) =>
-      source == null ? null : HlsKeyGlitch(source).key;
-
   final Map<String, String> headers;
   final keys = <String, Uint8List>{};
   Uint8List? key;

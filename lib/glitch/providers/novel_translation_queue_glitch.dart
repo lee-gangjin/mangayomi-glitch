@@ -15,6 +15,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/novel_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
@@ -43,6 +44,26 @@ final novelTranslationCacheVersionProviderGlitch = Provider.autoDispose
 final novelTranslationRuntimeProviderGlitch = Provider(
   (ref) => NovelTranslationRuntimeGlitch(),
 );
+
+Future<bool> canStartAppleNovelGlitch(
+  ProviderContainer container,
+  String source,
+  String target, {
+  bool queued = false,
+}) async {
+  if (!queued) {
+    final runtime = container.read(novelTranslationRuntimeProviderGlitch);
+    if (!runtime.ios ||
+        downloadNetworkReady(
+          await runtime.network(),
+          container.read(onlyOnWifiStateProvider),
+        )) {
+      return true;
+    }
+  }
+  return translationInstalledGlitch(source, target);
+}
+
 final novelTranslationQueueProviderGlitch =
     AsyncNotifierProvider<
       NovelTranslationQueueGlitch,
@@ -68,12 +89,10 @@ class NovelTranslationQueueGlitch
   @override
   Future<List<NovelTranslationJobGlitch>> build() async {
     _runtime = ref.read(novelTranslationRuntimeProviderGlitch);
-    _foreground =
-        WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _foreground = _isForeground(WidgetsBinding.instance.lifecycleState);
     final listener = AppLifecycleListener(
       onStateChange: (value) {
-        _foreground = value == AppLifecycleState.resumed;
+        _foreground = _isForeground(value);
         if (_foreground) {
           _runtime.resume();
           _dispatcher.wake(retry: true);
@@ -127,6 +146,11 @@ class NovelTranslationQueueGlitch
     });
     return jobs;
   }
+
+  bool _isForeground(AppLifecycleState? value) =>
+      value == null ||
+      value == AppLifecycleState.resumed ||
+      (_runtime.ios && value == AppLifecycleState.inactive);
 
   Future<void> _checkRuntime() => _runtimeCheck ??= _refreshRuntime()
       .whenComplete(() => _runtimeCheck = null);
@@ -213,9 +237,18 @@ class NovelTranslationQueueGlitch
           await ref.read(pageTranslateOverrideProviderGlitch(manga.id!).future),
           await ref.read(pageTranslateProviderGlitch.future),
         );
-        if (!setting.enabled ||
-            setting.translator ==
-                PageTranslateSettingGlitch.translatorPlatform) {
+        if (!setting.enabled) continue;
+        final supported = await setting.supportsNovelAndDownloads(
+          ref.container,
+        );
+        if (_disposed) return;
+        if (!supported) {
+          final job = current[row.id];
+          if (job != null &&
+              !job.finished &&
+              translationRejectionGlitch(job.error) == null) {
+            ids.remove(row.id);
+          }
           continue;
         }
         final source = setting.resolvedSource(manga.lang);
@@ -362,7 +395,7 @@ class NovelTranslationQueueGlitch
         await ref.read(pageTranslateProviderGlitch.future),
       );
       if (!setting.enabled ||
-          setting.translator == PageTranslateSettingGlitch.translatorPlatform) {
+          !await setting.supportsNovelAndDownloads(ref.container)) {
         await cancel(id);
         return;
       }
@@ -392,8 +425,8 @@ class NovelTranslationQueueGlitch
           if (value != null &&
               (!value.enabled ||
                   value.translator != setting.translator ||
-                  value.translator ==
-                      PageTranslateSettingGlitch.translatorPlatform ||
+                  value.effectiveConsistencySummary !=
+                      setting.effectiveConsistencySummary ||
                   value.resolvedSource(manga.lang) != source ||
                   value.resolvedTarget(locale) != target)) {
             cancellation.cancel();
@@ -401,9 +434,9 @@ class NovelTranslationQueueGlitch
           }
         },
       );
-      final assistant = await ref.read(
-        remoteUpscaleConfigProviderGlitch.future,
-      );
+      final assistant = setting.useAssistant
+          ? await ref.read(remoteUpscaleConfigProviderGlitch.future)
+          : const RemoteUpscaleConfigGlitch();
       if (setting.useAssistant && assistant.url.trim().isEmpty) {
         throw const HttpException('Set the Glitch Assistant address');
       }
@@ -418,7 +451,7 @@ class NovelTranslationQueueGlitch
         job.target,
         assistant.url,
         assistant.token,
-        setting.consistencySummary,
+        setting.effectiveConsistencySummary,
       )).key;
       if (await store.read(job, html, context: translationContext) == null) {
         final translated = await translateNovelHtmlGlitch(
@@ -431,7 +464,7 @@ class NovelTranslationQueueGlitch
           chapter: chapter.name,
           jobIdentity: job.identity,
           translator: setting.translator,
-          consistencySummary: setting.consistencySummary,
+          consistencySummary: setting.effectiveConsistencySummary,
           contextChapter: chapter,
           onContext: (value) => translationContext = value,
           cancellation: cancellation,

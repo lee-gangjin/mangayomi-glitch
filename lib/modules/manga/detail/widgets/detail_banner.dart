@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -32,8 +32,8 @@ class DetailBanner extends ConsumerWidget {
           ? Stack(
               children: [
                 manga.customCoverImage != null
-                    ? Image.memory(
-                        manga.customCoverImage as Uint8List,
+                    ? Image(
+                        image: glitchCustomCoverProvider(manga), // GLITCH
                         width: context.width(1),
                         height: 300,
                         fit: BoxFit.cover,

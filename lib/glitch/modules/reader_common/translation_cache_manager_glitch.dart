@@ -307,13 +307,6 @@ class _State extends ConsumerState<TranslationCacheManagerGlitch> {
                 title: label('저장된 번역 캐시가 없습니다.', 'No cached translations.'),
               ),
             ...rows,
-            ShioriSettingRow(
-              title: label('기기에 저장된 캐시', 'Cache on this device'),
-              subtitle: label(
-                '작품·회차 정보가 없는 기존 캐시는 미분류로 표시됩니다. 공유 파일은 여러 목록에 표시될 수 있습니다. 원격 캐시는 포함하지 않습니다.',
-                'Older cache without series or chapter information is unclassified. Shared files may appear in multiple lists. Remote cache is not included.',
-              ),
-            ),
           ],
         ),
       ),

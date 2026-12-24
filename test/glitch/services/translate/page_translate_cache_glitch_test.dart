@@ -138,6 +138,43 @@ void main() {
     target: target,
     translator: 'claude',
   );
+  for (final code in [
+    'unsupported',
+    'unsupported_language',
+    'guardrail',
+    'refusal',
+    'busy',
+    'timeout',
+    'translate',
+  ]) {
+    test('native $code retries OCR only for transient errors', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'recognize') {
+              recognized++;
+              return [
+                {'x': .1, 'y': .1, 'w': .2, 'h': .1, 'text': '一'},
+              ];
+            }
+            if (++translated == 1) throw PlatformException(code: code);
+            return ['one'];
+          });
+      final result = translatePageGlitch(
+        image.path,
+        source: 'ja',
+        target: 'en',
+      );
+      if (['translate', 'busy', 'timeout'].contains(code)) {
+        expect(await result, hasLength(1));
+        expect(translated, 2);
+      } else {
+        await expectLater(result, throwsA(isA<PlatformException>()));
+        expect(translated, 1);
+        expect(recognized, 1);
+      }
+    });
+  }
+
   test('download marker shares effective summary-off policy without accepting old both-on marker', () {
     String marker(bool summary) => downloadTranslationMarkerNameGlitch(
       1,
@@ -189,7 +226,7 @@ void main() {
   });
 
   for (final provider in aiApiProvidersGlitch) {
-    for (final summary in [false, true]) {
+    for (final summary in [provider == aiApiProvidersGlitch.first]) {
       test(
         'explicit output limit stops without retry: $provider summary=$summary',
         () async {

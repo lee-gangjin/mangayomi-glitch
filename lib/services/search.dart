@@ -1,7 +1,6 @@
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart'; // GLITCH
 import 'package:mangayomi/eval/model/m_pages.dart';
 import 'package:mangayomi/models/source.dart';
-import 'package:mangayomi/providers/browse_state_provider.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/services/isolate_service.dart';
 import 'package:mangayomi/services/local_source_page.dart';
@@ -35,6 +34,6 @@ Future<MPages?> search(
     source: source,
     page: page,
     serviceType: 'search',
-    proxyServer: ref.read(androidProxyServerStateProvider),
+  // GLITCH
   );
 }

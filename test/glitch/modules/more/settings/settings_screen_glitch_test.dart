@@ -19,10 +19,7 @@ import 'package:shiori/shiori.dart';
 
 class _SavedVideo extends VideoModeSettingGlitch<VideoUpscaleModeGlitch> {
   _SavedVideo()
-    : super(
-        VideoUpscaleModeGlitch.file,
-        VideoUpscaleModeGlitch.values,
-      );
+    : super(VideoUpscaleModeGlitch.file, VideoUpscaleModeGlitch.values);
 
   @override
   Future<VideoUpscaleModeGlitch> build() async =>
@@ -74,7 +71,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     final titles = [
-      'Translation consistency summary',
       'Translator',
       'AI API',
       'Source language',
@@ -97,7 +93,8 @@ void main() {
     expect(tops, [...tops]..sort(), reason: titles.join(' > '));
     expect(find.text('Assistant translation'), findsNothing);
     expect(find.text('Overlay translation'), findsNothing);
-    expect(find.byType(ShioriSwitchRow), findsNWidgets(4));
+    expect(find.text('Translation consistency summary'), findsNothing);
+    expect(find.byType(ShioriSwitchRow), findsNWidgets(3));
   });
 
   for (final language in ['ko', 'en']) {

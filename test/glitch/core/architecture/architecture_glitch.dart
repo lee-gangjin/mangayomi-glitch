@@ -1,5 +1,13 @@
 const architectureImportsGlitch = <(String, String)>{
   (
+    'lib/glitch/eval/mihon/jellyfin_origin_glitch.dart',
+    'package:mangayomi/repositories/db.dart',
+  ),
+  (
+    'lib/glitch/repositories/live_sync_journal_glitch.dart',
+    'package:mangayomi/glitch/services/live_sync/e2ee_journal_glitch.dart',
+  ),
+  (
     'lib/glitch/repositories/page_translation_cache_glitch.dart',
     'package:mangayomi/glitch/services/atomic_json_glitch.dart',
   ),
@@ -163,7 +171,23 @@ const architectureImportsGlitch = <(String, String)>{
     'lib/glitch/services/sync/sync_worker_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
+  (
+    'lib/glitch/services/update_manga_detail_glitch.dart',
+    'package:mangayomi/repositories/db.dart',
+  ),
   ('lib/utils/headers.dart', 'package:mangayomi/repositories/db.dart'),
+  (
+    'lib/glitch/modules/updates/providers/update_data_glitch.dart',
+    'package:mangayomi/main.dart',
+  ),
+  (
+    'lib/modules/more/data_and_storage/providers/backup.dart',
+    'package:mangayomi/repositories/db.dart',
+  ),
+  (
+    'lib/modules/widgets/global_search_result_card.dart',
+    'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart',
+  ),
 };
 
 bool architectureImportGlitch(String path, String uri) =>

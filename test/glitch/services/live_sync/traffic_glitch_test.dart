@@ -36,6 +36,7 @@ class _AccountGlitch extends LiveSyncAccountGlitch {
     String method = 'GET',
     Map<String, dynamic> body = const {},
     int protocol = 3,
+    Set<String> features = const {},
   }) async {
     asked.add(path);
     final response = responses[path];

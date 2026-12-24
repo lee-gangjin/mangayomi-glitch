@@ -138,7 +138,7 @@ a device cannot store anything else, and refuses a request with more than
   this same sync stopped.
 - `deleted`: the `clientId`s the device deleted, per entity.
 - `settings`: only when they changed. The device strips its device-local
-  keys (folders, proxy, Java and extension server paths, last library
+  keys (folders, legacy device paths, last library
   category) before sending, and keeps its own when applying.
 
 ### Response

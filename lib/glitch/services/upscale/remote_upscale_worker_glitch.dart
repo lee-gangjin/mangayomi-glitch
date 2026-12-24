@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/glitch/services/engine_workers_glitch.dart';
 
 typedef RemoteUpscaleProcessGlitch = Future<int> Function(
   RemoteUpscaleRequestGlitch request,
@@ -60,11 +61,13 @@ class RemoteUpscaleWorkerGlitch {
       }
     });
     try {
-      await Isolate.spawn(
-        _main,
-        port.sendPort,
-        onError: port.sendPort,
-        onExit: port.sendPort,
+      engineWorkerGlitch(
+        await Isolate.spawn(
+          _main,
+          port.sendPort,
+          onError: port.sendPort,
+          onExit: port.sendPort,
+        ),
       );
     } catch (error) {
       port.close();

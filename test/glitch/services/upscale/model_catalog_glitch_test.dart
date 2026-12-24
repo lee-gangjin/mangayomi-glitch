@@ -44,27 +44,4 @@ void main() {
       expect(source, isNot(contains('include_str!')));
     }
   });
-  test('public packages install through the production downloader', () async {
-    final root = Directory(Platform.environment['GLITCH_LIVE_MODEL_DIR']!);
-    for (final platform in ['desktop', 'android', 'apple']) {
-      final store = UpscaleModelStoreGlitch(
-        directory: () async => root,
-        platform: platform,
-      );
-      try {
-        await store.load();
-        for (final mode in [1, 2, 3, 4, 8]) {
-          await store.download(mode);
-          expect(
-            await store.acquire(mode),
-            isNotNull,
-            reason: '$platform-$mode',
-          );
-          store.release(mode);
-        }
-      } finally {
-        store.dispose();
-      }
-    }
-  }, skip: !Platform.environment.containsKey('GLITCH_LIVE_MODEL_DIR'));
 }

@@ -9,76 +9,6 @@ part of 'download_provider.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(addDownloadToQueue)
-final addDownloadToQueueProvider = AddDownloadToQueueFamily._();
-
-final class AddDownloadToQueueProvider
-    extends $FunctionalProvider<AsyncValue<void>, void, FutureOr<void>>
-    with $FutureModifier<void>, $FutureProvider<void> {
-  AddDownloadToQueueProvider._({
-    required AddDownloadToQueueFamily super.from,
-    required Chapter super.argument,
-  }) : super(
-         retry: null,
-         name: r'addDownloadToQueueProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
-
-  @override
-  String debugGetCreateSourceHash() => _$addDownloadToQueueHash();
-
-  @override
-  String toString() {
-    return r'addDownloadToQueueProvider'
-        ''
-        '($argument)';
-  }
-
-  @$internal
-  @override
-  $FutureProviderElement<void> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<void> create(Ref ref) {
-    final argument = this.argument as Chapter;
-    return addDownloadToQueue(ref, chapter: argument);
-  }
-
-  @override
-  bool operator ==(Object other) {
-    return other is AddDownloadToQueueProvider && other.argument == argument;
-  }
-
-  @override
-  int get hashCode {
-    return argument.hashCode;
-  }
-}
-
-String _$addDownloadToQueueHash() =>
-    r'12e0369142d5e58adc66d9c3403c24127cd9ec84';
-
-final class AddDownloadToQueueFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<void>, Chapter> {
-  AddDownloadToQueueFamily._()
-    : super(
-        retry: null,
-        name: r'addDownloadToQueueProvider',
-        dependencies: null,
-        $allTransitiveDependencies: null,
-        isAutoDispose: true,
-      );
-
-  AddDownloadToQueueProvider call({required Chapter chapter}) =>
-      AddDownloadToQueueProvider._(argument: chapter, from: this);
-
-  @override
-  String toString() => r'addDownloadToQueueProvider';
-}
-
 @ProviderFor(downloadChapter)
 final downloadChapterProvider = DownloadChapterFamily._();
 
@@ -136,7 +66,7 @@ final class DownloadChapterProvider
   }
 }
 
-String _$downloadChapterHash() => r'fb6c30836c26d5d3fa2db27653a4c93e82746c5d';
+String _$downloadChapterHash() => r'a522304799b52c0ba9228d6709a2198cd71bdcb9';
 
 final class DownloadChapterFamily extends $Family
     with
@@ -215,7 +145,7 @@ final class ProcessDownloadsProvider
   }
 }
 
-String _$processDownloadsHash() => r'7aa91bc5f5950aabdbb3f7cedd13b588625fd987';
+String _$processDownloadsHash() => r'9937e74972824d4f7203c49fdc930fe50e568f98';
 
 final class ProcessDownloadsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<void>, bool?> {

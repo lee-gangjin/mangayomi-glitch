@@ -216,38 +216,9 @@ bool validLiveSyncExtendedSettingGlitch(String key, dynamic value) {
     case 'reader.backgroundColor':
       return integer(0, BackgroundColor.values.length - 1);
     case 'appearance.navigationOrder':
-      return value is List &&
-          value.length <= 8 &&
-          value.toSet().length == value.length &&
-          value.every(
-            (v) => const {
-              '/MangaLibrary',
-              '/AnimeLibrary',
-              '/NovelLibrary',
-              '/updates',
-              '/history',
-              '/browse',
-              '/more',
-              '/trackerLibrary',
-            }.contains(v),
-          );
+      return _routes(value);
     case 'appearance.hideItems':
-      return value is List &&
-          value.length <= 8 &&
-          value.toSet().length == value.length &&
-          value.every(
-            (v) => const {
-              '/MangaLibrary',
-              '/AnimeLibrary',
-              '/NovelLibrary',
-              '/updates',
-              '/history',
-              '/browse',
-              '/more',
-              '/trackerLibrary',
-            }.contains(v),
-          ) &&
-          !value.contains('/more');
+      return _routes(value) && !(value as List).contains('/more');
     case 'novel_reader.novelFontSize':
       return integer(8, 100);
     case 'novel_reader.novelTextAlign':
@@ -711,3 +682,20 @@ void refreshLiveSyncExtendedSettingGlitch(Ref ref, String key) {
       ref.invalidate(subtitleSettingsStateProvider);
   }
 }
+
+bool _routes(dynamic value) =>
+    value is List &&
+    value.length <= 8 &&
+    value.toSet().length == value.length &&
+    value.every(
+      (v) => const {
+        '/MangaLibrary',
+        '/AnimeLibrary',
+        '/NovelLibrary',
+        '/updates',
+        '/history',
+        '/browse',
+        '/more',
+        '/trackerLibrary',
+      }.contains(v),
+    );

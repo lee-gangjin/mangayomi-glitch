@@ -3,8 +3,6 @@ import "package:mangayomi/glitch/services/translate/ai_api_glitch.dart";
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mangayomi/glitch/services/apple_intelligence_glitch.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/reader_common/page_translate_settings_glitch.dart';
@@ -142,8 +140,8 @@ void main() {
               w.title == 'Translation consistency summary',
         ),
       );
-      expect(row().value, novel);
-      expect(row().onChanged == null, !novel);
+      expect(row().value, false);
+      expect(row().onChanged, isNull);
       await container
           .read(pageTranslateOverrideProviderGlitch(2).notifier)
           .set(
@@ -166,8 +164,7 @@ void main() {
             ),
           );
       await tester.pumpAndSettle();
-      expect(row().value, false);
-      expect(row().onChanged, isNull);
+      expect(find.text('Translation consistency summary'), findsNothing);
       expect(
         container
             .read(pageTranslateOverrideProviderGlitch(2))
@@ -178,15 +175,34 @@ void main() {
     });
   }
   for (final provider in [
-    appleIntelligenceGlitch,
+    PageTranslateSettingGlitch.legacyApple,
+    PageTranslateSettingGlitch.translatorPlatform,
     ...retiredTranslatorsGlitch.keys,
   ]) {
-    for (final scope in ['global', 'manga', 'novel']) {
+    final platform =
+        provider == PageTranslateSettingGlitch.legacyApple ||
+        provider == PageTranslateSettingGlitch.translatorPlatform;
+    for (final scope in [
+      'global',
+      if (provider == PageTranslateSettingGlitch.legacyApple) ...[
+        'manga',
+        'novel',
+        'inherited novel',
+      ],
+    ]) {
       testWidgets(
         'unavailable $provider selection remains unavailable until explicit reselection $scope',
         (tester) async {
+          final expected = PageTranslateSettingGlitch(translator: provider)
+              .translator;
           final container = ProviderContainer(
             overrides: [
+              pageTranslateSupportedProviderGlitch.overrideWith(
+                (_) async => false,
+              ),
+              appleDefaultTranslationProviderGlitch.overrideWith(
+                (_) async => false,
+              ),
               pageTranslateProviderGlitch.overrideWith(
                 () => _Setting(provider),
               ),
@@ -194,10 +210,12 @@ void main() {
                 pageTranslateOverrideProviderGlitch(2).overrideWith(
                   () => TitleTranslateFakeGlitch(
                     2,
-                    PageTranslateSettingGlitch(
-                      enabled: true,
-                      translator: provider,
-                    ),
+                    scope == 'inherited novel'
+                        ? null
+                        : PageTranslateSettingGlitch(
+                            enabled: true,
+                            translator: provider,
+                          ),
                   ),
                 ),
             ],
@@ -213,7 +231,7 @@ void main() {
                         ? const PageTranslateTilesGlitch.common()
                         : PageTranslateTilesGlitch(
                             mangaId: 2,
-                            novel: scope == 'novel',
+                            novel: scope != 'manga',
                           ),
                   ),
                 ),
@@ -221,17 +239,24 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          if (platform && scope != 'global') {
+            final toggle = tester.widget<ShioriSwitchRow>(
+              find.byType(ShioriSwitchRow).first,
+            );
+            expect(toggle.value, isFalse);
+            expect(toggle.onChanged, isNull);
+          }
           expect(
             find.text(
-              provider == appleIntelligenceGlitch
-                  ? 'Apple Intelligence unavailable'
+              platform
+                  ? 'Default (unavailable)'
                   : 'On-device translation unavailable',
             ),
             findsOneWidget,
           );
           expect(
             container.read(pageTranslateProviderGlitch).requireValue.translator,
-            provider,
+            expected,
           );
           await tester.tap(find.text('Translator'));
           await tester.pumpAndSettle();
@@ -243,7 +268,7 @@ void main() {
           expect(find.text('OpenAI compatible'), findsOneWidget);
           expect(
             container.read(pageTranslateProviderGlitch).requireValue.translator,
-            provider,
+            expected,
           );
           await tester.tap(find.text('OpenAI'));
           await tester.pumpAndSettle();
@@ -325,7 +350,6 @@ void main() {
         ],
         if (!novel && !deviceOcrPlatformGlitch) 'Glitch Assistant',
         if (!novel) 'Compatible translation requests',
-        'Translation consistency summary',
         'Translator',
         'AI API',
         'Source language',

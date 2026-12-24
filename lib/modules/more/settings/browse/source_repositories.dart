@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -39,7 +41,6 @@ class SourceRepositories extends ConsumerStatefulWidget {
 
 class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
   List<Repo> _entries = [];
-  String urlInput = "";
   bool isRefreshing = false;
 
   Future<void> _launchInBrowser(Uri url) async {
@@ -50,30 +51,29 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
 
   /// The repository's name, or the last part of its URL when it has none.
   String _name(Repo repo) {
-    if (repo.name != null &&
-        repo.name!.isNotEmpty &&
-        !repo.name!.endsWith('.json')) {
-      return repo.name!;
-    }
-    if (repo.jsonUrl == null) return "Invalid source - remove it";
-    return repo.jsonUrl!
-            .replaceAll(RegExp(r'/[^/]+\.json$'), '')
-            .split('/')
-            .where((s) => s.isNotEmpty)
-            .lastOrNull ??
-        repo.jsonUrl!;
+    // GLITCH
+    final name = repo.name;
+    if (name != null && name.isNotEmpty && !name.endsWith('.json')) return repoDisplayGlitch(name);
+    return repoDisplayGlitch(repo.jsonUrl ?? '');
   }
 
   Future<void> _refresh() async {
     setState(() => isRefreshing = true);
-    final sources = fetchItemSourcesListProvider(
-      id: null,
-      reFresh: true,
-      itemType: widget.itemType,
-    );
-    ref.invalidate(sources);
-    await ref.read(sources.future);
-    if (mounted) setState(() => isRefreshing = false);
+    // GLITCH
+    try {
+      await Future.wait([
+        for (final type in ItemType.values)
+          ref.refresh(
+            fetchItemSourcesListProvider(
+              id: null,
+              reFresh: true,
+              itemType: type,
+            ).future,
+          ),
+      ]);
+    } finally {
+      if (mounted) setState(() => isRefreshing = false);
+    }
   }
 
   @override
@@ -83,16 +83,18 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
       extensionsRepoStateProvider(widget.itemType),
     );
     _entries = repositories;
-    final sourceCounts =
-        ref.watch(repoSourceCountsProvider(widget.itemType)).asData?.value ??
-        const {};
+    // GLITCH
+    final sourceCounts = <String, int>{};
+    for (final type in ItemType.values) {
+      final counts = ref.watch(repoSourceCountsProvider(type)).asData?.value;
+      counts?.forEach((url, count) {
+        final key = repoKeyGlitch(url);
+        sourceCounts[key] = (sourceCounts[key] ?? 0) + count;
+      });
+    }
     return Scaffold(
       appBar: AppBar(
-        title: Text(switch (widget.itemType) {
-          ItemType.manga => l10n.manage_manga_repo_urls,
-          ItemType.anime => l10n.manage_anime_repo_urls,
-          _ => l10n.manage_novel_repo_urls,
-        }),
+        title: Text(l10n.repositoriesGlitch), // GLITCH
         actions: [
           if (isRefreshing)
             const Padding(
@@ -120,7 +122,7 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
               itemBuilder: (context, index) {
                 final repo = repositories[index];
                 final isHidden = repo.hidden ?? false;
-                final count = sourceCounts[repo.jsonUrl] ?? 0;
+                final count = sourceCounts[repoKeyGlitch(repo.jsonUrl)] ?? 0; // GLITCH
                 return ShioriListRow(
                   leading: const Icon(
                     Symbols.source_rounded,
@@ -128,7 +130,7 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                   ),
                   title: _name(repo),
                   // What it brings, then where it is.
-                  subtitle: [l10n.n_sources(count), ?repo.jsonUrl].join(' · '),
+                  subtitle: [l10n.n_sources(count), repoDisplayGlitch(repo.jsonUrl ?? '')].join(' · '), // GLITCH
                   // A hidden repository's sources are left out of Browse.
                   dimmed: isHidden,
                   trailing: Row(
@@ -155,14 +157,14 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                         tooltip: MaterialLocalizations.of(context)
                             .moreButtonTooltip,
                         items: [
-                          if (repo.website != null)
+                          if (repo.website != null && !privateRepoGlitch(repo.website)) // GLITCH
                             ShioriMenuItem(
                               label: l10n.open_in_browser,
                               icon: Symbols.open_in_new_rounded,
                               onSelected: () =>
                                   _launchInBrowser(Uri.parse(repo.website!)),
                             ),
-                          if (repo.jsonUrl != null)
+                          if (repo.jsonUrl != null && !privateRepoGlitch(repo.jsonUrl)) // GLITCH
                             ShioriMenuItem(
                               label: MaterialLocalizations.of(context)
                                   .copyButtonLabel,
@@ -202,11 +204,11 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
   /// capital letter left the listings behind.
   Future<void> _removeOrphanSources(Repo removedRepo) async {
     if (removedRepo.jsonUrl == null) return;
-    final orphanIds = sourceRepository
-        .getByItemType(widget.itemType)
+    final orphanIds = ItemType.values.expand(sourceRepository.getByItemType) // GLITCH
         .where(
           (s) =>
               isSameRepo(s.repo, removedRepo) &&
+              s.isAdded != true && // GLITCH
               (s.sourceCode?.isEmpty ?? true),
         )
         .map((s) => s.id!)
@@ -235,6 +237,8 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
         .set(repos);
     await _removeOrphanSources(removedRepo);
   }
+
+  bool _contains(String url) => _entries.any((r) => repoKeyGlitch(r.jsonUrl) == repoKeyGlitch(url)); // GLITCH
 
   Future<void> _showAddRepoDialog(BuildContext context) async {
     bool isLoading = false;
@@ -268,14 +272,7 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                           (uri.scheme != 'http' && uri.scheme != 'https')) {
                         return l10n.invalid_url_format;
                       }
-                      final clean = value.trim().toLowerCase();
-                      final alreadyExists = _entries.any((r) {
-                        final rUrl = r.jsonUrl?.trim().toLowerCase();
-                        if (rUrl == null) return false;
-                        return rUrl == clean ||
-                            rUrl == '$clean/' ||
-                            '$rUrl/' == clean;
-                      });
+                      final alreadyExists = _contains(value); // GLITCH
                       if (alreadyExists) {
                         return l10n.repo_already_exists;
                       }
@@ -287,7 +284,7 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: InputDecoration(
                     labelText: l10n.url,
-                    hintText: l10n.url_must_end_with_dot_json_or_dot_pb,
+                    hintText: l10n.repo_url, // GLITCH
                   ),
                 ),
                 actions: [
@@ -298,18 +295,11 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                   StatefulBuilder(
                     builder: (context, setState) {
                       final text = controller.text.trim();
-                      final clean = text.toLowerCase();
-                      final alreadyExists = _entries.any((r) {
-                        final rUrl = r.jsonUrl?.trim().toLowerCase();
-                        if (rUrl == null) return false;
-                        return rUrl == clean ||
-                            rUrl == '$clean/' ||
-                            '$rUrl/' == clean;
-                      });
+                      final alreadyExists = _contains(text); // GLITCH
                       final isValid =
                           text.isNotEmpty &&
                           !alreadyExists &&
-                          Uri.tryParse(text)?.isAbsolute == true;
+                          validRepoUrlGlitch(text); // GLITCH
                       if (isLoading) {
                         return const Padding(
                           padding: EdgeInsets.all(ShioriSpace.s8),
@@ -323,15 +313,7 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                             : () async {
                                 setState(() => isLoading = true);
                                 try {
-                                  final repoNotifier = ref.read(
-                                    extensionsRepoStateProvider(widget.itemType)
-                                        .notifier,
-                                  );
-                                  final currentRepos = ref.read(
-                                    extensionsRepoStateProvider(
-                                      widget.itemType,
-                                    ),
-                                  );
+                                  // GLITCH
                                   final repo = await ref.read(
                                     getRepoInfosProvider(jsonUrl: text).future,
                                   );
@@ -342,24 +324,12 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                                     botToast(l10n.unsupported_repo);
                                     return;
                                   }
-                                  final repoUrl = repo.jsonUrl
-                                      ?.trim()
-                                      .toLowerCase();
-                                  final isDuplicate = currentRepos.any((r) {
-                                    final rUrl = r.jsonUrl
-                                        ?.trim()
-                                        .toLowerCase();
-                                    return (rUrl != null &&
-                                            (rUrl == repoUrl ||
-                                                rUrl == clean ||
-                                                rUrl == '$clean/' ||
-                                                '$rUrl/' == clean ||
-                                                (repoUrl != null &&
-                                                    (rUrl == '$repoUrl/' ||
-                                                        '$rUrl/' ==
-                                                            repoUrl)))) ||
-                                        r == repo;
-                                  });
+                                  // GLITCH
+                                  if (!mounted || !context.mounted) return;
+                                  final provider = extensionsRepoStateProvider(widget.itemType);
+                                  final repoNotifier = ref.read(provider.notifier);
+                                  final currentRepos = ref.read(provider);
+                                  final isDuplicate = _contains(repo.jsonUrl ?? text);
                                   if (isDuplicate) {
                                     setState(() => isLoading = false);
                                     botToast(l10n.repo_already_exists);
@@ -375,7 +345,7 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                                     setState(() => isLoading = false);
                                   }
                                   toastError(
-                                    e,
+                                    e.runtimeType, // GLITCH
                                     stack: s,
                                     source: 'sourceRepositories',
                                   );

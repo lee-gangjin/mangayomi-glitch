@@ -84,6 +84,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 resetTooltip: l10n.reset,
                 onChanged: (v) => ref
                     .read(defaultSkipIntroLengthStateProvider.notifier)
+                    .set(v.round(), end: false),
+                onChangeEnd: (v) => ref
+                    .read(defaultSkipIntroLengthStateProvider.notifier)
                     .set(v.round()),
               ),
               ShioriValueRow<int>(

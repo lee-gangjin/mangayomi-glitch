@@ -1,5 +1,9 @@
+import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart'; // GLITCH
 // ignore_for_file: non_nullable_equals_parameter, depend_on_referenced_packages, implementation_imports
+import 'package:mangayomi/glitch/eval/mihon/text_page_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/image_client_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -192,6 +196,7 @@ class CustomExtendedNetworkImageProvider
   /// The arguments must not be null.
   CustomExtendedNetworkImageProvider(
     this.url, {
+    this.pageResolverGlitch, // GLITCH
     this.scale = 1.0,
     this.headers,
     this.cache = true,
@@ -239,6 +244,7 @@ class CustomExtendedNetworkImageProvider
   /// The URL from which the image will be fetched.
   @override
   final String url;
+  final Future<(Uri, Map<String, String>?)> Function()? pageResolverGlitch; // GLITCH
 
   /// The scale to place in the [ImageInfo] object of the image.
   @override
@@ -280,7 +286,7 @@ class CustomExtendedNetworkImageProvider
     final StreamController<ImageChunkEvent> chunkEvents =
         StreamController<ImageChunkEvent>();
 
-    return MultiFrameImageStreamCompleter(
+    return _WatchedGlitch(chunkEvents, // GLITCH
       codec: _loadAsync(
         key as CustomExtendedNetworkImageProvider,
         chunkEvents,
@@ -413,7 +419,7 @@ class CustomExtendedNetworkImageProvider
 
     //Failed to load
     if (result == null) {
-      if (timeLimit != null) {
+      if (timeLimit != null && _leftGlitch[chunkEvents]?.isCompleted != true) { // GLITCH
         _failedUntil[md5Key] = DateTime.now().add(_failureMemo);
       }
       //result = await ui.instantiateImageCodec(kTransparentImage);
@@ -519,12 +525,14 @@ class CustomExtendedNetworkImageProvider
     CustomExtendedNetworkImageProvider key,
     StreamController<ImageChunkEvent>? chunkEvents,
   ) async {
+    if (isMihonTextPageGlitch(key.url)) return mihonTextPageGlitch(key.url); // GLITCH
     if (key.url.startsWith('data:')) {
       return tryDecodeDataUri(key.url);
     }
     try {
-      final Uri resolved = Uri.base.resolve(key.url);
-      final StreamedResponse? response = await _tryGetResponse(resolved);
+      final (resolved, own) = await key.pageResolverGlitch?.call() ?? (Uri.base.resolve(key.url), null); // GLITCH
+      if (resolved.scheme == 'mihon-drawing') return await mihonTextPageGlitch(resolved.toString()); // GLITCH
+      final StreamedResponse? response = await _tryGetResponse(resolved, own, chunkEvents); // GLITCH
 
       if (response == null || response.statusCode != HttpStatus.ok) {
         return null;
@@ -546,6 +554,7 @@ class CustomExtendedNetworkImageProvider
       }
 
       final Uint8List bytes = bytesBuilder.takeBytes();
+      if (_markupGlitch(bytes)) return null; // GLITCH
       if (bytes.isEmpty) {
         return await Future<Uint8List>.error(
           StateError('NetworkImage is an empty file: $resolved'),
@@ -568,10 +577,10 @@ class CustomExtendedNetworkImageProvider
     return null;
   }
 
-  Future<StreamedResponse> _getResponse(Uri resolved) async {
+  Future<StreamedResponse> _getResponse(Uri resolved, Map<String, String>? own) async { // GLITCH
     // Optimize headers for better caching and compression
     final optimizedHeaders = {
-      ...?headers,
+      ...imageHeadersGlitch(headers, own), // GLITCH
       'Accept-Encoding': 'gzip, deflate, br',
       'Accept': 'image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
       'Connection': 'keep-alive',
@@ -587,10 +596,15 @@ class CustomExtendedNetworkImageProvider
       showCloudFlareError: showCloudFlareError,
     ).send(request);
 
+    if (await webviewImageGlitch(response, resolved, optimizedHeaders) case final passed?) { // GLITCH
+      await response.stream.listen(null).cancel(); // GLITCH
+      return passed; // GLITCH
+    } // GLITCH
     if (imageRetryWithDartGlitch(response.statusCode)) { // GLITCH
       await response.stream.listen(null).cancel(); // GLITCH
       final retryRequest = Request('GET', resolved);
       retryRequest.headers.addAll(optimizedHeaders);
+      await SourcePaceGlitch.of(headers)?.wait(resolved); // GLITCH
       final res = await imageHttpClientGlitch( // GLITCH
         useDartHttpClient: true,
         showCloudFlareError: showCloudFlareError,
@@ -602,7 +616,7 @@ class CustomExtendedNetworkImageProvider
   }
 
   // Http get with cancel, exponential backoff retry
-  Future<StreamedResponse?> _tryGetResponse(Uri resolved) async {
+  Future<StreamedResponse?> _tryGetResponse(Uri resolved, Map<String, String>? own, [Object? events]) async { // GLITCH
     cancelToken?.throwIfCancellationRequested();
 
     int attempt = 0;
@@ -611,7 +625,8 @@ class CustomExtendedNetworkImageProvider
         // Bounded when a limit is set: a host that never answers otherwise
         // holds the image in its loading state for as long as the system's
         // own connection timeout, once per attempt.
-        final response = _getResponse(resolved);
+        await SourcePaceGlitch.of(headers)?.wait(resolved); // GLITCH
+        final response = SourcePaceGlitch.send(SourcePaceGlitch.of(headers), resolved, (url, next) => _getResponse(url, next ?? own), timeLimit == null || events == null ? null : _leftGlitch[events]?.future); // GLITCH
         return await CancellationTokenSource.register(
           cancelToken,
           timeLimit == null ? response : response.timeout(timeLimit!),
@@ -650,15 +665,11 @@ class CustomExtendedNetworkImageProvider
         url == other.url &&
         scale == other.scale &&
         cacheRawData == other.cacheRawData &&
-        timeLimit == other.timeLimit &&
         cancelToken == other.cancelToken &&
-        timeRetry == other.timeRetry &&
         cache == other.cache &&
         cacheKey == other.cacheKey &&
         //headers == other.headers &&
-        retries == other.retries &&
-        imageCacheName == other.imageCacheName &&
-        cacheMaxAge == other.cacheMaxAge;
+        imageCacheName == other.imageCacheName;
   }
 
   @override
@@ -666,15 +677,11 @@ class CustomExtendedNetworkImageProvider
     url,
     scale,
     cacheRawData,
-    timeLimit,
     cancelToken,
-    timeRetry,
     cache,
     cacheKey,
     //headers,
-    retries,
     imageCacheName,
-    cacheMaxAge,
   );
 
   @override

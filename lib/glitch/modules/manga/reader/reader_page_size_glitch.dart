@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -6,6 +7,25 @@ import 'package:mangayomi/utils/extensions/others.dart';
 
 import '../../../../modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
 import '../../../../modules/manga/reader/u_chap_data_preload.dart';
+
+final _fallbackAspects = Expando<({double? ratio})>();
+
+double? readerPageAspectGlitch(List<List<UChapDataPreload>> units, int part) {
+  double? aspect(UChapDataPreload? page) {
+    final width = page?.loadedWidth;
+    final height = page?.loadedHeight;
+    return width != null && width > 0 && height != null ? height / width : null;
+  }
+
+  final measured = aspect(units.elementAtOrNull(part)?.first);
+  if (measured != null) return measured;
+  final cached = _fallbackAspects[units];
+  if (cached != null) return cached.ratio;
+  final ratio = units.map((unit) => aspect(unit.first)).nonNulls.firstOrNull;
+  _fallbackAspects[units] = (ratio: ratio);
+  scheduleMicrotask(() => _fallbackAspects[units] = null);
+  return ratio;
+}
 
 final _preparedSizes = Expando<({Size size, bool cropBorders})>();
 

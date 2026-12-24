@@ -81,7 +81,7 @@ Start the server with `--no-admin` to turn the page off.
 - The library: titles, categories, chapters with their read and bookmarked
   state, reading history, tracking and updates, for manga, anime and novels.
 - Settings, except those that only make sense on one device: download and
-  local folders, proxy, Java and extension server paths, and the last
+  local folders, legacy device paths, and the last
   category open in the library.
 
 Downloads, extensions and their sources' data stay on each device.

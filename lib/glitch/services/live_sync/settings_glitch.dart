@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 
+const liveSyncOptInKeysGlitch = {'extension_cookies'};
+
 final liveSyncSettingKeysGlitch = {
   'sni_fragmentation',
   'ignore_certificate_errors',
@@ -21,8 +23,10 @@ final liveSyncSettingKeysGlitch = {
   'hide_recommendations_and_related',
   'client.hide_chapter_number_notice',
   'client.library_update_hide_toast',
+  'client.library_update_refresh_on_open',
   'ai_api',
   'assistant',
+  ...liveSyncOptInKeysGlitch,
   for (final key in liveSyncSettingGroupsGlitch)
     if (!liveSyncLocalSettingGroupsGlitch.contains(key)) key,
 };
@@ -63,7 +67,9 @@ class LiveSyncSettingsControllerGlitch extends AsyncNotifier<Set<String>> {
   @override
   Future<Set<String>> build() async {
     final file = await ref.watch(liveSyncSettingsFileProviderGlitch);
-    if (!await file.exists()) return {...liveSyncSettingKeysGlitch};
+    if (!await file.exists()) {
+      return liveSyncSettingKeysGlitch.difference(liveSyncOptInKeysGlitch);
+    }
     Object? json;
     try {
       json = jsonDecode(await file.readAsString());
@@ -84,9 +90,12 @@ class LiveSyncSettingsControllerGlitch extends AsyncNotifier<Set<String>> {
         .whereType<String>()
         .where(liveSyncSettingKeysGlitch.contains)
         .toSet();
-    return liveSyncSettingKeysGlitch.difference(
-      enabled != null ? liveSyncListFormatKeysGlitch.difference(keys) : keys,
-    );
+    final chosen = json is Map ? json['enabled'] : null;
+    return liveSyncSettingKeysGlitch.difference({
+      ...enabled != null ? liveSyncListFormatKeysGlitch.difference(keys) : keys,
+      for (final key in liveSyncOptInKeysGlitch)
+        if (chosen is! List || !chosen.contains(key)) key,
+    });
   }
 
   final _writes = DbWriteQueue();
@@ -98,9 +107,13 @@ class LiveSyncSettingsControllerGlitch extends AsyncNotifier<Set<String>> {
       final selected = {...(state.value ?? await future)};
       enabled ? selected.add(key) : selected.remove(key);
       final file = await ref.read(liveSyncSettingsFileProviderGlitch);
+      final chosen = selected.intersection(liveSyncOptInKeysGlitch);
       await writeJsonFileGlitch(file, {
-        'disabled': liveSyncSettingKeysGlitch.difference(selected).toList()
-          ..sort(),
+        'disabled': liveSyncSettingKeysGlitch.difference({
+          ...selected,
+          ...liveSyncOptInKeysGlitch,
+        }).toList()..sort(),
+        if (chosen.isNotEmpty) 'enabled': chosen.toList(),
       });
       if (ref.mounted) state = AsyncData(selected);
     });

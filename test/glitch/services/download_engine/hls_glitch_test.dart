@@ -241,6 +241,15 @@ d.ts
         ),
         throwsA(isA<DownloadRetryGlitch>()),
       );
+      final raw = File('${temp.path}/TS_3.ts.raw');
+      await raw.writeAsBytes(sealed(2));
+      await File('${raw.path}.complete-glitch').writeAsString(
+        jsonEncode({
+          'url': 'http://127.0.0.1:${server.port}/seg2.ts?t=2',
+          'size': raw.lengthSync(),
+          'extension': '',
+        }),
+      );
       hits.clear();
       token = 2;
       await transferHlsGlitch(
@@ -254,7 +263,7 @@ d.ts
       expect(output.readAsBytesSync(), whole());
       expect(hits['/seg0.ts'], null);
       expect(hits['/seg1.ts'], null);
-      expect(hits['/seg2.ts'], 1);
+      expect(hits['/seg2.ts'], null);
     });
 
     test(
@@ -320,5 +329,97 @@ d.ts
       expect(File('${temp.path}/TS_3.ts').existsSync(), true);
       expect(File('${directory.path}/e.mp4').existsSync(), false);
     });
+  });
+
+  test('temporary paths stay short and distinguish stream variants', () {
+    final url = 'https://example.com/${List.filled(300, 'episode').join()}';
+    expect(hlsTempNameGlitch(url).length, lessThan(32));
+    expect(hlsTempNameGlitch(url), hlsTempNameGlitch(url));
+    expect(hlsTempNameGlitch('$url/other'), isNot(hlsTempNameGlitch(url)));
+    expect(
+      hlsTempNameGlitch('7:https://cdn.example/a/index.m3u8'),
+      '.tmp_hls_3f18620a9856ab5b',
+    );
+  });
+
+  test('merge uses playlist order and ignores leftover files', () async {
+    final dir = await Directory.systemTemp.createTemp('hls_test');
+    addTearDown(() => dir.delete(recursive: true));
+    await File('${dir.path}/TS_2.ts').writeAsBytes([2]);
+    await File('${dir.path}/TS_1.ts').writeAsBytes([1]);
+    await File('${dir.path}/TS_3.ts').writeAsBytes([99]);
+    final output = '${dir.path}/video.mp4';
+    await mergeHlsSegmentsGlitch(output, dir.path, 2);
+    expect(await File(output).readAsBytes(), [1, 2]);
+  });
+
+  test('failed merge preserves output and removes partial output', () async {
+    final dir = await Directory.systemTemp.createTemp('hls_test');
+    addTearDown(() => dir.delete(recursive: true));
+    await File('${dir.path}/TS_1.ts').writeAsBytes([1]);
+    final output = '${dir.path}/video.mp4';
+    await File(output).writeAsBytes([42]);
+    await expectLater(
+      mergeHlsSegmentsGlitch(output, dir.path, 2),
+      throwsStateError,
+    );
+    expect(await File(output).readAsBytes(), [42]);
+    expect(await File('$output.part').exists(), isFalse);
+  });
+
+  test('resolves ordinary playlist references relative to the playlist', () {
+    expect(
+      resolveHlsReferenceGlitch(
+        'https://cdn.example/video/master.m3u8',
+        'segments/1.ts',
+      ),
+      'https://cdn.example/video/segments/1.ts',
+    );
+    expect(
+      resolveHlsReferenceGlitch(
+        'https://cdn.example/video/master.m3u8',
+        '/segments/1.ts',
+      ),
+      'https://cdn.example/segments/1.ts',
+    );
+  });
+
+  test('roots Mihon video proxy references at the video route', () {
+    expect(
+      resolveHlsReferenceGlitch(
+        'http://127.0.0.1:54758/video/master-token',
+        'video/variant-token.m3u8',
+      ),
+      'http://127.0.0.1:54758/video/variant-token.m3u8',
+    );
+    expect(
+      resolveHlsReferenceGlitch(
+        'http://127.0.0.1:54758/video/master-token.m3u8',
+        '/video/segment-token.ts',
+      ),
+      'http://127.0.0.1:54758/video/segment-token.ts',
+    );
+  });
+
+  test('selects the highest-bandwidth master playlist variant', () {
+    const body = '''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=800000
+low/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2400000
+high/index.m3u8
+''';
+
+    expect(
+      selectHlsVariantGlitch('https://cdn.example/master.m3u8', body),
+      'https://cdn.example/high/index.m3u8',
+    );
+    expect(
+      selectHlsVariantGlitch(
+        'https://cdn.example/media.m3u8',
+        '#EXTM3U\n#EXTINF:4,\nsegment.ts\n',
+      ),
+      isNull,
+    );
   });
 }

@@ -70,6 +70,7 @@ Future<(BuildContext, WidgetRef)> _pumpShell(WidgetTester tester) async {
   late WidgetRef widgetRef;
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       overrides: [
         routerCurrentLocationStateProvider.overrideWith(_NoRouterLocation.new),
       ],

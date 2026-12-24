@@ -13,22 +13,7 @@ final _coverProviders =
 
 final _coverByManga = <int, ({Uint8List bytes, ImageProvider provider})>{};
 
-bool sameCoverSampleGlitch(Uint8List a, Uint8List b) {
-  final n = a.length;
-  if (n != b.length) return false;
-  bool same(int start, int length) {
-    for (var i = start; i < start + length && i < n; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
-  if (!same(0, 1024) || !same(n > 1024 ? n - 1024 : 0, 1024)) return false;
-  for (var w = 1; w < 64; w++) {
-    if (!same(n * w ~/ 64, 64)) return false;
-  }
-  return true;
-}
+const _maxCachedCoverBytes = 64 * 1024;
 
 ImageProvider glitchCustomCoverProvider(Manga entry) {
   final bytes = entry.customCoverImage!;
@@ -41,7 +26,7 @@ ImageProvider glitchCustomCoverProvider(Manga entry) {
   final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
   final id = entry.id;
   final known = id == null ? null : _coverByManga[id];
-  if (known != null && sameCoverSampleGlitch(known.bytes, data)) {
+  if (known != null && listEquals(known.bytes, data)) {
     _coverProviders[entry] = (bytes: bytes, id: id, provider: known.provider);
     return known.provider;
   }
@@ -49,7 +34,7 @@ ImageProvider glitchCustomCoverProvider(Manga entry) {
     CustomCoverMemoryImage(data, mangaId: id),
   );
   _coverProviders[entry] = (bytes: bytes, id: id, provider: provider);
-  if (id != null) {
+  if (id != null && data.length <= _maxCachedCoverBytes) {
     _coverByManga.remove(id);
     if (_coverByManga.length >= 256) {
       _coverByManga.remove(_coverByManga.keys.first);

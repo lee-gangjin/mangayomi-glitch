@@ -2058,12 +2058,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get custom_dns => 'DNS مخصص (اتركه فارغًا لاستخدام DNS النظام)';
 
   @override
-  String get android_proxy_server => 'خادم بروكسي Android (M-Extension-Server)';
-
-  @override
-  String get get_m_extension_server => 'احصل على M-Extension-Server';
-
-  @override
   String get get_sync_server => 'احصل على خادم المزامنة من هنا';
 
   @override
@@ -2675,9 +2669,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get background_work_in_progress => 'جارٍ العمل…';
 
   @override
-  String get background_downloading => 'جارٍ التنزيل';
-
-  @override
   String get background_updating_library => 'جارٍ تحديث المكتبة';
 
   @override
@@ -2685,9 +2676,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get background_syncing => 'جارٍ المزامنة';
-
-  @override
-  String get background_cancel_downloads => 'إلغاء التنزيلات';
 
   @override
   String get background_stop_update => 'إيقاف التحديث';
@@ -2802,152 +2790,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get entries => 'الإدخالات';
-
-  @override
-  String get android_proxy_server_mihon => 'خادم بروكسي أندرويد (Mihon)';
-
-  @override
-  String get android_proxy_server_mihon_description =>
-      'قم بتنزيل وتكوين خادم البروكسي المطلوب لاستخدام امتدادات Mihon.';
-
-  @override
-  String get mihon_proxy_server => 'خادم بروكسي Mihon';
-
-  @override
-  String get extension_server_intro_with_jre =>
-      'قم بتحميل حزمة خادم الوكيل قبل استخدام إضافات Mihon. تتضمن الحزمة JRE ومعلف JAR الخاص بخادم الإضافات.';
-
-  @override
-  String get extension_server_intro_ios =>
-      'قم بتحميل ملف JAR الخاص بخادم الوكيل قبل استخدام إضافات Mihon. يحتاج نظام iOS فقط إلى ملف JAR الخاص بخادم الإضافات.';
-
-  @override
-  String get checking_files => 'جاري فحص الملفات';
-
-  @override
-  String get files_installed => 'الملفات المثبتة';
-
-  @override
-  String get files_missing => 'الملفات المفقودة';
-
-  @override
-  String get update_files => 'تحديث الملفات';
-
-  @override
-  String get up_to_date => 'محدث';
-
-  @override
-  String get choose_location => 'اختر الموقع';
-
-  @override
-  String get import_existing_jar => 'استيراد ملف JAR موجود';
-
-  @override
-  String get detect_files_in_selected_folder => 'كشف الملفات في المجلد المختار';
-
-  @override
-  String get preparing_download => 'جاري تحضير التحميل...';
-
-  @override
-  String get app_install_location => 'موقع تثبيت التطبيق';
-
-  @override
-  String get install_location => 'موقع التثبيت';
-
-  @override
-  String get jre_executable => 'JRE قابل للتنفيذ';
-
-  @override
-  String get extension_server_jar => 'ملف JAR لخادم الإضافات';
-
-  @override
-  String get installed_version => 'الإصدار المثبت';
-
-  @override
-  String get latest_version => 'أحدث إصدار';
-
-  @override
-  String get m_extension_server_description =>
-      'استخدم M-Extension-Server عندما تحتاج إلى وكيل جهاز أندرويد منفصل. اضبط عنوان الوكيل هنا وقم بتحميل APK من GitHub.';
-
-  @override
-  String get set_proxy_address => 'ضبط عنوان الوكيل';
-
-  @override
-  String get no_newer_proxy_server_release_available =>
-      'لا يوجد إصدار أحدث من خادم البروكسي متاح.';
-
-  @override
-  String get could_not_check_proxy_server_updates =>
-      'تعذر التحقق من تحديثات خادم البروكسي.';
-
-  @override
-  String get no_extension_server_bundle_available_for_this_platform =>
-      'لا تتوفر حزمة خادم إضافات لهذا النظام.';
-
-  @override
-  String failed_to_download_bundle(Object statusCode) {
-    return 'فشل تحميل الحزمة ($statusCode).';
-  }
-
-  @override
-  String get downloaded_bundle_missing_expected_files =>
-      'الحزمة المحملة لا تحتوي على الملفات المتوقعة.';
-
-  @override
-  String get extension_server_files_ready => 'ملفات خادم الإضافات جاهزة.';
-
-  @override
-  String get ios_extension_server_import_hint =>
-      'في نظام iOS يتم تثبيت الخادم داخل صندوق رمال التطبيق. استخدم \"استيراد ملف JAR موجود\" لجلب ملف محمل.';
-
-  @override
-  String get select_extension_server_folder => 'اختر مجلد خادم الإضافات';
-
-  @override
-  String get selected_folder_does_not_exist => 'المجلد المختار غير موجود.';
-
-  @override
-  String get no_extension_server_files_found_in_selected_folder =>
-      'لم يتم العثور على ملفات خادم الإضافات في المجلد المختار.';
-
-  @override
-  String get extension_server_files_linked => 'تم ربط ملفات خادم الإضافات.';
-
-  @override
-  String get select_extension_server_jar => 'اختر ملف JAR لخادم الامتداد';
-
-  @override
-  String get selected_file_could_not_be_accessed =>
-      'تعذر الوصول إلى الملف المختار.';
-
-  @override
-  String get extension_server_jar_imported =>
-      'تم استيراد ملف JAR لخادم الإضافات.';
-
-  @override
-  String get could_not_launch_apk_bridge_page =>
-      'تعذر تشغيل صفحة M-Extension-Server.';
-
-  @override
-  String get proxy_server_ip_hint =>
-      'عنوان IP للخادم (مثلاً 10.0.0.5 أو https://example.com)';
-
-  @override
-  String get not_configured => 'غير مهيأ';
-
-  @override
-  String get zero_interpreter => 'مترجم Zero';
-
-  @override
-  String get zero_interpreter_description =>
-      'التحكم في خادم مترجم Zero تلقائياً أو يدوياً.';
-
-  @override
-  String get start_server_on_launch => 'تشغيل الخادم عند بدء التطبيق';
-
-  @override
-  String get runtime_status => 'حالة التشغيل';
 
   @override
   String get running => 'قيد التشغيل';

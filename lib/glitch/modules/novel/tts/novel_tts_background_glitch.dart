@@ -171,11 +171,13 @@ Future<String> novelTtsHtmlGlitch(
   final source = setting.resolvedSource(novel?.lang);
   final target = setting.resolvedTarget(read(l10nLocaleStateProvider));
   if (!setting.enabled ||
-      setting.translator == PageTranslateSettingGlitch.translatorPlatform ||
+      !await setting.supportsNovelAndDownloads(container) ||
       source == target) {
     return html;
   }
-  final assistant = await read(remoteUpscaleConfigProviderGlitch.future);
+  final assistant = setting.useAssistant
+      ? await read(remoteUpscaleConfigProviderGlitch.future)
+      : const RemoteUpscaleConfigGlitch();
   final job = novelTranslationJobGlitch(chapter, source, target);
   final store = read(novelTranslationStoreProviderGlitch);
   final version = job == null
@@ -188,12 +190,16 @@ Future<String> novelTtsHtmlGlitch(
     target,
     assistant.url,
     assistant.token,
-    setting.consistencySummary,
+    setting.effectiveConsistencySummary,
   )).key;
   final saved = job == null
       ? null
       : await store.read(job, html, context: context);
   if (saved != null) return saved;
+  if (setting.platformTranslator &&
+      !await canStartAppleNovelGlitch(container, source, target)) {
+    return html;
+  }
   final translated = await translateNovelHtmlGlitch(
     html,
     url: assistant.url,
@@ -203,7 +209,7 @@ Future<String> novelTtsHtmlGlitch(
     series: novel == null ? null : '${novel.source}/${novel.name}',
     chapter: chapter.name,
     translator: setting.translator,
-    consistencySummary: setting.consistencySummary,
+    consistencySummary: setting.effectiveConsistencySummary,
     contextChapter: chapter,
     onContext: (value) => context = value,
     cancellation: GlitchRequestCancellation(),

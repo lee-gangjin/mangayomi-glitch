@@ -17,6 +17,8 @@ import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
 import 'package:mangayomi/glitch/services/cast/cast_foreground_glitch.dart';
 import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
+import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart';
+import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
 import 'package:mangayomi/utils/headers.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
@@ -288,17 +290,19 @@ class CastMangaButtonGlitch extends ConsumerWidget {
                 cacheMaxAge: const Duration(days: 7),
                 imageCacheFolderName: 'cacheimagemanga',
                 showCloudFlareError: false,
-                headers: {
-                  ...?page.pageUrl!.headers,
-                  if (manga?.source != null && manga?.lang != null)
-                    ...ref.read(
-                      headersProvider(
-                        source: manga!.source!,
-                        lang: manga.lang!,
-                        sourceId: manga.sourceId,
-                      ),
-                    ),
-                },
+                pageResolverGlitch: pageResolverGlitch(page.pageUrl),
+                headers: imageHeadersGlitch(
+                  manga?.source != null && manga?.lang != null
+                      ? ref.read(
+                          headersProvider(
+                            source: manga!.source!,
+                            lang: manga.lang!,
+                            sourceId: manga.sourceId,
+                          ),
+                        )
+                      : null,
+                  page.pageUrl!.headers,
+                ),
               )
             : null;
         loaders.add(() async {

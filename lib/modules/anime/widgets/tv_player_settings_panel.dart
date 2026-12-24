@@ -134,7 +134,7 @@ class _TvPlayerSettingsPanelState extends ConsumerState<TvPlayerSettingsPanel> {
             width: width,
             color: context.shiori.color.ink0,
             child: SafeArea(
-              child: PlayerSettingsTabsGlitch(expanded: true, child: Column( // GLITCH
+              child: PlayerSettingsTabsGlitch(sourceId: widget.sourceId, expanded: true, child: Column( // GLITCH
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _header(context),

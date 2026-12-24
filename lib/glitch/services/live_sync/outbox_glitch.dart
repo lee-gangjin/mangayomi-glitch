@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/live_sync/e2ee_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/local_settings_glitch.dart';
 
 import 'dart:async';
@@ -119,15 +120,20 @@ class LiveSyncOutboxGlitch {
     var unchanged = 0;
     await _write(
       () => journal.db.writeTxnSync(() {
+        final archive = E2eeJournalGlitch(journal);
         var savedBatch = journal.getSync('control', 'batch_v3');
         if (savedBatch != null) {
           final request = jsonDecode(savedBatch.data)['request'] as Map;
           if ((request['groups'] as List).any(
             (group) => (group['changes'] as List).any(
-              (change) => liveSyncLocalMutationGlitch(
-                change as Map,
-                group['entity'] as Map,
-              ),
+              (change) =>
+                  group['entity']['kind'] == 'settings' &&
+                      group['entity']['url'] == 'glitch' &&
+                      E2eeJournalGlitch.secret(change as Map) ||
+                  liveSyncLocalMutationGlitch(
+                    change as Map,
+                    group['entity'] as Map,
+                  ),
             ),
           )) {
             journal.records.deleteSync(savedBatch.id);
@@ -156,17 +162,44 @@ class LiveSyncOutboxGlitch {
         final fields = <String>{};
         final codec = LiveSyncCodecGlitch(journal);
         var size = 0;
+        final unanswered = <String, bool>{};
         for (final row in _orderedPending()) {
+          final after = liveSyncMapGlitch(
+            liveSyncMapGlitch(jsonDecode(row.data))['after'],
+          );
           final target = row.entity.startsWith('history/')
-              ? 'chapter/${liveSyncMapGlitch(jsonDecode(row.data))['after']['chapterId']}'
+              ? 'chapter/${after['chapterId']}'
               : row.entity;
+          final owner = 'work/${after['mangaId']}';
+          if (after['mangaId'] != null &&
+              (unanswered[owner] ??=
+                  entities.contains(owner) && codec.unanswered(owner))) {
+            continue;
+          }
           if (!entities.add(target)) continue;
           Map<String, dynamic> event;
           try {
+            if (!row.sealed &&
+                row.entity == 'settings/glitch' &&
+                row.data.contains('client.e2ee.')) {
+              archive.preserveSettings(liveSyncMapGlitch(jsonDecode(row.data)));
+            }
             event = codec.prepare(row);
           } on LiveSyncErrorGlitch catch (error) {
             _park(row, error.code, missingLocalKey: error.missingLocalKey);
             continue;
+          }
+          if (row.entity == 'settings/glitch') {
+            final changes = event['mutations'] as List;
+            final done = (event['acks'] as List?)?.length ?? 0;
+            event['mutations'] = [
+              ...changes.take(done),
+              for (final change in changes.skip(done))
+                if (!E2eeJournalGlitch.secret(change as Map)) change,
+            ];
+            for (final change in changes.skip(done)) {
+              if (E2eeJournalGlitch.secret(change as Map)) archive.hold(change);
+            }
           }
           var mutations = (event['mutations'] as List)
               .cast<Map<String, dynamic>>()
@@ -424,6 +457,9 @@ class LiveSyncOutboxGlitch {
         if (revision == ack['revision']) {
           accepted[field] = current;
         }
+      } else if (row.entity == 'settings/glitch' &&
+          E2eeJournalGlitch.secret(mutations[i])) {
+        E2eeJournalGlitch(journal).hold(mutations[i]);
       } else {
         conflicts.add({'mutation': mutations[i], 'ack': ack});
       }

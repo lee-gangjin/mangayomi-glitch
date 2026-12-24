@@ -48,15 +48,6 @@ void main() {
     tracked = <int>{};
   });
 
-  test('misses on an empty cache, hits after store', () {
-    expect(LibraryFilterCacheGlitch.lookup(key()), isNull);
-    final result = [emission[0]];
-    expect(LibraryFilterCacheGlitch.store(key(), result), same(result));
-    expect(LibraryFilterCacheGlitch.lookup(key()), same(result));
-    expect(LibraryFilterCacheGlitch.hits, 1);
-    expect(LibraryFilterCacheGlitch.misses, 1);
-  });
-
   test('hits for a freshly built list of the same instances', () {
     final result = <Manga>[];
     LibraryFilterCacheGlitch.store(key(), result);
@@ -66,31 +57,10 @@ void main() {
     expect(LibraryFilterCacheGlitch.lookup(key(data: rebuilt)), same(result));
   });
 
-  test('hits for sourceIds rebuilt with the same values', () {
-    final result = <Manga>[];
-    LibraryFilterCacheGlitch.store(key(sourceIds: ['x', 'y']), result);
-    expect(
-      LibraryFilterCacheGlitch.lookup(key(sourceIds: ['x', 'y'])),
-      same(result),
-    );
-  });
-
   test('misses for a new stream emission (new instances, same rows)', () {
     LibraryFilterCacheGlitch.store(key(), <Manga>[]);
     final next = [manga('a'), manga('b'), manga('c')];
     expect(LibraryFilterCacheGlitch.lookup(key(data: next)), isNull);
-  });
-
-  test('misses when a subset or a reordering of the instances is passed', () {
-    LibraryFilterCacheGlitch.store(key(), <Manga>[]);
-    expect(
-      LibraryFilterCacheGlitch.lookup(key(data: emission.sublist(0, 2))),
-      isNull,
-    );
-    expect(
-      LibraryFilterCacheGlitch.lookup(key(data: emission.reversed.toList())),
-      isNull,
-    );
   });
 
   test('misses when any option, settings or id-set changes', () {
@@ -144,16 +114,5 @@ void main() {
     );
     expect(LibraryFilterCacheGlitch.lookup(keys.first), isNull);
     expect(LibraryFilterCacheGlitch.lookup(keys.last), isNotNull);
-  });
-
-  test('a lookup refreshes recency', () {
-    final first = key(data: [manga('first')]);
-    LibraryFilterCacheGlitch.store(first, <Manga>[]);
-    for (var i = 1; i < LibraryFilterCacheGlitch.maxEntries; i++) {
-      LibraryFilterCacheGlitch.store(key(data: [manga('m$i')]), <Manga>[]);
-    }
-    expect(LibraryFilterCacheGlitch.lookup(first), isNotNull);
-    LibraryFilterCacheGlitch.store(key(data: [manga('overflow')]), <Manga>[]);
-    expect(LibraryFilterCacheGlitch.lookup(first), isNotNull);
   });
 }

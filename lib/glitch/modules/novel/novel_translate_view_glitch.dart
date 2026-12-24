@@ -83,6 +83,7 @@ class _NovelTranslateViewGlitchState
     RemoteUpscaleConfigGlitch assistant,
     String source,
     String target,
+    bool queued,
   ) async {
     if (!mounted || _requested != key) return;
     final cancel = _cancellation = GlitchRequestCancellation();
@@ -118,6 +119,16 @@ class _NovelTranslateViewGlitchState
         return;
       }
       if (widget.cacheOnly) return;
+      if (_translator == PageTranslateSettingGlitch.translatorPlatform &&
+          !await canStartAppleNovelGlitch(
+            ref.container,
+            source,
+            target,
+            queued: queued,
+          )) {
+        return;
+      }
+      cancel.throwIfCancelled();
       if (_translator == PageTranslateSettingGlitch.translatorAssistant &&
           assistant.url.trim().isEmpty) {
         throw HttpException(
@@ -238,40 +249,49 @@ class _NovelTranslateViewGlitchState
       effectivePageTranslateProviderGlitch(widget.chapter.mangaId),
     );
     final setting = settingState.asData?.value;
-    final assistantState = ref.watch(remoteUpscaleConfigProviderGlitch);
+    final assistantState = setting?.useAssistant == true
+        ? ref.watch(remoteUpscaleConfigProviderGlitch)
+        : const AsyncData(RemoteUpscaleConfigGlitch());
     final assistant = assistantState.asData?.value;
     final html = widget.html;
     if (setting?.enabled != true) _cleared = false;
     final source = setting?.resolvedSource(widget.chapter.manga.value?.lang);
     final target = setting?.resolvedTarget(Localizations.localeOf(context));
-    final queued = ref.watch(
+    final platform = setting?.platformTranslator == true;
+    final support = platform
+        ? ref.watch(appleDefaultTranslationProviderGlitch)
+        : const AsyncData(true);
+    final supported = support.asData?.value == true;
+    final running = ref.watch(
       novelTranslationQueueProviderGlitch.select(
-        (state) =>
-            state.asData?.value.any(
+        (state) => state.asData?.value
+            .where(
               (job) =>
                   job.chapterId == widget.chapter.id &&
                   job.source == source &&
                   job.target == target &&
                   job.error == null &&
                   !job.finished,
-            ) ??
-            false,
+            )
+            .firstOrNull
+            ?.running,
       ),
     );
+    final queued = running != null;
     final ai = ref.watch(aiApiProviderGlitch);
     _translator = setting?.translator ?? _translator;
-    _consistencySummary = setting?.consistencySummary ?? false;
+    _consistencySummary = setting?.effectiveConsistencySummary ?? false;
     final key =
         html != null &&
             setting?.enabled == true &&
             (setting?.cloudTranslator != true || ai.hasValue) &&
-            setting?.translator !=
-                PageTranslateSettingGlitch.translatorPlatform &&
+            supported &&
             assistant != null &&
             source != target &&
             !_cleared &&
-            !queued
+            (!queued || platform && running == false)
         ? (
+            queued,
             widget.chapter.id,
             html,
             assistant.url,
@@ -301,21 +321,20 @@ class _NovelTranslateViewGlitchState
       _requested = key;
       if (key != null && (_cachedKey != key || !widget.cacheOnly)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          unawaited(_start(key, html!, assistant!, source!, target!));
+          unawaited(_start(key, html!, assistant!, source!, target!, queued));
         });
       }
     }
     final needsTranslation =
-        setting?.enabled == true &&
-        setting?.translator != PageTranslateSettingGlitch.translatorPlatform &&
-        source != target &&
-        !_cleared;
+        setting?.enabled == true && supported && source != target && !_cleared;
     widget.onReady?.call(
       !widget.cacheOnly &&
           setting != null &&
-          (!needsTranslation || (!queued && key != null && key == _cachedKey)),
+          !support.isLoading &&
+          (!needsTranslation || (key != null && key == _cachedKey)),
       _failure ??
           settingState.error ??
+          support.error ??
           (needsTranslation
               ? assistantState.error ??
                     (setting?.cloudTranslator == true ? ai.error : null)

@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/cover_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/browse_cover_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -122,9 +123,10 @@ class _GlobalSearchResultCardState extends ConsumerState<GlobalSearchResultCard>
                               if (hasData &&
                                   snapshot.data!.first.customCoverImage !=
                                       null) {
-                                return Image.memory(
-                                  snapshot.data!.first.customCoverImage
-                                      as Uint8List,
+                                return Image(
+                                  image: glitchCustomCoverProvider( // GLITCH
+                                    snapshot.data!.first,
+                                  ),
                                 );
                               }
                               return ClipRRect(

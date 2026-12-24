@@ -331,6 +331,12 @@ class LiveSyncDatabaseGlitch {
   Future<void> stageChanges(Map<String, dynamic> response) async {
     await write(
       () => journal.db.writeTxnSync(() {
+        if (response['from_cursor'] case final String from) {
+          final saved = journal.getSync('control', 'cursor');
+          if (from != (saved == null ? '' : jsonDecode(saved.data))) {
+            throw const LiveSyncErrorGlitch('invalid_response');
+          }
+        }
         final apply = LiveSyncApplyGlitch(journal);
         for (final state in response['changes'] as List) {
           apply.stage(liveSyncMapGlitch(state));

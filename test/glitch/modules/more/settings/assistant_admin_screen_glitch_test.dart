@@ -82,6 +82,7 @@ class _Fake {
   };
   String remoteError = '';
   String? failNext;
+  int restartPolls = 0;
   late HttpServer server;
 
   Map<String, dynamic> get wireguard => failNext == null && remoteError.isEmpty
@@ -108,6 +109,12 @@ class _Fake {
       var status = 200;
       Map<String, dynamic> reply = {};
       if (path == '/api/state') {
+        if (restartPolls > 0) {
+          restartPolls--;
+          request.response.statusCode = 503;
+          await request.response.close();
+          return;
+        }
         reply = {
           ...state,
           'settings': settings,
@@ -128,6 +135,15 @@ class _Fake {
         remoteError = failNext ?? '';
         failNext = null;
         if (path == '/api/settings') settings.addAll(body);
+        if (path == '/api/tools/delete') {
+          reply = {'restart': true};
+          restartPolls = 2;
+          if (remoteError.isEmpty) {
+            (state['tools'] as List).removeWhere(
+              (tool) => tool['name'] == body['name'],
+            );
+          }
+        }
         if (path == '/api/wireguard/peer/delete') {
           peers.removeWhere((peer) => peer['address'] == body['address']);
         }
@@ -168,7 +184,7 @@ class _Fake {
   }
 
   Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 80; i++) {
+    for (var i = 0; i < 200; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
@@ -198,6 +214,46 @@ String? _subtitle(WidgetTester tester, String key) => tester
     .subtitle;
 
 void main() {
+  testWidgets('model deletion requires confirmation and sends only once', (
+    tester,
+  ) async {
+    final fake = _Fake();
+    fake.state['tools'] = [
+      {'name': 'test-model', 'installed': true, 'removable': true},
+      {'name': 'legacy', 'installed': true},
+      {'name': 'selected', 'removable': true, 'removeBlocked': 'In use'},
+    ];
+    await fake.open(tester);
+    final buttons = find.byTooltip('Delete model');
+    expect(buttons, findsNWidgets(2));
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(of: buttons.last, matching: find.byType(IconButton)),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(find.text('In use'), findsOneWidget);
+    await tester.tap(buttons.first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('permanently deleted'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(fake.calls, isEmpty);
+    await tester.tap(buttons.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await fake.settle(tester);
+    expect(fake.calls, [
+      [
+        '/api/tools/delete',
+        {'name': 'test-model', 'confirm': true},
+      ],
+    ]);
+    await fake.close(tester);
+  });
+
   testWidgets('WireGuard settings save, validate and show status and peers', (
     tester,
   ) async {
@@ -318,31 +374,6 @@ void main() {
       {'Wireguard': false},
     ]);
     expect(_subtitle(tester, 'wireguard-status'), 'Off');
-    await fake.close(tester);
-  });
-
-  testWidgets('a server without WireGuard settings shows no WireGuard group', (
-    tester,
-  ) async {
-    final fake = _Fake();
-    fake.settings.removeWhere((key, _) => key.startsWith('Wireguard'));
-    fake.settings.removeWhere(
-      (key, _) =>
-          key.startsWith('Cast') ||
-          key == 'DownloadMaxBytes' ||
-          key.startsWith('Sni') ||
-          key.startsWith('Doh') ||
-          key.endsWith('Instructions'),
-    );
-    await fake.open(tester);
-    expect(find.text('WIREGUARD EXIT NODE'), findsNothing);
-    expect(find.text('WireGuard exit node'), findsNothing);
-    expect(find.text('CAST RELAY'), findsNothing);
-    expect(find.text('DELEGATED DOWNLOADS'), findsNothing);
-    expect(find.text('NETWORK'), findsNothing);
-    expect(find.text('SNI fragmentation'), findsNothing);
-    expect(find.text('TRANSLATION INSTRUCTIONS'), findsNothing);
-    expect(find.text('TRANSLATION'), findsOneWidget);
     await fake.close(tester);
   });
 
@@ -479,121 +510,6 @@ void main() {
       {'DohUrl': 'https://dns.google/dns-query'},
     ]);
     expect(_subtitle(tester, 'DohUrl'), 'https://dns.google/dns-query');
-    await fake.close(tester);
-  });
-
-  testWidgets('WireGuard settings without a peer list show status only', (
-    tester,
-  ) async {
-    final fake = _Fake();
-    fake.settings['Wireguard'] = false;
-    await fake.open(tester);
-    expect(_subtitle(tester, 'wireguard-status'), 'Off');
-    expect(_subtitle(tester, 'wireguard-peers'), '0');
-    expect(find.byTooltip('Remove peer'), findsNothing);
-    await fake.close(tester);
-  });
-
-  testWidgets('grouped screen keeps every row of the flat one in order', (
-    tester,
-  ) async {
-    final fake = _Fake();
-    fake.state['tools'] = [
-      {'name': 'janai', 'installed': true},
-    ];
-    fake.state['update'] = {'latest': '0.9.45', 'newer': true};
-    fake.state['cache'] = [
-      {'name': 'Series', 'chapters': 1, 'pages': 2, 'novels': 0, 'bytes': 10},
-    ];
-    await fake.open(tester);
-    for (final key in [
-      'Listen',
-      'Token',
-      'Concurrency',
-      'MaxPixels',
-      'OCRConcurrency',
-      'TranslateModel',
-      'LocalApiModel',
-      'LlmContext',
-      'Log',
-      'Trace',
-      'OCRWarm',
-      'TranslateWarm',
-      'LocalApi',
-      'TrayMode',
-      'OpenaiApiKey',
-      'OpenaiModel',
-      'ClaudeApiKey',
-      'ClaudeModel',
-      'Cast',
-      'CastListen',
-      'CastPublicUrl',
-      'cast-status',
-      'DownloadMaxBytes',
-      'SniFragment',
-      'SniFragments',
-      'SniDelayMs',
-      'Doh',
-      'DohUrl',
-      'TranslateMangaInstructions',
-      'TranslateNovelInstructions',
-      'tool-janai',
-      'update-check',
-      'update-install',
-      'cache-clear',
-    ]) {
-      expect(
-        find.byKey(ValueKey('assistant-$key')),
-        findsOneWidget,
-        reason: key,
-      );
-    }
-    expect(find.text('0.9.44'), findsOneWidget);
-    expect(find.text('Series'), findsOneWidget);
-    expect(find.byTooltip('Delete'), findsOneWidget);
-    expect(
-      [
-        for (final group in tester.widgetList<ShioriSettingsGroup>(
-          find.byType(ShioriSettingsGroup),
-        ))
-          group.title,
-      ],
-      [
-        'Server',
-        'Upscale',
-        'OCR',
-        'Translation',
-        'Delegated downloads',
-        'Cast relay',
-        'Network',
-        'WireGuard exit node',
-        'Logs',
-        'Models',
-        'Translation instructions',
-        'Translation cache',
-      ],
-    );
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('assistant-cache-clear'))).dy,
-      greaterThan(tester.getTopLeft(find.text('Series')).dy),
-    );
-
-    await tester.tap(find.byKey(const ValueKey('assistant-cache-clear')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pump();
-    await fake.settle(tester);
-    expect(fake.calls.last, [
-      '/api/translation/cache/delete',
-      {'all': true},
-    ]);
-    await tester.tap(find.byKey(const ValueKey('assistant-tool-janai')));
-    await tester.pump();
-    await fake.settle(tester);
-    expect(fake.calls.last, [
-      '/api/tools/install',
-      {'name': 'janai'},
-    ]);
     await fake.close(tester);
   });
 

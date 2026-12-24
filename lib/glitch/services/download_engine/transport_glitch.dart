@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mangayomi/glitch/eval/mihon/text_page_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
 import 'package:mangayomi/models/page.dart';
@@ -13,12 +14,6 @@ import 'fetch_glitch.dart';
 import 'hls_glitch.dart';
 
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
-
-typedef DownloadArchiveGlitch = ({
-  String path,
-  String directory,
-  String? comicInfo,
-});
 
 typedef DownloadTranslateRequestGlitch = ({
   DelegatedImageGlitch? delegated,
@@ -34,16 +29,11 @@ class DownloadTransferGlitch {
     required this.kind,
     required this.files,
     this.temp,
-    this.state,
     this.id = 0,
     this.generation = 0,
     this.title = '',
-    this.series = '',
     this.identity = '',
     this.subtitles = const [],
-    this.wifiOnly = false,
-    this.system = true,
-    this.archive,
     this.translate,
   });
   final String kind;
@@ -52,18 +42,12 @@ class DownloadTransferGlitch {
   final int id;
   final int generation;
   final String title;
-  final String series;
   final String identity;
   final List<Track> subtitles;
-  final bool wifiOnly;
-  final bool system;
-  final DownloadArchiveGlitch? archive;
   final DownloadTranslateRequestGlitch? translate;
-  final String? state;
 }
 
 abstract interface class DownloadTransportGlitch {
-  bool get detached;
   bool accepts(DownloadTransferGlitch transfer);
   Future<void> transfer(
     DownloadTransferGlitch transfer,
@@ -75,9 +59,6 @@ abstract interface class DownloadTransportGlitch {
 class DartDownloadTransportGlitch implements DownloadTransportGlitch {
   const DartDownloadTransportGlitch({this.workers = 4});
   final int workers;
-
-  @override
-  bool get detached => false;
 
   @override
   bool accepts(DownloadTransferGlitch transfer) => true;
@@ -153,7 +134,9 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
         final page = queue.removeFirst();
         await storeDownloadedPageGlitch(
           page,
-          await fetch.bytes(page.url, page.headers),
+          isMihonTextPageGlitch(page.url)
+              ? await mihonTextPageGlitch(page.url)
+              : await fetch.bytes(page.url, page.headers),
         );
         done++;
         progress(done / pages.length);

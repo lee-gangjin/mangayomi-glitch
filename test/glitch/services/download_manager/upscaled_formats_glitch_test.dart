@@ -254,4 +254,16 @@ void main() {
       }
     },
   );
+
+  test('a moved result is marked exactly like a copied one', () async {
+    for (final ext in ['jpg', 'png']) {
+      final copied = File('${root.path}/copied.$ext');
+      await writeUpscaledImageGlitch(_fixture(ext).path, copied.path);
+      final input = await _fixture(ext).copy('${root.path}/input.$ext');
+      final moved = File('${root.path}/moved.$ext');
+      expect(await moveUpscaledImageGlitch(input.path, moved.path), '.$ext');
+      expect(input.existsSync(), isFalse);
+      expect(moved.readAsBytesSync(), copied.readAsBytesSync());
+    }
+  });
 }

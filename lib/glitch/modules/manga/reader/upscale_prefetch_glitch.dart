@@ -41,6 +41,7 @@ class UpscalePrefetchGlitch {
   int _statusGeneration = 0;
   int _amount = 3;
   int _start = 0;
+  int _shown = 1;
   final _resolvedSlots = <int, String?>{};
   final _submittedSlots = <int>{};
   MangaUpscaleModeGlitch? _mode;
@@ -55,7 +56,7 @@ class UpscalePrefetchGlitch {
       if (_queueOwnerGlitch == this && generation == _generation) {
         upscaleQueueStatusGlitch.value = List.unmodifiable([
           for (final entry in _stages.entries)
-            if (entry.key != _start) entry.value,
+            if (entry.key >= _start + _shown) entry.value,
         ]);
       }
     });
@@ -64,11 +65,13 @@ class UpscalePrefetchGlitch {
   void prepareQueue(
     List<UChapDataPreload> pages,
     int start,
-    MangaUpscaleModeGlitch mode,
-  ) {
+    MangaUpscaleModeGlitch mode, {
+    int shown = 1,
+  }) {
     reset(cancelActive: _mode != mode);
     _mode = mode;
     _start = start;
+    _shown = shown;
     _queueOwnerGlitch = this;
     final previous = {
       for (final slot in _slotKeys.entries)

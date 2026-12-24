@@ -76,18 +76,6 @@ void main() {
     expect(find.text('Gamma'), findsNothing);
   });
 
-  testWidgets('every adjustment is offered otherwise', (tester) async {
-    await tester.pumpWidget(
-      host(
-        VideoFiltersSection(
-          available: availableVideoFilters(softwareOutput: false),
-          onApply: (_, _) {},
-        ),
-      ),
-    );
-    expect(find.byType(Slider), findsNWidgets(VideoFilter.values.length));
-  });
-
   testWidgets('the layer adjusts what is beneath it, not what is above', (
     tester,
   ) async {

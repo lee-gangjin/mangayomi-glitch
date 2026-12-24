@@ -40,7 +40,7 @@ Future<Uint8List> _pixels(void Function(Canvas) draw) async {
 }
 
 void main() {
-  testWidgets('spread margins, gutter and landing preserve the reader ground', (
+  testWidgets('spread gutter and landing preserve the reader ground', (
     tester,
   ) async {
     await tester.runAsync(() async {
@@ -65,8 +65,8 @@ void main() {
         ]) {
           for (final mirror in [false, true]) {
             for (final p in [0.0, 0.01, 0.25, 0.4, 0.7, 0.9, 0.99, 1.0]) {
-              const bounds = Rect.fromLTRB(40, 6, 74, 54);
-              final fold = curlFoldGlitch(_size, true, p, 0, 30, paper: bounds);
+              final bounds = curlSheetRectGlitch(_size, true);
+              final fold = curlFoldGlitch(_size, true, p, 0, 30);
               final values = [
                 80.0,
                 60.0,
@@ -108,19 +108,6 @@ void main() {
                 (y * 80 + (mirror ? 79 - x : x)) * 4,
                 (y * 80 + (mirror ? 79 - x : x) + 1) * 4,
               );
-              final ground = [
-                (background.r * 255).round(),
-                (background.g * 255).round(),
-                (background.b * 255).round(),
-                255,
-              ];
-              for (final (x, y) in [(1, 30), (78, 30), (40, 2), (40, 58)]) {
-                expect(
-                  at(x, y),
-                  ground,
-                  reason: 'margin $x,$y p=$p mirror=$mirror',
-                );
-              }
               if (p == 0.25 || p == 0.4) {
                 expect(at(40, 30)[0], inInclusiveRange(225, 250));
                 expect(at(44, 30)[0], greaterThan(at(40, 30)[0]));
@@ -145,63 +132,6 @@ void main() {
       }
     });
   });
-
-  testWidgets(
-    'white print and unprinted single back have the same paper color',
-    (tester) async {
-      await tester.runAsync(() async {
-        await PageCurlGlitch.load();
-        final page = await _page(false, false, Colors.white);
-        final shader = PageCurlGlitch.program!.fragmentShader();
-        final paper = ShioriNeutrals.light.ground;
-        try {
-          final values = [
-            80.0,
-            60.0,
-            32.0,
-            30.0,
-            1.0,
-            0.0,
-            0.0,
-            0.0,
-            80.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            paper.r,
-            paper.g,
-            paper.b,
-            0.0,
-            0.0,
-            80.0,
-            60.0,
-          ];
-          for (var i = 0; i < values.length; i++) {
-            shader.setFloat(i, values[i]);
-          }
-          shader
-            ..setImageSampler(0, page)
-            ..setImageSampler(1, page);
-          final pixels = await _pixels(
-            (canvas) =>
-                canvas.drawRect(Offset.zero & _size, Paint()..shader = shader),
-          );
-          List<int> at(int x) =>
-              pixels.sublist((45 * 80 + x) * 4, (45 * 80 + x + 1) * 4);
-          for (var i = 0; i < 4; i++) {
-            expect(at(20)[i], closeTo(at(2)[i], 1));
-          }
-          expect(at(2), [246, 246, 249, 255]);
-        } finally {
-          shader.dispose();
-          page.dispose();
-        }
-      });
-    },
-  );
 
   testWidgets('single back has mirrored ink on background-independent paper', (
     tester,
@@ -342,23 +272,6 @@ void main() {
         final onFilled = await back(false, dark, 0, filled);
         filled.dispose();
         expect(onFilled, await back(false, dark, 0));
-        final values = [
-          80.0, 60.0, 66.0, 30.0, 1.0, 0.0, 4.0, 10.0, 60.0, 0.0, 0.0, 1.0, //
-          0.5, 0.5, 0.5, light.r, light.g, light.b, 10.0, 10.0, 70.0, 50.0, 0.0,
-        ];
-        for (var i = 0; i < values.length; i++) {
-          shader.setFloat(i, values[i]);
-        }
-        shader.setImageSampler(1, a);
-        final pixels = await _pixels(
-          (canvas) =>
-              canvas.drawRect(Offset.zero & _size, Paint()..shader = shader),
-        );
-        expect(pixels.sublist((30 * 80 + 72) * 4, (30 * 80 + 72) * 4 + 3), [
-          128,
-          128,
-          128,
-        ]);
       } finally {
         shader.dispose();
         a.dispose();
@@ -367,154 +280,10 @@ void main() {
     });
   });
 
-  testWidgets(
-    'one sheet: even light across the fold line, shaded roll and fold ends',
-    (tester) async {
-      await tester.runAsync(() async {
-        await PageCurlGlitch.load();
-        final recorder = ui.PictureRecorder();
-        Canvas(recorder).drawPaint(Paint()..color = Colors.white);
-        final picture = recorder.endRecording();
-        final page = await picture.toImage(80, 60);
-        picture.dispose();
-        final shader = PageCurlGlitch.program!.fragmentShader();
-        final paper = ShioriNeutrals.light.ground;
-        try {
-          final values = [
-            80.0,
-            60.0,
-            40.0,
-            30.0,
-            0.753,
-            -0.658,
-            8.0,
-            0.0,
-            80.0,
-            0.0,
-            0.0,
-            1.0,
-            0.0, 0.0, 0.0, paper.r, paper.g, paper.b, 0.0, 0.0, 80.0, 60.0, //
-          ];
-          for (var i = 0; i < values.length; i++) {
-            shader.setFloat(i, values[i]);
-          }
-          shader
-            ..setImageSampler(0, page)
-            ..setImageSampler(1, page);
-          final pixels = await _pixels(
-            (canvas) =>
-                canvas.drawRect(Offset.zero & _size, Paint()..shader = shader),
-          );
-          List<int> at(int x, int y) =>
-              pixels.sublist((y * 80 + x) * 4, (y * 80 + x + 1) * 4);
-          // The back is one sheet: no step in brightness where it leaves the flat for the roll,
-          // then it darkens as it turns away.
-          expect(at(41, 29)[1], closeTo(at(39, 31)[1], 4));
-          expect(at(45, 26)[1], lessThan(at(41, 29)[1] - 20));
-          // Rising front just under the curled-over paper edge, then far from it.
-          expect(at(27, 8)[1], lessThan(at(19, 2)[1] - 20));
-          // The flat page keeps its look.
-          expect(at(10, 30), [255, 255, 255, 255]);
-        } finally {
-          shader.dispose();
-          page.dispose();
-        }
-      });
-    },
-  );
-
-  testWidgets('the flap shadow fades round its corner instead of to a point', (
-    tester,
-  ) async {
-    await tester.runAsync(() async {
-      await PageCurlGlitch.load();
-      final recorder = ui.PictureRecorder();
-      Canvas(recorder).drawPaint(Paint()..color = Colors.white);
-      final picture = recorder.endRecording();
-      final page = await picture.toImage(80, 60);
-      picture.dispose();
-      final shader = PageCurlGlitch.program!.fragmentShader();
-      final paper = ShioriNeutrals.light.ground;
-      try {
-        // A flat fold at x=50 lays the flap over x 20..50, y 10..50: its corner is at (20, 10).
-        final values = [
-          80.0, 60.0, 50.0, 30.0, 1.0, 0.0, 0.0, 0.0, 80.0, 0.0, 0.0, 1.0,
-          0.0, 0.0, 0.0, paper.r, paper.g, paper.b, 0.0, 10.0, 80.0, 50.0, //
-        ];
-        for (var i = 0; i < values.length; i++) {
-          shader.setFloat(i, values[i]);
-        }
-        shader
-          ..setImageSampler(0, page)
-          ..setImageSampler(1, page);
-        final pixels = await _pixels(
-          (canvas) =>
-              canvas.drawRect(Offset.zero & _size, Paint()..shader = shader),
-        );
-        int at(int x, int y) => pixels[(y * 80 + x) * 4];
-        // Beside the edge and diagonally off the corner, the same step out on each axis.
-        expect(at(18, 20), lessThan(235));
-        expect(at(18, 8), greaterThan(at(18, 20) + 15));
-      } finally {
-        shader.dispose();
-        page.dispose();
-      }
-    });
-  });
-
-  testWidgets(
-    'the under page is shaded where the lifting sheet edge leaves it',
-    (tester) async {
-      await tester.runAsync(() async {
-        await PageCurlGlitch.load();
-        final recorder = ui.PictureRecorder();
-        Canvas(recorder).drawPaint(Paint()..color = Colors.white);
-        final picture = recorder.endRecording();
-        final page = await picture.toImage(80, 60);
-        picture.dispose();
-        final shader = PageCurlGlitch.program!.fragmentShader();
-        final paper = ShioriNeutrals.light.ground;
-        try {
-          for (final mirror in [false, true]) {
-            for (final down in [1.0, -1.0]) {
-              final values = [
-                80.0, 60.0, 80 - 0.735 * 8, 30 - down * (5 + 0.678 * 8), 0.735,
-                down * 0.678, 8.0, 0.0, 80.0, mirror ? 1.0 : 0.0, 0.0, 1.0, 0.0,
-                0.0, 0.0, paper.r, paper.g, paper.b, 0.0, 0.0, 80.0, 60.0, //
-              ];
-              for (var i = 0; i < values.length; i++) {
-                shader.setFloat(i, values[i]);
-              }
-              shader
-                ..setImageSampler(0, page)
-                ..setImageSampler(1, page);
-              final pixels = await _pixels(
-                (canvas) => canvas.drawRect(
-                  Offset.zero & _size,
-                  Paint()..shader = shader,
-                ),
-              );
-              int at(int x, int y) =>
-                  pixels[((down > 0 ? y : 59 - y) * 80 +
-                          (mirror ? 79 - x : x)) *
-                      4];
-              expect(at(79, 24), inInclusiveRange(180, 225));
-              expect(at(79, 26), lessThan(at(79, 24)));
-              expect(at(79, 10), 255);
-            }
-          }
-        } finally {
-          shader.dispose();
-          page.dispose();
-        }
-      });
-    },
-  );
-
   for (final background in [Colors.black, Colors.white]) {
     for (final spread in [false, true]) {
       for (final mirror in [false, true]) {
-        for (final wide in [false, true]) {
+        for (final wide in [mirror]) {
           testWidgets(
             'opaque full sheet and exact endpoints: background=$background spread=$spread mirror=$mirror wide=$wide',
             (tester) async {

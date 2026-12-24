@@ -33,6 +33,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shiori/shiori.dart';
 
 import '../../../services/translate/title_translate_fake_glitch.dart';
+import '../../../repositories/settle_database_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -97,6 +98,28 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final code in ['guardrail', 'refusal']) {
+    test('legacy $code keeps its reason without partial diagnostics', () {
+      final message =
+          'Apple Intelligence: $code {mode: plain, stage: generate}';
+      expect(permanentTranslationFailureGlitch(message), isTrue);
+      final progress = (
+        state: DownloadTranslateStateGlitch.failed,
+        done: 1,
+        total: 2,
+        error: downloadTranslateReasonGlitch(message),
+      );
+      expect(progress.error, 'Apple Intelligence: $code');
+      expect(
+        pretranslateStatusTextGlitch(progress, ko: true),
+        contains(code == 'guardrail' ? '안전 제한' : '번역을 거부'),
+      );
+      expect(
+        pretranslateStatusTextGlitch(progress, ko: false),
+        contains(code == 'guardrail' ? 'safety limits' : 'declined'),
+      );
+    });
+  }
   test('each state has its own queue label', () {
     DownloadTranslateProgressGlitch at(
       DownloadTranslateStateGlitch state, {
@@ -323,7 +346,7 @@ void main() {
       expect(find.text('No downloads'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
+      await settleDatabaseGlitch(tester);
     },
   );
 }

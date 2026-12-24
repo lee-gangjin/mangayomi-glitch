@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 // Gathering local changes for an upload, and clearing them once a sync
 // confirms they were applied. The mirror direction of SyncEntityApplier:
 // local rows -> wire, instead of wire -> local rows.
@@ -444,6 +445,7 @@ Map<String, dynamic> _settingsToWire(
   int? forcedUpdatedAt,
 }) {
   final json = settings.toJson();
+  publicRepositoriesGlitch(settings, json); // GLITCH
   json['updatedAt'] = forcedUpdatedAt ?? json['updatedAt'] ?? 0;
   // Session cookies are device/login-specific, never worth syncing.
   json['cookiesList'] = [];

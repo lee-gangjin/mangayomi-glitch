@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
@@ -8,7 +9,6 @@ import 'package:mangayomi/modules/manga/reader/widgets/double_page_view.dart';
 import 'package:mangayomi/modules/manga/reader/image_view_vertical.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
-import 'package:mangayomi/models/settings.dart';
 
 /// A specialized [ScaleGestureRecognizer] for the webtoon reader.
 ///
@@ -460,7 +460,6 @@ class WebtoonItem extends ConsumerWidget {
     required this.spread,
     required this.horizontal,
     required this.gap,
-    required this.backgroundColor,
     required this.onLongPressData,
     required this.onFailedToLoadImage,
     required this.onImageLoaded,
@@ -471,7 +470,6 @@ class WebtoonItem extends ConsumerWidget {
   /// Place of the first page in the reader's list of pages.
   final int index;
   final bool spread, horizontal, gap;
-  final BackgroundColor backgroundColor;
   final Function(UChapDataPreload data) onLongPressData;
   final void Function(UChapDataPreload page, bool failed) onFailedToLoadImage;
   final void Function(int index, double width, double height) onImageLoaded;
@@ -486,7 +484,6 @@ class WebtoonItem extends ConsumerWidget {
           'double-${page.widgetKey(index)}-${unit.elementAtOrNull(1)?.widgetKey(index + 1) ?? "none"}',
         ),
         pages: [page, unit.elementAtOrNull(1)],
-        backgroundColor: backgroundColor,
         onFailedToLoadImage: (failed) => onFailedToLoadImage(page, failed),
         onLongPressData: onLongPressData,
       );
@@ -498,7 +495,7 @@ class WebtoonItem extends ConsumerWidget {
           (page.loadedWidth ?? 0) > page.loadedHeight!;
       item = Padding(
         key: ValueKey('single-${page.widgetKey(index)}'),
-        padding: horizontal
+        padding: horizontal || UnfoldedPageGlitch.maybeWidthOf(context) != null // GLITCH
             ? EdgeInsets.zero
             : EdgeInsets.symmetric(
                 horizontal: MediaQuery.sizeOf(context).width * side / 100,

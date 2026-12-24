@@ -194,6 +194,9 @@ class _ReadingModeTab extends ConsumerWidget {
                   resetTooltip: l10n.reset,
                   onChanged: (v) => ref
                       .read(webtoonSidePaddingStateProvider.notifier)
+                      .set(v.round(), end: false),
+                  onChangeEnd: (v) => ref
+                      .read(webtoonSidePaddingStateProvider.notifier)
                       .set(v.round()),
                 ),
                 ValueListenableBuilder(
@@ -423,6 +426,9 @@ class _GeneralTab extends ConsumerWidget {
                   resetTooltip: l10n.reset,
                   onChanged: (v) => ref
                       .read(flashIntervalStateProvider.notifier)
+                      .set(v.round(), end: false),
+                  onChangeEnd: (v) => ref
+                      .read(flashIntervalStateProvider.notifier)
                       .set(v.round()),
                 ),
                 ShioriSliderRow(
@@ -437,6 +443,9 @@ class _GeneralTab extends ConsumerWidget {
                       ref.read(flashDurationStateProvider.notifier).set(100),
                   resetTooltip: l10n.reset,
                   onChanged: (v) => ref
+                      .read(flashDurationStateProvider.notifier)
+                      .set(v.round(), end: false),
+                  onChangeEnd: (v) => ref
                       .read(flashDurationStateProvider.notifier)
                       .set(v.round()),
                 ),
@@ -485,7 +494,7 @@ class _CustomFilterTab extends ConsumerWidget {
       double min,
       double max,
       double defaultValue,
-      ValueChanged<double> set,
+      void Function(double value, {bool end}) set,
     ) => ShioriSliderRow(
       title: label,
       value: value,
@@ -495,7 +504,8 @@ class _CustomFilterTab extends ConsumerWidget {
       defaultValue: defaultValue,
       onReset: () => set(defaultValue),
       resetTooltip: l10n.reset,
-      onChanged: set,
+      onChanged: (v) => set(v, end: false),
+      onChangeEnd: set,
     );
 
     // The sheet scrolls; a tab is a column, not a list of its own.
@@ -526,7 +536,9 @@ class _CustomFilterTab extends ConsumerWidget {
                 -1,
                 1,
                 0,
-                (v) => ref.read(readerBrightnessStateProvider.notifier).set(v),
+                (v, {end = true}) => ref
+                    .read(readerBrightnessStateProvider.notifier)
+                    .set(v, end: end),
               ),
               enhancement(
                 l10n.contrast,
@@ -534,7 +546,9 @@ class _CustomFilterTab extends ConsumerWidget {
                 0,
                 2,
                 1,
-                (v) => ref.read(readerContrastStateProvider.notifier).set(v),
+                (v, {end = true}) => ref
+                    .read(readerContrastStateProvider.notifier)
+                    .set(v, end: end),
               ),
               enhancement(
                 l10n.saturation,
@@ -542,7 +556,9 @@ class _CustomFilterTab extends ConsumerWidget {
                 0,
                 2,
                 1,
-                (v) => ref.read(readerSaturationStateProvider.notifier).set(v),
+                (v, {end = true}) => ref
+                    .read(readerSaturationStateProvider.notifier)
+                    .set(v, end: end),
               ),
             ],
           ),

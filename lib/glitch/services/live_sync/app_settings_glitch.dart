@@ -1,5 +1,8 @@
+import 'package:mangayomi/glitch/services/live_sync/client_settings_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/repositories_glitch.dart';
 import 'package:mangayomi/glitch/providers/browse_layout_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/title_settings_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
@@ -16,7 +19,6 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/modules/more/providers/algorithm_weights_state_provider.dart';
@@ -61,8 +63,10 @@ String liveSyncSettingGroupGlitch(String key) => switch (key) {
   _ when key.startsWith('novel_reader.') => 'novel_reader_settings',
   _ when key.startsWith('player.') => 'player_settings',
   _ when key.startsWith('general.') => 'general_settings',
+  _ when repoSettingGlitch(key) => 'browse_settings',
   _ when key.startsWith('browse.') => 'browse_settings',
   e2eeAssistantKeyGlitch => 'assistant',
+  e2eeCookiesKeyGlitch => extensionCookiesGroupGlitch,
   'client.ai_api' => 'ai_api',
   _ when key.startsWith(e2eeApiKeyPrefixGlitch) => 'ai_api',
   'client.browse_swap_popular_latest' => 'browse_settings',
@@ -71,6 +75,8 @@ String liveSyncSettingGroupGlitch(String key) => switch (key) {
   'client.novel_paragraph_spacing' => 'novel_reader_settings',
   'client.page_translate_translator' ||
   'client.page_translate_options' => 'page_translate',
+  _ when liveSyncClientSettingsGlitch.containsKey(key) =>
+    liveSyncClientSettingsGlitch[key]!.group,
   _ when key.startsWith('library.') => 'library_settings',
   _ when key.startsWith('download.') => 'download_settings',
   'client.video_enhance' => 'video_enhance',
@@ -79,7 +85,10 @@ String liveSyncSettingGroupGlitch(String key) => switch (key) {
   _ => key,
 };
 
-Map<String, dynamic> liveSyncAppSettingsGlitch(Settings s) => {
+Map<String, dynamic> liveSyncAppSettingsGlitch(
+  Settings s, {
+  Map<String, dynamic> before = const {},
+}) => {
   ...liveSyncExtendedAppSettingsGlitch(s),
   ...liveSyncMoreAppSettingsGlitch(s),
   'general.autoLibraryUpdateInterval': s.autoLibraryUpdateInterval ?? 0,
@@ -104,39 +113,14 @@ Map<String, dynamic> liveSyncAppSettingsGlitch(Settings s) => {
   'browse.developerMode': s.developerMode ?? false,
   'browse.onlyIncludePinnedSources': s.onlyIncludePinnedSources ?? false,
   'browse.showNSFW': s.showNSFW ?? false,
-  'browse.mangaExtensionsRepo': (s.mangaExtensionsRepo ?? <Repo>[])
-      .map(
-        (r) => {
-          "name": r.name ?? "",
-          "website": r.website ?? "",
-          "jsonUrl": r.jsonUrl ?? "",
-          "hidden": r.hidden ?? false,
-        },
-      )
-      .toList(),
-  'browse.animeExtensionsRepo': (s.animeExtensionsRepo ?? <Repo>[])
-      .map(
-        (r) => {
-          "name": r.name ?? "",
-          "website": r.website ?? "",
-          "jsonUrl": r.jsonUrl ?? "",
-          "hidden": r.hidden ?? false,
-        },
-      )
-      .toList(),
-  'browse.novelExtensionsRepo': (s.novelExtensionsRepo ?? <Repo>[])
-      .map(
-        (r) => {
-          "name": r.name ?? "",
-          "website": r.website ?? "",
-          "jsonUrl": r.jsonUrl ?? "",
-          "hidden": r.hidden ?? false,
-        },
-      )
-      .toList(),
+  ...sharedReposGlitch(s, before: before),
 };
 
 bool validLiveSyncSettingGlitch(String key, dynamic value) {
+  if (repoSettingGlitch(key)) return validRepoSettingGlitch(key, value);
+  if (liveSyncClientSettingsGlitch[key] case final setting?) {
+    return setting.valid(value);
+  }
   if (key.startsWith('title_ocr.') ||
       key.startsWith('title_upscale.') ||
       key.startsWith('client.title_translate.')) {
@@ -149,7 +133,7 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
     return validSettingEntryGlitch(key, value);
   }
   if (key.startsWith(e2eeSecretPrefixGlitch)) {
-    return validE2eeEnvelopeGlitch(value);
+    return false;
   }
   bool integer(dynamic n, int min, int max) => n is int && n >= min && n <= max;
   bool text(dynamic s, int max) =>
@@ -198,6 +182,7 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
       return validAiApiSettingGlitch(value);
     case 'client.hide_chapter_number_notice':
     case 'client.library_update_hide_toast':
+    case 'client.library_update_refresh_on_open':
     case 'client.browse_swap_popular_latest':
     case 'hide_recommendations_and_related':
     case 'smooth_page_transition':
@@ -265,21 +250,6 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
             'synopsis',
             'theme',
           ].every((key) => integer(value[key], 0, 100));
-    case 'browse.mangaExtensionsRepo':
-    case 'browse.animeExtensionsRepo':
-    case 'browse.novelExtensionsRepo':
-      return value is List &&
-          value.length <= 100 &&
-          utf8.encode(jsonEncode({'value': value})).length <= 131072 &&
-          value.every(
-            (r) =>
-                r is Map &&
-                r.length == 4 &&
-                text(r['name'], 512) &&
-                text(r['website'], 2048) &&
-                url(r['jsonUrl']) &&
-                r['hidden'] is bool,
-          );
     case 'installed_extensions':
       return validLiveSyncInstalledExtensionsGlitch(value);
     case 'installed_extension_versions':
@@ -293,13 +263,19 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
 
 Set<String> applyLiveSyncAppSettingsGlitch(
   Settings s,
-  Map<String, dynamic> values,
-) {
+  Map<String, dynamic> values, {
+  bool migrateRepositories = false,
+}) {
   final before = liveSyncAppSettingsGlitch(s);
-  final changed = <String>{};
+  final changed = applySharedReposGlitch(
+    s,
+    values,
+    migrate: migrateRepositories,
+  );
   for (final entry in values.entries) {
     final key = entry.key, value = entry.value;
-    if (!before.containsKey(key) ||
+    if (repoSettingGlitch(key) ||
+        !before.containsKey(key) ||
         !validLiveSyncSettingGlitch(key, value) ||
         const DeepCollectionEquality().equals(before[key], value)) {
       continue;
@@ -347,18 +323,6 @@ Set<String> applyLiveSyncAppSettingsGlitch(
         s.onlyIncludePinnedSources = value as bool;
       case 'browse.showNSFW':
         s.showNSFW = value as bool;
-      case 'browse.mangaExtensionsRepo':
-        s.mangaExtensionsRepo = (value as List)
-            .map((r) => Repo.fromJson(Map<String, dynamic>.from(r as Map)))
-            .toList();
-      case 'browse.animeExtensionsRepo':
-        s.animeExtensionsRepo = (value as List)
-            .map((r) => Repo.fromJson(Map<String, dynamic>.from(r as Map)))
-            .toList();
-      case 'browse.novelExtensionsRepo':
-        s.novelExtensionsRepo = (value as List)
-            .map((r) => Repo.fromJson(Map<String, dynamic>.from(r as Map)))
-            .toList();
     }
     applyLiveSyncExtendedSettingGlitch(s, key, value);
     applyLiveSyncMoreSettingGlitch(s, key, value);
@@ -368,6 +332,9 @@ Set<String> applyLiveSyncAppSettingsGlitch(
 }
 
 void refreshLiveSyncAppSettingsGlitch(Ref ref, Set<String> changed) {
+  if (changed.any(repoSettingGlitch)) {
+    ref.invalidate(extensionsRepoStateProvider);
+  }
   for (final key in changed) {
     refreshLiveSyncExtendedSettingGlitch(ref, key);
     refreshLiveSyncMoreSettingGlitch(ref, key);
@@ -412,12 +379,6 @@ void refreshLiveSyncAppSettingsGlitch(Ref ref, Set<String> changed) {
         ref.invalidate(onlyIncludePinnedSourceStateProvider);
       case 'browse.showNSFW':
         ref.invalidate(showNSFWStateProvider);
-      case 'browse.mangaExtensionsRepo':
-        ref.invalidate(extensionsRepoStateProvider(ItemType.manga));
-      case 'browse.animeExtensionsRepo':
-        ref.invalidate(extensionsRepoStateProvider(ItemType.anime));
-      case 'browse.novelExtensionsRepo':
-        ref.invalidate(extensionsRepoStateProvider(ItemType.novel));
     }
   }
 }

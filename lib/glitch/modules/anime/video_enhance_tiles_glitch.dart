@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart';
+import 'package:mangayomi/glitch/modules/browse/extension/extension_upscale_tile_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 
@@ -78,18 +79,19 @@ class VideoModeTileGlitch<T extends UpscaleChoiceGlitch>
 }
 
 class VideoEnhanceSectionGlitch extends StatelessWidget {
-  const VideoEnhanceSectionGlitch({super.key, this.padding});
+  const VideoEnhanceSectionGlitch({super.key, this.padding, this.sourceId});
   final EdgeInsetsGeometry? padding;
+  final int? sourceId;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding:
           padding ?? const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      child: const Column(
+      child: Column(
         children: [
-          VideoUpscaleTilesGlitch(),
-          VideoEnhanceTileGlitch(VideoEnhanceGlitch.overlay),
+          VideoUpscaleTilesGlitch(sourceId: sourceId),
+          const VideoEnhanceTileGlitch(VideoEnhanceGlitch.overlay),
         ],
       ),
     );
@@ -97,11 +99,13 @@ class VideoEnhanceSectionGlitch extends StatelessWidget {
 }
 
 class VideoUpscaleTilesGlitch extends ConsumerWidget {
-  const VideoUpscaleTilesGlitch({super.key});
+  const VideoUpscaleTilesGlitch({super.key, this.sourceId});
+  final int? sourceId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final interpolation = VideoInterpolationModeGlitch.choices();
+    final choices = ref.watch(videoUpscaleChoicesProviderGlitch);
     return Column(
       children: [
         if (interpolation.length > 1)
@@ -110,10 +114,20 @@ class VideoUpscaleTilesGlitch extends ConsumerWidget {
             title: (ko) => ko ? '프레임 보간' : 'Frame interpolation',
             choices: interpolation,
           ),
+        if (sourceId case final id?)
+          ExtensionUpscaleTileGlitch(
+            sourceId: id,
+            provider: extensionVideoUpscaleProviderGlitch,
+            choices: choices,
+            inherited: ref
+                .watch(effectiveVideoUpscaleProviderGlitch(null))
+                .asData
+                ?.value,
+          ),
         VideoModeTileGlitch(
           provider: videoUpscaleModeProviderGlitch,
           title: (ko) => ko ? '기본 업스케일' : 'Default upscale',
-          choices: ref.watch(videoUpscaleChoicesProviderGlitch),
+          choices: choices,
         ),
       ],
     );

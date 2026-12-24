@@ -1,3 +1,4 @@
+import '../../glitch/repositories/settle_database_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:flex_color_scheme/flex_color_scheme.dart';
@@ -147,6 +148,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 30));
       }
+      await settleDatabaseGlitch(tester); // GLITCH
     }
 
     String? badge(WidgetTester tester) {
@@ -225,6 +227,7 @@ void main() {
     Future<void> unmount(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(minutes: 6));
+      await settleDatabaseGlitch(tester); // GLITCH
     }
 
     void go(ProviderContainer container, String location) => (container.read(

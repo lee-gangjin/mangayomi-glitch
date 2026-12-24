@@ -16,6 +16,7 @@ import 'package:mangayomi/glitch/services/live_sync/unsynced_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 
 import 'offline_http_glitch.dart';
+import 'isolated_settings_glitch.dart';
 
 import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/chapter.dart';
@@ -32,6 +33,7 @@ void main() {
     LiveSyncDiagnosticsGlitch.sink = logs.add;
     addTearDown(() => LiveSyncDiagnosticsGlitch.sink = sink);
     final directory = Directory.systemTemp.createTempSync('live_lenient');
+    isolateSyncSettingsGlitch(directory);
     final overrides = HttpOverrides.current;
     HttpOverrides.global = null;
     try {
@@ -111,6 +113,7 @@ void main() {
     final features = <String?>{};
     final sent = <Map<String, dynamic>>[];
     var poison = 0;
+    var refuse = false;
     final api = LiveSyncApiGlitch(
       MockClient((request) async {
         final path = request.url.path.split('/').last;
@@ -216,7 +219,18 @@ void main() {
                 'states': [],
                 'acks': [
                   for (final m in mutations)
-                    {'id': m['id'], 'status': 'accepted', 'revision': '6'},
+                    refuse
+                        ? {
+                            'id': m['id'],
+                            'status': 'invalid',
+                            'reason': 'invalid_field',
+                            'revision': '0',
+                          }
+                        : {
+                            'id': m['id'],
+                            'status': 'accepted',
+                            'revision': '6',
+                          },
                 ],
               }),
               200,
@@ -319,10 +333,28 @@ void main() {
     expect(logs.join('\n'), isNot(contains('private-title')));
     expect(container.read(liveSyncRuntimeProviderGlitch).pending, 0);
     expect(container.read(liveSyncRuntimeProviderGlitch).error, isNull);
+    refuse = true;
+    int handshakes() => paths.where((path) => path == 'info').length;
+    final before = handshakes();
+    void add(String link) => db.writeTxnSync(() {
+      final added = work(link, link);
+      db.mangas.putSync(added);
+      journal.captureSync(added);
+    });
+    add('manga/refused');
+    await run(() => reasons().isNotEmpty && handshakes() > before);
+    expect(reasons(), ['invalid_field']);
+    expect(handshakes(), before + 1);
+    refuse = false;
+    add('manga/later');
+    await run(() => sent.any((m) => m['entity']['url'] == 'manga/later'));
+    expect(handshakes(), before + 1);
+    expect(reasons(), ['invalid_field']);
   });
 
   test('restore pause drops the unacknowledged batch with its rows', () async {
     final directory = Directory.systemTemp.createTempSync('live_restore');
+    isolateSyncSettingsGlitch(directory);
     final overrides = HttpOverrides.current;
     HttpOverrides.global = null;
     try {

@@ -75,7 +75,6 @@ class _MobileControllerWidgetState
   // main control rather than the top-bar back button.
   final FocusNode _playPauseFocus = FocusNode(debugLabel: 'playerPlayPause');
   Duration controlsTransitionDuration = ShioriMotion.enter;
-  Color backdropColor = ShioriScrim.shadow;
   Timer? _timer;
   // Read, not watched: a late final is read once, and a double tap can be
   // the first to read it, outside build, where watch is not allowed.
@@ -491,7 +490,8 @@ class _MobileControllerWidgetState
 
   @override
   Widget build(BuildContext context) {
-    syncReaderChromeGlitch(visible); // GLITCH
+    final externalGlitch = widget.videoController.externalDisplayGlitch; // GLITCH
+    syncReaderChromeGlitch(visible || externalGlitch);
     final compactPortrait = usesCompactPortraitPlayerControls(
       orientation: MediaQuery.orientationOf(context),
       width: MediaQuery.sizeOf(context).width,
@@ -519,7 +519,7 @@ class _MobileControllerWidgetState
               // // Controls:
               AnimatedOpacity(
                 curve: Curves.easeInOut,
-                opacity: visible ? 1.0 : 0.0,
+                opacity: visible || externalGlitch ? 1.0 : 0.0, // GLITCH
                 duration: controlsTransitionDuration,
                 onEnd: () {
                   setState(() {
@@ -650,7 +650,7 @@ class _MobileControllerWidgetState
                         ),
                       ),
                     ),
-                    if (mount)
+                    if (mount || externalGlitch) // GLITCH
                       if (widget.isLocked?.value == true)
                         Positioned.fill(
                           child: MobilePlayerUnlockControl(
@@ -755,7 +755,7 @@ class _MobileControllerWidgetState
                 ),
               ),
               // // Double-Tap Seek Seek-Bar:
-              if (!mount && widget.isLocked?.value != true)
+              if (!mount && !externalGlitch && widget.isLocked?.value != true) // GLITCH
                 if (_mountSeekBackwardButton ||
                     _mountSeekForwardButton ||
                     showSwipeDuration)

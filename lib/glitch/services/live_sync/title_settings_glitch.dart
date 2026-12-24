@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
 import 'package:mangayomi/glitch/repositories/title_settings_files_glitch.dart'
     show wipeTitleSettingsGlitch, mangaUpscaleOverridesDirGlitch;
 export 'package:mangayomi/glitch/repositories/title_settings_files_glitch.dart'
@@ -9,6 +10,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
@@ -92,8 +94,8 @@ Map<int, List<Map<String, dynamic>>> titleSettingIdentitiesGlitch(
         'kind': 'work',
         'source_key': jsonEncode([
           source.sourceCodeLanguage.name,
-          source.repo?.jsonUrl ?? 'builtin',
-          '${source.id}',
+          repoIdentityGlitch(source.repo?.jsonUrl) ?? 'builtin',
+          '${catalogIdGlitch(source)}',
           source.lang ?? manga.lang ?? '',
         ]),
         'url': normalizeLiveSyncURLGlitch(
@@ -101,6 +103,10 @@ Map<int, List<Map<String, dynamic>>> titleSettingIdentitiesGlitch(
           lenient: journal.lenientIdentities,
         ),
       };
+      if (LiveSyncCodecGlitch(journal)
+          .mediaTaken('work/$id', manga.itemType.index, () => local)) {
+        continue;
+      }
       final saved = journal.getSync('remote', 'work/$id');
       final state = saved == null
           ? <String, dynamic>{}

@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/eval/mihon/jellyfin_origin_glitch.dart'; // GLITCH
+
 import 'dart:async';
 
 import 'package:isar_community/isar.dart';
@@ -6,7 +8,6 @@ import 'package:mangayomi/repositories/changed_part_repository.dart';
 import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/models/changed.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 
@@ -17,14 +18,6 @@ class SourceRepository {
 
   Future<Source?> findByIdAsync(int id) => isar.sources.get(id);
 
-  List<Source> getAllOrInstalled({bool installedOnly = false}) {
-    var sourcesFilter = isar.sources.filter().idIsNotNull();
-    if (installedOnly) {
-      sourcesFilter = sourcesFilter.isActiveEqualTo(true).isAddedEqualTo(true);
-    }
-    return sourcesFilter.findAllSync();
-  }
-
   Future<List<Source>> getNonLocalByItemType(ItemType itemType) => isar.sources
       .filter()
       .idIsNotNull()
@@ -32,6 +25,22 @@ class SourceRepository {
       .and()
       .isLocalEqualTo(false)
       .findAll();
+
+  Source? findWithCodeByNameAndLang(
+    String name,
+    String lang, {
+    bool installedOnly = false,
+  }) {
+    var found = isar.sources
+        .filter()
+        .nameEqualTo(name, caseSensitive: false)
+        .langEqualTo(lang)
+        .sourceCodeIsNotNull();
+    if (installedOnly) {
+      found = found.isActiveEqualTo(true).isAddedEqualTo(true);
+    }
+    return found.findFirstSync();
+  }
 
   Source? findByNameAndLang(String? name, String? lang) =>
       isar.sources.filter().nameEqualTo(name).langEqualTo(lang).findFirstSync();
@@ -113,6 +122,7 @@ class SourceRepository {
       .where()
       .isActiveEqualTo(true)
       .filter()
+      .isAddedEqualTo(true)
       .optional(hideManga, (q) => q.not().itemTypeEqualTo(ItemType.manga))
       .optional(hideAnime, (q) => q.not().itemTypeEqualTo(ItemType.anime))
       .optional(hideNovel, (q) => q.not().itemTypeEqualTo(ItemType.novel))
@@ -153,27 +163,30 @@ class SourceRepository {
 
   // where().isActiveEqualTo() uses the isActive index for an efficient primary
   // scan; itemType and repo-visibility are secondary filters on the smaller set.
+  // GLITCH
   Stream<List<Source>> watchActiveVisibleByItemType(ItemType itemType) => isar
       .sources
       .where()
       .isActiveEqualTo(true)
       .filter()
-      .itemTypeEqualTo(itemType)
       .group(
-        (q) => q.repoIsNull().or().repo(
-          (q) => q.hiddenIsNull().or().hiddenEqualTo(false),
-        ),
+        (q) => q.itemTypeEqualTo(itemType).or().unclassifiedGlitchEqualTo(true),
       )
       .watch(fireImmediately: true);
 
   // Stamps updatedAt for callers that just want to persist a mutated Source
   // they already hold, without setting the timestamp themselves.
-  Future<void> save(Source source) => dbWriteQueue.run(() {
-    isar.writeTxnSync(() {
-      source.updatedAt = DateTime.now().millisecondsSinceEpoch;
-      isar.sources.putSync(source);
-    });
-  });
+  Future<void> save(Source source, {bool Function()? allowedGlitch}) =>
+      dbWriteQueue.run(() {
+        // GLITCH
+        if (allowedGlitch?.call() == false) return;
+        isar.writeTxnSync(() {
+          source.updatedAt = DateTime.now().millisecondsSinceEpoch;
+          isar.sources.putSync(
+            preserveJellyfinApprovalGlitch(source),
+          ); // GLITCH
+        });
+      });
 
   Future<void> delete(int id) =>
       dbWriteQueue.run(() => isar.writeTxn(() => isar.sources.delete(id)));
@@ -184,7 +197,9 @@ class SourceRepository {
   // Sync primitive below is for callers already inside a write transaction
   // opened by another repository's transaction()/writeTransaction() (e.g.
   // restoreRepository) — it doesn't queue on its own.
-  void putAllSync(List<Source> sources) => isar.sources.putAllSync(sources);
+  void putAllSync(List<Source> sources) => isar.sources.putAllSync(
+    sources.map(preserveJellyfinApprovalGlitch).toList(),
+  ); // GLITCH
 
   void clearSync() => isar.sources.clearSync();
 
@@ -193,22 +208,28 @@ class SourceRepository {
   Future<void> markLastUsed(ItemType itemType, int? sourceId) =>
       dbWriteQueue.run(
         () => isar.writeTxn(() async {
-          final sources = await isar.sources
+          final rows = await isar.sources
               .filter()
-              .idIsNotNull()
               .itemTypeEqualTo(itemType)
+              .group((q) => q.lastUsedEqualTo(true).or().idEqualTo(sourceId))
               .findAll();
-          final updated = sources.map((src) {
-            return src
+          final changed = [
+            for (final src in rows)
+              if ((src.lastUsed ?? false) != (src.id == sourceId)) src,
+          ];
+          if (changed.isEmpty) return;
+          final now = DateTime.now().millisecondsSinceEpoch;
+          for (final src in changed) {
+            src
               ..lastUsed = src.id == sourceId
-              ..updatedAt = DateTime.now().millisecondsSinceEpoch;
-          }).toList();
-          await isar.sources.putAll(updated);
+              ..updatedAt = now;
+          }
+          await isar.sources.putAll(changed);
         }),
       );
 
   Future<void> putAll(List<Source> sources) => dbWriteQueue.run(
-    () => isar.writeTxnSync(() => isar.sources.putAllSync(sources)),
+    () => isar.writeTxnSync(() => putAllSync(sources)), // GLITCH
   );
 
   Future<void> deleteAll(List<int> ids) =>

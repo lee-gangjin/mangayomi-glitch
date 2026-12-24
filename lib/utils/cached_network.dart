@@ -63,9 +63,15 @@ Widget cachedNetworkImage({
   // GLITCH
   if (imageUrl.trim().isEmpty) return SizedBox(width: width, height: height);
   return ExtendedImage(
-    image: useCustomNetworkImage
-        ? CustomExtendedNetworkImageProvider(imageUrl, headers: headers)
-        : ExtendedNetworkImageProvider(imageUrl, headers: headers),
+    image: ExtendedResizeImage( // GLITCH
+      useCustomNetworkImage
+          ? CustomExtendedNetworkImageProvider(imageUrl, headers: headers)
+          : ExtendedNetworkImageProvider(imageUrl, headers: headers),
+      maxBytes: null,
+      width: thumbnailWidthGlitch,
+      height: thumbnailHeightGlitch,
+      policy: ResizeImagePolicy.fit,
+    ),
     width: width,
     height: height,
     fit: fit,

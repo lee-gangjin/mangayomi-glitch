@@ -1,6 +1,6 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http_interceptor/http_interceptor.dart';
@@ -11,55 +11,11 @@ import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/services/fetch_item_sources.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/extension_store_service.dart';
-import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 part 'browse_state_provider.g.dart';
 
-@riverpod
-class AndroidProxyServerState extends _$AndroidProxyServerState {
-  @override
-  String build() {
-    String proxyServer =
-        settingsRepository.currentOrNull?.androidProxyServer ??
-        "http://127.0.0.1:8080";
-    if (!proxyServer.startsWith("http")) {
-      proxyServer = "http://$proxyServer";
-    }
-    final parts = proxyServer.replaceAll("://", ":").split(":");
-    if (parts.length >= 2 &&
-        (proxyServer.contains("localhost") ||
-            RegExp(r'^((25[0-5]|(2[0-4]|1[0-9]|[1-9]|)[0-9])(\.(?!$)|$)){4}$')
-                .hasMatch(parts[1])) &&
-        proxyServer.split(":").length < 3) {
-      proxyServer = "$proxyServer:8080";
-    }
-    return proxyServer;
-  }
-
-  void set(String value) {
-    state = value;
-    settingsRepository.update((s) => s.androidProxyServer = value);
-  }
-}
-
-@riverpod
-class AutoStartExtensionServerOnLaunchState
-    extends _$AutoStartExtensionServerOnLaunchState {
-  @override
-  bool build() {
-    return settingsRepository.currentOrNull?.autoStartExtensionServerOnLaunch ??
-        false;
-  }
-
-  void set(bool value) {
-    state = value;
-    settingsRepository.update(
-      (s) => s.autoStartExtensionServerOnLaunch = value,
-    );
-  }
-}
-
+// GLITCH
 final developerModeStateProvider = NotifierProvider<DeveloperModeState, bool>(
   DeveloperModeState.new,
 );
@@ -117,43 +73,13 @@ class ShowNavDoubleTapTooltipState extends _$ShowNavDoubleTapTooltipState {
 
 @riverpod
 class ExtensionsRepoState extends _$ExtensionsRepoState {
-  static List<Repo> _deduplicate(List<Repo> repos) {
-    final seen = <String>{};
-    final result = <Repo>[];
-    for (final repo in repos) {
-      final key = repo.jsonUrl?.trim().toLowerCase();
-      if (key != null && key.isNotEmpty) {
-        if (seen.add(key)) {
-          result.add(repo);
-        }
-      } else {
-        result.add(repo);
-      }
-    }
-    return result;
-  }
-
+  // GLITCH
   @override
-  List<Repo> build(ItemType itemType) {
-    final settings = settingsRepository.current;
-    final list =
-        switch (itemType) {
-          ItemType.manga => settings.mangaExtensionsRepo,
-          ItemType.anime => settings.animeExtensionsRepo,
-          _ => settings.novelExtensionsRepo,
-        } ??
-        [];
-    return _deduplicate(list);
-  }
+  List<Repo> build(ItemType itemType) =>
+      repositoriesGlitch(settingsRepository.current, itemType);
 
-  bool containsRepo(String url) {
-    final clean = url.trim().toLowerCase();
-    return state.any((r) {
-      final rUrl = r.jsonUrl?.trim().toLowerCase();
-      if (rUrl == null) return false;
-      return rUrl == clean || rUrl == '$clean/' || '$rUrl/' == clean;
-    });
-  }
+  bool containsRepo(String url) =>
+      state.any((r) => repoKeyGlitch(r.jsonUrl) == repoKeyGlitch(url));
 
   void setVisibility(Repo repo, bool hidden) {
     final value = state.map((e) {
@@ -171,24 +97,18 @@ class ExtensionsRepoState extends _$ExtensionsRepoState {
   }
 
   Future<void> set(List<Repo> value) async {
-    final deduplicated = _deduplicate(value);
-    state = deduplicated;
-    await settingsRepository.update((s) {
-      switch (itemType) {
-        case ItemType.manga:
-          s.mangaExtensionsRepo = deduplicated;
-          break;
-        case ItemType.anime:
-          s.animeExtensionsRepo = deduplicated;
-          break;
-        default:
-          s.novelExtensionsRepo = deduplicated;
-      }
-    });
-    unawaited(_refreshSources());
+    // GLITCH
+    final before = state;
+    await settingsRepository.update((s) => editRepositoriesGlitch(s, before, value));
+    if (!ref.mounted) return;
+    state = build(itemType);
+    for (final type in ItemType.values) {
+      if (type != itemType) ref.invalidate(extensionsRepoStateProvider(type));
+      unawaited(_refreshSources(type));
+    }
   }
 
-  Future<void> _refreshSources() async {
+  Future<void> _refreshSources(ItemType itemType) async {
     if (!ref.mounted) return;
     try {
       final refresh = ref.refresh(
@@ -233,21 +153,17 @@ class CheckForExtensionsUpdateState extends _$CheckForExtensionsUpdateState {
 
 @riverpod
 Future<Repo?> getRepoInfos(Ref ref, {required String jsonUrl}) async {
-  final http = MClient.init(reqcopyWith: {'useDartHttpClient': true});
+  final http = MClient.init(reqcopyWith: repoRequestGlitch); // GLITCH
   final cleanUrl = jsonUrl.trim();
 
   // Normalize URLs that don't end with a file name (e.g. https://aidoku-community.github.io/sources)
   final urlsToTry = <String>[cleanUrl];
-  if (!cleanUrl.endsWith('.json') && !cleanUrl.endsWith('.pb')) {
-    final normalized = cleanUrl.endsWith('/')
-        ? cleanUrl.substring(0, cleanUrl.length - 1)
-        : cleanUrl;
-    urlsToTry.addAll([
-      '$normalized/index.min.json',
-      '$normalized/repo.json',
-      '$normalized/index.json',
-      '$normalized/index_v2.json',
-    ]);
+  final path = Uri.parse(cleanUrl).path; // GLITCH
+  if (!path.endsWith('.json') && !path.endsWith('.pb')) {
+    // GLITCH
+    for (final path in ['index.min.json', 'repo.json', 'index.json', 'index_v2.json']) {
+      urlsToTry.add(repoChildGlitch(cleanUrl, path));
+    }
   }
 
   // 1. Try ExtensionStoreService (.pb, NetworkExtensionStore JSON, Aidoku JSON index, legacy JSON store)
@@ -263,14 +179,14 @@ Future<Repo?> getRepoInfos(Ref ref, {required String jsonUrl}) async {
             repoName == 'dist') {
           repoName = _inferRepoName(Uri.parse(url));
         }
-        return Repo(
+        return classifyRepoGlitch(Repo( // GLITCH
           name: repoName,
           website: result.website ?? url,
-          jsonUrl: result.indexUrl,
-        );
+          jsonUrl: privateRepoGlitch(url) ? url : result.indexUrl,
+        ), result.sources);
       }
     } catch (error, stackTrace) {
-      recordError(error, stack: stackTrace, source: 'browse_state_provider');
+      recordError(error.runtimeType, stack: stackTrace, source: 'browse_state_provider'); // GLITCH
     }
   }
 
@@ -293,7 +209,7 @@ Future<Repo?> getRepoInfos(Ref ref, {required String jsonUrl}) async {
             }
           } catch (error, stackTrace) {
             recordError(
-              error,
+              error.runtimeType, // GLITCH
               stack: stackTrace,
               source: 'browse_state_provider',
             );
@@ -311,7 +227,7 @@ Future<Repo?> getRepoInfos(Ref ref, {required String jsonUrl}) async {
         return repo;
       }
     } catch (error, stackTrace) {
-      recordError(error, stack: stackTrace, source: 'browse_state_provider');
+      recordError(error.runtimeType, stack: stackTrace, source: 'browse_state_provider'); // GLITCH
     }
   }
 
@@ -352,26 +268,8 @@ bool _checkValidUrl(Response res) {
       return true;
     }
   } catch (err, stackTrace) {
-    recordError(err, stack: stackTrace, source: 'browse_state_provider');
+    recordError(err.runtimeType, stack: stackTrace, source: 'browse_state_provider'); // GLITCH
     return false;
   }
   return false;
 }
-
-final isExtensionServerInstalledStreamProvider = StreamProvider<bool>((
-  ref,
-) async* {
-  if (!isDesktop) {
-    yield true;
-    return;
-  }
-  await for (final settings in settingsRepository.watch()) {
-    final jrePath = settings.jrePath ?? '';
-    final serverPath = settings.extensionServerPath ?? '';
-    if (jrePath.isEmpty || serverPath.isEmpty) {
-      yield false;
-    } else {
-      yield File(jrePath).existsSync() && File(serverPath).existsSync();
-    }
-  }
-});

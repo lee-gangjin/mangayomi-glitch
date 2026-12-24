@@ -441,8 +441,8 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     }
   }
 
-  Future<void> loadAndroidFont() async {
-    if (Platform.isAndroid && mpvUseLibass) {
+  Future<void> loadAndroidFont({bool externalGlitch = false}) async { // GLITCH
+    if (Platform.isAndroid && (mpvUseLibass || externalGlitch)) {
       try {
         final subDir = await getApplicationDocumentsDirectory();
         final fontPath = path.join(subDir.path, 'subfont.ttf');

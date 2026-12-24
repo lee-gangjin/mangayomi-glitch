@@ -4,9 +4,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/download_ahead_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_ahead_glitch.dart';
-import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/more/settings/downloads/providers/downloads_state_provider.dart';
 import 'package:mangayomi/router/router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,17 +119,6 @@ void main() {
     expect(find.text('Could not save settings.'), findsOneWidget);
     BotToast.cleanAll();
     await tester.pump(const Duration(milliseconds: 300));
-  });
-
-  test('the three rows are in the Downloads category, manga first', () {
-    final rows = GlitchSectionGlitch.of('downloads')!
-        .children()
-        .whereType<DownloadAheadTileGlitch>();
-    expect(rows.map((row) => row.type), [
-      ItemType.manga,
-      ItemType.novel,
-      ItemType.anime,
-    ]);
   });
 }
 

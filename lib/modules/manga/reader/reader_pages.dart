@@ -63,7 +63,7 @@ class ReaderPages {
         if (page.chapter?.id == chapter) page,
     ];
     gone.forEach(_release);
-    _pages.removeWhere(gone.contains);
+    _pages.removeWhere((page) => page.chapter?.id == chapter); // GLITCH
     _number();
     return gone;
   }

@@ -1,3 +1,6 @@
+import 'package:mangayomi/glitch/services/live_sync/repositories_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
+
 const liveSyncLocalSettingGroupsGlitch = {
   'manga_upscale',
   'extension_upscale',
@@ -9,15 +12,26 @@ const liveSyncLocalSettingGroupsGlitch = {
 bool liveSyncLocalSettingGlitch(String key) =>
     liveSyncLocalSettingGroupsGlitch.contains(key.split('.').first);
 
-bool liveSyncLocalMutationGlitch(Map mutation, Map entity) =>
-    entity['kind'] == 'settings' &&
-    entity['url'] == 'glitch' &&
-    mutation['field'] is String &&
-    (mutation['field'] as String).startsWith('preference.') &&
-    (liveSyncLocalSettingGlitch(
-          (mutation['field'] as String).substring('preference.'.length),
-        ) ||
-        mutation['field'] == 'preference.video_enhance');
+bool liveSyncLocalMutationGlitch(Map mutation, Map entity) {
+  final field = mutation['field'];
+  if (entity['kind'] != 'settings' ||
+      entity['url'] != 'glitch' ||
+      field is! String ||
+      !field.startsWith('preference.')) {
+    return false;
+  }
+  final key = field.substring('preference.'.length);
+  if (liveSyncLocalSettingGlitch(key) || key == 'video_enhance') return true;
+  if (mutation['operation'] != 'set' ||
+      !(repoSettingGlitch(key) ||
+          key == 'installed_extensions' ||
+          key == 'installed_extension_versions' ||
+          key.startsWith('extension.'))) {
+    return false;
+  }
+  final value = mutation['value'];
+  return value is! Map || !validLiveSyncSettingGlitch(key, value['value']);
+}
 
 Map<String, dynamic>? liveSyncVideoEnhanceGlitch(Map<String, dynamic> fields) {
   Map<String, dynamic>? result;

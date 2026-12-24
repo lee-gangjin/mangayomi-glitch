@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/apple_intelligence_glitch.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/novel_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/title_settings_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -17,9 +18,77 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test(
+    'legacy Apple selection stays local and cannot enable summaries',
+    () async {
+      const legacy = 'apple_intelligence';
+      final value = PageTranslateSettingGlitch.fromJson({
+        'translator': legacy,
+        'assistant': true,
+        'ocr': 'assistant:nova',
+        'enabled': true,
+        'consistencySummary': true,
+      });
+      expect(value.platformTranslator, isTrue);
+      expect(value.useAssistant, isFalse);
+      expect(value.cloudTranslator, isFalse);
+      expect(value.effectiveConsistencySummary, isFalse);
+      expect(value.toFileJson()['consistencySummary'], isTrue);
+      expect(
+        value.translator,
+        appleTranslationPlatformGlitch ? 'platform' : legacy,
+      );
+      expect(
+        const PageTranslateSettingGlitch()
+            .copyWith(translator: legacy)
+            .translator,
+        value.translator,
+      );
+      expect(
+        const PageTranslateSettingGlitch().mergeLocalGlitch(value).translator,
+        value.translator,
+      );
+      expect(
+        validLiveSyncSettingGlitch('client.page_translate_translator', legacy),
+        isTrue,
+      );
+      expect(
+        validTitleSettingGlitch(
+          titleSettingKeyGlitch('client.title_translate', 'source', 'title'),
+          {
+            'source_key': 'source',
+            'url': 'title',
+            'value': {
+              'ocr': value.ocr,
+              'translator': legacy,
+              'compatible': false,
+              'consistencySummary': true,
+            },
+          },
+        ),
+        isTrue,
+      );
+      expect(await AiApiKeysGlitch.read(legacy), '');
+      expect(
+        const AiApiSettingGlitch(compatibleUrl: 'https://example.com')
+            .endpoint(legacy),
+        isNull,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appleDefaultTranslationProviderGlitch.overrideWith(
+            (_) async => false,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(await value.supportsNovelAndDownloads(container), isFalse);
+    },
+  );
+
   for (final provider in [
-    appleIntelligenceGlitch,
     ...retiredTranslatorsGlitch.keys,
+    'apple_intelligence',
   ]) {
     test(
       'retired $provider cannot generate manga, novel or summary in background',
@@ -56,17 +125,11 @@ void main() {
         });
         await aiApiSettingGlitch.reload();
         final unavailable = throwsA(
-          provider == appleIntelligenceGlitch
-              ? isA<AppleIntelligenceErrorGlitch>().having(
-                  (e) => e.code,
-                  'code',
-                  'unavailable',
-                )
-              : isA<HttpException>().having(
-                  (e) => e.message,
-                  'message',
-                  'device_translation_unavailable',
-                ),
+          isA<HttpException>().having(
+            (e) => e.message,
+            'message',
+            'device_translation_unavailable',
+          ),
         );
         for (final novel in [false, true]) {
           for (final compatible in [false, true]) {
@@ -103,33 +166,7 @@ void main() {
       },
     );
   }
-  test('Apple prompt revision invalidates only Apple translation scopes', () {
-    const setting = AiApiSettingGlitch();
-    final apple = jsonDecode(
-      aiApiTranslateContextGlitch(setting, appleIntelligenceGlitch, 'style'),
-    ) as List;
-    expect(apple.last, 1);
-    expect(apple[apple.length - 2], Platform.operatingSystemVersion);
-    expect(
-      jsonDecode(aiApiTranslateContextGlitch(setting, 'openai', 'style')),
-      hasLength(3),
-    );
-    expect(
-      aiApiTranslateContextGlitch(setting, appleIntelligenceGlitch, 'style'),
-      isNot(
-        aiApiTranslateContextGlitch(
-          setting,
-          appleIntelligenceGlitch,
-          'other style',
-        ),
-      ),
-    );
-  });
-
-  for (final provider in [
-    appleIntelligenceGlitch,
-    ...retiredTranslatorsGlitch.keys,
-  ]) {
+  for (final provider in retiredTranslatorsGlitch.keys) {
     test(
       '$provider survives storage and sync without credentials or fallback',
       () async {
@@ -147,13 +184,11 @@ void main() {
           aiApiTranslateContextGlitch(const AiApiSettingGlitch(), provider, ''),
         );
         expect(cache[0], provider);
-        if (provider != appleIntelligenceGlitch) {
-          expect(cache[1], retiredTranslatorsGlitch[provider]);
-          expect(
-            cache.last,
-            startsWith(Platform.isAndroid ? 'llama-1579b025:' : 'mlx-3.33.0:'),
-          );
-        }
+        expect(cache[1], retiredTranslatorsGlitch[provider]);
+        expect(
+          cache.last,
+          startsWith(Platform.isAndroid ? 'llama-1579b025:' : 'mlx-3.33.0:'),
+        );
         expect(aiApiProvidersGlitch, [
           'openai',
           'claude',

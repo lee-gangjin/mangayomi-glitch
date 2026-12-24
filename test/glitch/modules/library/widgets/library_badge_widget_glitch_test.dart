@@ -16,6 +16,8 @@ import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch
 import 'package:mangayomi/glitch/modules/library/widgets/library_badge_widget_glitch.dart';
 import 'package:mangayomi/modules/library/widgets/library_entry_utils.dart';
 
+import '../../../repositories/settle_database_glitch.dart';
+
 void main() {
   late Isar database;
   late Directory databaseDirectory;
@@ -126,7 +128,7 @@ void main() {
 
   Future<void> dispose(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
-    await settleIsar(tester);
+    await settleDatabaseGlitch(tester);
   }
 
   testWidgets('never loads chapter links, not even after the count shows', (

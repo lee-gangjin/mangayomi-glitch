@@ -23,10 +23,6 @@ class JsUnpacker {
     return _packedRegex.hasMatch(scriptBlock);
   }
 
-  static List<String> detectMultiple(List<String> scriptBlocks) {
-    return scriptBlocks.where(detect).toList();
-  }
-
   static List<String> unpack(String scriptBlock) {
     return detect(scriptBlock) ? _unpacking(scriptBlock).toList() : <String>[];
   }

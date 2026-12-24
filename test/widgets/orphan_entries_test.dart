@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/updates/providers/update_data_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/history/providers/history_data_glitch.dart'; // GLITCH
 import 'dart:io';
 
@@ -91,14 +92,14 @@ void main() {
       isar.updates.putSync(update);
       update.chapter.saveSync();
     });
+    final resolved = await tester.runAsync(() => resolveUpdateDataGlitch(isar, [update])); // GLITCH
     await tester.pumpWidget(
       host(
         const UpdateTab(itemType: ItemType.manga, query: '', isLoading: false),
         [
-          getAllUpdateStreamProvider(
-            itemType: ItemType.manga,
-            search: '',
-          ).overrideWith((ref) => Stream.value([update])),
+          updateDataGlitchProvider((ItemType.manga, '')).overrideWith( // GLITCH
+            (ref) => resolved!,
+          ),
         ],
       ),
     );

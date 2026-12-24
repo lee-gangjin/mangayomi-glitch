@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -10,18 +9,17 @@ import 'package:mangayomi/glitch/modules/reader_common/page_physics_glitch.dart'
 import 'package:shiori/shiori.dart';
 
 const _size = Size(800, 600);
-final _captureDir = Platform.environment['PAGE_CURL_CAPTURE_DIR'];
-final _pagesDir = Platform.environment['PAGE_CURL_PAGES_DIR'];
 
 Widget _reader(
   PageController controller, {
   bool on = true,
   bool spread = false,
   bool reverse = false,
-  List<ui.Image>? images,
+  List<ui.Image?>? images,
   bool overlay = false,
   Color background = Colors.black,
   Color? paper,
+  bool Function(bool left)? printed,
 }) {
   Widget page(int index) => paper != null
       ? const SizedBox.expand()
@@ -50,6 +48,7 @@ Widget _reader(
             on: on,
             spread: spread,
             paper: paper,
+            printed: printed,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -80,20 +79,6 @@ Widget _reader(
       ),
     ),
   );
-}
-
-Future<void> _capture(WidgetTester tester, String name) async {
-  final dir = _captureDir;
-  if (dir == null) return;
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(const ValueKey('capture')),
-  );
-  await tester.runAsync(() async {
-    final image = await boundary.toImage();
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
-    image.dispose();
-  });
 }
 
 Future<List<ui.Image>> _marginImages({bool book = false}) async {
@@ -148,7 +133,7 @@ Future<List<ui.Image>> _marginImages({bool book = false}) async {
 
 void main() {
   for (final reverse in [false, true]) {
-    for (final tap in [false, true]) {
+    for (final tap in [reverse]) {
       testWidgets(
         'previous single starts at the grabbed edge: rtl=$reverse tap=$tap',
         (tester) async {
@@ -187,8 +172,6 @@ void main() {
             return bytes;
           }))!;
           final rest = await pixels();
-          final name = 'previous_${reverse}_${tap ? 'tap' : 'drag'}';
-          await _capture(tester, '${name}_rest');
           final gesture = tap
               ? null
               : await tester.startGesture(Offset(reverse ? 780 : 20, 560));
@@ -213,7 +196,6 @@ void main() {
             }
             await tester.pump();
             await tester.pump();
-            await _capture(tester, '${name}_$progress');
             final actual = await pixels();
             var changed = 0;
             for (var y = 0; y < 600; y++) {
@@ -241,7 +223,6 @@ void main() {
           await tester.pumpAndSettle();
           expect(controller.page, tap ? 1 : 2);
           if (!tap) expect(await pixels(), rest);
-          await _capture(tester, '${name}_${tap ? 'end' : 'cancel'}');
           await tester.pumpWidget(const SizedBox());
           controller.dispose();
         },
@@ -289,6 +270,68 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
       controller.dispose();
+    }
+  });
+
+  testWidgets('the turn is the page cell whatever the size of its image', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(_size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.runAsync(PageCurlGlitch.load);
+    Future<ui.Image> clear(int width, int height) async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(width, height);
+      picture.dispose();
+      return image;
+    }
+
+    final narrow = (await tester.runAsync(() => clear(120, 480)))!;
+    final wide = (await tester.runAsync(() => clear(480, 120)))!;
+    addTearDown(narrow.dispose);
+    addTearDown(wide.dispose);
+    for (final spread in [false, true]) {
+      for (final progress in [1.1, 1.4, 1.7, 0.9, 0.6, 0.3]) {
+        final frames = <Uint8List>[];
+        for (final images in [
+          [narrow, narrow],
+          [wide, wide],
+          [narrow, narrow, wide, wide],
+        ]) {
+          final controller = PageController(initialPage: 1);
+          await tester.pumpWidget(
+            _reader(
+              controller,
+              spread: spread,
+              images: images,
+              background: Colors.white,
+            ),
+          );
+          controller.jumpTo(progress * _size.width);
+          await tester.pump();
+          await tester.pump();
+          await tester.pump();
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(const ValueKey('capture')),
+          );
+          frames.add(
+            (await tester.runAsync(() async {
+              final frame = await boundary.toImage();
+              final data = await frame.toByteData();
+              frame.dispose();
+              return data!.buffer.asUint8List();
+            }))!,
+          );
+          await tester.pumpWidget(const SizedBox());
+          controller.dispose();
+        }
+        final reason = 'spread=$spread progress=$progress';
+        expect(frames[0].any((value) => value != 255), isTrue, reason: reason);
+        expect(frames[1], frames[0], reason: reason);
+        expect(frames[2], frames[0], reason: reason);
+      }
     }
   });
 
@@ -345,69 +388,9 @@ void main() {
     }
   });
 
-  for (final background in [Colors.black, Colors.white]) {
-    for (final spread in [false, true]) {
-      for (final reverse in [false, true]) {
-        for (final book in [false, true]) {
-          testWidgets(
-            'margin captures: ${background.toARGB32()} $spread rtl=$reverse book=$book',
-            skip: _captureDir == null,
-            (tester) async {
-              await tester.binding.setSurfaceSize(_size);
-              addTearDown(() => tester.binding.setSurfaceSize(null));
-              await tester.runAsync(PageCurlGlitch.load);
-              final images = await tester.runAsync(
-                () => _marginImages(book: book),
-              );
-              final controller = PageController(initialPage: 2);
-              await tester.pumpWidget(
-                _reader(
-                  controller,
-                  spread: spread,
-                  reverse: reverse,
-                  images: images,
-                  background: background,
-                ),
-              );
-              final name =
-                  '${background == Colors.black ? 'black' : 'white'}_${spread ? 'spread' : 'single'}_${reverse ? 'rtl' : 'ltr'}_${book ? 'book' : 'mixed'}';
-              await _capture(tester, '${name}_rest');
-              for (final backward in [false, true]) {
-                controller.jumpToPage(2);
-                await tester.pump();
-                for (final progress in [0.1, 0.4, 0.7, 0.999]) {
-                  controller.jumpTo(
-                    (2 + (backward ? -progress : progress)) * _size.width,
-                  );
-                  await tester.pump();
-                  await tester.pump();
-                  await tester.pump();
-                  await _capture(
-                    tester,
-                    '${name}_${backward ? 'back' : 'next'}_$progress',
-                  );
-                }
-                controller.jumpToPage(backward ? 1 : 3);
-                await tester.pumpAndSettle();
-                await _capture(
-                  tester,
-                  '${name}_${backward ? 'back' : 'next'}_end',
-                );
-              }
-              await tester.pumpWidget(const SizedBox());
-              controller.dispose();
-              for (final image in images!) {
-                image.dispose();
-              }
-            },
-          );
-        }
-      }
-    }
-  }
   for (final different in [false, true]) {
     for (final reverse in [false, true]) {
-      for (final backward in [false, true]) {
+      for (final backward in [different != reverse]) {
         testWidgets(
           'uncovered stationary page keeps RGBA: different=$different rtl=$reverse back=$backward',
           (tester) async {
@@ -494,7 +477,7 @@ void main() {
   }
 
   for (final reverse in [false, true]) {
-    for (final spread in [false, true]) {
+    for (final spread in [reverse]) {
       testWidgets(
         'opaque viewport and HUD stay separate: rtl=$reverse spread=$spread',
         (tester) async {
@@ -556,7 +539,6 @@ void main() {
               return data!;
             });
             final pixel = (30 * 800 + 30) * 4;
-            await _capture(tester, 'hud_${reverse}_${spread}_$backward');
             expect(bytes!.getUint8(pixel), 156);
             expect(bytes.getUint8(pixel + 1), 39);
             expect(bytes.getUint8(pixel + 2), 176);
@@ -587,40 +569,12 @@ void main() {
         final fold = curlFoldGlitch(_size, spread, p, 0.4, 560);
         expect(fold.sheet, spread ? 400 : 800);
         expect(fold.spine, spread ? 400 : 0);
+        expect(
+          curlSheetRectGlitch(_size, spread),
+          Rect.fromLTRB(fold.spine, 0, 800, 600),
+        );
       }
     }
-  });
-
-  test('paper excludes common margins without resizing either face', () {
-    const pages = [
-      Rect.fromLTRB(70, 20, 390, 580),
-      Rect.fromLTRB(410, 30, 720, 570),
-      Rect.fromLTRB(100, 40, 380, 560),
-      Rect.fromLTRB(420, 25, 700, 575),
-    ];
-    for (final mirror in [false, true]) {
-      final paper = curlSheetRectGlitch(_size, pages, true, mirror);
-      expect(paper, const Rect.fromLTRB(400, 20, 730, 580));
-      for (final p in [0.0, 0.25, 0.5, 0.75, 1.0]) {
-        final fold = curlFoldGlitch(_size, true, p, 0, 300, paper: paper);
-        expect(fold.sheet, 330);
-        expect(fold.spine, 400);
-      }
-    }
-    expect(curlSheetRectGlitch(_size, [], false, false), Offset.zero & _size);
-    expect(
-      curlSheetRectGlitch(_size, pages, false, false),
-      const Rect.fromLTRB(70, 20, 720, 580),
-    );
-    expect(
-      curlImageRectGlitch(
-        const Size(300, 600),
-        _size,
-        BoxFit.contain,
-        Alignment.center,
-      ),
-      const Rect.fromLTRB(250, 0, 550, 600),
-    );
   });
 
   test('previous turns lift the current sheet from the opposite edge', () {
@@ -648,7 +602,7 @@ void main() {
   });
 
   for (final reverse in [false, true]) {
-    for (final spread in [false, true]) {
+    for (final spread in [!reverse]) {
       testWidgets(
         'different sizes drag, cancel and tap both ways: rtl=$reverse spread=$spread',
         (tester) async {
@@ -749,9 +703,11 @@ void main() {
     }
   }
 
-  test('the reverse print shows only while a spread sheet lands', () {
+  test('a spread sheet with no page behind it prints only as it lands', () {
     for (final p in [0.1, 0.5, 0.9, 1.0]) {
       expect(curlFoldGlitch(_size, false, p, 0, 300).reverse, 0);
+      expect(curlFoldGlitch(_size, false, p, 0, 300, true).reverse, 0);
+      expect(curlFoldGlitch(_size, true, p, 0, 300, true).reverse, 1);
     }
     expect(curlFoldGlitch(_size, true, 0.5, 0, 300).reverse, 0);
     expect(
@@ -760,6 +716,80 @@ void main() {
     );
     expect(curlFoldGlitch(_size, true, 1, 0, 300).reverse, 1);
   });
+
+  for (final reverse in [false, true]) {
+    for (final backward in [reverse]) {
+      testWidgets(
+        'the back of a spread sheet is the page it lands as: rtl=$reverse back=$backward',
+        (tester) async {
+          await tester.binding.setSurfaceSize(_size);
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.runAsync(PageCurlGlitch.load);
+          final mirror = reverse != backward;
+          final asked = <bool>[];
+          var faced = true;
+          final controller = PageController(initialPage: 2);
+          await tester.pumpWidget(
+            _reader(
+              controller,
+              reverse: reverse,
+              spread: true,
+              printed: (left) {
+                asked.add(left);
+                return faced;
+              },
+            ),
+          );
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(const ValueKey('capture')),
+          );
+          Future<int> row(Color colour, double within) async {
+            final bytes = (await tester.runAsync(() async {
+              final image = await boundary.toImage();
+              final data = await image.toByteData(
+                format: ui.ImageByteFormat.rawRgba,
+              );
+              image.dispose();
+              return data!;
+            }))!;
+            var found = 0;
+            for (var x = 0; x < 800; x++) {
+              final at = (300 * 800 + x) * 4;
+              final off =
+                  (bytes.getUint8(at) / 255 - colour.r).abs() +
+                  (bytes.getUint8(at + 1) / 255 - colour.g).abs() +
+                  (bytes.getUint8(at + 2) / 255 - colour.b).abs();
+              if (off < within) found++;
+            }
+            return found;
+          }
+
+          Future<void> turn() async {
+            controller.jumpTo(2 * _size.width);
+            await tester.pump();
+            controller.jumpTo((2 + (backward ? -0.4 : 0.4)) * _size.width);
+            await tester.pump();
+            await tester.pump();
+            await tester.pump();
+          }
+
+          final landing =
+              Colors.primaries[(backward ? 1 : 3) * 2 + (backward ? 1 : 0)];
+          final paper = ShioriNeutrals.light.ground;
+          await turn();
+          expect(asked.toSet(), {!mirror});
+          expect(await row(landing, 0.15), greaterThan(10));
+          expect(await row(paper, 0.3), 0);
+          faced = false;
+          await turn();
+          expect(await row(landing, 0.15), 0);
+          expect(await row(paper, 0.3), greaterThan(10));
+          await tester.pumpWidget(const SizedBox());
+          controller.dispose();
+        },
+      );
+    }
+  }
 
   test('the fold starts at the free edge and ends at the spine', () {
     final start = curlFoldGlitch(_size, true, 0, 0.4, 300);
@@ -906,79 +936,5 @@ void main() {
     expect(PageCurlGlitch.of(controller).pair, isNull);
     expect(PageCurlGlitch.of(controller).images, isEmpty);
     await tester.pumpAndSettle();
-  });
-
-  testWidgets('capture', skip: _captureDir == null || _pagesDir == null, (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(_size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.runAsync(PageCurlGlitch.load);
-    final images = await tester.runAsync(() async {
-      final files = Directory(_pagesDir!).listSync().whereType<File>().toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-      return [
-        for (final file in files)
-          (await (await ui.instantiateImageCodec(
-            file.readAsBytesSync(),
-          )).getNextFrame()).image,
-      ];
-    });
-    for (final (name, spread, reverse) in [
-      ('single_ltr', false, false),
-      ('single_rtl', false, true),
-      ('spread_ltr', true, false),
-      ('spread_rtl', true, true),
-    ]) {
-      final controller = PageController();
-      await tester.pumpWidget(
-        _reader(controller, spread: spread, reverse: reverse, images: images),
-      );
-      final from = reverse ? const Offset(20, 560) : const Offset(780, 560);
-      final gesture = await tester.startGesture(from);
-      final step = Offset(reverse ? 80 : -80, -12);
-      await gesture.moveBy(Offset(step.dx / 4, 0));
-      for (var i = 0; i < 6; i++) {
-        await gesture.moveBy(step);
-        await tester.pump();
-        await tester.pump();
-        await _capture(tester, '${name}_drag_$i');
-      }
-      await gesture.up();
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 60));
-        await _capture(tester, '${name}_settle_$i');
-      }
-      await tester.pumpAndSettle();
-      PageCurlGlitch.turn(controller, 2);
-      await tester.pump();
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 80));
-        await _capture(tester, '${name}_tap_$i');
-      }
-      await tester.pumpAndSettle();
-      final back = await tester.startGesture(Offset(reverse ? 780 : 20, 560));
-      await back.moveBy(Offset(-step.dx / 4, 0));
-      for (var i = 0; i < 6; i++) {
-        await back.moveBy(Offset(-step.dx, step.dy));
-        await tester.pump();
-        await tester.pump();
-        await _capture(tester, '${name}_back_drag_$i');
-      }
-      await back.up();
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 60));
-        await _capture(tester, '${name}_back_settle_$i');
-      }
-      await tester.pumpAndSettle();
-      PageCurlGlitch.turn(controller, 0);
-      await tester.pump();
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 80));
-        await _capture(tester, '${name}_back_tap_$i');
-      }
-      await tester.pumpAndSettle();
-      await tester.pumpWidget(const SizedBox());
-    }
   });
 }

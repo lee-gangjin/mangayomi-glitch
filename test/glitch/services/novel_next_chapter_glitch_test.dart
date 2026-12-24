@@ -26,8 +26,9 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import '../repositories/settle_database_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
@@ -197,8 +198,8 @@ void main() {
       Object? keyFor(int id) => prepared.paginations.keys
           .where((key) => (key as (int?, String, Object)).$1 == id)
           .firstOrNull;
-      Future<void> until(bool Function() done) async {
-        for (var i = 0; i < 500 && !done(); i++) {
+      Future<void> until(bool Function() done, {int attempts = 500}) async {
+        for (var i = 0; i < attempts && !done(); i++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 10)),
           );
@@ -288,23 +289,15 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       final dynamic middle = tester.state(find.byType(NovelWebView).last);
       await until(() => middle.scrolled);
+      expect(middle.scrolled, isTrue);
+      // Finish the replacement's history write before disposing its providers.
+      await settleDatabaseGlitch(tester);
       await tester.pumpWidget(const SizedBox());
       expect(fullscreenChanges, [false]);
       lease.close();
       container.dispose();
       await tester.pump(const Duration(seconds: 3));
-      var drained = false;
-      dbWriteQueue
-          .run(() {})
-          .then((_) => dbWriteQueue.run(() {}))
-          .then((_) => drained = true);
-      for (var i = 0; i < 200 && !drained; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(drained, true);
+      await settleDatabaseGlitch(tester);
       expect(tester.takeException(), isNull);
     },
   );

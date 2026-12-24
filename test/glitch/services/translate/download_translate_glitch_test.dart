@@ -2,6 +2,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'dart:typed_data';
@@ -20,14 +21,92 @@ class _Disabled extends DownloadTranslateSettingNotifierGlitch {
 }
 
 void main() {
-  test('desktop keeps translating when hidden; mobile requires foreground', () {
+  test('desktop keeps translating when hidden; Android requires resumed; '
+      'iPhone stops only in the real background', () {
+    bool foreground(AppLifecycleState? state, bool ios, bool android) =>
+        downloadTranslationForegroundGlitch(state, ios: ios, android: android);
     for (final state in [null, ...AppLifecycleState.values]) {
-      expect(downloadTranslationForegroundGlitch(state, mobile: false), isTrue);
+      final resumed = state == null || state == AppLifecycleState.resumed;
+      expect(foreground(state, false, false), isTrue);
+      expect(foreground(state, false, true), resumed);
       expect(
-        downloadTranslationForegroundGlitch(state, mobile: true),
-        state == null || state == AppLifecycleState.resumed,
+        foreground(state, true, false),
+        resumed || state == AppLifecycleState.inactive,
       );
     }
+  });
+  test('iPhone holds a manual run in the background and resumes it once; '
+      'a cancelled run stays cancelled', () async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    void life(AppLifecycleState state) =>
+        binding.handleAppLifecycleStateChanged(state);
+    void background() => [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ].forEach(life);
+    void foreground() => [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(life);
+    life(AppLifecycleState.resumed);
+    final attempts = <GlitchRequestCancellation>[];
+    var release = Completer<void>();
+    Future<void> run(GlitchRequestCancellation attempt) async {
+      attempts.add(attempt);
+      final cancelled = Completer<void>();
+      attempt.listen(cancelled.complete);
+      await Future.any([release.future, cancelled.future]);
+      attempt.throwIfCancelled();
+    }
+
+    final passthrough = GlitchRequestCancellation();
+    release.complete();
+    await foregroundTranslationGlitch(passthrough, run, ios: false);
+    expect(attempts.single, same(passthrough));
+
+    attempts.clear();
+    release = Completer<void>();
+    final parent = GlitchRequestCancellation();
+    var finished = false;
+    final job = foregroundTranslationGlitch(
+      parent,
+      run,
+      ios: true,
+    ).then((_) => finished = true);
+    await pumpEventQueue();
+    life(AppLifecycleState.inactive);
+    await pumpEventQueue();
+    expect(attempts, hasLength(1));
+    expect(() => attempts.single.throwIfCancelled(), returnsNormally);
+    life(AppLifecycleState.hidden);
+    life(AppLifecycleState.paused);
+    await pumpEventQueue();
+    expect(() => attempts.single.throwIfCancelled(), throwsA(anything));
+    expect(attempts, hasLength(1));
+    expect(finished, isFalse);
+    foreground();
+    await pumpEventQueue();
+    expect(attempts, hasLength(2));
+    release.complete();
+    await job;
+    expect(finished, isTrue);
+    expect(() => parent.throwIfCancelled(), returnsNormally);
+
+    attempts.clear();
+    release = Completer<void>();
+    final manual = GlitchRequestCancellation();
+    final cancelledJob = foregroundTranslationGlitch(manual, run, ios: true);
+    await pumpEventQueue();
+    background();
+    await pumpEventQueue();
+    expect(() => attempts.single.throwIfCancelled(), throwsA(anything));
+    manual.cancel();
+    await expectLater(cancelledJob, throwsA(isA<GlitchRequestCancelled>()));
+    foreground();
+    await pumpEventQueue();
+    expect(attempts, hasLength(1));
   });
   late Directory directory;
   late Chapter chapter;

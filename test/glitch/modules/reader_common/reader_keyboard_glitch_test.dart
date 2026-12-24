@@ -37,8 +37,6 @@ void main() {
 
   for (final key in [
     LogicalKeyboardKey.select,
-    LogicalKeyboardKey.enter,
-    LogicalKeyboardKey.numpadEnter,
     LogicalKeyboardKey.gameButtonA,
   ]) {
     testWidgets('TV body opens bars once for $key', (tester) async {

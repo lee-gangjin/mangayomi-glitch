@@ -31,31 +31,6 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import '../../repositories/download_queue_database_glitch.dart';
 import 'wait_glitch.dart';
 
-class _Handed implements DownloadTransportGlitch {
-  int hands = 0;
-  final kinds = <String>[];
-  @override
-  bool get detached => true;
-  @override
-  bool accepts(DownloadTransferGlitch transfer) =>
-      (transfer.kind == 'video' || transfer.kind == 'file') && transfer.system;
-  @override
-  Future<void> transfer(
-    DownloadTransferGlitch transfer,
-    DownloadFetchGlitch fetch,
-    void Function(double fraction) progress,
-  ) async {
-    await const DartDownloadTransportGlitch().transfer(
-      transfer,
-      fetch,
-      progress,
-    );
-    kinds.add(transfer.kind);
-    hands++;
-    throw const DownloadHandedGlitch();
-  }
-}
-
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);
   final String path;
@@ -184,7 +159,6 @@ void main() {
     generation: generation,
     identity: 'identity-$id',
     title: 'Episode $id',
-    series: 'Series',
     temp: Directory('${root.path}/Series/.tmp-$id'),
     files: [
       PageUrl(
@@ -209,7 +183,6 @@ void main() {
     generation: generation,
     identity: 'identity-$id',
     title: 'Chapter $id',
-    series: 'Series',
     translate: translate,
     files: [
       for (final (index, name) in ['p1.png', 'p2.jpg'].indexed)
@@ -241,9 +214,21 @@ void main() {
         generation: generation,
         identity: 'identity-$id',
         title: 'Episode $id',
-        series: 'Series',
         files: [PageUrl(origin('video.mp4'), fileName: output(id))],
       );
+
+  void connect(Duration interval) {
+    assistant = AssistantDownloadTransportGlitch(
+      fallbacks: () => transports,
+      config: () => config,
+      enabled: () => enabled,
+      log: logs.add,
+      network: () => networkSettings,
+      loopback: (_) => false,
+      interval: interval,
+    );
+    transports = [assistant, const DartDownloadTransportGlitch()];
+  }
 
   DownloadEngineGlitch build(
     DownloadTransferGlitch Function(int id, int generation) transfer,
@@ -474,16 +459,7 @@ void main() {
       url: 'http://127.0.0.1:${server.port}',
       token: 'tok',
     );
-    assistant = AssistantDownloadTransportGlitch(
-      fallbacks: () => transports,
-      config: () => config,
-      enabled: () => enabled,
-      log: logs.add,
-      network: () => networkSettings,
-      loopback: (_) => false,
-      interval: const Duration(milliseconds: 50),
-    );
-    transports = [assistant, const DartDownloadTransportGlitch()];
+    connect(const Duration(milliseconds: 50));
   });
 
   tearDown(() async {
@@ -567,6 +543,29 @@ void main() {
     await untilGlitch(() => assistant.delegated.value.isEmpty);
   });
 
+  test(
+    'a hold keeps the remote job and defers its result until release',
+    () async {
+      await add(1);
+      final running = build(video);
+      await running.start();
+      await running.idle();
+      running.hold();
+      assistant.suspend();
+      jobs[puts.single['key']]!['state'] = 'complete';
+      await assistant.poll();
+      await running.idle();
+      expect(stage(1), DownloadStageGlitch.handed);
+      expect(putsBeforeResult, isNull);
+      expect(deletes, 0);
+      running.release();
+      await untilGlitch(() => stage(1) == DownloadStageGlitch.complete);
+      await running.idle();
+      expect(puts, hasLength(1));
+      expect(File(output(1)).readAsBytesSync(), resultBytes);
+    },
+  );
+
   test('a delayed 404 cannot remove or requeue the next generation', () async {
     await add(1);
     final running = build(video);
@@ -596,13 +595,11 @@ void main() {
   test(
     'unchanged polls do not notify rows and completion notifies once',
     () async {
+      connect(const Duration(hours: 1));
       await add(1);
       final running = build(video);
       await running.start();
       await running.idle();
-      assistant.detach();
-      await untilGlitch(() => statusInFlight == 0);
-      assistant.attach(running);
       var notifications = 0;
       assistant.delegated.addListener(() => notifications++);
       for (var i = 0; i < 20; i++) {
@@ -617,13 +614,11 @@ void main() {
   );
 
   test('a status response after detach cannot return the handed job', () async {
+    connect(const Duration(hours: 1));
     await add(1);
     final running = build(hls);
     await running.start();
     await running.idle();
-    assistant.detach();
-    await untilGlitch(() => statusInFlight == 0);
-    assistant.attach(running);
     statusDelay = const Duration(milliseconds: 100);
     completeOnPoll = true;
     final pending = assistant.poll();
@@ -823,7 +818,6 @@ void main() {
           generation: generation,
           identity: 'identity-$id',
           title: 'Episode $id',
-          series: 'Series',
           subtitles: [
             Track(file: origin('sub.srt'), label: 'English'),
             Track(file: origin('missing.srt'), label: 'Korean'),
@@ -897,30 +891,6 @@ void main() {
     );
     expect(deletes, 1);
     expect(puts.length, 1);
-  });
-
-  test('a result archive a system session fetched is unpacked when the '
-      'chapter comes back', () async {
-    await add(16);
-    final system = _Handed();
-    transports = [assistant, system, const DartDownloadTransportGlitch()];
-    final running = build(images);
-    await running.start();
-    await running.idle();
-    jobs[puts.single['key']]!['state'] = 'complete';
-    await untilGlitch(() => system.hands == 1);
-    await running.idle();
-    expect(stage(16), DownloadStageGlitch.handed);
-    expect(system.kinds, ['file']);
-    final chapter = Directory('${root.path}/Series/Chapter 16');
-    expect(File('${chapter.path}/.glitch-assistant.zip').existsSync(), true);
-    await running.returned(16, downloadRepository.getById(16)!.generation);
-    await untilGlitch(() => stage(16) == DownloadStageGlitch.complete);
-    await running.idle();
-    expect(File('${chapter.path}/000.png').readAsBytesSync(), png);
-    expect(File('${chapter.path}/001.jpg').readAsBytesSync(), jpeg);
-    expect(File('${chapter.path}/.glitch-assistant.zip').existsSync(), false);
-    expect(deletes, 1);
   });
 
   test('an assistant without page OCR or a translation model is logged once '
@@ -1117,6 +1087,14 @@ void main() {
       png,
     );
     expect(deletes, 1);
+  });
+
+  test('a virtual text page keeps the chapter on the device', () {
+    final files = [PageUrl('https://example.org/cover.png')];
+    final job = DownloadTransferGlitch(kind: 'images', files: files, id: 42);
+    expect(assistant.accepts(job), isTrue);
+    files.add(PageUrl('http://tachiyomi-lib-textinterceptor/Title/Caption'));
+    expect(assistant.accepts(job), isFalse);
   });
 
   test('an assistant without translate post-processing gets a plain images '

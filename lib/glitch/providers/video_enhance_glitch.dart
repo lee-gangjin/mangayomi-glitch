@@ -238,6 +238,9 @@ bool shaderUpscaleWantedGlitch(
 
 const planarHwdecGlitch = 'mediacodec-copy';
 
+String playbackHwdecGlitch(String requested, bool hardware, String? override) =>
+    hardware && requested != 'no' ? override ?? requested : requested;
+
 String? planarHwdecWantedGlitch(
   T Function<T>(ProviderListenable<T>) read,
   int? sourceId, [

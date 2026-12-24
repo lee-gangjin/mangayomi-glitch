@@ -87,6 +87,7 @@ class LiveSyncDiagnosticsGlitch {
     'reading_active',
     'session_changed',
     'settings_unavailable',
+    'repositories_unavailable',
     'events_unavailable',
     'unchanged',
     'empty',

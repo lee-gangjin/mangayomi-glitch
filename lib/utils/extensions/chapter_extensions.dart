@@ -15,8 +15,6 @@ import 'package:mangayomi/router/push_router.dart';
 import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 import 'package:mangayomi/providers/track_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
-import 'package:mangayomi/services/download_manager/m_downloader.dart';
 import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 import 'package:path/path.dart' as p;
@@ -50,13 +48,6 @@ extension ChapterExtension on Chapter {
 
   void cancelDownloads(int? downloadId) {
     DownloadControlGlitch.cancel(id!); // GLITCH
-    // Cancel via the Isolate pool (new system)
-    DownloadIsolatePool.instance.cancelTask('$id');
-    DownloadIsolatePool.instance.cancelTask('m3u8_$id');
-
-    // Clean the map for compatibility
-    isolateChapsSendPorts.remove('$id');
-
     downloadRepository.deleteAll([id!, ?downloadId]);
   }
 

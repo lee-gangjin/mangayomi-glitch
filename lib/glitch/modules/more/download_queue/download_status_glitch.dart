@@ -22,7 +22,6 @@ String? downloadStatusTextGlitch(
     DownloadStageGlitch.waiting => switch (DownloadWaitGlitch.of(row.detail)) {
       DownloadWaitGlitch.network => ko ? '연결 대기' : 'Waiting for connection',
       DownloadWaitGlitch.wifi => ko ? 'Wi-Fi 대기' : 'Waiting for Wi-Fi',
-      DownloadWaitGlitch.app => ko ? '앱 복귀 대기' : 'Waiting for app',
       DownloadWaitGlitch.retry => [
         ko ? '재시도 대기' : 'Waiting to retry',
         ?DownloadWaitGlitch.message(row.detail),

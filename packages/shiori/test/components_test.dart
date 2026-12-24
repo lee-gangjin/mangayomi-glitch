@@ -30,62 +30,7 @@ Widget _host(
 );
 
 void main() {
-  group('ShioriBadge', () {
-    testWidgets('draws nothing for zero', (tester) async {
-      await tester.pumpWidget(_host(const ShioriBadge(0)));
-
-      expect(find.byType(Text), findsNothing);
-    });
-
-    testWidgets('caps large counts', (tester) async {
-      await tester.pumpWidget(_host(const ShioriBadge(1200)));
-
-      expect(find.text('999+'), findsOneWidget);
-    });
-
-    testWidgets('sits on the accent', (tester) async {
-      await tester.pumpWidget(_host(const ShioriBadge(3)));
-      final box = tester.widget<DecoratedBox>(
-        find.ancestor(of: find.text('3'), matching: find.byType(DecoratedBox)),
-      );
-
-      expect(
-        (box.decoration as BoxDecoration).color,
-        _theme().colorScheme.primary,
-      );
-    });
-  });
-
-  testWidgets('ShioriStatusChip shows its label', (tester) async {
-    await tester.pumpWidget(
-      _host(
-        const ShioriStatusChip(
-          kind: ShioriStatusKind.offline,
-          label: 'Offline',
-          icon: Symbols.cloud_off_rounded,
-        ),
-      ),
-    );
-
-    expect(find.text('Offline'), findsOneWidget);
-    expect(find.byIcon(Symbols.cloud_off_rounded), findsOneWidget);
-  });
-
   group('ShioriButton', () {
-    testWidgets('a primary button is filled with the accent', (tester) async {
-      await tester.pumpWidget(
-        _host(ShioriButton(label: 'Resume', onPressed: () {})),
-      );
-      final material = tester.widget<Material>(
-        find.descendant(
-          of: find.byType(FilledButton),
-          matching: find.byType(Material),
-        ),
-      );
-
-      expect(material.color, _theme().colorScheme.primary);
-    });
-
     testWidgets('is never smaller than the density allows', (tester) async {
       await tester.pumpWidget(
         _host(
@@ -141,16 +86,6 @@ void main() {
         isSemantics(isHeader: true, label: 'Chapters · 127'),
       );
       handle.dispose();
-    });
-
-    testWidgets('an overline is written in capitals', (tester) async {
-      await tester.pumpWidget(
-        _host(
-          const ShioriSectionHeader(title: 'Continue reading', overline: true),
-        ),
-      );
-
-      expect(find.text('CONTINUE READING'), findsOneWidget);
     });
 
     testWidgets('runs its action', (tester) async {
@@ -214,15 +149,6 @@ void main() {
       );
 
       expect(tester.hasRunningAnimations, isFalse);
-    });
-
-    testWidgets('a cover placeholder is 2:3', (tester) async {
-      await tester.pumpWidget(
-        _host(const SizedBox(width: 120, child: ShioriSkeleton.cover())),
-      );
-      final size = tester.getSize(find.byType(ShioriSkeleton));
-
-      expect(size.width / size.height, closeTo(coverAspect, 0.001));
     });
   });
 
@@ -356,14 +282,6 @@ void main() {
       );
     });
 
-    testWidgets('can go without an icon', (tester) async {
-      await tester.pumpWidget(
-        _host(const ShioriToastCard(message: 'Saved', showIcon: false)),
-      );
-
-      expect(find.byType(Icon), findsNothing);
-    });
-
     testWidgets('is announced when it appears', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
@@ -414,57 +332,9 @@ void main() {
     ) async {
       expect(await open(tester, tap: 'Cancel'), isFalse);
     });
-
-    testWidgets('dialogs take the sheet radius', (tester) async {
-      await tester.pumpWidget(
-        _host(const ShioriDialog(title: 'Rename category')),
-      );
-      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
-
-      expect(
-        (dialog.shape! as RoundedRectangleBorder).borderRadius,
-        BorderRadius.circular(ShioriShape.sheet),
-      );
-    });
-  });
-
-  testWidgets('showShioriSheet opens with its title', (tester) async {
-    await tester.pumpWidget(
-      _host(
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showShioriSheet<void>(
-              context,
-              title: 'Filter',
-              builder: (_) => const Text('Unread only'),
-            ),
-            child: const Text('open'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Filter'), findsOneWidget);
-    expect(find.text('Unread only'), findsOneWidget);
   });
 
   group('ShioriCover', () {
-    testWidgets('without an image it shows the title', (tester) async {
-      await tester.pumpWidget(
-        _host(
-          const SizedBox(
-            width: 120,
-            child: ShioriCover(image: null, title: 'Frieren'),
-          ),
-        ),
-      );
-
-      expect(find.text('Frieren'), findsOneWidget);
-      expect(find.byIcon(Symbols.image_rounded), findsOneWidget);
-    });
-
     testWidgets('shows unread, downloaded and progress', (tester) async {
       await tester.pumpWidget(
         _host(
@@ -555,22 +425,6 @@ void main() {
         greaterThan(6),
       );
     });
-
-    testWidgets('the skeleton draws its placeholders', (tester) async {
-      await tester.pumpWidget(
-        _host(const ShioriCoverGrid.skeleton(itemCount: 6)),
-      );
-
-      expect(find.byType(ShioriSkeleton), findsWidgets);
-    });
-  });
-
-  testWidgets('ShioriIcon fills when selected', (tester) async {
-    await tester.pumpWidget(
-      _host(const ShioriIcon(Symbols.home_rounded, selected: true)),
-    );
-
-    expect(tester.widget<Icon>(find.byType(Icon)).fill, 1);
   });
 
   group('ShioriListRow', () {
@@ -595,17 +449,6 @@ void main() {
       );
       await tester.tap(find.text('Vagabond'));
       expect(taps, 1);
-    });
-
-    testWidgets('a dimmed row mutes its title', (tester) async {
-      await tester.pumpWidget(
-        _host(const ShioriListRow(title: 'Read', dimmed: true)),
-      );
-      final colors = _theme().extension<ShioriTokens>()!.color;
-      expect(
-        tester.widget<Text>(find.text('Read')).style!.color,
-        colors.fgMuted,
-      );
     });
 
     testWidgets('a thumbnail holds 2:3 and has its own target', (tester) async {

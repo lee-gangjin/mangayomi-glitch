@@ -155,6 +155,7 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
   );
   late PageMode _pageMode = readerController.getPageMode();
   late ReaderMode _readerMode = readerController.getReaderMode();
+  NovelReaderController? _popHistoryGlitch; // GLITCH
   late final String? _novelInitialProgressGlitch; // GLITCH
   final _novelScrollTapGlitch =
       ReaderScrollTapIntentGlitch(); // GLITCH
@@ -171,7 +172,7 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
   void scrollToTtsParagraph(int index) => _sequenceGlitch.paragraph(index); // GLITCH
 
   void onScroll() {
-    if (_sequenceGlitch.initialized) { _sequenceGlitch.positionChanged(); return; } // GLITCH
+    if (_sequenceGlitch.initialized) return; // GLITCH
     if (scrollController.hasClients) {
       offset = scrollController.offset;
       maxOffset = scrollController.position.maxScrollExtent;
@@ -214,7 +215,8 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
 
   late bool _isBookmarked = readerController.getChapterBookmarked();
 
-  bool _isView = false;
+  final _menuVisible = ValueNotifier(false);
+  bool get _isView => _menuVisible.value;
   final _keyboardFocusNode = FocusNode();
 
   double get pixelRatio => View.of(context).devicePixelRatio;

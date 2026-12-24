@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/models/download.dart';
-import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/services/download_manager/download_gate.dart';
 import 'package:mangayomi/services/download_manager/download_queue_order.dart';
 
@@ -17,14 +16,13 @@ typedef DownloadLimitsGlitch = ({
 });
 typedef DownloadNetworkGlitch = ({bool online, bool unmetered});
 typedef DownloadActivityGlitch = ({DownloadStageGlitch stage, double fraction});
-typedef DownloadQueueGlitch = ({Set<int> pending, int blocked, int idle});
+typedef DownloadQueueGlitch = ({Set<int> pending, int blocked});
 
 class DownloadRunGlitch {
-  DownloadRunGlitch._(this._engine, this.job, this.wifiOnly, this.prepareOnly);
+  DownloadRunGlitch._(this._engine, this.job, this.wifiOnly);
   final DownloadEngineGlitch _engine;
   final DownloadJobGlitch job;
   final bool wifiOnly;
-  final bool prepareOnly;
   final _aborts = <void Function()>[];
   DownloadStageGlitch _stage = DownloadStageGlitch.queued;
   double _fraction = 0;
@@ -59,6 +57,7 @@ class DownloadRunGlitch {
     if (!await _engine.store.stage(job.id, job.generation, stage)) {
       throw const DownloadCancelledGlitch();
     }
+    check();
     _stage = stage;
     _engine._publish();
   }
@@ -104,10 +103,6 @@ class DownloadEngineGlitch {
     required this.runner,
     required this.limits,
     required this.network,
-    this.foreground = _always,
-    this.canStart = _whenever,
-    this.prepareAhead = _none,
-    this.transferParallel = _never,
     this.prepareFirst = _never,
     this.store = const DownloadStoreGlitch(),
     this.onPending,
@@ -122,10 +117,6 @@ class DownloadEngineGlitch {
   final Future<void> Function(DownloadRunGlitch) runner;
   final DownloadLimitsGlitch Function() limits;
   final DownloadNetworkGlitch Function() network;
-  final bool Function() foreground;
-  final bool Function(bool planned) canStart;
-  final int Function() prepareAhead;
-  final bool Function() transferParallel;
   final bool Function() prepareFirst;
   final DownloadStoreGlitch store;
   final void Function(Set<int>)? onPending;
@@ -139,23 +130,17 @@ class DownloadEngineGlitch {
   final queue = ValueNotifier<DownloadQueueGlitch>((
     pending: const {},
     blocked: 0,
-    idle: 0,
   ));
   final _active = <int, DownloadRunGlitch>{};
   final _nextStart = <String, DateTime>{};
   final _wifiOnly = <int, bool>{};
   final _settlers = <int, List<Completer<void>>>{};
   Timer? _timer;
-  bool _paused = false, _held = false;
+  bool _started = false, _paused = false, _held = false;
   bool _pumping = false, _again = false, _closed = false;
   Completer<void>? _idle;
 
-  static bool _always() => true;
-  static bool _whenever(bool planned) => true;
   static bool _never() => false;
-  static int _none() => 0;
-  static const _prepareLimit = 2;
-
   bool get paused => _paused;
   bool get held => _held;
   int get activeCount => _active.length;
@@ -163,6 +148,7 @@ class DownloadEngineGlitch {
   Future<void> start({bool paused = false}) async {
     _paused = paused;
     await store.recover();
+    _started = true;
     wake();
   }
 
@@ -186,7 +172,7 @@ class DownloadEngineGlitch {
   }
 
   void wake() {
-    if (_closed) return;
+    if (_closed || !_started) return;
     _again = true;
     if (!_pumping) unawaited(_pump());
   }
@@ -205,9 +191,7 @@ class DownloadEngineGlitch {
   void pause() {
     if (_paused) return;
     _paused = true;
-    for (final run in _active.values.toList()) {
-      run._abort();
-    }
+    _stopActive();
   }
 
   void resume() {
@@ -218,13 +202,17 @@ class DownloadEngineGlitch {
   void hold() {
     if (_held) return;
     _held = true;
+    _stopActive();
+  }
+
+  void _stopActive() {
+    wake();
     for (final run in _active.values.toList()) {
       run._abort();
     }
   }
 
   void release() {
-    if (!_held) return;
     _held = false;
     wake();
   }
@@ -232,9 +220,7 @@ class DownloadEngineGlitch {
   Future<void> close() async {
     _closed = true;
     _timer?.cancel();
-    for (final run in _active.values.toList()) {
-      run._abort();
-    }
+    _stopActive();
     for (final id in _settlers.keys.toList()) {
       _settle(id);
     }
@@ -271,6 +257,7 @@ class DownloadEngineGlitch {
         FlutterErrorDetails(exception: error, stack: stack),
       );
     } finally {
+      if (_closed) _again = false;
       _pumping = false;
       _rest();
     }
@@ -293,11 +280,10 @@ class DownloadEngineGlitch {
             retryAt: row.retryAt,
             attempts: row.attempts,
             prepared: row.transferPlan != null,
-            direct: chapter.manga.value!.itemType == ItemType.novel,
           ),
     ];
     final ids = {for (final job in jobs) job.id};
-    var blockedCount = 0, idleCount = 0;
+    var blockedCount = 0;
     onPending?.call(ids);
     _wifiOnly.removeWhere((id, _) => !ids.contains(id));
     for (final id in asked) {
@@ -307,7 +293,7 @@ class DownloadEngineGlitch {
       }
     }
     if (_paused || _held || _closed) {
-      queue.value = (pending: ids, blocked: 0, idle: ids.length);
+      queue.value = (pending: ids, blocked: 0);
       return;
     }
     final limit = limits();
@@ -321,43 +307,20 @@ class DownloadEngineGlitch {
       if (next == null || at.isBefore(next!)) next = at;
     }
 
-    final ahead = prepareAhead();
-    final split = ahead > 0;
-    final parallel = transferParallel();
-    final sourceLimit = split && limit.delaySeconds <= 0 ? _prepareLimit : 1;
-    final preparingSources = <String, int>{};
-    final busy = <String>{};
-    var preparing = 0, transferring = 0;
-    for (final run in _active.values) {
-      if (run.prepareOnly) {
-        preparing++;
-        preparingSources[run.job.source] =
-            (preparingSources[run.job.source] ?? 0) + 1;
-      } else {
-        transferring++;
-        busy.add(run.job.source);
-      }
-    }
-    var ready = jobs
-        .where(
-          (job) =>
-              job.prepared &&
-              job.stage != DownloadStageGlitch.handed &&
-              !_active.containsKey(job.id),
-        )
-        .length;
+    final busy = {for (final run in _active.values) run.job.source};
     final capacity = limit.concurrent.clamp(1, 16);
     final order = prepareFirst()
         ? [...jobs.where((j) => !j.prepared), ...jobs.where((j) => j.prepared)]
         : jobs;
     for (final job in order) {
+      if (_paused || _held || _closed) return;
       if (_active.containsKey(job.id)) continue;
       final current = job.stage == DownloadStageGlitch.handed
           ? null
           : store.currentRow(job.id, job.generation);
       if (current == null ||
           DownloadStageGlitch.of(current) == DownloadStageGlitch.handed) {
-        idleCount++;
+        _settle(job.id);
         continue;
       }
       final wifiOnly = _wifiOnly[job.id] ?? limit.wifiOnly;
@@ -365,16 +328,9 @@ class DownloadEngineGlitch {
           ? DownloadWaitGlitch.network
           : wifiOnly && !net.unmetered
           ? DownloadWaitGlitch.wifi
-          : job.stage == DownloadStageGlitch.waiting &&
-                job.wait == DownloadWaitGlitch.app &&
-                !foreground()
-          ? DownloadWaitGlitch.app
-          : !canStart(job.prepared)
-          ? DownloadWaitGlitch.app
           : null;
       if (blocked != null) {
         blockedCount++;
-        idleCount++;
         if (job.stage != DownloadStageGlitch.waiting || job.wait != blocked) {
           await store.wait(job.id, job.generation, blocked);
         }
@@ -385,42 +341,22 @@ class DownloadEngineGlitch {
           job.wait == DownloadWaitGlitch.retry &&
           job.retryAt > time.millisecondsSinceEpoch) {
         later(DateTime.fromMillisecondsSinceEpoch(job.retryAt));
-        idleCount++;
         _settle(job.id);
         continue;
       }
-      final planned = current.transferPlan != null;
-      final prepare = split && !planned && !job.direct;
-      if (prepare) {
-        if (preparing >= _prepareLimit * 2 || ready + preparing >= ahead) {
-          continue;
-        }
-        if ((preparingSources[job.source] ?? 0) >= sourceLimit) continue;
-      } else {
-        if (transferring >= capacity) continue;
-        if ((!parallel || job.direct) && busy.contains(job.source)) continue;
+      if (_active.length >= capacity || busy.contains(job.source)) continue;
+      final gate = _nextStart[job.source];
+      if (gate != null && gate.isAfter(time)) {
+        later(gate);
+        continue;
       }
-      if (prepare || !split || job.direct) {
-        final gate = _nextStart[job.source];
-        if (gate != null && gate.isAfter(time)) {
-          later(gate);
-          continue;
-        }
-        _nextStart[job.source] = time.add(_delay(limit.delaySeconds));
-      }
-      if (prepare) {
-        preparing++;
-        preparingSources[job.source] = (preparingSources[job.source] ?? 0) + 1;
-      } else {
-        transferring++;
-        busy.add(job.source);
-        if (planned && job.prepared) ready--;
-      }
-      final run = DownloadRunGlitch._(this, job, wifiOnly, prepare);
+      _nextStart[job.source] = time.add(_delay(limit.delaySeconds));
+      busy.add(job.source);
+      final run = DownloadRunGlitch._(this, job, wifiOnly);
       _active[job.id] = run;
       unawaited(_execute(run));
     }
-    queue.value = (pending: ids, blocked: blockedCount, idle: idleCount);
+    queue.value = (pending: ids, blocked: blockedCount);
     _publish();
     if (next != null) {
       final wait = next!.difference(now());
@@ -438,15 +374,14 @@ class DownloadEngineGlitch {
       onCompleted?.call(job.id);
     } on DownloadCancelledGlitch {
       await _requeue(run);
-    } on DownloadPreparedGlitch {
-      await _requeue(run);
     } on DownloadHandedGlitch {
       await run._writes;
       await store.stage(job.id, job.generation, DownloadStageGlitch.handed);
-    } on DownloadBlockedGlitch catch (error) {
-      await run._writes;
-      await store.wait(job.id, job.generation, error.wait);
     } on DownloadFatalGlitch catch (error, stack) {
+      if (run.cancelled) {
+        await _requeue(run);
+        return;
+      }
       onFault?.call(job.id, error, stack);
       await run._writes;
       await _fail(job, error.message);
@@ -462,7 +397,11 @@ class DownloadEngineGlitch {
       if (identical(_active[job.id], run)) _active.remove(job.id);
       _settle(job.id);
       _publish();
-      wake();
+      if (_closed) {
+        _rest();
+      } else {
+        wake();
+      }
     }
   }
 

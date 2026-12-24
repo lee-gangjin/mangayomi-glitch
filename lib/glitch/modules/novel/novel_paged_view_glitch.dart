@@ -18,6 +18,16 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
     bool measureOnlyGlitch = false, // GLITCH
     bool scrollFragmentGlitch = false, // GLITCH
   }) {
+    final illustrations =
+        _sequenceGlitch.entries[sequenceChapterGlitch.id]!.illustrations;
+    final width = _sequenceGlitch.width;
+    final column = _sequenceGlitch.spread && !_readerMode.isContinuous
+        ? (width - 1) / 2
+        : width;
+    final decodeWidth = max(
+      1,
+      (column * View.of(context).devicePixelRatio).ceil(),
+    );
     Widget html(({int paragraph, int wordStart, int wordEnd})? tts) {
       final showTts = tts != null;
       final imageHeaders = novelImageHeadersGlitch(ref, sequenceChapterGlitch);
@@ -31,6 +41,8 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
         // GLITCH
         revision: (
           htmlData,
+          illustrations,
+          decodeWidth,
           fontFamily,
           fontSize,
           lineHeight,
@@ -185,7 +197,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
                   final customWidget = _buildCustomWidgets(
                     element,
                     measureBookGlitch,
-                    sequenceChapterGlitch,
+                    illustrations,
                     imagePage,
                     measureOnlyGlitch,
                   );
@@ -197,7 +209,8 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
                         headers: imageHeaders,
                         pageHeight: imagePage,
                         measureOnly: measureOnlyGlitch,
-                        owner: sequenceChapterGlitch,
+                        owner: illustrations,
+                        decodeWidth: decodeWidth,
                       ) ??
                       const SizedBox.shrink();
                 },
@@ -229,7 +242,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
   Widget? _buildCustomWidgets(
     dom.Element element,
     EpubNovel? book,
-    Chapter owner,
+    NovelIllustrationsGlitch owner,
     double? pageHeight,
     bool measureOnly,
   ) {
@@ -247,8 +260,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
           ?.content;
 
       if (image != null) {
-        // A picture in a page view is one page high, as a remote one is: its
-        // height is then known before it is decoded.
+        // A picture in a page view is one page high, as a remote one is, so its height is known before it is decoded.
         if (measureOnly) return SizedBox(height: pageHeight);
         return Container(
           height: pageHeight,

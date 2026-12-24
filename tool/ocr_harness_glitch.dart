@@ -7,7 +7,6 @@ import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/model_store_glitch.dart';
-import 'package:path_provider/path_provider.dart';
 
 final _page = Platform.environment['PAGE'] ?? '';
 final _bundle = Platform.environment['BUNDLE'] ?? '';
@@ -30,7 +29,7 @@ Future<void> main() async {
     final store = UpscaleModelStoreGlitch.instance;
     await store.load();
     final root =
-        '${(await getApplicationCacheDirectory()).path}/glitch_models/1/${store.platform}';
+        '${(await store.directory()).path}/glitch_models/1/${store.platform}';
     final target = Directory('$root/$deviceOcrModelModeGlitch');
     if (!await target.exists()) {
       await Process.run('cp', ['-R', _bundle, target.path]);

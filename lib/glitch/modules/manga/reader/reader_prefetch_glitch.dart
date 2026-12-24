@@ -18,6 +18,20 @@ extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
     }
   }
 
+  List<UChapDataPreload> _unitGlitch(UChapDataPreload? page) =>
+      _sequence
+          .units(page?.chapter?.id)
+          .where((unit) => unit.contains(page))
+          .firstOrNull ??
+      const [];
+
+  List<UChapDataPreload> _spreadGlitch(UChapDataPreload? page) =>
+      _sequence.continuous ? const [] : _unitGlitch(page);
+
+  List<UChapDataPreload> _shownUnitGlitch() => _unitGlitch(
+    pages.elementAtOrNull(pageViewToActualIndex(_currentIndex ?? 0)),
+  );
+
   Future<void> _prefetchPagesInOrderGlitch() async {
     // GLITCH
     final upscaleMode = _upscalePrefetchGlitch.beginSession(
@@ -28,8 +42,19 @@ extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
     if (pages.isEmpty) return;
     final actualIdx = pageViewToActualIndexSync(_currentIndex ?? 0);
     final startIdx = actualIdx.clamp(0, pages.length - 1);
-    _upscalePrefetchGlitch.prepareQueue(pages, startIdx, upscaleMode); // GLITCH
-    _translatePrefetchGlitch.beginSession(ref, startIdx, chapter.mangaId);
+    final shown = max(1, _spreadGlitch(pages[startIdx]).length);
+    _upscalePrefetchGlitch.prepareQueue(
+      pages,
+      startIdx,
+      upscaleMode,
+      shown: shown,
+    ); // GLITCH
+    _translatePrefetchGlitch.beginSession(
+      ref,
+      startIdx,
+      chapter.mangaId,
+      shown: shown,
+    );
 
     final preloadAmount = ref.read(pagePreloadAmountStateProvider);
     // GLITCH

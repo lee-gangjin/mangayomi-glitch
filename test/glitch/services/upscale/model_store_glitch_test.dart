@@ -277,6 +277,110 @@ void main() {
     fresh.dispose();
   });
 
+  group('models kept in the old cache folder', () {
+    late Directory old;
+    late UpscaleModelStoreGlitch moved;
+    File weights(Directory base, int mode) =>
+        File('${base.path}/glitch_models/1/desktop/$mode/weights.bin');
+    setUp(() async {
+      old = Directory('${root.path}/cache')..createSync();
+      final cached = UpscaleModelStoreGlitch(
+        directory: () async => old,
+        platform: 'desktop',
+        baseUrl: store.baseUrl,
+        catalog: store.catalog,
+      );
+      await cached.download(1);
+      await cached.download(4);
+      cached.dispose();
+      moved = UpscaleModelStoreGlitch(
+        directory: () async => root,
+        oldDirectory: () async => old,
+        platform: 'desktop',
+        baseUrl: store.baseUrl,
+        catalog: store.catalog,
+      );
+    });
+    tearDown(() => moved.dispose());
+
+    test('move once without another download', () async {
+      serve = (request) async => fail('downloaded again');
+      await moved.load();
+      expect(moved.installedModes, {1, 4});
+      expect(await moved.pathFor(4), weights(root, 4).parent.path);
+      expect(Directory('${old.path}/glitch_models').existsSync(), isFalse);
+    });
+
+    test('stay in use where they are when the move fails', () async {
+      // A file in the way fails the rename for root too, which CI runs as.
+      final targets = [
+        for (final mode in [1, 4])
+          File(weights(root, mode).parent.path)..createSync(recursive: true),
+      ];
+      await moved.load();
+      for (final target in targets) {
+        target.deleteSync();
+      }
+      expect(moved.installedModes, {1, 4});
+      expect(await moved.pathFor(1), weights(old, 1).parent.path);
+      await moved.remove(1);
+      expect(weights(old, 1).existsSync(), isFalse);
+      await moved.download(1);
+      expect(await moved.pathFor(1), weights(root, 1).parent.path);
+      expect(weights(old, 4).existsSync(), isTrue);
+    }, skip: Platform.isWindows);
+
+    test('stay behind when the system removed some of their files', () async {
+      weights(old, 1).renameSync('${weights(old, 1).path}.rest');
+      await moved.load();
+      expect(moved.installedModes, {4});
+      expect(weights(root, 1).parent.existsSync(), isFalse);
+      expect(File('${weights(old, 1).path}.rest').existsSync(), isTrue);
+    });
+
+    test('never replace a model already in the new folder', () async {
+      await store.download(1);
+      weights(old, 1).writeAsStringSync('broken');
+      await moved.load();
+      expect(moved.installedModes, {1, 4});
+      expect(await moved.pathFor(1), weights(root, 1).parent.path);
+    });
+  });
+
+  test(
+    'a model that cannot be read is kept and works on the next load',
+    () async {
+      await store.download(4);
+      final file = File('${await store.pathFor(4)}/weights.bin');
+      UpscaleModelStoreGlitch again() => UpscaleModelStoreGlitch(
+        directory: () async => root,
+        platform: 'desktop',
+        catalog: store.catalog,
+      );
+      // A folder in its place is unreadable for root too, which CI runs as.
+      final aside = file.renameSync('${file.path}.aside');
+      Directory(file.path).createSync();
+      final blocked = again();
+      await blocked.load();
+      Directory(file.path).deleteSync();
+      aside.renameSync(file.path);
+      expect(blocked.installedModes, isEmpty);
+      expect(file.existsSync(), isTrue);
+      final fresh = again();
+      await fresh.load();
+      expect(fresh.installedModes, {4});
+      file.writeAsBytesSync(List.filled(4096, 0));
+      final corrupt = again();
+      await corrupt.load();
+      expect(corrupt.installedModes, isEmpty);
+      expect(file.existsSync(), isFalse);
+      blocked.dispose();
+      fresh.dispose();
+      corrupt.dispose();
+    },
+    skip: Platform.isWindows,
+  );
+
   test('download remains busy until temporary file cleanup finishes', () async {
     await store.load();
     var finished = false;

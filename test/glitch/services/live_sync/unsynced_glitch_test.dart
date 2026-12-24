@@ -205,6 +205,14 @@ void main() {
 
     await expectLater(
       database.stageChanges({
+        'from_cursor': 'stale',
+        'changes': [state('/valid', '4', 'private-valid')],
+        'next_cursor': 'must-not-save',
+      }),
+      throwsA(isA<LiveSyncErrorGlitch>()),
+    );
+    await expectLater(
+      database.stageChanges({
         'changes': [
           state('/valid', '4', 'private-valid'),
           {'id': 'bad'},

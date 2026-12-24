@@ -1,11 +1,340 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
+import 'package:bot_toast/bot_toast.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+// ignore: implementation_imports
+import 'package:media_kit_video/src/video_controller/android_video_controller/android_video_controller.dart';
+// ignore: depend_on_referenced_packages
+import 'package:synchronized/synchronized.dart';
 import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+class _Mpv extends Fake implements NativePlayer {
+  final values = <String, String>{};
+  bool reject = false;
+  @override
+  Future<int> get handle async => 17;
+  @override
+  Future<String> getProperty(
+    String property, {
+    bool waitForInitialization = true,
+  }) async => values[property] ?? '';
+  @override
+  Future<void> setProperty(
+    String property,
+    String value, {
+    bool waitForInitialization = true,
+  }) async {
+    if (!reject) values[property] = value;
+  }
+}
+
+class _Android extends Fake implements AndroidVideoController {
+  _Android([_Mpv? mpv]) : platform = mpv ?? _Mpv();
+  @override
+  final _Mpv platform;
+  @override
+  final lock = Lock();
+  @override
+  final rect = ValueNotifier<Rect?>(const Rect.fromLTWH(0, 0, 640, 360));
+  @override
+  final configuration = const VideoControllerConfiguration(vo: 'gpu-next');
+  @override
+  StreamSubscription<VideoParams>? videoParamsSubscription;
+  Future<void> close() async {
+    await videoParamsSubscription?.cancel();
+    rect.dispose();
+  }
+
+  int detaches = 0;
+  @override
+  Future<void> setProperty(String key, String value) async {
+    if (key == 'vo' && value == 'null') detaches++;
+    await platform.setProperty(key, value);
+  }
+
+  @override
+  Future<void> widListener({bool switching = false}) =>
+      lock.synchronized(() async {
+        final size = rect.value!;
+        platform.values['vo'] = configuration.vo!;
+        platform.values['android-surface-size'] =
+            '${size.width.toInt()}x${size.height.toInt()}';
+      });
+}
+
+class _Paths extends PathProviderPlatform {
+  _Paths(this.path);
+  final String path;
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
+}
+
+class _LiveMpv extends _Mpv {
+  _LiveMpv(this.decoded);
+  final void Function(String format) decoded;
+  Timer? _decoding;
+  int detaches = 0;
+  @override
+  Future<void> observeProperty(
+    String property,
+    Future<void> Function(String) listener, {
+    bool waitForInitialization = true,
+  }) async {}
+  @override
+  Future<void> setProperty(
+    String property,
+    String value, {
+    bool waitForInitialization = true,
+  }) async {
+    if (values[property] == value) return;
+    values[property] = value;
+    if (property == 'vo' && value == 'null') detaches++;
+    if (property == 'vo' || property == 'hwdec') decode();
+  }
+
+  void decode() {
+    _decoding?.cancel();
+    _decoding = Timer(const Duration(milliseconds: 20), () {
+      final direct = values['hwdec'] == 'mediacodec';
+      decoded(
+        !direct
+            ? 'nv12'
+            : values['vo'] == 'null'
+            ? 'yuv420p'
+            : 'mediacodec',
+      );
+    });
+  }
+}
+
+class _LiveAndroid extends _Android {
+  _LiveAndroid(super.mpv);
+  @override
+  Future<void> widListener({bool switching = false}) =>
+      lock.synchronized(() async {
+        final size = rect.value!;
+        await platform.setProperty('vo', 'null');
+        platform.values['android-surface-size'] =
+            '${size.width.toInt()}x${size.height.toInt()}';
+        await platform.setProperty('vo', configuration.vo!);
+      });
+}
+
+class _Streams extends Fake implements PlayerStream {
+  final params = StreamController<VideoParams>.broadcast();
+  final logs = StreamController<PlayerLog>.broadcast();
+  Future<void> close() async {
+    await params.close();
+    await logs.close();
+  }
+
+  @override
+  Stream<VideoParams> get videoParams => params.stream;
+  @override
+  Stream<PlayerLog> get log => logs.stream;
+}
+
+class _Player extends Fake implements Player {
+  @override
+  final _Streams stream = _Streams();
+  @override
+  late final _LiveMpv platform = _LiveMpv(decoded);
+  @override
+  PlayerState state = const PlayerState();
+  Size size = const Size(1920, 1080);
+
+  void decoded(String format) {
+    final params = VideoParams(
+      pixelformat: format,
+      w: size.width.toInt(),
+      h: size.height.toInt(),
+      dw: size.width.toInt(),
+      dh: size.height.toInt(),
+      rotate: 0,
+    );
+    state = state.copyWith(videoParams: params);
+    stream.params.add(params);
+  }
+}
+
+class _Controller extends Fake implements VideoController {
+  _Controller(this.android);
+  final _LiveAndroid android;
+  @override
+  late final platform = Completer<PlatformVideoController>()..complete(android);
+  @override
+  ValueNotifier<Rect?> get rect => android.rect;
+}
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'shader changes preserve the external list and failed restores can retry',
+    () async {
+      final mpv = _Mpv();
+      const key = 'glsl-shaders';
+      final shaders = ShaderOverrideGlitch();
+      mpv.values[key] = '/a.glsl:/b.glsl';
+      await shaders.set(mpv, '/anime.glsl');
+      await shaders.set(mpv, '/fsr.glsl');
+      expect(mpv.values[key], '/fsr.glsl');
+      await shaders.set(mpv, '');
+      expect(mpv.values[key], isEmpty);
+      await shaders.set(mpv, '/art.glsl');
+      mpv.reject = true;
+      await expectLater(shaders.set(mpv, null), throwsStateError);
+      expect(shaders.active, isTrue);
+      mpv.reject = false;
+      await shaders.set(mpv, null);
+      expect(mpv.values[key], '/a.glsl:/b.glsl');
+      expect(shaders.active, isFalse);
+      mpv.values[key] = '';
+      await shaders.set(mpv, '/art.glsl');
+      await shaders.set(mpv, null);
+      expect(mpv.values[key], isEmpty);
+    },
+  );
+
+  test(
+    'copy decoding respects disabled acceleration and current decoder',
+    () async {
+      expect(playbackHwdecGlitch('auto', false, planarHwdecGlitch), 'auto');
+      expect(playbackHwdecGlitch('no', true, planarHwdecGlitch), 'no');
+      expect(
+        playbackHwdecGlitch('auto', true, planarHwdecGlitch),
+        planarHwdecGlitch,
+      );
+      expect(planarVideoGlitch('mediacodec'), isTrue);
+      expect(planarVideoGlitch('nv12'), isTrue);
+      expect(planarVideoGlitch('yuv420p10'), isTrue);
+      expect(planarVideoGlitch('rgba'), isFalse);
+      final mpv = _Mpv();
+      var chosen = 'mediacodec';
+      final decoder = DecoderOverrideGlitch(() => chosen);
+      Future<String?> set(bool copy) async {
+        await decoder.set(mpv, copy: copy);
+        return mpv.values['hwdec'];
+      }
+
+      mpv.values['hwdec'] = 'no';
+      expect(await set(true), 'no');
+      expect(await set(false), 'no');
+      mpv.values['hwdec'] = 'mediacodec';
+      expect(await set(true), planarHwdecGlitch);
+      expect(await set(true), planarHwdecGlitch);
+      mpv.reject = true;
+      await expectLater(set(false), throwsStateError);
+      mpv.reject = false;
+      expect(await set(false), 'mediacodec');
+      await set(true);
+      chosen = 'auto';
+      expect(await set(false), 'auto');
+      await set(true);
+      chosen = 'no';
+      mpv.values['hwdec'] = 'no';
+      expect(await set(false), 'no');
+    },
+  );
+
+  test('Android resize checks the latest target under lock and recovers a lost callback', () async {
+    final android = _Android();
+    final stream = StreamController<VideoParams>();
+    android.videoParamsSubscription = stream.stream.listen((_) {});
+    addTearDown(() async {
+      await android.close();
+      await stream.close();
+    });
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = VideoEnhanceRuntimeGlitch.channel;
+    var fail = false;
+    var lost = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'VideoOutputManager.SetSurfaceSize');
+      if (fail) throw PlatformException(code: 'surface');
+      if (lost) return null;
+      final args = call.arguments as Map;
+      final rect = Rect.fromLTWH(
+        0,
+        0,
+        double.parse(args['width']),
+        double.parse(args['height']),
+      );
+      if (android.rect.value == rect) return null;
+      android.rect.value = rect;
+      unawaited(android.widListener());
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const params = VideoParams(dw: 640, dh: 360);
+    var current = true;
+    Future<void> resize(bool on) => syncAndroidSurfaceGlitch(
+      android,
+      params,
+      on: on,
+      current: () => current,
+    );
+    await Future.wait([resize(true), resize(true)]);
+    expect(android.detaches, 1);
+    expect(android.platform.values['vo'], 'gpu-next');
+    expect(android.videoParamsSubscription?.isPaused, isTrue);
+    final blocked = Completer<void>();
+    final holding = android.lock.synchronized(() => blocked.future);
+    final stale = resize(false);
+    await Future<void>.delayed(Duration.zero);
+    current = false;
+    blocked.complete();
+    await holding;
+    await stale;
+    expect(android.detaches, 1);
+    expect(android.videoParamsSubscription?.isPaused, isTrue);
+    current = true;
+    await resize(true);
+    fail = true;
+    await expectLater(resize(false), throwsA(isA<PlatformException>()));
+    expect(android.platform.values['vo'], 'gpu-next');
+    expect(android.videoParamsSubscription?.isPaused, isFalse);
+    fail = false;
+    lost = true;
+    await expectLater(resize(false), throwsA(isA<TimeoutException>()));
+    expect(android.platform.values['vo'], 'gpu-next');
+    expect(android.videoParamsSubscription?.isPaused, isFalse);
+    lost = false;
+    await resize(false);
+    expect(android.platform.values['android-surface-size'], '640x360');
+    expect(android.videoParamsSubscription?.isPaused, isFalse);
+    android.platform.values['android-surface-size'] = '1280x720';
+    await expectLater(resize(false), throwsStateError);
+    expect(android.platform.values['android-surface-size'], '640x360');
+  });
+
+  test('2x stops at the size limit and original 4K can still be restored', () {
+    expect(
+      shaderOutputSizeGlitch(const VideoParams(dw: 2048, dh: 1080), on: true),
+      (4096, 2160),
+    );
+    expect(
+      shaderOutputSizeGlitch(const VideoParams(dw: 2049, dh: 1080), on: true),
+      isNull,
+    );
+    const large = VideoParams(dw: 3840, dh: 2160);
+    expect(
+      androidSurfaceSizeGlitch(
+        large,
+        const Rect.fromLTWH(0, 0, 1280, 720),
+        on: false,
+      ),
+      (3840, 2160),
+    );
+  });
   test(
     'shader output is twice the displayed video, only while shaders run',
     () {
@@ -20,13 +349,6 @@ void main() {
         (720, 1280),
       );
       expect(shaderOutputSizeGlitch(const VideoParams(), on: true), isNull);
-      expect(
-        shaderOutputSizeGlitch(
-          const VideoParams(dw: 3840, dh: 2160, rotate: 0),
-          on: true,
-        ),
-        isNull,
-      );
     },
   );
 
@@ -188,5 +510,193 @@ void main() {
       'upscale off',
       'interp off',
     ]);
+  });
+
+  testWidgets(
+    'Android upscale settles through every change and gives everything back',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('video_enhance_glitch');
+      final oldPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Paths(dir.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = oldPaths;
+        dir.deleteSync(recursive: true);
+      });
+      late WidgetRef ref;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            builder: BotToastInit(),
+            home: Consumer(
+              builder: (_, value, _) {
+                ref = value;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        final player = _Player();
+        final mpv = player.platform;
+        final android = _LiveAndroid(mpv);
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        var stuck = false;
+        messenger.setMockMethodCallHandler(VideoEnhanceRuntimeGlitch.channel, (
+          call,
+        ) async {
+          final args = call.arguments as Map;
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+          if (stuck) return null;
+          android.rect.value = Rect.fromLTWH(
+            0,
+            0,
+            double.parse(args['width']),
+            double.parse(args['height']),
+          );
+          unawaited(android.widListener());
+          return null;
+        });
+        mpv.values.addAll({
+          'hwdec': 'mediacodec',
+          'vo': 'gpu-next',
+          'glsl-shaders': '/mine.glsl',
+        });
+        android.rect.value = const Rect.fromLTWH(0, 0, 1920, 1080);
+        player.decoded('mediacodec');
+        await ref.read(videoUpscaleModeProviderGlitch.future);
+        final runtime = VideoEnhanceRuntimeGlitch(
+          ref,
+          player,
+          controller: _Controller(android),
+          hwdec: () => 'mediacodec',
+          platform: VideoPlatformGlitch.android,
+        );
+        Future<void> pick(VideoUpscaleModeGlitch mode) async {
+          await ref.read(videoUpscaleModeProviderGlitch.notifier).set(mode);
+        }
+
+        Future<void> settles(
+          String shader,
+          String surface,
+          String hwdec, {
+          int within = 3,
+        }) async {
+          bool done() =>
+              mpv.values['glsl-shaders']!.contains(shader) &&
+              mpv.values['android-surface-size'] == surface &&
+              mpv.values['vo'] == 'gpu-next' &&
+              mpv.values['hwdec'] == hwdec;
+          for (var i = 0; i < 250 && !done(); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          final detaches = mpv.detaches;
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          expect(mpv.values['glsl-shaders'], contains(shader));
+          expect(mpv.values['android-surface-size'], surface);
+          expect(mpv.values['vo'], 'gpu-next');
+          expect(mpv.values['hwdec'], hwdec);
+          expect(mpv.detaches, detaches);
+          expect(detaches, lessThanOrEqualTo(within));
+          mpv.detaches = 0;
+        }
+
+        await pick(VideoUpscaleModeGlitch.anime4k);
+        await settles('Anime4K', '3840x2160', 'mediacodec');
+        await pick(VideoUpscaleModeGlitch.fsr);
+        await settles('FSR', '3840x2160', planarHwdecGlitch);
+        await pick(VideoUpscaleModeGlitch.artcnn);
+        await settles('ArtCNN', '3840x2160', planarHwdecGlitch);
+        await ref
+            .read(
+              videoEnhanceProviderGlitch(VideoEnhanceGlitch.overlay).notifier,
+            )
+            .set(true);
+        Future<void> shows(Matcher upscale) async {
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+          expect(runtime.stats.value?.upscale, upscale);
+        }
+
+        await shows(startsWith('ArtCNN'));
+        for (final line in File(
+          mpv.values['glsl-shaders']!,
+        ).readAsLinesSync().take(60)) {
+          player.stream.logs.add(
+            PlayerLog(prefix: 'vo/gpu', level: 'error', text: '[ 40] $line'),
+          );
+        }
+        await shows(anyOf('적용 실패', 'Failed'));
+        await pick(VideoUpscaleModeGlitch.anime4k);
+        await settles('Anime4K', '3840x2160', 'mediacodec');
+        await pick(VideoUpscaleModeGlitch.fsr);
+        await pick(VideoUpscaleModeGlitch.off);
+        await settles('/mine.glsl', '1920x1080', 'mediacodec');
+        await shows(anyOf('외부 셰이더', 'External shaders'));
+
+        stuck = true;
+        await pick(VideoUpscaleModeGlitch.fsr);
+        await Future<void>.delayed(const Duration(milliseconds: 3500));
+        final detaches = mpv.detaches;
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        expect(mpv.detaches, detaches);
+        stuck = false;
+        await pick(VideoUpscaleModeGlitch.off);
+        await settles('/mine.glsl', '1920x1080', 'mediacodec', within: 9);
+        runtime.close();
+        await player.stream.close();
+      });
+      BotToast.cleanAll();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  test('only errors that quote a whole active pass count as its failure', () {
+    final dir = Directory.systemTemp.createTempSync('video_shader_glitch');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final own = File('${dir.path}/own.glsl')
+      ..writeAsStringSync(
+        '// licence\n//!DESC one\n//!HOOK MAIN\nvec4 hook() {\n'
+        '  vec4 own = nosuch(1);\n\n  return own;\n}\n'
+        '//!DESC two\n//!HOOK MAIN\nvec4 hook() {\n  return two();\n}\n',
+      );
+    bool failed(List<String> body, {String level = 'error', String? target}) {
+      final errors = ShaderErrorGlitch();
+      var found = false;
+      for (final (i, text) in [
+        '#version 320 es',
+        ...body,
+        'void main() {}',
+      ].indexed) {
+        final log = PlayerLog(
+          prefix: 'vo/gpu/opengl',
+          level: level,
+          text: '[${'${i + 1}'.padLeft(3)}] $text',
+        );
+        found |= errors.matches(log, target ?? own.path);
+        errors.matches(
+          const PlayerLog(prefix: 'lavf', level: 'error', text: 'other'),
+          own.path,
+        );
+      }
+      return found;
+    }
+
+    const one = [
+      'vec4 hook() {',
+      '  vec4 own = nosuch(1);',
+      '',
+      'return own;',
+      '}',
+    ];
+    expect(failed(one), isTrue);
+    expect(failed(['vec4 hook() {', 'return two();', '}']), isTrue);
+    expect(failed(one, level: 'v'), isFalse);
+    expect(failed(one, target: ''), isFalse);
+    expect(
+      failed(['vec4 hook() {', 'user();', '  vec4 own = nosuch(1);', '}']),
+      isFalse,
+    );
   });
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+
 import 'package:mangayomi/glitch/modules/manga/download/pretranslate_request_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
@@ -32,7 +34,8 @@ String pretranslateStatusTextGlitch(
     DownloadTranslateStateGlitch.failed => [
       ko ? '미리 번역 실패' : 'Translate ahead failed',
       ?pages,
-      ?progress.error,
+      if (progress.error case final error?)
+        aiApiErrorTextGlitch(error, ko: ko) ?? error,
     ].join(' · '),
   };
 }

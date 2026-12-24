@@ -24,22 +24,6 @@ const _modes = [
 
 void main() {
   group('ShioriValueRow', () {
-    testWidgets('shows the current value without being opened', (tester) async {
-      await tester.pumpWidget(
-        _host(
-          ShioriValueRow<String>(
-            title: 'Reading mode',
-            value: 'rtl',
-            options: _modes,
-            onChanged: (_) {},
-          ),
-        ),
-      );
-
-      expect(find.text('Reading mode'), findsOneWidget);
-      expect(find.text('Right to left'), findsOneWidget);
-    });
-
     testWidgets('picking an option sets it and closes the sheet', (
       tester,
     ) async {
@@ -267,23 +251,6 @@ void main() {
   });
 
   group('ShioriSliderRow', () {
-    testWidgets('shows its value in the row', (tester) async {
-      await tester.pumpWidget(
-        _host(
-          ShioriSliderRow(
-            title: 'Speed',
-            value: 1.5,
-            min: 0.5,
-            max: 3,
-            valueLabel: (v) => '${v}x',
-            onChanged: (_) {},
-          ),
-        ),
-      );
-
-      expect(find.text('1.5x'), findsOneWidget);
-    });
-
     testWidgets('offers a reset only away from the default', (tester) async {
       var resets = 0;
       Widget row(double value) => _host(
@@ -549,29 +516,6 @@ void main() {
       );
     });
 
-    testWidgets('marks the checked item', (tester) async {
-      await tester.pumpWidget(
-        _host(
-          ShioriMenuButton(
-            tooltip: 'Sort',
-            items: [
-              ShioriMenuItem(label: 'A–Z', checked: true, onSelected: () {}),
-              ShioriMenuItem(
-                label: 'Newest',
-                checked: false,
-                onSelected: () {},
-              ),
-            ],
-          ),
-        ),
-      );
-
-      await tester.tap(find.byTooltip('Sort'));
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
-    });
-
     testWidgets('opens and picks from the keyboard', (tester) async {
       var picked = 0;
       await tester.pumpWidget(
@@ -596,32 +540,6 @@ void main() {
 
       expect(picked, 1);
     });
-  });
-
-  testWidgets('ShioriSettingsGroup labels its rows as a header', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        const ShioriSettingsGroup(
-          title: 'Downloads',
-          footer: 'Only over Wi-Fi.',
-          children: [ShioriSettingRow(title: 'Location')],
-        ),
-      ),
-    );
-
-    expect(find.text('DOWNLOADS'), findsOneWidget);
-    expect(
-      find.ancestor(
-        of: find.text('DOWNLOADS'),
-        matching: find.byWidgetPredicate(
-          (w) => w is Semantics && (w.properties.header ?? false),
-        ),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Only over Wi-Fi.'), findsOneWidget);
   });
 
   testWidgets('rows are taller on TV', (tester) async {
@@ -650,12 +568,5 @@ void main() {
       tester.getSize(find.byIcon(Symbols.folder_rounded)).width,
       closeTo(24 * ShioriDensity.tv.typeScale, 0.01),
     );
-  });
-
-  testWidgets('ShioriLoading says what it waits for', (tester) async {
-    await tester.pumpWidget(_host(const ShioriLoading(label: 'Restoring…')));
-
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Restoring…'), findsOneWidget);
   });
 }

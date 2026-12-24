@@ -75,9 +75,9 @@ class PagePreloadAmountState extends _$PagePreloadAmountState {
     return settingsRepository.current.pagePreloadAmount ?? 6;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.pagePreloadAmount = value);
+    if (end) settingsRepository.update((s) => s.pagePreloadAmount = value);
   }
 }
 
@@ -247,9 +247,9 @@ class NovelFontSizeState extends _$NovelFontSizeState {
     return settingsRepository.current.novelFontSize ?? 14;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.novelFontSize = value);
+    if (end) settingsRepository.update((s) => s.novelFontSize = value);
   }
 }
 
@@ -299,9 +299,9 @@ class NovelReaderPaddingState extends _$NovelReaderPaddingState {
     return settingsRepository.current.novelReaderPadding ?? 16;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.novelReaderPadding = value);
+    if (end) settingsRepository.update((s) => s.novelReaderPadding = value);
   }
 }
 
@@ -312,9 +312,9 @@ class NovelReaderLineHeightState extends _$NovelReaderLineHeightState {
     return settingsRepository.current.novelReaderLineHeight ?? 1.5;
   }
 
-  void set(double value) {
+  void set(double value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.novelReaderLineHeight = value);
+    if (end) settingsRepository.update((s) => s.novelReaderLineHeight = value);
   }
 }
 
@@ -406,9 +406,9 @@ class WebtoonSidePaddingState extends _$WebtoonSidePaddingState {
     return settingsRepository.current.webtoonSidePadding ?? 0;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.webtoonSidePadding = value);
+    if (end) settingsRepository.update((s) => s.webtoonSidePadding = value);
   }
 }
 
@@ -471,9 +471,9 @@ class ReaderBrightnessState extends _$ReaderBrightnessState {
     return settingsRepository.current.readerBrightness ?? 0.0;
   }
 
-  void set(double value) {
+  void set(double value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.readerBrightness = value);
+    if (end) settingsRepository.update((s) => s.readerBrightness = value);
   }
 }
 
@@ -484,9 +484,9 @@ class ReaderContrastState extends _$ReaderContrastState {
     return settingsRepository.current.readerContrast ?? 1.0;
   }
 
-  void set(double value) {
+  void set(double value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.readerContrast = value);
+    if (end) settingsRepository.update((s) => s.readerContrast = value);
   }
 }
 
@@ -497,9 +497,9 @@ class ReaderSaturationState extends _$ReaderSaturationState {
     return settingsRepository.current.readerSaturation ?? 1.0;
   }
 
-  void set(double value) {
+  void set(double value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.readerSaturation = value);
+    if (end) settingsRepository.update((s) => s.readerSaturation = value);
   }
 }
 
@@ -523,9 +523,9 @@ class TtsSpeechRateState extends _$TtsSpeechRateState {
     return settingsRepository.current.ttsSpeechRate ?? 0.5;
   }
 
-  void set(double value) {
+  void set(double value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.ttsSpeechRate = value);
+    if (end) settingsRepository.update((s) => s.ttsSpeechRate = value);
   }
 }
 
@@ -536,9 +536,9 @@ class TtsPitchState extends _$TtsPitchState {
     return settingsRepository.current.ttsPitch ?? 1.0;
   }
 
-  void set(double value) {
+  void set(double value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.ttsPitch = value);
+    if (end) settingsRepository.update((s) => s.ttsPitch = value);
   }
 }
 
@@ -718,9 +718,9 @@ class FlashDurationState extends _$FlashDurationState {
     return settingsRepository.current.flashDuration ?? 100;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.flashDuration = value);
+    if (end) settingsRepository.update((s) => s.flashDuration = value);
   }
 }
 
@@ -731,9 +731,9 @@ class FlashIntervalState extends _$FlashIntervalState {
     return settingsRepository.current.flashInterval ?? 1;
   }
 
-  void set(int value) {
+  void set(int value, {bool end = true}) {
     state = value;
-    settingsRepository.update((s) => s.flashInterval = value);
+    if (end) settingsRepository.update((s) => s.flashInterval = value);
   }
 }
 

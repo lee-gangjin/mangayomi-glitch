@@ -1,5 +1,3 @@
-import 'dart:io';
-
 /// A metadata service that discovery can ask.
 enum DiscoveryService {
   anilist('AniList'),
@@ -77,15 +75,6 @@ class ServiceAvailability {
 
   static void clearForTest() => _down.clear();
 }
-
-/// Whether [error] is the network failing rather than the service refusing.
-///
-/// Both end the request, but only the second is worth remembering: a service
-/// is not down because this device lost its connection.
-bool isNetworkFailure(Object error) =>
-    error is SocketException ||
-    error is HttpException ||
-    error.toString().toLowerCase().contains('failed host lookup');
 
 /// The reason AniList is refusing, or null when this is a normal answer.
 ///

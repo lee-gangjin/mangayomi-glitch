@@ -9,6 +9,7 @@ import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 import 'package:path/path.dart' as p;
@@ -384,7 +385,7 @@ Future<ChapterConsolidation> consolidateChapterDuplicates(
   }
   if (settingsChanged) {
     settings!.updatedAt = now;
-    await database.settings.liveGlitch.put(settings); // GLITCH
+    await settingsRepository.putAsync(settings, database);
   }
   return ChapterConsolidation(
     chapters.where((c) => !removed.contains(c.id)).toList(),

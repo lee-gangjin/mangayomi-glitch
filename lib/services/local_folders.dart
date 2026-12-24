@@ -47,17 +47,6 @@ Future<List<LocalFolder>> getAllLocalFolders({
   return [?defaultFolder, ...folders];
 }
 
-Future<LocalFolder?> getDownloadLocalFolder() async {
-  final folders = await getAllLocalFolders();
-  if (folders.isEmpty) return null;
-  final settings = settingsRepository.current;
-  final name = resolveDownloadFolderName(
-    settings.downloadLocalFolderName,
-    folders,
-  );
-  return folders.firstWhere((folder) => folder.name == name);
-}
-
 void setDownloadLocalFolderName(String? name) {
   settingsRepository.update((s) => s.downloadLocalFolderName = name);
 }

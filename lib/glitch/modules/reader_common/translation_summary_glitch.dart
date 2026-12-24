@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -21,9 +18,7 @@ Future<Map<String, String>?> storedTranslationSummaryGlitch(
   PageTranslateSettingGlitch setting,
   Locale locale,
 ) async {
-  if (!(novel
-      ? setting.consistencySummary
-      : setting.effectiveConsistencySummary)) {
+  if (!setting.effectiveConsistencySummary) {
     return null;
   }
   final source = setting.resolvedSource(chapter.manga.value?.lang);
@@ -42,17 +37,14 @@ Future<Map<String, String>?> storedTranslationSummaryGlitch(
     );
     return context.context?.before(0);
   }
-  if (!setting.cloudTranslator && !setting.useAssistant) return null;
   final String providerContext;
   if (setting.cloudTranslator) {
     await aiApiSettingGlitch.load();
-    final ai = aiApiSettingGlitch.current;
-    providerContext = jsonEncode([
-      aiApiTranslateContextGlitch(ai, setting.translator, ai.mangaInstructions),
-      sha256
-          .convert(utf8.encode(await AiApiKeysGlitch.read(setting.translator)))
-          .toString(),
-    ]);
+    providerContext = cloudPageContextGlitch(
+      aiApiSettingGlitch.current,
+      setting.translator,
+      await AiApiKeysGlitch.read(setting.translator),
+    );
   } else {
     final health = await assistantCacheHealthGlitch(
       assistant.url,
@@ -60,13 +52,12 @@ Future<Map<String, String>?> storedTranslationSummaryGlitch(
     );
     if (assistantSummaryModelGlitch(health) == null) return null;
     final manga = chapter.manga.value;
-    providerContext = jsonEncode([
-      assistant.url.trim(),
-      sha256.convert(utf8.encode(assistant.token)).toString(),
-      health['translate_model'],
+    providerContext = assistantProviderContextGlitch(
+      assistant.url,
+      assistant.token,
+      health,
       manga == null ? null : '${manga.source}/${manga.name}',
-      assistantExplicitContextGlitch(health),
-    ]);
+    );
   }
   return PageContextGlitch.forChapter(chapter, [
     source,
@@ -96,10 +87,11 @@ class TranslationSummaryTileGlitch extends ConsumerWidget {
             .asData
             ?.value ??
         const PageTranslateSettingGlitch();
+    if (setting.platformTranslator) return const SizedBox.shrink();
     return ShioriSettingRow(
       title: ko ? '현재 요약 확인' : 'View current summary',
       icon: Symbols.article_rounded,
-      enabled: novel || !setting.compatible,
+      enabled: setting.summarySupported,
       onTap: () async {
         if (!context.mounted) return;
         Map<String, String>? snapshot;
