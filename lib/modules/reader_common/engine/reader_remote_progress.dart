@@ -17,6 +17,7 @@ class ReaderRemoteProgress {
     required this.jump,
     required this.save,
     this.finish,
+    this.isMounted,
   });
 
   final WidgetRef ref;
@@ -27,8 +28,12 @@ class ReaderRemoteProgress {
 
   /// Leaves a chapter another device finished; without it the reader only moves on.
   final void Function()? finish;
+  final bool Function()? isMounted;
   Timer? _debounce;
   bool _checking = false;
+  bool _disposed = false;
+
+  bool get _alive => !_disposed && (isMounted?.call() ?? true);
 
   bool get _syncing => ref.read(liveSyncAccountProviderGlitch).session != null;
 
@@ -43,11 +48,12 @@ class ReaderRemoteProgress {
     _checking = true;
     try {
       await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!_alive) return;
       final target = chapter();
       final remote = await ref
           .read(liveSyncRuntimeProviderGlitch.notifier)
           .chapterProgressGlitch(target.id!);
-      if (remote == null || !identical(target, chapter())) return;
+      if (!_alive || remote == null || !identical(target, chapter())) return;
       final decided = remote.decide(
         current(),
         localRead: target.isRead == true,
@@ -61,7 +67,7 @@ class ReaderRemoteProgress {
             ..updatedAt = DateTime.now().millisecondsSinceEpoch;
           chapterRepository.putSync(target);
         });
-        finish!();
+        if (_alive) finish!();
       } else if (decided != null && at != null && at > (current() ?? 0)) {
         jump(at);
         save(at);
@@ -71,5 +77,8 @@ class ReaderRemoteProgress {
     }
   }
 
-  void dispose() => _debounce?.cancel();
+  void dispose() {
+    _disposed = true;
+    _debounce?.cancel();
+  }
 }

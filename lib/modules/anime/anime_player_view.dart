@@ -284,7 +284,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     onProgress: (position, duration) {
       _currentPosition.value = position;
       _currentTotalDuration.value = duration;
-      _setCurrentPosition(false);
+      _savePeriodicPositionGlitch(position, duration);
     },
   ).wrapGlitch(_displayGlitch.actions); // GLITCH
   @override
@@ -661,8 +661,9 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
 
   void _setCurrentAudSub(Duration position, int secs) {
     final totalSecs = _player.state.duration.inSeconds;
-    _isCompleted.value = (totalSecs - secs) <= 10;
+    _isCompleted.value = totalSecs > 0 && (totalSecs - secs) <= 10;
     _currentPosition.value = position;
+    _savePeriodicPositionGlitch(position, _player.state.duration);
     initializeDefaultSubtitleAndAudioTracks();
   }
 
@@ -805,7 +806,9 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
       _openMedia(_video.value!, _streamController.getCurrentPosition());
       if (widget.isTorrent) {
         Future.delayed(const Duration(seconds: 10)).then((_) {
-          if (mounted) {
+          if (mounted &&
+              _currentPosition.value == Duration.zero &&
+              !_player.state.playing) {
             _openMedia(_video.value!, _streamController.getCurrentPosition());
           }
         });
@@ -842,7 +845,26 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     }
   }
 
+  int _openGenerationGlitch = 0; // GLITCH
+  DateTime? _lastPeriodicSaveGlitch; // GLITCH
+
+  void _savePeriodicPositionGlitch(Duration position, Duration? totalDuration) {
+    final now = DateTime.now();
+    if (_lastPeriodicSaveGlitch != null &&
+        now.difference(_lastPeriodicSaveGlitch!) <
+            const Duration(seconds: 15)) {
+      return;
+    }
+    _lastPeriodicSaveGlitch = now;
+    _streamController.setCurrentPosition(
+      position,
+      totalDuration,
+      save: false,
+    );
+  }
+
   Future<void> _openMedia(VideoPrefs prefs, [Duration? position]) async {
+    final generation = ++_openGenerationGlitch; // GLITCH
     initSubtitleAndAudio = true; // GLITCH
     subtitleStartupGlitch.opening = true; // GLITCH
     subtitleSyncGlitch.invalidate(); // GLITCH
@@ -856,24 +878,28 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
       mihon: _mihonRootsGlitch != null, owner: _player, audios: _firstVid.audios, // GLITCH
       start: start,
     );
-    if (!mounted || _routeExitInProgress) return;
+    if (!mounted || _routeExitInProgress || generation != _openGenerationGlitch) return;
+
+    final headers = await applyPlayerExitGlitch(_player, prefs.headers, mihon: _mihonRootsGlitch != null); // GLITCH
+    if (!mounted || _routeExitInProgress || generation != _openGenerationGlitch) return;
 
     await _player.open(
       playbackMedia(
         resource, // GLITCH
         isLocal: widget.isLocal,
-        httpHeaders: await applyPlayerExitGlitch(_player, prefs.headers, mihon: _mihonRootsGlitch != null), // GLITCH
+        httpHeaders: headers,
         start: start,
       ),
     );
+    if (!mounted || _routeExitInProgress || generation != _openGenerationGlitch) return;
     subtitleStartupGlitch.opening = false; // GLITCH
-    if (mounted) initializeDefaultSubtitleAndAudioTracks(); // GLITCH
+    initializeDefaultSubtitleAndAudioTracks(); // GLITCH
     if (start > Duration.zero) {
       unawaited(
         _player.stream.duration
             .firstWhere((d) => d > Duration.zero)
             .timeout(const Duration(seconds: 8))
-            .then((_) => mounted ? _player.seek(start) : null)
+            .then((_) => mounted && generation == _openGenerationGlitch ? _player.seek(start) : null)
             .catchError((_) {}),
       );
     }

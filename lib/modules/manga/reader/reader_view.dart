@@ -501,6 +501,7 @@ class _MangaChapterPageGalleryState
 
     _isBookmarked = _readerController.getChapterBookmarked();
     _chapterShown.value++;
+    _readerController.setHistoryUpdate(); // GLITCH
 
     // dispose() only closes the last controller, so this releases every chapter crossed during continuous scrolling.
     previousController.keepAliveLink?.close();

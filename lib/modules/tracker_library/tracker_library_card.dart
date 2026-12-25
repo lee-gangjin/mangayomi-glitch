@@ -65,7 +65,7 @@ class TrackerLibraryImageCard extends StatelessWidget {
                   ),
                   BottomTextWidget(
                     fontSize: context.shiori.text.meta.fontSize,
-                    text: track.title!,
+                    text: track.title ?? '',
                     isLoading: true,
                     textColor: context.shiori.color.fg,
                     isComfortableGrid: true,

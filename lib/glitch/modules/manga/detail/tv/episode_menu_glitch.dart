@@ -102,7 +102,9 @@ Future<void> showTvEpisodeMenuGlitch(
       chapter.manga.value = manga;
       updated.add(chapter);
     }
-    episodes[index + 1].updateTrackChapterRead(ref);
+    if (updated.isNotEmpty) {
+      updated.first.updateTrackChapterRead(ref);
+    }
     await chapterRepository.putAllWithManga(updated, manga);
     return;
   }

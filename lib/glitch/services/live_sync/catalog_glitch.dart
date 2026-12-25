@@ -48,6 +48,7 @@ void repairLiveSyncCatalogGlitch(LiveSyncJournalGlitch journal) {
           .where()
           .entityEqualTo('chapter/${c.id}')
           .filter()
+          .scopeEqualTo(journal.scope)
           .kindEqualTo('outbox')
           .isNotEmptySync(),
     )) {
@@ -89,7 +90,10 @@ void repairLiveSyncCatalogGlitch(LiveSyncJournalGlitch journal) {
   }
   if (replacements.isEmpty) return;
   for (final row
-      in journal.records.filter().kindEqualTo('mapping').findAllSync()) {
+      in journal.records
+          .where()
+          .scopeKindEqualTo(journal.scope, 'mapping')
+          .findAllSync()) {
     final target = replacements[jsonDecode(row.data)];
     if (target == null) continue;
     row.data = jsonEncode(target);

@@ -106,10 +106,15 @@ extension ChapterExtension on Chapter {
       updateProgressAfterReadingStateProvider,
     );
     if (!updateProgressAfterReading) return;
-    final manga = this.manga.value!;
+    final manga = this.manga.value;
+    final mangaName = manga?.name;
+    final chapterName = name;
+    if (manga == null || manga.id == null || mangaName == null || chapterName == null) {
+      return;
+    }
     final chapterNumber = ChapterRecognition().parseEpisodeNumber(
-      manga.name!,
-      name!,
+      mangaName,
+      chapterName,
     );
 
     final tracks = trackRepository.getAllByMangaIdItemType(
@@ -119,27 +124,40 @@ extension ChapterExtension on Chapter {
 
     for (var track in tracks) {
       final service = trackRepository.findPreferenceBySyncId(track.syncId);
-      if (!(service == null || chapterNumber <= (track.lastChapterRead ?? 0))) {
-        if (track.status != TrackStatus.completed) {
-          final isFirstRead = (track.lastChapterRead ?? 0) == 0;
-          track.lastChapterRead = chapterNumber;
-          if (track.lastChapterRead == track.totalChapter &&
-              (track.totalChapter ?? 0) > 0) {
-            track.status = TrackStatus.completed;
-            track.finishedReadingDate = DateTime.now().millisecondsSinceEpoch;
-          } else {
-            track.status = manga.itemType == ItemType.manga
-                ? TrackStatus.reading
-                : TrackStatus.watching;
-            if (isFirstRead) {
-              track.startedReadingDate = DateTime.now().millisecondsSinceEpoch;
-            }
-          }
-        }
-        // Not on this ref: the reader or player it may belong to can close
-        // before the tracker answers.
-        ref.read(trackerSyncProvider.notifier).update(track, manga.itemType);
+      if (service == null || chapterNumber <= (track.lastChapterRead ?? 0)) {
+        continue;
       }
+      if (track.status == TrackStatus.completed) continue;
+      final trackKey = '${track.syncId}:${track.id ?? track.mediaId}';
+      if ((_inFlightTrackChapter[trackKey] ?? 0) >= chapterNumber) continue;
+      _inFlightTrackChapter[trackKey] = chapterNumber;
+
+      final isFirstRead = (track.startedReadingDate ?? 0) <= 0;
+      track.lastChapterRead = chapterNumber;
+      if (isFirstRead) {
+        track.startedReadingDate = DateTime.now().millisecondsSinceEpoch;
+      }
+      if ((track.totalChapter ?? 0) > 0 &&
+          track.lastChapterRead! >= track.totalChapter!) {
+        track.status = TrackStatus.completed;
+        track.finishedReadingDate = DateTime.now().millisecondsSinceEpoch;
+      } else {
+        track.status = manga.itemType != ItemType.anime
+            ? TrackStatus.reading
+            : TrackStatus.watching;
+      }
+      // Not on this ref: the reader or player it may belong to can close
+      // before the tracker answers.
+      ref
+          .read(trackerSyncProvider.notifier)
+          .update(track, manga.itemType)
+          .whenComplete(() {
+            if (_inFlightTrackChapter[trackKey] == chapterNumber) {
+              _inFlightTrackChapter.remove(trackKey);
+            }
+          });
     }
   }
 }
+
+final _inFlightTrackChapter = <String, int>{};

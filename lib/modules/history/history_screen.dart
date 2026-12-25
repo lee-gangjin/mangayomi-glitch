@@ -283,8 +283,8 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
           : cachedCoverImageGlitch( // GLITCH
               headers: ref.watch(
                 headersProvider(
-                  source: manga.source!,
-                  lang: manga.lang!,
+                  source: manga.source ?? '',
+                  lang: manga.lang ?? '',
                   sourceId: manga.sourceId,
                 ),
               ),
@@ -302,6 +302,7 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
   /// history is easy to take back, so it no longer asks first.
   void _remove(AppLocalizations l10n, int? id) {
     if (id == null) return;
+    _removalTimers.remove(id)?.cancel();
     const window = Duration(seconds: 5);
     setState(() => _pendingRemoval.add(id));
     _removalTimers[id] = Timer(window, () {

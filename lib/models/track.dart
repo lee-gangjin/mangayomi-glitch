@@ -126,7 +126,8 @@ enum TrackerProviders {
   trakt(syncId: 5, name: "Trakt"),
 
   /// Kept on this device only: no account, no network.
-  local(syncId: 6, name: "Local");
+  local(syncId: 6, name: "Local"),
+  mangaBaka(syncId: 7, name: "MangaBaka");
 
   const TrackerProviders({required this.syncId, required this.name});
 

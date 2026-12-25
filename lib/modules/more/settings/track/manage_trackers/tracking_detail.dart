@@ -23,11 +23,14 @@ class _TrackingDetailState extends State<TrackingDetail>
   bool get isMovies =>
       widget.trackerPref.syncId == TrackerProviders.simkl.syncId ||
       widget.trackerPref.syncId == TrackerProviders.trakt.syncId;
+  bool get isMangaOnly =>
+      widget.trackerPref.syncId == TrackerProviders.mangaBaka.syncId;
+  bool get _singleTab => isMovies || isMangaOnly;
 
   @override
   void initState() {
     super.initState();
-    _tabBarController = TabController(length: isMovies ? 1 : 2, vsync: this);
+    _tabBarController = TabController(length: _singleTab ? 1 : 2, vsync: this);
   }
 
   @override
@@ -42,7 +45,7 @@ class _TrackingDetailState extends State<TrackingDetail>
 
     return DefaultTabController(
       animationDuration: Duration.zero,
-      length: isMovies ? 1 : 2,
+      length: _singleTab ? 1 : 2,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -54,7 +57,7 @@ class _TrackingDetailState extends State<TrackingDetail>
             controller: _tabBarController,
             tabs: [
               if (!isMovies) Tab(text: l10n.manga),
-              Tab(text: l10n.anime),
+              if (!isMangaOnly) Tab(text: l10n.anime),
             ],
           ),
         ),
@@ -66,10 +69,11 @@ class _TrackingDetailState extends State<TrackingDetail>
                 itemType: ItemType.manga,
                 syncId: widget.trackerPref.syncId!,
               ),
-            TrackingTab(
-              itemType: ItemType.anime,
-              syncId: widget.trackerPref.syncId!,
-            ),
+            if (!isMangaOnly)
+              TrackingTab(
+                itemType: ItemType.anime,
+                syncId: widget.trackerPref.syncId!,
+              ),
           ],
         ),
       ),

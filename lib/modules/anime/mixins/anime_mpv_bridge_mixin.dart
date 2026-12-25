@@ -186,16 +186,20 @@ mixin AnimeMpvBridgeMixin<T extends riv.ConsumerStatefulWidget>
         if (text == null) break;
         switch (text) {
           case "n":
-            await mpvPushToNewEpisode(
-              context,
-              mpvStreamController.getNextEpisode(),
-            );
+            if (mpvStreamController.hasNextEpisode) {
+              await mpvPushToNewEpisode(
+                context,
+                mpvStreamController.getNextEpisode(),
+              );
+            }
             break;
           case "p":
-            await mpvPushToNewEpisode(
-              context,
-              mpvStreamController.getPrevEpisode(),
-            );
+            if (mpvStreamController.hasPreviousEpisode) {
+              await mpvPushToNewEpisode(
+                context,
+                mpvStreamController.getPrevEpisode(),
+              );
+            }
             break;
         }
         nativePlayer.setProperty("user-data/aniyomi/switch_episode", "");
@@ -219,40 +223,50 @@ mixin AnimeMpvBridgeMixin<T extends riv.ConsumerStatefulWidget>
       case "aniyomi/seek_by":
         final text = _readMpvString(value);
         if (text == null) break;
-        final data = int.parse(text.replaceAll("\"", ""));
-        await mpvSeekBy(data);
+        final data = int.tryParse(text.replaceAll("\"", ""));
+        if (data != null) await mpvSeekBy(data);
         nativePlayer.setProperty("user-data/aniyomi/seek_by", "");
         break;
       case "aniyomi/seek_to":
         final text = _readMpvString(value);
         if (text == null) break;
-        final data = int.parse(text.replaceAll("\"", ""));
-        await mpvSeekTo(data);
+        final data = int.tryParse(text.replaceAll("\"", ""));
+        if (data != null) await mpvSeekTo(data);
         nativePlayer.setProperty("user-data/aniyomi/seek_to", "");
         break;
       case "aniyomi/seek_by_with_text":
         final text = _readMpvString(value);
         if (text == null) break;
         final data = text.split("|");
-        await mpvSeekBy(int.parse(data[0].replaceAll("\"", "")));
-        nativePlayer.command(["show-text", data[1]]);
+        final secs = data.isNotEmpty
+            ? int.tryParse(data[0].replaceAll("\"", ""))
+            : null;
+        if (secs != null) await mpvSeekBy(secs);
+        if (data.length > 1) nativePlayer.command(["show-text", data[1]]);
         nativePlayer.setProperty("user-data/aniyomi/seek_by_with_text", "");
         break;
       case "aniyomi/seek_to_with_text":
         final text = _readMpvString(value);
         if (text == null) break;
         final data = text.split("|");
-        await mpvSeekTo(int.parse(data[0].replaceAll("\"", "")));
-        nativePlayer.command(["show-text", data[1]]);
+        final secs = data.isNotEmpty
+            ? int.tryParse(data[0].replaceAll("\"", ""))
+            : null;
+        if (secs != null) await mpvSeekTo(secs);
+        if (data.length > 1) nativePlayer.command(["show-text", data[1]]);
         nativePlayer.setProperty("user-data/aniyomi/seek_to_with_text", "");
         break;
       case "aniyomi/launch_int_picker":
         final text = _readMpvString(value);
-        if (text == null) break;
+        if (text == null || !mounted) break;
         final data = text.split("|");
-        final start = int.parse(data[2]);
-        final stop = int.parse(data[3]);
-        final step = int.parse(data[4]);
+        final start = data.length > 2 ? int.tryParse(data[2]) : null;
+        final stop = data.length > 3 ? int.tryParse(data[3]) : null;
+        final step = data.length > 4 ? int.tryParse(data[4]) : null;
+        if (start == null || stop == null || step == null || step <= 0 || stop < start) {
+          nativePlayer.setProperty("user-data/aniyomi/launch_int_picker", "");
+          break;
+        }
         int currentValue = start;
         await showDialog(
           context: context,

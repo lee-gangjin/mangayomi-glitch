@@ -43,6 +43,7 @@ class TrackerAccountAvatar extends StatelessWidget {
       // A resized provider rather than the full image: these are drawn at
       // 32-48px and the services serve them much larger than that.
       backgroundImage: coverProvider(url),
+      onBackgroundImageError: (_, _) {},
     );
   }
 }

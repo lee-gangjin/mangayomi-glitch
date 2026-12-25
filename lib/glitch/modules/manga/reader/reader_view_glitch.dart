@@ -61,6 +61,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
         state == AppLifecycleState.detached) {
       suspendSession();
       _saveCurrentPage(pageViewToActualIndex(_currentIndex ?? 0));
+      _readerController.setHistoryUpdate();
     } else if (state == AppLifecycleState.resumed) {
       unawaited(_remoteProgressGlitch.resumed());
       resumeSession();
@@ -667,6 +668,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
 
   ReaderRemoteProgress _remoteProgressGlitchOf() => ReaderRemoteProgress(
     ref: ref,
+    isMounted: () => mounted,
     chapter: () => _readerController.chapter,
     current: () => _currentPageDisplayIndex.value,
     jump: (page) {

@@ -5,6 +5,7 @@ import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
+import 'package:mangayomi/repositories/tracker_library_cache_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'track_providers.g.dart';
 
@@ -12,27 +13,37 @@ part 'track_providers.g.dart';
 class Tracks extends _$Tracks {
   @override
   TrackPreference? build({required int? syncId}) {
-    return trackRepository.getPreferenceById(syncId!);
+    if (syncId == null) return null;
+    return trackRepository.getPreferenceById(syncId);
   }
 
   void setRefreshing(bool refreshing) {
-    setTrackerRefreshingGlitch(syncId!, refreshing); // GLITCH
+    final id = syncId;
+    if (id == null) return;
+    setTrackerRefreshingGlitch(id, refreshing).then((_) {
+      if (ref.mounted) ref.invalidateSelf();
+    }); // GLITCH
   }
 
   void login(TrackPreference trackPreference) {
-    trackRepository.savePreference(trackPreference);
+    trackRepository.savePreference(trackPreference).then((_) {
+      if (ref.mounted) ref.invalidateSelf();
+    });
   }
 
   void logout() {
-    trackRepository.deletePreference(syncId!);
+    final id = syncId;
+    if (id == null) return;
+    trackerLibraryCacheRepository.deleteByPrefix('$id-');
+    trackRepository.deletePreference(id).then((_) {
+      if (ref.mounted) ref.invalidateSelf();
+    });
   }
 
   void updateTrackManga(Track track, ItemType itemType) {
     final tra = trackRepository.getBySyncIdAndMangaId(syncId, track.mangaId);
     if (tra.isNotEmpty) {
-      if (tra.first.mediaId != track.mangaId) {
-        track.id = tra.first.id;
-      }
+      track.id = tra.first.id;
     }
 
     trackRepository.save(

@@ -7,6 +7,7 @@ import 'package:mangayomi/services/trackers/anilist.dart';
 import 'package:mangayomi/services/trackers/base_tracker.dart';
 import 'package:mangayomi/services/trackers/kitsu.dart';
 import 'package:mangayomi/services/trackers/local_tracker.dart';
+import 'package:mangayomi/services/trackers/mangabaka.dart';
 import 'package:mangayomi/services/trackers/myanimelist.dart';
 import 'package:mangayomi/services/trackers/simkl.dart';
 import 'package:mangayomi/services/trackers/trakt_tv.dart';
@@ -88,6 +89,11 @@ class TrackState extends _$TrackState {
           widgetRef: widgetRef,
         ).notifier,
       ),
+      7 => MangaBakaTracker(
+        syncId: syncId,
+        itemType: itemType,
+        widgetRef: widgetRef,
+      ),
       _ => throw Exception('Unsupported syncId: $syncId'),
     };
   }
@@ -104,9 +110,13 @@ class TrackState extends _$TrackState {
     writeBack(updateTrack);
   }
 
+  bool _usesCustomScoreScale(int syncId) =>
+      syncId == TrackerProviders.anilist.syncId ||
+      syncId == TrackerProviders.mangaBaka.syncId;
+
   int getScoreMaxValue() {
     final syncId = track!.syncId!;
-    if (syncId == 2) {
+    if (_usesCustomScoreScale(syncId)) {
       final tracker = getNotifier(syncId);
       return tracker.getScoreValue().$1;
     } else {
@@ -116,7 +126,7 @@ class TrackState extends _$TrackState {
 
   String getTextMapper(String numberText) {
     final syncId = track!.syncId!;
-    if (syncId == 2) {
+    if (_usesCustomScoreScale(syncId)) {
       final tracker = getNotifier(syncId);
       return tracker.displayScore(int.parse(numberText));
     } else {
@@ -126,7 +136,7 @@ class TrackState extends _$TrackState {
 
   int getScoreStep() {
     final syncId = track!.syncId!;
-    if (syncId == 2) {
+    if (_usesCustomScoreScale(syncId)) {
       final tracker = getNotifier(syncId);
       return tracker.getScoreValue().$2;
     } else {
@@ -136,7 +146,7 @@ class TrackState extends _$TrackState {
 
   String displayScore(int score) {
     final syncId = track!.syncId!;
-    if (syncId == 2) {
+    if (_usesCustomScoreScale(syncId)) {
       final tracker = getNotifier(syncId);
       return tracker.displayScore(score);
     } else {
@@ -144,7 +154,7 @@ class TrackState extends _$TrackState {
     }
   }
 
-  bool get _isManga => itemType == ItemType.manga;
+  bool get _isManga => itemType != ItemType.anime;
 
   Future setTrackSearch(
     TrackSearch trackSearch,
@@ -178,6 +188,9 @@ class TrackState extends _$TrackState {
       findManga = await tracker.findLibItem(newTrack, _isManga);
     } else if (syncId == TrackerProviders.trakt.syncId) {
       findManga = await tracker.findLibItem(newTrack, _isManga);
+    } else if (syncId == TrackerProviders.mangaBaka.syncId) {
+      findManga = await tracker.findLibItem(newTrack, _isManga);
+      findManga ??= await tracker.update(newTrack, _isManga);
     }
     writeBack(findManga!);
   }

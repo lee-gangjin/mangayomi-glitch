@@ -422,17 +422,15 @@ class MyAnimeList extends _$MyAnimeList
       if ((track.finishedReadingDate ?? 0) > 0)
         'finish_date': _convertToIsoDate(track.finishedReadingDate),
     };
-    final request = Request(
-      'PUT',
+    final response = await http.put(
       Uri.parse(
         '$_baseApiUrl/${isManga ? "manga" : "anime"}'
         '/${track.mediaId}/my_list_status',
       ),
+      headers: {'Authorization': 'Bearer $accessToken'},
+      body: formBody,
     );
-    request.bodyFields = formBody;
-    request.headers.addAll({'Authorization': 'Bearer $accessToken'});
-    final response = await Client().send(request);
-    final bodyStr = await response.stream.bytesToString();
+    final bodyStr = response.body;
     if (response.statusCode != 200) {
       AppLogger.log(
         "MAL update failed (${response.statusCode}): $bodyStr",

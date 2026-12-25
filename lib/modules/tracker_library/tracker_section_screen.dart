@@ -59,8 +59,13 @@ class _TrackerSectionScreenState extends State<TrackerSectionScreen> {
   @override
   void didUpdateWidget(covariant TrackerSectionScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.section.itemType != widget.section.itemType) {
+    if (oldWidget.section.itemType != widget.section.itemType ||
+        oldWidget.section.syncId != widget.section.syncId) {
       _trackStreamSub.cancel();
+      _trackIndex = {};
+      _tracks = [];
+      _errorMessage = "";
+      _isLoading = true;
       _subscribeToTracks();
     }
     _fetchData();
@@ -132,21 +137,27 @@ class _TrackerSectionScreenState extends State<TrackerSectionScreen> {
     );
   }
 
+  int _requestId = 0;
+
   Future<void> _fetchData() async {
+    final reqId = ++_requestId;
     final key =
         "${widget.section.syncId}-${widget.section.itemType.name}-${widget.section.name}";
-    if (await _checkCache(key)) return;
+    if (await _checkCache(key, reqId)) return;
+    if (reqId != _requestId || !mounted) return;
     try {
+      final fetched = await widget.section.func() ?? [];
+      if (reqId != _requestId) return;
       _errorMessage = "";
-      _tracks = await widget.section.func() ?? [];
+      _tracks = fetched;
       if (widget.section.cache) {
         await trackerLibraryCacheRepository.put(key, _tracks);
       }
-      if (mounted) {
+      if (mounted && reqId == _requestId) {
         setState(() => _isLoading = false);
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && reqId == _requestId) {
         setState(() {
           _errorMessage = e.toString();
           _isLoading = false;
@@ -155,10 +166,10 @@ class _TrackerSectionScreenState extends State<TrackerSectionScreen> {
     }
   }
 
-  Future<bool> _checkCache(String key) async {
+  Future<bool> _checkCache(String key, int reqId) async {
     if (widget.section.isSearch || !widget.section.cache) return false;
     final cached = await trackerLibraryCacheRepository.get(key);
-    if (cached == null) return false;
+    if (cached == null || reqId != _requestId) return false;
     _errorMessage = "";
     _tracks = cached;
     if (mounted) setState(() => _isLoading = false);

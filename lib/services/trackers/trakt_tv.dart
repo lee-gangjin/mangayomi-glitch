@@ -11,6 +11,7 @@ import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/models/oauth.dart';
 import 'package:mangayomi/providers/track_providers.dart';
+import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 
@@ -367,47 +368,70 @@ class TraktTv extends _$TraktTv
       // 에피소드가 0개이면 Trakt API가 빈 배열 에러를 냄 -> 건너뜀
       if (!isMovie && episodesCount <= 0) return track;
 
-      List<Map<String, dynamic>> seasonPayload = [];
-      if (!isMovie) {
-        final seasons = await _getSeasonStructure(track.mediaId!, accessToken);
-        seasonPayload = seasons.isNotEmpty
-            ? _mapAbsoluteToSeasons(episodesCount, seasons)
-            : [
-                {
-                  'number': 1,
-                  'episodes': [
-                    for (int i = 1; i <= episodesCount; i++)
-                      {
-                        'watched_at': DateTime.timestamp().toIso8601String(),
-                        'number': i,
-                      },
+      final previousRead = !isMovie && track.mangaId != null
+          ? (trackRepository
+                    .findBySyncIdAndMangaId(syncId, track.mangaId)
+                    ?.lastChapterRead ??
+                0)
+          : 0;
+      final shouldSendHistory = isMovie || episodesCount > previousRead;
+
+      if (shouldSendHistory) {
+        final fromEp = previousRead + 1;
+        final now = DateTime.timestamp().toIso8601String();
+        List<Map<String, dynamic>> seasonPayload = [];
+        if (!isMovie) {
+          final seasons = await _getSeasonStructure(track.mediaId!, accessToken);
+          seasonPayload = seasons.isNotEmpty
+              ? _mapAbsoluteToSeasons(episodesCount, seasons, fromEp: fromEp)
+              : [
+                  {
+                    'number': 1,
+                    'episodes': [
+                      for (int i = fromEp; i <= episodesCount; i++)
+                        {
+                          'watched_at': now,
+                          'number': i,
+                        },
+                    ],
+                  },
+                ];
+        }
+
+        if (isMovie || seasonPayload.isNotEmpty) {
+          final historyUrl = Uri.parse(
+            "$_baseApiUrl/sync/history",
+          ).replace(queryParameters: {'extended': 'full', 'clientId': _clientId});
+
+          final historyBody = isMovie
+              ? {
+                  'movies': [
+                    {
+                      'watched_at': now,
+                      'ids': {'trakt': track.mediaId},
+                    },
                   ],
-                },
-              ];
+                }
+              : {
+                  'shows': [
+                    {
+                      'ids': {'trakt': track.mediaId},
+                      'seasons': seasonPayload,
+                    },
+                  ],
+                };
+          final historyRes = await _makePostRequest(
+            historyUrl,
+            accessToken,
+            historyBody,
+          );
+          if (historyRes.statusCode < 200 || historyRes.statusCode >= 300) {
+            throw StateError(
+              'Trakt history update failed (${historyRes.statusCode})',
+            );
+          }
+        }
       }
-
-      final historyUrl = Uri.parse(
-        "$_baseApiUrl/sync/history",
-      ).replace(queryParameters: {'extended': 'full', 'clientId': _clientId});
-
-      final historyBody = isMovie
-          ? {
-              'movies': [
-                {
-                  'watched_at': DateTime.timestamp().toIso8601String(),
-                  'ids': {'trakt': track.mediaId},
-                },
-              ],
-            }
-          : {
-              'shows': [
-                {
-                  'ids': {'trakt': track.mediaId},
-                  'seasons': seasonPayload,
-                },
-              ],
-            };
-      await _makePostRequest(historyUrl, accessToken, historyBody);
     }
 
     // 3. Sync rating if user set a score (1-10)
@@ -469,28 +493,36 @@ class TraktTv extends _$TraktTv
     }
   }
 
-  /// Maps an absolute episode count to a list of season/episode payloads for Trakt API.
-  /// e.g. absoluteEp=27, seasons=[(1,26),(2,11)] → [{season:1, episodes:[1..26]}, {season:2, episodes:[1]}]
+  /// Maps an absolute episode range ([fromEp]..[absoluteEp]) to season/episode payloads for Trakt API.
+  /// e.g. fromEp=26, absoluteEp=27, seasons=[(1,26),(2,11)] → [{season:1, episodes:[26]}, {season:2, episodes:[1]}]
   List<Map<String, dynamic>> _mapAbsoluteToSeasons(
     int absoluteEp,
-    List<(int, int)> seasons,
-  ) {
+    List<(int, int)> seasons, {
+    int fromEp = 1,
+  }) {
     final result = <Map<String, dynamic>>[];
-    int remaining = absoluteEp;
+    final start = fromEp < 1 ? 1 : fromEp;
+    if (start > absoluteEp) return result;
     final now = DateTime.timestamp().toIso8601String();
+    int offset = 0;
 
     for (final (seasonNum, epCount) in seasons) {
-      if (remaining <= 0) break;
+      final seasonStart = offset + 1;
+      final seasonEnd = offset + epCount;
+      offset = seasonEnd;
+      if (seasonEnd < start) continue;
+      if (seasonStart > absoluteEp) break;
 
-      final watchCount = remaining >= epCount ? epCount : remaining;
+      final firstInSeason = start > seasonStart ? start - seasonStart + 1 : 1;
+      final lastInSeason =
+          absoluteEp < seasonEnd ? absoluteEp - seasonStart + 1 : epCount;
       result.add({
         'number': seasonNum,
         'episodes': [
-          for (int i = 1; i <= watchCount; i++)
+          for (int i = firstInSeason; i <= lastInSeason; i++)
             {'watched_at': now, 'number': i},
         ],
       });
-      remaining -= watchCount;
     }
 
     return result;

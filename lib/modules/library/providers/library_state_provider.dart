@@ -683,7 +683,6 @@ class MangasSetIsReadState extends _$MangasSetIsReadState {
       final manga = mangaRepository.getById(mangaid);
       final chapters = manga.chapters;
       if (chapters.isEmpty) continue;
-      if (markAsRead) chapters.last.updateTrackChapterRead(ref);
       for (var chapter in chapters) {
         chapter.isRead = markAsRead;
         if (markAsRead) chapter.lastPageRead = "1";
@@ -691,6 +690,7 @@ class MangasSetIsReadState extends _$MangasSetIsReadState {
         chapter.manga.value = manga;
         allChapters.add(chapter);
       }
+      if (markAsRead) chapters.last.updateTrackChapterRead(ref);
       allMangas.add(manga);
     }
 

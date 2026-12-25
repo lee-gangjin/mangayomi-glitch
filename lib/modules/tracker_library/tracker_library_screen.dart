@@ -70,8 +70,12 @@ class _TrackerLibraryScreenState extends ConsumerState<TrackerLibraryScreen> {
     final isSimklOrTrakt =
         trackerProvider.syncId == TrackerProviders.simkl.syncId ||
         trackerProvider.syncId == TrackerProviders.trakt.syncId;
+    final isMangaBaka =
+        trackerProvider.syncId == TrackerProviders.mangaBaka.syncId;
     final itemType = isSimklOrTrakt
         ? ItemType.anime
+        : isMangaBaka
+        ? ItemType.manga
         : !showManga && showAnime
         ? ItemType.anime
         : showManga && !showAnime
@@ -180,7 +184,7 @@ class _TrackerLibraryScreenState extends ConsumerState<TrackerLibraryScreen> {
           vertical: ShioriSpace.s4,
         ),
         child: StreamBuilder(
-          stream: trackRepository.watchAllNotRefreshing(),
+          stream: trackRepository.watchAllWithSyncId(),
           builder: (context, snapshot) {
             _preferences = snapshot.hasData ? snapshot.data ?? [] : [];
             return _preferences.any((p) => p.syncId == trackerProvider.syncId)
@@ -196,7 +200,9 @@ class _TrackerLibraryScreenState extends ConsumerState<TrackerLibraryScreen> {
                         return SizedBox(
                           height: 260,
                           child: TrackerSectionScreen(
-                            key: ValueKey(section.name),
+                            key: ValueKey(
+                              '${section.syncId}-${section.itemType.name}-${section.name}',
+                            ),
                             section: section,
                           ),
                         );
@@ -226,7 +232,7 @@ class _TrackerLibraryScreenState extends ConsumerState<TrackerLibraryScreen> {
       syncId: trackerProvider.syncId,
       status: TrackStatus.completed,
     );
-    await ref
+    final ok = await ref
         .read(
           trackStateProvider(
             track: temp,
@@ -235,9 +241,10 @@ class _TrackerLibraryScreenState extends ConsumerState<TrackerLibraryScreen> {
           ).notifier,
         )
         .checkRefresh();
+    if (!ok || !mounted) return;
     await trackerLibraryCacheRepository.deleteByPrefix(
       "${trackerProvider.syncId}-${itemType.name}-",
     );
-    setState(() {});
+    if (mounted) setState(() {});
   }
 }

@@ -4,6 +4,7 @@ import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
 import 'package:mangayomi/modules/reader_common/mixins/chapter_reader_settings_mixin.dart';
 import 'package:mangayomi/modules/reader_common/mixins/chapter_controller_mixin.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -16,7 +17,13 @@ class NovelReaderController extends _$NovelReaderController
   void build({required Chapter chapter}) {
     _sessionChapter = chapterRepository.resolveForReading(chapter);
     ref.onDispose(chapterRepository.retainForReading(this.chapter));
-    _progressGlitch = NovelProgressGlitch(this.chapter, incognito: incognitoMode); // GLITCH
+    _progressGlitch = NovelProgressGlitch(
+      this.chapter,
+      incognito: incognitoMode,
+      onRead: (c) {
+        if (ref.mounted) c.updateTrackChapterRead(ref);
+      },
+    ); // GLITCH
     ref.onDispose(_progressGlitch.close); // GLITCH
   }
 

@@ -26,6 +26,7 @@ class LiveSyncCleanupGlitch {
       .where()
       .entityEqualTo(key)
       .filter()
+      .scopeEqualTo(journal.scope)
       .anyOf(
         pendingOnly ? ['outbox'] : ['server', 'remote', 'outbox'],
         (q, kind) => q.kindEqualTo(kind),
@@ -159,16 +160,28 @@ class LiveSyncCleanupGlitch {
     final ids = approved.staleRecords.map((r) => r.id).toSet();
     for (final key in keys) {
       ids.addAll(
-        journal.records.where().entityEqualTo(key).idProperty().findAllSync(),
+        journal.records
+            .where()
+            .entityEqualTo(key)
+            .filter()
+            .scopeEqualTo(journal.scope)
+            .idProperty()
+            .findAllSync(),
       );
     }
     for (final row
-        in journal.records.filter().kindEqualTo('mapping').findAllSync()) {
+        in journal.records
+            .where()
+            .scopeKindEqualTo(journal.scope, 'mapping')
+            .findAllSync()) {
       if (keys.contains(jsonDecode(row.data))) ids.add(row.id);
     }
     for (final kind in ['excluded', 'conflict', 'superseded']) {
       for (final row
-          in journal.records.filter().kindEqualTo(kind).findAllSync()) {
+          in journal.records
+              .where()
+              .scopeKindEqualTo(journal.scope, kind)
+              .findAllSync()) {
         if (keys.contains(liveSyncMapGlitch(jsonDecode(row.data))['local'])) {
           ids.add(row.id);
         }

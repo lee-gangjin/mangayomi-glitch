@@ -24,6 +24,7 @@ List<TrackLibrarySection> buildTrackerSections({
     4 => _sectionsSimkl(ref, syncId, itemType),
     5 => _sectionsTrakt(ref, syncId, itemType),
     6 => _sectionsLocal(context, ref, syncId, itemType),
+    7 => _sectionsMangaBaka(ref, syncId),
     _ => <TrackLibrarySection>[],
   };
 
@@ -43,6 +44,14 @@ List<TrackLibrarySection> buildTrackerSections({
 
   return sections;
 }
+
+List<TrackLibrarySection> _sectionsMangaBaka(WidgetRef ref, int syncId) => [
+  TrackLibrarySection(
+    name: 'Continue reading',
+    syncId: syncId,
+    func: _fetchUserData(ref, syncId, ItemType.manga),
+  ),
+];
 
 /// One shelf per status, in the order the tracking sheet lists them.
 List<TrackLibrarySection> _sectionsLocal(

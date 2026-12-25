@@ -143,13 +143,14 @@ extension _DeviceApprovalGlitch on _LiveSyncSettingsScreenGlitchState {
         state,
         requests.singleWhere((r) => r['id'] == id),
       );
+      _PairAction? result;
       try {
-        final result = await _compare(device, pair, ko);
+        result = await _compare(device, pair, ko);
         if (result == _PairAction.approve) {
           await vault.decide(pair, matches: true);
         }
       } finally {
-        if (!pair.finished) {
+        if (!pair.finished && result != _PairAction.approve) {
           pair.dispose();
           try {
             await vault.decide(pair, matches: false);

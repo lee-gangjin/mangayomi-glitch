@@ -118,6 +118,10 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
   String? _remoteCursor;
   Map<String, dynamic>? _frame;
   DateTime? _lastPull;
+  DateTime? _lastE2eeSync;
+  bool _cookiesDirtyGlitch = false;
+  int _snapshotRecoverAttempts = 0;
+  bool _retryFromServer = false;
   String? _pushCursor;
   bool _settingsLoaded = false, _applyingSettings = false;
   bool _settingsDirty = true;
@@ -148,7 +152,10 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       if (readingSessionActiveGlitch) return;
       _timer?.cancel();
       _timer = null;
-      _retryAt = null;
+      if (!_retryFromServer || _retryAt == null || !_retryAt!.isAfter(_now())) {
+        _retryAt = null;
+        _retryFromServer = false;
+      }
       wake();
     }
 
@@ -229,6 +236,10 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     _remoteCursor = null;
     _frame = null;
     _lastPull = null;
+    _lastE2eeSync = null;
+    _cookiesDirtyGlitch = false;
+    _snapshotRecoverAttempts = 0;
+    _retryFromServer = false;
     final j = journal;
     if (j != null && identical(LiveSyncJournalGlitch.active[j.db], j)) {
       LiveSyncJournalGlitch.active.remove(j.db);
@@ -554,7 +565,11 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       _socketGrace?.cancel();
       _socketGrace = null;
       unawaited(account.retryStorage());
-      _retryAt = null;
+      if (!_retryFromServer || _retryAt == null || !_retryAt!.isAfter(_now())) {
+        _retryAt = null;
+        _retryFromServer = false;
+      }
+      _lastE2eeSync = null;
       E2eeCookiesGlitch.pulled = 0;
       _startPolling();
       final j = journal;
@@ -566,6 +581,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       _timer = null;
       _poll?.cancel();
       _poll = null;
+      _cookieTimer?.cancel();
+      _cookieTimer = null;
       _socketRetry?.cancel();
       _socketRetry = null;
       _socketGrace ??= Timer(const Duration(seconds: 60), () {
@@ -721,7 +738,12 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         await _resolveAutomatically(j, epoch);
         phase = 'apply';
         await _apply(j, epoch);
+        final e2eeDue =
+            _lastE2eeSync == null ||
+            _cookiesDirtyGlitch ||
+            _now().difference(_lastE2eeSync!) >= const Duration(minutes: 2);
         if (epoch == _epoch &&
+            e2eeDue &&
             account.supportsE2eeDevices &&
             E2eeVaultGlitch.enabledFor(j.scope)) {
           try {
@@ -731,6 +753,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
               (_, _) => sync(),
               test: (e) => e.code == 'e2ee_conflict',
             );
+            _lastE2eeSync = _now();
+            _cookiesDirtyGlitch = false;
             _retryCookies();
           } catch (e) {
             if (epoch == _epoch) {
@@ -743,7 +767,9 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       }
       if (epoch != _epoch) return;
       _attempt = 0;
+      _snapshotRecoverAttempts = 0;
       _retryAt = null;
+      _retryFromServer = false;
       _status(busy: false, synced: _now());
       LiveSyncDiagnosticsGlitch.event(
         'pump.complete',
@@ -770,8 +796,11 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
           failure = const LiveSyncErrorGlitch('sync_failed');
         }
       }
-      if (epoch == _epoch && error.code == 'receipt_snapshot_required') {
+      if (epoch == _epoch &&
+          error.code == 'receipt_snapshot_required' &&
+          _snapshotRecoverAttempts < 3) {
         try {
+          _snapshotRecoverAttempts++;
           final saved = j.getSync('control', 'batch_v3')!;
           final id = jsonDecode(saved.data)['request']['id'];
           await _snapshot(j, epoch);
@@ -783,13 +812,16 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
           );
           _again = true;
           _retryAt = null;
+          _retryFromServer = false;
           _status(busy: false);
           return;
         } catch (_) {}
       }
       if (epoch == _epoch &&
-          ['cursor_expired', 'snapshot_required'].contains(error.code)) {
+          ['cursor_expired', 'snapshot_required'].contains(error.code) &&
+          _snapshotRecoverAttempts < 3) {
         try {
+          _snapshotRecoverAttempts++;
           await dbWriteQueue.run(
             () => j.db.writeTxnSync(() {
               j.records.deleteByKeySync(j.recordKey('control', 'batch_v3'));
@@ -798,19 +830,21 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
           await _snapshot(j, epoch);
           _again = true;
           _retryAt = null;
+          _retryFromServer = false;
           _status(busy: false);
           return;
         } catch (_) {}
       }
       if (epoch == _epoch) {
+        final serverWait = failure.retryAfter ?? error.retryAfter;
         final wait =
-            failure.retryAfter ??
-            error.retryAfter ??
+            serverWait ??
             Duration(
               milliseconds:
                   min(60000, 1000 * (1 << min(_attempt++, 6))) +
                   Random().nextInt(500),
             );
+        _retryFromServer = serverWait != null;
         _retryAt = _now().add(wait);
         _status(busy: false, error: failure.code);
       }
@@ -899,6 +933,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         ...response,
         'next_cursor': frame['cursor'],
       });
+      _lastPull = _now();
       return true;
     } on LiveSyncErrorGlitch catch (error) {
       if (error.code != 'invalid_response') rethrow;
@@ -1031,6 +1066,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
   Future<void> _cookiesChanged(LiveSyncJournalGlitch j) async {
     try {
       if (!await e2eeVault(j).stampCookies()) return;
+      _cookiesDirtyGlitch = true;
       if (_cookieTimer?.isActive == true) return;
       final wait =
           E2eeCookiesGlitch.loginRotation - _now().difference(_cookiesWoken);

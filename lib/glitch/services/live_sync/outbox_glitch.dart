@@ -118,6 +118,7 @@ class LiveSyncOutboxGlitch {
     final fieldLimit = 1000;
     final byteLimit = 960 * 1024;
     var unchanged = 0;
+    var batchStale = false;
     await _write(
       () => journal.db.writeTxnSync(() {
         final archive = E2eeJournalGlitch(journal);
@@ -149,7 +150,14 @@ class LiveSyncOutboxGlitch {
           for (final id in saved['rows'] as List) {
             final row = journal.records.getSync(id as int);
             if (row == null || !row.sealed || row.kind != 'outbox') {
-              throw const LiveSyncErrorGlitch('outbox_changed');
+              journal.records.deleteByKeySync(
+                journal.recordKey('control', 'batch_v3'),
+              );
+              journal.records.deleteByKeySync(
+                journal.recordKey('control', 'receipt_snapshot_v3'),
+              );
+              batchStale = true;
+              return;
             }
             batch.add(row);
           }
@@ -253,6 +261,9 @@ class LiveSyncOutboxGlitch {
         }
       }),
     );
+    if (batchStale) {
+      throw const LiveSyncErrorGlitch('outbox_changed');
+    }
     if (batch.isEmpty) {
       LiveSyncDiagnosticsGlitch.event(
         'push.idle',
@@ -376,13 +387,21 @@ class LiveSyncOutboxGlitch {
       }
       acknowledgments[ack['id'] as String] = ack;
     }
+    var ackStale = false;
     await _write(
       () => journal.db.writeTxnSync(() {
         for (final row in batch) {
           final saved = journal.records.getSync(row.id);
           if (saved?.kind == 'parked') continue;
           if (saved == null || !saved.sealed || saved.data != row.data) {
-            throw const LiveSyncErrorGlitch('outbox_changed');
+            journal.records.deleteByKeySync(
+              journal.recordKey('control', 'batch_v3'),
+            );
+            journal.records.deleteByKeySync(
+              journal.recordKey('control', 'receipt_snapshot_v3'),
+            );
+            ackStale = true;
+            return;
           }
           final event = liveSyncMapGlitch(jsonDecode(row.data));
           final mutations = event['mutations'] as List;
@@ -416,6 +435,9 @@ class LiveSyncOutboxGlitch {
         );
       }),
     );
+    if (ackStale) {
+      throw const LiveSyncErrorGlitch('outbox_changed');
+    }
     _eventLimit = min(1000, _eventLimit * 2);
     final counts = <String, int>{};
     for (final ack in acknowledgments.values) {

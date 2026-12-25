@@ -143,6 +143,7 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
   late final _sequenceGlitch = _NovelSequenceGlitch(this, setState); // GLITCH
   late final _remoteProgress = ReaderRemoteProgress(
     ref: ref,
+    isMounted: () => mounted,
     chapter: () => chapter,
     current: () => scrolled ? offset : null,
     jump: (at) => _sequenceGlitch.jump(chapter.id!, at.toDouble()),
@@ -231,7 +232,9 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
       value = await windowManager.isFullScreen();
       setFullScreen(value: !value);
     }
-    ref.read(fullScreenReaderStateProvider.notifier).set(!value!);
+    if (!mounted) return;
+    final bool isOn = value ?? ref.read(fullScreenReaderStateProvider);
+    ref.read(fullScreenReaderStateProvider.notifier).set(!isOn);
   }
 
   late final _autoScroll = ValueNotifier(

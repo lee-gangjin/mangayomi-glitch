@@ -430,6 +430,18 @@ class Anilist extends _$Anilist implements BaseTracker {
         throw ServiceAvailability.markDown(DiscoveryService.anilist, refusal);
       }
 
+      if (response.statusCode == 401) {
+        throw Exception('AniList authentication failed (401)');
+      }
+      final errors = decoded?['errors'];
+      if (errors is List && errors.isNotEmpty) {
+        final msg = (errors.first as Map?)?['message']?.toString();
+        throw Exception(
+          msg?.isNotEmpty == true
+              ? 'AniList error: $msg'
+              : 'AniList request failed (${response.statusCode})',
+        );
+      }
       final data = decoded?['data'];
       if (data is! Map<String, dynamic>) {
         throw Exception('AniList returned no data: ${response.statusCode}');
@@ -562,12 +574,12 @@ class Anilist extends _$Anilist implements BaseTracker {
       final date = DateTime(year, month, day);
       return date.millisecondsSinceEpoch;
     } catch (_) {
-      return DateTime(1970, 01, 01).millisecondsSinceEpoch;
+      return 0;
     }
   }
 
   Map<String, dynamic> createDate(int dateValue) {
-    if (dateValue == 0) {
+    if (dateValue <= 0) {
       return {"year": null, "month": null, "day": null};
     }
 

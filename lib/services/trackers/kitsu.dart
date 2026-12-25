@@ -126,10 +126,12 @@ class Kitsu extends _$Kitsu implements BaseTracker {
     });
     if (isNew) {
       final response = await http.post(url, headers: headers, body: payload);
-      if (response.statusCode != 200) {
+      if (response.statusCode != 200 && response.statusCode != 201) {
         final found = await findLibItem(track, isManga);
         if (found == null) {
-          throw Exception('Could not add $type entry for ${track.mediaId}');
+          throw Exception(
+            'Could not add $type entry for ${track.mediaId} (${response.statusCode})',
+          );
         }
         track.libraryId = found.libraryId;
         return track;
@@ -137,7 +139,12 @@ class Kitsu extends _$Kitsu implements BaseTracker {
       final jsonData = jsonDecode(response.body) as Map<String, dynamic>;
       track.libraryId = int.parse(jsonData['data']['id']);
     } else {
-      await http.patch(url, headers: headers, body: payload);
+      final response = await http.patch(url, headers: headers, body: payload);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+          'Could not update Kitsu $type entry ${track.libraryId} (${response.statusCode})',
+        );
+      }
     }
     return track;
   }
@@ -254,19 +261,29 @@ class Kitsu extends _$Kitsu implements BaseTracker {
     final totalChapter = type == 'manga' ? "chapterCount" : "episodeCount";
 
     final List<TrackSearch> result = [];
-    final List<dynamic> dataList = data['data'];
-    final List<dynamic> includedList = data['included'];
-    for (int i = 0; i < dataList.length; i++) {
-      final obj = dataList[i];
+    final List<dynamic> dataList = data['data'] as List<dynamic>? ?? const [];
+    final List<dynamic> includedList =
+        data['included'] as List<dynamic>? ?? const [];
+    final includedById = <String, Map<String, dynamic>>{
+      for (final item in includedList)
+        if (item is Map<String, dynamic> && item['id'] != null)
+          '${item['type']}:${item['id']}': item,
+    };
+    for (final obj in dataList) {
       final attributes = obj["attributes"];
-      final included = includedList[i]["attributes"];
-      final id = int.parse(obj["id"]);
+      final mediaIdStr = obj["relationships"]?[type]?["data"]?["id"]?.toString();
+      if (mediaIdStr == null) continue;
+      final mediaItem = includedById['$type:$mediaIdStr'];
+      if (mediaItem == null) continue;
+      final included = mediaItem["attributes"];
+      final libraryId = int.parse(obj["id"]);
+      final mediaId = int.parse(mediaIdStr);
       result.add(
         TrackSearch(
-          libraryId: id,
-          mediaId: id,
+          libraryId: libraryId,
+          mediaId: mediaId,
           syncId: syncId,
-          trackingUrl: _mediaUrl(type, id),
+          trackingUrl: _mediaUrl(type, mediaId),
           summary: included['synopsis'] ?? "",
           totalChapter: included[totalChapter] ?? 0,
           coverUrl: included['posterImage']?['original'] ?? "",
@@ -337,14 +354,24 @@ class Kitsu extends _$Kitsu implements BaseTracker {
 
     final obj = data[0];
     final attributes = obj["attributes"];
-    final included = jsonResponse['included'][0]["attributes"];
-    final id = int.parse(obj["id"]);
+    final includedList = jsonResponse['included'] as List<dynamic>? ?? const [];
+    if (includedList.isEmpty) return null;
+    final mediaIdStr = obj["relationships"]?[type]?["data"]?["id"]?.toString();
+    final includedMaps = includedList.whereType<Map<String, dynamic>>();
+    if (includedMaps.isEmpty) return null;
+    final mediaObj = includedMaps.firstWhere(
+      (item) => item['type'] == type && item['id']?.toString() == mediaIdStr,
+      orElse: () => includedMaps.first,
+    );
+    final included = mediaObj["attributes"];
+    final libraryId = int.parse(obj["id"]);
+    final mediaId = int.tryParse(mediaIdStr ?? '') ?? track.mediaId ?? libraryId;
     final totalChapter = type == 'manga' ? "chapterCount" : "episodeCount";
     return track
-      ..mediaId = id
-      ..libraryId = id
+      ..mediaId = mediaId
+      ..libraryId = libraryId
       ..syncId = syncId
-      ..trackingUrl = _mediaUrl(type, id)
+      ..trackingUrl = _mediaUrl(type, mediaId)
       ..totalChapter = included[totalChapter] ?? 0
       ..status = getKitsuTrackStatus(attributes["status"], type)
       ..score = ((attributes["ratingTwenty"] ?? 0) / 2).toInt()

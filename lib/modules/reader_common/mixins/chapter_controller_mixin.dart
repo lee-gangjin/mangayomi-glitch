@@ -102,37 +102,43 @@ mixin ChapterControllerMixin {
   /// field (the caller is responsible for tracking wall-clock deltas).
   Future<void> setHistoryUpdate({int elapsedSeconds = 0}) async {
     if (incognitoMode) return;
-    // Final history saving may outlive provider disposal (it awaits two writes).
+    // Final history saving may outlive provider disposal.
     final release = chapterRepository.retainForReading(chapter);
     try {
       final manga = getManga();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final nowStr = now.toString();
 
-      final m = historyMangaGlitch(chapter); // GLITCH
-      m.lastRead = DateTime.now().millisecondsSinceEpoch;
-      await mangaRepository.save(m);
+      await historyRepository.writeTransaction(() {
+        final m = historyMangaGlitch(chapter); // GLITCH
+        m.lastRead = now;
+        m.updatedAt = now;
+        mangaRepository.putSync(m);
 
-      final isEmpty = historyRepository.isEmptyForManga(manga.id);
+        final existing = historyRepository.findFirstByMangaId(manga.id);
+        final History history;
+        if (existing == null) {
+          history = History(
+            mangaId: manga.id,
+            date: nowStr,
+            itemType: manga.itemType,
+            chapterId: chapter.id,
+          )..chapter.value = chapter;
+        } else {
+          history = existing
+            ..chapterId = chapter.id
+            ..chapter.value = chapter
+            ..date = nowStr;
+        }
 
-      final History history;
-      if (isEmpty) {
-        history = History(
-          mangaId: manga.id,
-          date: DateTime.now().millisecondsSinceEpoch.toString(),
-          itemType: manga.itemType,
-          chapterId: chapter.id,
-        )..chapter.value = chapter;
-      } else {
-        history = historyRepository.findFirstByMangaId(manga.id)!
-          ..chapterId = chapter.id
-          ..chapter.value = chapter
-          ..date = DateTime.now().millisecondsSinceEpoch.toString();
-      }
-
-      if (elapsedSeconds > 0) {
-        history.readingTimeSeconds =
-            (history.readingTimeSeconds ?? 0) + elapsedSeconds;
-      }
-      await historyRepository.save(history);
+        if (elapsedSeconds > 0) {
+          history.readingTimeSeconds =
+              (history.readingTimeSeconds ?? 0) + elapsedSeconds;
+        }
+        history.updatedAt = now;
+        historyRepository.putSync(history);
+        history.chapter.saveSync();
+      });
     } finally {
       release();
     }

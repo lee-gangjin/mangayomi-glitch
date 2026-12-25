@@ -45,12 +45,14 @@ class TrackListile extends ConsumerWidget {
             )
           : const Icon(Symbols.chevron_forward_rounded),
       onTap: isLogged
-          ? () => showLogOutDialog(
-              context,
-              serviceName: trackInfos(id).$2,
-              onLogOut: () =>
-                  ref.read(tracksProvider(syncId: id).notifier).logout(),
-            )
+          ? () {
+              final notifier = ref.read(tracksProvider(syncId: id).notifier);
+              showLogOutDialog(
+                context,
+                serviceName: trackInfos(id).$2,
+                onLogOut: notifier.logout,
+              );
+            }
           : onTap,
     );
   }

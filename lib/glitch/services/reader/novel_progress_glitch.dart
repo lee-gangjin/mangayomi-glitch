@@ -5,9 +5,10 @@ import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 
 class NovelProgressGlitch {
-  NovelProgressGlitch(this.chapter, {required this.incognito});
+  NovelProgressGlitch(this.chapter, {required this.incognito, this.onRead});
   final Chapter chapter;
   final bool incognito;
+  final void Function(Chapter chapter)? onRead;
   Timer? _timer;
   double? _pending;
   bool _closed = false;
@@ -41,7 +42,8 @@ class NovelProgressGlitch {
           final current = chapterRepository.resolveForReading(chapter);
           if (chapterRepository.findByIdSync(current.id!) == null) return;
           final value = progress.toString();
-          final read = progress >= 0.9;
+          final wasRead = current.isRead == true;
+          final read = wasRead || progress >= 0.9;
           if (current.lastPageRead == value && current.isRead == read) return;
           current
             ..lastPageRead = value
@@ -51,6 +53,12 @@ class NovelProgressGlitch {
           chapter
             ..lastPageRead = value
             ..isRead = read;
+          if (read && !wasRead) {
+            final callback = onRead;
+            if (callback != null) {
+              scheduleMicrotask(() => callback(current));
+            }
+          }
         })
         .whenComplete(release)
         .catchError((Object error) {

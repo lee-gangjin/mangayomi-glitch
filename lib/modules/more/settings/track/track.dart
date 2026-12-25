@@ -13,6 +13,7 @@ import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/trackers/anilist.dart';
 import 'package:mangayomi/services/trackers/kitsu.dart';
 import 'package:mangayomi/services/trackers/local_tracker.dart';
+import 'package:mangayomi/services/trackers/mangabaka.dart';
 import 'package:mangayomi/services/trackers/myanimelist.dart';
 import 'package:mangayomi/services/trackers/simkl.dart';
 import 'package:mangayomi/services/trackers/trakt_tv.dart';
@@ -120,6 +121,11 @@ class TrackScreen extends ConsumerWidget {
                       id: TrackerProviders.trakt.syncId,
                       entries: entries,
                     ),
+                    TrackListile(
+                      onTap: () => _showMangaBakaLoginDialog(context, ref),
+                      id: TrackerProviders.mangaBaka.syncId,
+                      entries: entries,
+                    ),
                   ],
                 ),
                 ShioriSettingsGroup(
@@ -199,10 +205,12 @@ Future<void> _showDialogLogin(BuildContext context, WidgetRef ref) async {
               )
               .login(email, password);
           if (!res.$1) {
-            setState(() {
-              isLoading = false;
-              errorMessage = res.$2;
-            });
+            if (context.mounted) {
+              setState(() {
+                isLoading = false;
+                errorMessage = res.$2;
+              });
+            }
           } else {
             TextInput.finishAutofillContext();
             if (context.mounted) {
@@ -291,4 +299,106 @@ Future<void> _showDialogLogin(BuildContext context, WidgetRef ref) async {
   passwordController.dispose();
   emailFocusNode.dispose();
   passwordFocusNode.dispose();
+}
+
+Future<void> _showMangaBakaLoginDialog(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final tokenController = TextEditingController();
+  bool canLogin = false;
+  bool isLoading = false;
+  bool obscureText = true;
+  String errorMessage = '';
+  final l10n = l10nLocalizations(context)!;
+
+  await showDialog(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        Future<void> doLogin() async {
+          setState(() {
+            isLoading = true;
+            errorMessage = '';
+          });
+          final tracker = MangaBakaTracker(
+            syncId: TrackerProviders.mangaBaka.syncId,
+            itemType: null,
+            widgetRef: ref,
+          );
+          final res = await tracker.login(tokenController.text);
+          if (!res.$1) {
+            if (context.mounted) {
+              setState(() {
+                isLoading = false;
+                errorMessage = res.$2;
+              });
+            }
+          } else if (context.mounted) {
+            Navigator.pop(context);
+          }
+        }
+
+        return ShioriDialog(
+          title: l10n.login_into('MangaBaka'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: ShioriSpace.s12,
+            children: [
+              const Text(
+                'mangabaka.org Settings → Personal Access Token',
+              ),
+              TextField(
+                controller: tokenController,
+                obscureText: obscureText,
+                autofocus: !isTv,
+                enableSuggestions: false,
+                autocorrect: false,
+                onChanged: (v) =>
+                    setState(() => canLogin = v.trim().isNotEmpty),
+                onSubmitted: (_) {
+                  if (canLogin && !isLoading) doLogin();
+                },
+                decoration: InputDecoration(
+                  labelText: 'Personal Access Token',
+                  errorText: errorMessage.isEmpty ? null : errorMessage,
+                  errorMaxLines: 3,
+                  suffixIcon: IconButton(
+                    tooltip: obscureText
+                        ? l10n.show_password
+                        : l10n.hide_password,
+                    onPressed: () =>
+                        setState(() => obscureText = !obscureText),
+                    icon: Icon(
+                      obscureText
+                          ? Symbols.visibility_rounded
+                          : Symbols.visibility_off_rounded,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            ShioriButton.quiet(
+              label: l10n.cancel,
+              onPressed: () => Navigator.pop(context),
+            ),
+            if (isLoading)
+              const Padding(
+                padding: EdgeInsets.all(ShioriSpace.s8),
+                child: ShioriLoading.inline(),
+              )
+            else
+              ShioriButton(
+                label: l10n.login,
+                onPressed: canLogin ? doLogin : null,
+              ),
+          ],
+        );
+      },
+    ),
+  );
+  tokenController.dispose();
 }

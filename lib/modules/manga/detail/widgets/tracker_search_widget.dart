@@ -41,7 +41,9 @@ class _TrackerWidgetSearchState extends ConsumerState<TrackerWidgetSearch> {
   void initState() {
     super.initState();
     // After the first frame, so the provider isn't read during build.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _search());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _search();
+    });
   }
 
   @override
@@ -50,7 +52,10 @@ class _TrackerWidgetSearchState extends ConsumerState<TrackerWidgetSearch> {
     super.dispose();
   }
 
+  int _requestId = 0;
+
   Future<void> _search() async {
+    final reqId = ++_requestId;
     setState(() {
       _loading = true;
       _error = null;
@@ -65,11 +70,13 @@ class _TrackerWidgetSearchState extends ConsumerState<TrackerWidgetSearch> {
             ).notifier,
           )
           .search(_controller.text.trim());
+      if (reqId != _requestId) return;
       _results = results ?? [];
     } catch (e) {
+      if (reqId != _requestId) return;
       _error = e.toString();
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted && reqId == _requestId) setState(() => _loading = false);
   }
 
   @override

@@ -66,6 +66,16 @@ void showTrackerSwitchProviderDialog(
                 showManga: showManga,
                 showAnime: showAnime,
               ),
+              if (showManga || !showAnime)
+                _buildListTile(
+                  ctx,
+                  ref,
+                  l10n,
+                  TrackerProviders.mangaBaka.syncId,
+                  preferences: preferences,
+                  showManga: showManga,
+                  showAnime: showAnime,
+                ),
               if (showAnime || !showManga) ...[
                 _buildListTile(
                   ctx,
@@ -178,7 +188,13 @@ Widget _buildListTile(
         final isAnimeOnlyTracker =
             syncId == TrackerProviders.simkl.syncId ||
             syncId == TrackerProviders.trakt.syncId;
-        if (isManga == null && !isAnimeOnlyTracker && showManga && showAnime) {
+        final isMangaOnlyTracker =
+            syncId == TrackerProviders.mangaBaka.syncId;
+        if (isManga == null &&
+            !isAnimeOnlyTracker &&
+            !isMangaOnlyTracker &&
+            showManga &&
+            showAnime) {
           context.pop();
           _openSwitchTypeDialog(
             context,
@@ -189,7 +205,9 @@ Widget _buildListTile(
           );
         } else {
           final targetIsManga =
-              isManga ?? (!isAnimeOnlyTracker && (showManga || !showAnime));
+              isManga ??
+              (isMangaOnlyTracker ||
+                  (!isAnimeOnlyTracker && (showManga || !showAnime)));
           ref.read(lastTrackerLibraryLocationStateProvider.notifier).set((
             syncId,
             targetIsManga,

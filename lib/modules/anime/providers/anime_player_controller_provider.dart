@@ -69,7 +69,7 @@ class AnimeStreamController extends _$AnimeStreamController
     Duration? totalDuration, {
     bool save = false,
   }) {
-    if (episode.isRead!) return;
+    if (episode.isRead == true) return;
     if (incognitoMode) return;
     final markEpisodeAsSeenType = ref.read(markEpisodeAsSeenTypeStateProvider);
     final isWatch =
@@ -114,14 +114,10 @@ class AnimeStreamController extends _$AnimeStreamController
   // ---------------------------------------------------------------------------
 
   (int, int)? _getTrackId() {
-    final malId = trackRepository.getMediaIdBySyncAndManga(
-      1,
-      episode.manga.value!.id!,
-    );
-    final aniId = trackRepository.getMediaIdBySyncAndManga(
-      2,
-      episode.manga.value!.id!,
-    );
+    final mangaId = episode.manga.value?.id;
+    if (mangaId == null) return null;
+    final malId = trackRepository.getMediaIdBySyncAndManga(1, mangaId);
+    final aniId = trackRepository.getMediaIdBySyncAndManga(2, mangaId);
     return switch (malId) {
       != null => (malId, 1),
       == null => switch (aniId) {
@@ -136,16 +132,16 @@ class AnimeStreamController extends _$AnimeStreamController
     Function(List<Results>) result,
   ) async {
     await Future.delayed(const Duration(milliseconds: 300));
+    if (!ref.mounted) return null;
+    final mangaName = episode.manga.value?.name;
+    final epName = episode.name;
     final id = _getTrackId();
-    if (id != null) {
+    if (id != null && mangaName != null && epName != null) {
       final res = await ref
           .read(aniSkipProvider.notifier)
           .getResult(
             id,
-            ChapterRecognition().parseEpisodeNumber(
-              episode.manga.value!.name!,
-              episode.name!,
-            ),
+            ChapterRecognition().parseEpisodeNumber(mangaName, epName),
             0,
           );
       result.call(res ?? []);

@@ -51,19 +51,22 @@ mixin ExpiringOAuthTracker {
       return oAuth.accessToken!;
     }
     widgetRef.read(tracksProvider(syncId: syncId).notifier).setRefreshing(true);
-    final refreshed = await refreshOAuth(oAuth);
-    if (refreshed == null) {
-      widgetRef.read(tracksProvider(syncId: syncId).notifier).logout();
-      botToast(
-        localizedMessage((l10n) => l10n.tracker_token_expired(trackerName)),
-      );
-      throw Exception("Token expired");
+    try {
+      final refreshed = await refreshOAuth(oAuth);
+      if (refreshed == null) {
+        widgetRef.read(tracksProvider(syncId: syncId).notifier).logout();
+        botToast(
+          localizedMessage((l10n) => l10n.tracker_token_expired(trackerName)),
+        );
+        throw Exception("Token expired");
+      }
+      await saveRefreshedOAuth(refreshed);
+      await Future.delayed(Duration(seconds: 3));
+      return refreshed.accessToken!;
+    } finally {
+      widgetRef
+          .read(tracksProvider(syncId: syncId).notifier)
+          .setRefreshing(false);
     }
-    await saveRefreshedOAuth(refreshed);
-    await Future.delayed(Duration(seconds: 3));
-    widgetRef
-        .read(tracksProvider(syncId: syncId).notifier)
-        .setRefreshing(false);
-    return refreshed.accessToken!;
   }
 }

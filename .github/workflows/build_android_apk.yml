@@ -1,0 +1,121 @@
+name: Build Android APK (Test Release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (leave empty for auto timestamp tag)
+        required: false
+        type: string
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze (errors only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+  build-android-apk:
+    name: Build & Publish Android APK (arm64)
+    needs: analyze
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+
+      - name: Setup Java toolchain
+        uses: actions/setup-java@v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+        env:
+          JAVA_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=512m"
+
+      - name: Ensure Android build-tools 36.0.0 and debug keystore
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [ ! -d "$SDK_ROOT/build-tools/36.0.0" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" || true
+          fi
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Setup Gradle properties for CI
+        run: |
+          echo "org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=512m -XX:+UseG1GC" >> android/gradle.properties
+          echo "org.gradle.parallel=true" >> android/gradle.properties
+          echo "org.gradle.daemon=false" >> android/gradle.properties
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Glitch release APK (arm64)
+        run: |
+          export GRADLE_OPTS="-Xmx4096m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
+          flutter build apk --flavor glitch --release --target-platform android-arm64 --verbose
+          ls -lh build/app/outputs/flutter-apk/
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="test-apk-$(date -u +%Y%m%d-%H%M)"
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          cp build/app/outputs/flutter-apk/app-glitch-release.apk "Mangayomi-Glitch-${TAG}-arm64-v8a.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: Mangayomi-Glitch-${{ env.RELEASE_TAG }}-arm64-v8a
+          path: Mangayomi-Glitch-*-arm64-v8a.apk
+
+      - name: Publish GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ env.RELEASE_TAG }}" \
+            "Mangayomi-Glitch-${{ env.RELEASE_TAG }}-arm64-v8a.apk" \
+            --prerelease \
+            --target "${{ github.sha }}" \
+            --title "Mangayomi Glitch Test APK (${{ env.RELEASE_TAG }})" \
+            --notes "Android arm64 test build from \`${{ github.ref_name }}\` (\`${{ github.sha }}\`)."

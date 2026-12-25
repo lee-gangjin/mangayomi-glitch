@@ -321,12 +321,13 @@ class _TrackerWidgetState extends ConsumerState<TrackerWidget> {
   Future<void> _pickScore() async {
     final notifier = _notifier();
     final step = notifier.getScoreStep();
+    final maxScore = notifier.getScoreMaxValue();
     final picked = await showShioriChoice<int>(
       context,
       title: context.l10n.score,
       selected: _track.score,
       options: [
-        for (var v = 0; v <= notifier.getScoreMaxValue(); v += step)
+        for (var v = 0; v <= maxScore; v += step)
           ShioriChoice(v, v == 0 ? '–' : notifier.getTextMapper('$v')),
       ],
     );
@@ -336,7 +337,10 @@ class _TrackerWidgetState extends ConsumerState<TrackerWidget> {
   Future<void> _pickProgress() async {
     final l10n = context.l10n;
     final total = _track.totalChapter ?? 0;
-    var value = _track.lastChapterRead ?? 0;
+    var value = (_track.lastChapterRead ?? 0).clamp(0, 1 << 30);
+    final maxValue = total > 0
+        ? (value > total ? value : total)
+        : (value > 10000 ? value : 10000);
     // A wheel, not a list: the count runs to the thousands.
     final confirmed = await showDialog<bool>(
       context: context,
@@ -348,7 +352,7 @@ class _TrackerWidgetState extends ConsumerState<TrackerWidget> {
           builder: (context, setState) => NumberPicker(
             value: value,
             minValue: 0,
-            maxValue: total > 0 ? total : 10000,
+            maxValue: maxValue,
             haptics: true,
             textStyle: context.shiori.text.row.copyWith(
               color: context.shiori.color.fgMuted,

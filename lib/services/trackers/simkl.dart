@@ -10,6 +10,7 @@ import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/models/oauth.dart';
 import 'package:mangayomi/providers/track_providers.dart';
+import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 
 import 'base_tracker.dart';
@@ -294,6 +295,13 @@ class Simkl extends _$Simkl implements BaseTracker {
             'limit': '15',
           },
         );
+    final previousRead = !isMovie && track.mangaId != null
+        ? (trackRepository
+                  .findBySyncIdAndMangaId(syncId, track.mangaId)
+                  ?.lastChapterRead ??
+              0)
+        : 0;
+    final targetRead = track.lastChapterRead ?? 0;
     final body = isMovie
         ? {
             'movies': [
@@ -310,17 +318,19 @@ class Simkl extends _$Simkl implements BaseTracker {
                 if (!existRemote) 'to': _trackToSimklStatus(track),
                 if (existRemote) 'status': _trackToSimklStatus(track),
                 'ids': {'simkl': track.mediaId},
-                'episodes': [
-                  for (int i = 1; i <= (track.lastChapterRead ?? 1); i++)
-                    {'number': i},
-                ],
+                if (targetRead > previousRead)
+                  'episodes': [
+                    for (int i = previousRead + 1; i <= targetRead; i++)
+                      {'number': i},
+                  ],
               },
             ],
           };
     final result = await _makePostRequest(url, accessToken, body);
-    if (result.statusCode >= 200 && result.statusCode < 300) {
-      track.libraryId = 1;
+    if (result.statusCode < 200 || result.statusCode >= 300) {
+      throw StateError('Simkl update failed (${result.statusCode})');
     }
+    track.libraryId = 1;
     if (result.statusCode == 201) {
       return track;
     }
