@@ -5,6 +5,7 @@ android {
         glitch {
             dimension "brand"
             applicationIdSuffix ".toonviewer"
+            minSdkVersion 27
         }
     }
     defaultConfig {

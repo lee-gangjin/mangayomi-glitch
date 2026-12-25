@@ -76,7 +76,8 @@ String desktopInstallTargetGlitch(String executable, bool mac) {
     throw const DesktopUpdateErrorGlitch('location');
   }
   if (!mac) {
-    if (paths.basename(executable).toLowerCase() != 'mangayomi-glitch.exe') {
+    final exe = paths.basename(executable).toLowerCase();
+    if (exe != 'toonviewer.exe' && exe != 'mangayomi-glitch.exe') {
       throw const DesktopUpdateErrorGlitch('location');
     }
     return paths.dirname(executable);
@@ -176,6 +177,7 @@ Future<void> verifyDesktopArchiveGlitch(
               : parts.first != 'data' &&
                     (parts.length != 1 ||
                         !(name.toLowerCase().endsWith('.dll') ||
+                            name.toLowerCase() == 'toonviewer.exe' ||
                             name == 'mangayomi-glitch.exe')))) {
         throw const DesktopUpdateErrorGlitch('archive');
       }
@@ -195,11 +197,12 @@ Future<void> verifyDesktopArchiveGlitch(
     }
     if (decoder.directory.fileHeaders.length != archive.length ||
         links.any((link) => names.any((name) => name.startsWith('$link/'))) ||
-        !names.contains(
-          mac
-              ? 'mangayomi glitch.app/contents/macos/mangayomi glitch'
-              : 'mangayomi-glitch.exe',
-        ) ||
+        !(names.contains(
+              mac
+                  ? 'mangayomi glitch.app/contents/macos/mangayomi glitch'
+                  : 'toonviewer.exe',
+            ) ||
+            (!mac && names.contains('mangayomi-glitch.exe'))) ||
         !names.contains(
           mac ? 'mangayomi glitch.app/contents/info.plist' : 'data/app.so',
         )) {

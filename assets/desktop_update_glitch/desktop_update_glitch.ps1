@@ -7,7 +7,7 @@ $backup = Join-Path $Work 'previous'
 if ($Prepare) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $Work 'package.zip'), $new)
-    if (!(Test-Path -LiteralPath (Join-Path $new 'mangayomi-glitch.exe') -PathType Leaf) -or
+    if (!(Test-Path -LiteralPath (Join-Path $new 'ToonViewer.exe') -PathType Leaf) -or
         !(Test-Path -LiteralPath (Join-Path $new 'data\app.so') -PathType Leaf)) { throw 'Invalid package' }
     exit 0
 }
@@ -30,7 +30,7 @@ function Move-Retry([string]$From, [string]$To) {
 }
 function Start-App([string]$UpdateWork) {
     $start = [Diagnostics.ProcessStartInfo]::new()
-    $start.FileName = Join-Path $target 'mangayomi-glitch.exe'
+    $start.FileName = Join-Path $target 'ToonViewer.exe'
     $start.WorkingDirectory = $target
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true

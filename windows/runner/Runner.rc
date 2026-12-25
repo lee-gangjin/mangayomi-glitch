@@ -91,12 +91,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
             // GLITCH
-            VALUE "FileDescription", "Mangayomi Glitch" "\0"
+            VALUE "FileDescription", "ToonViewer" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "mangayomi-glitch" "\0" // GLITCH
+            VALUE "InternalName", "ToonViewer" "\0" // GLITCH
             VALUE "LegalCopyright", "Copyright (C) 2023 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "mangayomi-glitch.exe" "\0" // GLITCH
-            VALUE "ProductName", "Mangayomi Glitch" "\0"
+            VALUE "OriginalFilename", "ToonViewer.exe" "\0" // GLITCH
+            VALUE "ProductName", "ToonViewer" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

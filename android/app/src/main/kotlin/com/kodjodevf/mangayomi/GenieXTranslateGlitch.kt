@@ -3,14 +3,20 @@ package com.kodjodevf.mangayomi
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import com.qualcomm.qti.geniex.GenieXSdk
-import com.qualcomm.qti.geniex.LlmCreateInput
-import com.qualcomm.qti.geniex.LlmWrapper
-import com.qualcomm.qti.geniex.ModelConfig
+import com.geniex.sdk.GenieXSdk
+import com.geniex.sdk.LlmWrapper
+import com.geniex.sdk.bean.GenerationConfig
+import com.geniex.sdk.bean.LlmCreateInput
+import com.geniex.sdk.bean.LlmStreamResult
+import com.geniex.sdk.bean.ModelConfig
+import com.geniex.sdk.bean.SamplerConfig
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
+import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 object GenieXTranslateGlitch {
     private const val TAG = "GlitchGenieX"
@@ -96,6 +102,32 @@ object GenieXTranslateGlitch {
     private fun isSupported(): Boolean =
         Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }
 
+    private fun initSdkLocked(context: Context) {
+        if (sdkInitialized) return
+        val latch = CountDownLatch(1)
+        var initError: String? = null
+        GenieXSdk.getInstance().init(
+            context,
+            object : GenieXSdk.InitCallback {
+                override fun onSuccess() {
+                    latch.countDown()
+                }
+
+                override fun onFailure(error: String) {
+                    initError = error
+                    latch.countDown()
+                }
+            },
+        )
+        if (!latch.await(30, TimeUnit.SECONDS)) {
+            throw IllegalStateException("GenieXSdk init timed out")
+        }
+        if (initError != null) {
+            throw IllegalStateException("GenieXSdk init failed: $initError")
+        }
+        sdkInitialized = true
+    }
+
     private fun loadModel(
         context: Context,
         modelPath: String,
@@ -114,18 +146,18 @@ object GenieXTranslateGlitch {
                 return
             }
             unloadLocked()
-            if (!sdkInitialized) {
-                GenieXSdk.getInstance().init(context)
-                sdkInitialized = true
-            }
+            initSdkLocked(context)
             val input = LlmCreateInput(
                 model_path = modelPath,
                 config = ModelConfig(nCtx = contextLen),
                 runtime_id = runtimeId,
             )
-            wrapper = LlmWrapper.builder()
-                .setCreateInput(input)
-                .build()
+            wrapper = runBlocking {
+                LlmWrapper.builder()
+                    .llmCreateInput(input)
+                    .build()
+                    .getOrThrow()
+            }
             loadedModelPath = modelPath
             loadedRuntimeId = runtimeId
             Log.i(TAG, "Loaded GenieX model runtime=$runtimeId path=$modelPath ctx=$contextLen")
@@ -142,36 +174,49 @@ object GenieXTranslateGlitch {
     ): List<String> = synchronized(lock) {
         val llm = wrapper ?: throw IllegalStateException("GenieX model is not loaded")
         val header = if (mode == "novel") "[Novel EN->KO]" else "[Webtoon EN->KO]"
-        texts.map { raw ->
-            if (raw.isBlank()) {
-                raw
-            } else {
-                val prompt = buildString {
-                    append("<|im_start|>system\n")
-                    append(systemPrompt)
-                    append("<|im_end|>\n")
-                    append("<|im_start|>user\n")
-                    append(header)
-                    append('\n')
-                    append(raw.trim())
-                    append("<|im_end|>\n")
-                    append("<|im_start|>assistant\n")
+        val stopArray = stopTokens.toTypedArray()
+        val config = GenerationConfig(
+            maxTokens = maxNewTokens,
+            stopWords = stopArray,
+            stopCount = stopArray.size,
+            samplerConfig = SamplerConfig(temperature = temperature.toFloat()),
+        )
+        runBlocking {
+            texts.map { raw ->
+                if (raw.isBlank()) {
+                    raw
+                } else {
+                    val prompt = buildString {
+                        append("<|im_start|>system\n")
+                        append(systemPrompt)
+                        append("<|im_end|>\n")
+                        append("<|im_start|>user\n")
+                        append(header)
+                        append('\n')
+                        append(raw.trim())
+                        append("<|im_end|>\n")
+                        append("<|im_start|>assistant\n")
+                    }
+                    val output = StringBuilder()
+                    var failed: Throwable? = null
+                    llm.generateStreamFlow(
+                        prompt,
+                        generationConfig = config,
+                    ).collect { event ->
+                        when (event) {
+                            is LlmStreamResult.Token -> output.append(event.text)
+                            is LlmStreamResult.Error -> failed = event.throwable
+                            is LlmStreamResult.Completed -> Unit
+                        }
+                    }
+                    try {
+                        llm.reset()
+                    } catch (_: Throwable) {}
+                    if (failed != null) throw failed!!
+                    cleanOutput(output.toString(), stopTokens)
                 }
-                val output = generateSingle(llm, prompt, stopTokens, maxNewTokens, temperature)
-                cleanOutput(output, stopTokens)
             }
         }
-    }
-
-    private fun generateSingle(
-        llm: LlmWrapper,
-        prompt: String,
-        stopTokens: List<String>,
-        maxNewTokens: Int,
-        temperature: Double,
-    ): String {
-        val response = llm.generate(prompt)
-        return response?.toString() ?: ""
     }
 
     private fun cleanOutput(text: String, stopTokens: List<String>): String {

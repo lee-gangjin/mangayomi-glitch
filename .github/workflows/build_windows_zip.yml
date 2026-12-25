@@ -101,13 +101,13 @@ jobs:
               parts = rel.split("/")
               if parts[0] == "data":
                   entries.append((path, rel))
-              elif len(parts) == 1 and (rel == "mangayomi-glitch.exe" or rel.lower().endswith(".dll")):
+              elif len(parts) == 1 and (rel.lower() == "toonviewer.exe" or rel.lower().endswith(".dll")):
                   entries.append((path, rel))
               else:
                   print(f"Skipping non-runtime root file from update zip: {rel}")
 
           rel_names = {r.lower() for _, r in entries}
-          for req in ("mangayomi-glitch.exe", "data/app.so"):
+          for req in ("toonviewer.exe", "data/app.so"):
               if req not in rel_names:
                   print(f"ERROR: required file missing: {req}")
                   sys.exit(1)

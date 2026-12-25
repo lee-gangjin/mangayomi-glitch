@@ -80,7 +80,7 @@ class MangaBakaTracker implements BaseTracker {
       await trackRepository.savePreference(
         TrackPreference(
           syncId: syncId,
-          username: id,
+          username: displayName,
           displayName: displayName,
           prefs: jsonEncode({'rating_steps': ratingSteps}),
           oAuth: jsonEncode({
@@ -116,11 +116,14 @@ class MangaBakaTracker implements BaseTracker {
         await trackRepository.writeTransaction(() {
           final current = trackRepository.getPreferenceById(syncId);
           if (current == null) return;
+          final name =
+              _nonEmpty(profile['nickname']) ??
+              _nonEmpty(profile['preferred_username']) ??
+              current.displayName ??
+              current.username;
           current
-            ..displayName =
-                _nonEmpty(profile['nickname']) ??
-                _nonEmpty(profile['preferred_username']) ??
-                current.displayName
+            ..username = name
+            ..displayName = name
             ..prefs = jsonEncode({
               'rating_steps': _parseRatingSteps(profile['rating_steps']),
             });
@@ -303,14 +306,48 @@ class MangaBakaTracker implements BaseTracker {
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     final list = decoded['data'] as List<dynamic>? ?? const [];
     final results = <TrackSearch>[];
+    final entries = <(int, Map<String, dynamic>, Map<String, dynamic>?)>[];
     for (final raw in list) {
       if (raw is! Map<String, dynamic>) continue;
-      final series = raw['series'] is Map<String, dynamic>
-          ? raw['series'] as Map<String, dynamic>
-          : raw;
-      final idRaw = series['id'] ?? raw['series_id'];
-      final id = idRaw is num ? idRaw.toInt() : int.tryParse('$idRaw');
+      final nested = raw['Series'] is Map<String, dynamic>
+          ? raw['Series'] as Map<String, dynamic>
+          : (raw['series'] is Map<String, dynamic>
+                ? raw['series'] as Map<String, dynamic>
+                : null);
+      final id = _toInt(raw['series_id'] ?? nested?['id'] ?? raw['id']);
       if (id == null) continue;
+      entries.add((id, raw, nested));
+    }
+
+    // MangaBaka /v1/my/library may omit embedded series metadata; fetch details in small batches.
+    final fetchedSeries = <int, Map<String, dynamic>>{};
+    final missingIds = [
+      for (final (id, _, nested) in entries)
+        if (nested == null || _nonEmpty(nested['title']) == null) id,
+    ];
+    for (var i = 0; i < missingIds.length; i += 8) {
+      final batch = missingIds.skip(i).take(8);
+      await Future.wait(
+        batch.map((id) async {
+          try {
+            final sRes = await _get(
+              Uri.parse('$_baseApiUrl/v1/series/$id'),
+              auth,
+            );
+            if (sRes.statusCode == 200) {
+              final sBody = jsonDecode(utf8.decode(sRes.bodyBytes));
+              if (sBody is Map<String, dynamic> &&
+                  sBody['data'] is Map<String, dynamic>) {
+                fetchedSeries[id] = sBody['data'] as Map<String, dynamic>;
+              }
+            }
+          } catch (_) {}
+        }),
+      );
+    }
+
+    for (final (id, raw, nested) in entries) {
+      final series = fetchedSeries[id] ?? nested ?? raw;
       final item = _toTrackSearch({...series, 'id': id});
       if (item == null) continue;
       final userRating = _toDouble(raw['rating']);

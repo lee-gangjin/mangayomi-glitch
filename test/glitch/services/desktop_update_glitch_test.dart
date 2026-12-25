@@ -72,10 +72,10 @@ void main() {
     );
     expect(
       desktopInstallTargetGlitch(
-        r'C:\Apps\Mangayomi\mangayomi-glitch.exe',
+        r'C:\Apps\ToonViewer\ToonViewer.exe',
         false,
       ),
-      r'C:\Apps\Mangayomi',
+      r'C:\Apps\ToonViewer',
     );
     for (final path in [
       '/Volumes/test/Mangayomi Glitch.app/Contents/MacOS/Mangayomi Glitch',
@@ -199,7 +199,7 @@ void main() {
       bool wrongHash = false,
     }) async {
       final archive = Archive()
-        ..add(ArchiveFile.string('mangayomi-glitch.exe', 'MZ'))
+        ..add(ArchiveFile.string('ToonViewer.exe', 'MZ'))
         ..add(ArchiveFile.string(r'data\app.so', 'data'));
       if (entry != null) archive.add(ArchiveFile.string(entry, 'x'));
       final bytes = ZipEncoder().encode(archive);
@@ -224,7 +224,7 @@ void main() {
       'data/CON.txt',
       'data/a:stream',
       'data/app.so',
-      'MANGAYOMI-GLITCH.EXE',
+      'TOONVIEWER.EXE',
       'personal.txt',
       'data/space /file',
     ]) {
