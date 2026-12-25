@@ -63,6 +63,21 @@ jobs:
           toolchain: stable
           targets: aarch64-linux-android
 
+      - name: Cache Rust and Gradle
+        uses: actions/cache@v4.2.0
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust/target/
+            ~/.gradle/caches/
+            ~/.gradle/wrapper/
+          key: android-arm64-${{ hashFiles('rust/**/Cargo.lock', 'android/**/*.gradle', 'pubspec.lock') }}
+          restore-keys: |
+            android-arm64-
+
       - name: Setup Java toolchain
         uses: actions/setup-java@v4.9.1
         with:

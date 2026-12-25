@@ -4,7 +4,7 @@ android {
     productFlavors {
         glitch {
             dimension "brand"
-            applicationIdSuffix ".glitch"
+            applicationIdSuffix ".toonviewer"
         }
     }
     defaultConfig {
