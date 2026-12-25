@@ -101,21 +101,21 @@ jobs:
             TAG="test-apk-$(date -u +%Y%m%d-%H%M)"
           fi
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          cp build/app/outputs/flutter-apk/app-glitch-release.apk "Mangayomi-Glitch-${TAG}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-glitch-release.apk "ToonViewer-${TAG}-arm64-v8a.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: Mangayomi-Glitch-${{ env.RELEASE_TAG }}-arm64-v8a
-          path: Mangayomi-Glitch-*-arm64-v8a.apk
+          name: ToonViewer-${{ env.RELEASE_TAG }}-arm64-v8a
+          path: ToonViewer-*-arm64-v8a.apk
 
       - name: Publish GitHub pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ env.RELEASE_TAG }}" \
-            "Mangayomi-Glitch-${{ env.RELEASE_TAG }}-arm64-v8a.apk" \
+            "ToonViewer-${{ env.RELEASE_TAG }}-arm64-v8a.apk" \
             --prerelease \
             --target "${{ github.sha }}" \
-            --title "Mangayomi Glitch Test APK (${{ env.RELEASE_TAG }})" \
+            --title "툰뷰어 Test APK (${{ env.RELEASE_TAG }})" \
             --notes "Android arm64 test build from \`${{ github.ref_name }}\` (\`${{ github.sha }}\`)."

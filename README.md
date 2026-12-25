@@ -1,13 +1,13 @@
 <p align="center">
- <img width=200px height=200px src="assets/app_icons/icon-red.png"/>
+ <img width="200px" height="200px" src="assets/app_icons/toonviewer-icon.png"/>
 </p>
 
-# Mangayomi Glitch
+# 툰뷰어 (ToonViewer)
 
-An unofficial fork of Mangayomi.
+[Mangayomi](https://github.com/kodjodevf/mangayomi) 및 [Mangayomi Glitch](https://github.com/01826B/mangayomi-glitch) 기반의 개인 커스텀 포크입니다.
 
 ## Download
-Get the app from our [releases page](https://mangayomi-99c143.espr.page/).
+GitHub [Releases 페이지](https://github.com/lee-gangjin/mangayomi-glitch/releases)에서 테스트 APK를 받을 수 있습니다.
 
 ## License
 
