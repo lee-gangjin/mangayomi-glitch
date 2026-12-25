@@ -247,13 +247,23 @@ Future<void> applyExtensionUpdates({
     final foreign =
         installed.repo != null && !isSameRepo(offer.repo, installed.repo);
     if (autoUpdate && !foreign) {
-      await updateSource(
-        offer.listing,
-        // GLITCH
-        offer.repo,
-        itemType,
-      );
-      continue;
+      try {
+        await updateSource(
+          offer.listing,
+          // GLITCH
+          offer.repo,
+          itemType,
+        );
+        continue;
+      } catch (e, st) {
+        recordError(
+          e,
+          stack: st,
+          source: 'extension auto update',
+          detail: _describeSource(installed),
+        );
+        // Fall through so versionLast/updateRepo stay saved for manual retry.
+      }
     }
     if (installed.versionLast == offer.listing.version &&
         isSameRepo(installed.updateRepo, offer.repo)) {

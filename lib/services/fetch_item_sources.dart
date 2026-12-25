@@ -66,7 +66,9 @@ Future<void> fetchItemSourcesList(
     try {
       final listed = await fetchRepoSources(repo: repo, itemType: itemType);
       await recordRepoSources(listed, repo, itemType);
-      readRepos.add(repo.jsonUrl!);
+      if (listed.isNotEmpty && repo.jsonUrl != null) {
+        readRepos.add(repo.jsonUrl!);
+      }
       for (final source in listed) {
         if (source.id == null) continue;
         (offers[source.id!] ??= []).add(ExtensionOffer(repo, source));
