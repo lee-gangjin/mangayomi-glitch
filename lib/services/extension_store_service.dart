@@ -1,8 +1,10 @@
 import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
 import 'package:http_interceptor/http_interceptor.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/proto/mihon_extension_store.pb.dart';
@@ -54,7 +56,19 @@ class ExtensionStoreService {
     if (redirects > 4) return null;
     try {
       var currentUrl = indexUrl;
-      final response = await client.get(Uri.parse(currentUrl));
+      http.Response response;
+      try {
+        response = await client.get(Uri.parse(currentUrl));
+      } on SocketException {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        response = await client.get(Uri.parse(currentUrl));
+      } on http.ClientException {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        response = await client.get(Uri.parse(currentUrl));
+      } on TimeoutException {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        response = await client.get(Uri.parse(currentUrl));
+      }
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
         return null;
       }
@@ -133,6 +147,15 @@ class ExtensionStoreService {
       // 3. Binary Protobuf: NetworkExtensionStore
       return await _parseProtobufStore(currentUrl, bytes, client);
     } catch (error, stackTrace) {
+      if (error is SocketException ||
+          error is http.ClientException ||
+          error is TimeoutException) {
+        AppLogger.log(
+          'fetchStore: network failure for ${repoDisplayGlitch(indexUrl)}: ${error.runtimeType}',
+          logLevel: LogLevel.warning,
+        );
+        return null;
+      }
       recordError(error.runtimeType, stack: stackTrace, source: 'extension_store_service'); // GLITCH
       return null;
     }
@@ -191,6 +214,15 @@ class ExtensionStoreService {
         sources: sources,
       );
     } catch (error, stackTrace) {
+      if (error is SocketException ||
+          error is http.ClientException ||
+          error is TimeoutException) {
+        AppLogger.log(
+          'fetchStore: network failure for ${repoDisplayGlitch(indexUrl)}: ${error.runtimeType}',
+          logLevel: LogLevel.warning,
+        );
+        return null;
+      }
       recordError(error.runtimeType, stack: stackTrace, source: 'extension_store_service'); // GLITCH
       return null;
     }
@@ -247,6 +279,15 @@ class ExtensionStoreService {
         sources: sources,
       );
     } catch (error, stackTrace) {
+      if (error is SocketException ||
+          error is http.ClientException ||
+          error is TimeoutException) {
+        AppLogger.log(
+          'fetchStore: network failure for ${repoDisplayGlitch(indexUrl)}: ${error.runtimeType}',
+          logLevel: LogLevel.warning,
+        );
+        return null;
+      }
       recordError(error.runtimeType, stack: stackTrace, source: 'extension_store_service'); // GLITCH
       return null;
     }
@@ -332,6 +373,15 @@ class ExtensionStoreService {
         sources: sources,
       );
     } catch (error, stackTrace) {
+      if (error is SocketException ||
+          error is http.ClientException ||
+          error is TimeoutException) {
+        AppLogger.log(
+          'fetchStore: network failure for ${repoDisplayGlitch(indexUrl)}: ${error.runtimeType}',
+          logLevel: LogLevel.warning,
+        );
+        return null;
+      }
       recordError(error.runtimeType, stack: stackTrace, source: 'extension_store_service'); // GLITCH
       return null;
     }
@@ -583,6 +633,15 @@ class ExtensionStoreService {
         sources: sources,
       );
     } catch (error, stackTrace) {
+      if (error is SocketException ||
+          error is http.ClientException ||
+          error is TimeoutException) {
+        AppLogger.log(
+          'fetchStore: network failure for ${repoDisplayGlitch(indexUrl)}: ${error.runtimeType}',
+          logLevel: LogLevel.warning,
+        );
+        return null;
+      }
       recordError(error.runtimeType, stack: stackTrace, source: 'extension_store_service'); // GLITCH
       return null;
     }

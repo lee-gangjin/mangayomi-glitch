@@ -226,7 +226,7 @@ class GlitchSniProxy {
   static int? get port {
     if (_managedHere) {
       final p = _port;
-      if (p != null) _healthCheck();
+      if (p != null && !_healthCheck()) return null;
       return p;
     }
     final now = DateTime.now();
@@ -265,22 +265,23 @@ class GlitchSniProxy {
   static DateTime? _checkedAt;
   static bool _restarting = false;
 
-  static void _healthCheck() {
+  static bool _healthCheck() {
+    if (_restarting) return false;
     final now = DateTime.now();
-    if (_restarting ||
-        (_checkedAt != null && now.difference(_checkedAt!) < _probeTtl)) {
-      return;
+    if (_checkedAt != null && now.difference(_checkedAt!) < _probeTtl) {
+      return true;
     }
     _checkedAt = now;
-    if (_probe()) return;
+    if (_probe()) return true;
     final config = lastConfig;
     final dns = _dns;
-    if (config == null || dns == null) return;
+    if (config == null || dns == null) return false;
     _restarting = true;
     if (kDebugMode) debugPrint('GlitchSniProxy: not answering, restarting');
     apply(config, dns, forceRestart: true).whenComplete(() {
       _restarting = false;
     });
+    return false;
   }
 
   static bool _probe() {
