@@ -22,6 +22,7 @@ import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dar
 import 'package:mangayomi/glitch/services/translate/assistant_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_translate_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/geniex_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart'
@@ -309,10 +310,12 @@ class PageTranslateSettingGlitch {
   final bool consistencySummary;
   bool get platformTranslator =>
       translator == translatorPlatform || translator == legacyApple;
+  bool get localGeniex => translator == translatorGeniex;
   Future<bool> supportsNovelAndDownloads(ProviderContainer container) async =>
       !platformTranslator ||
       await container.read(appleDefaultTranslationProviderGlitch.future);
-  bool get summarySupported => !compatible && !platformTranslator;
+  bool get summarySupported =>
+      !compatible && !platformTranslator && !localGeniex;
   bool get effectiveConsistencySummary =>
       consistencySummary && summarySupported;
   final String? _translator;
@@ -328,9 +331,11 @@ class PageTranslateSettingGlitch {
   static const legacyApple = 'apple_intelligence';
   static const translatorPlatform = 'platform';
   static const translatorAssistant = 'assistant';
+  static const translatorGeniex = 'geniex_qwen3_1_7b';
   static const translators = [
     translatorPlatform,
     translatorAssistant,
+    translatorGeniex,
     'openai',
     'claude',
     aiApiCompatibleGlitch,
@@ -340,7 +345,8 @@ class PageTranslateSettingGlitch {
   ];
   bool get useAssistant => translator == translatorAssistant;
   bool get usesAssistant => useAssistant || isAssistant(ocr);
-  bool get cloudTranslator => !platformTranslator && !useAssistant;
+  bool get cloudTranslator =>
+      !platformTranslator && !useAssistant && !localGeniex;
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
@@ -393,7 +399,9 @@ class PageTranslateSettingGlitch {
         ? local.ocr
         : null,
     translator:
-        (local.cloudTranslator || local.translator == legacyApple) &&
+        (local.cloudTranslator ||
+                local.localGeniex ||
+                local.translator == legacyApple) &&
             !useAssistant
         ? local.translator
         : null,
@@ -1087,6 +1095,12 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
                       : null,
                   snapshot: snapshot,
                   pagePrevious: previous,
+                  cancellation: work.cancellation,
+                )
+              : setting.localGeniex
+              ? await geniexTranslateTextsGlitch(
+                  texts,
+                  novel: false,
                   cancellation: work.cancellation,
                 )
               : await translateTextsGlitch(

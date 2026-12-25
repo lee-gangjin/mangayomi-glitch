@@ -32,6 +32,7 @@ class MainActivity: FlutterFragmentActivity() {
         VolumeKeysGlitch.attach(flutterEngine.dartExecutor.binaryMessenger) // GLITCH
         MediaRemoteGlitch.attach(this, flutterEngine.dartExecutor.binaryMessenger) // GLITCH
         PageTranslateGlitch.attach(this, flutterEngine) // GLITCH
+        GenieXTranslateGlitch.attach(this, flutterEngine) // GLITCH
         PageOcrGlitch.attach(this, flutterEngine) // GLITCH
         NpuUpscaleGlitch.attach(this, flutterEngine) // GLITCH
         TtsEnginesGlitch.attach(this, flutterEngine.dartExecutor.binaryMessenger) // GLITCH
@@ -157,6 +158,7 @@ class MainActivity: FlutterFragmentActivity() {
     override fun provideFlutterEngine(context: Context): FlutterEngine? = BackgroundDownloadsGlitch.retainedEngine
     override fun createFlutterFragment() = RetainedFlutterFragmentGlitch().also { it.arguments = super.createFlutterFragment().arguments }
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        GenieXTranslateGlitch.unload() // GLITCH
         BackgroundDownloadsGlitch.detach(this)
         super.cleanUpFlutterEngine(flutterEngine)
     }

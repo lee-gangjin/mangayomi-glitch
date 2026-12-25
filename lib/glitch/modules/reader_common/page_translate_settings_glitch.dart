@@ -6,6 +6,7 @@ import 'package:mangayomi/glitch/modules/reader_common/novel_translation_cache_t
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/geniex_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
@@ -183,6 +184,11 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
                 PageTranslateSettingGlitch.translatorAssistant,
                 ko ? '글리치 어시스턴트' : 'Glitch Assistant',
               ),
+              if (Platform.isAndroid)
+                ShioriChoice(
+                  PageTranslateSettingGlitch.translatorGeniex,
+                  ko ? 'Qwen3 1.7B (오프라인 GGUF)' : 'Qwen3 1.7B (Offline GGUF)',
+                ),
               const ShioriChoice('openai', 'OpenAI'),
               const ShioriChoice('claude', 'Claude'),
               ShioriChoice(
@@ -193,6 +199,10 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
             onPicked: (translator) =>
                 save(value.copyWith(translator: translator)),
           ),
+        if (common &&
+            Platform.isAndroid &&
+            translator == PageTranslateSettingGlitch.translatorGeniex)
+          _GeniexModelTileGlitch(ko: ko),
         if (common)
           ShioriSettingRow(
             title: 'AI API',
@@ -319,6 +329,97 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
               if (picked == null || !context.mounted) return;
               await onPicked(picked.isEmpty ? null : picked);
             },
+    );
+  }
+}
+
+class _GeniexModelTileGlitch extends ConsumerStatefulWidget {
+  const _GeniexModelTileGlitch({required this.ko});
+  final bool ko;
+
+  @override
+  ConsumerState<_GeniexModelTileGlitch> createState() =>
+      _GeniexModelTileGlitchState();
+}
+
+class _GeniexModelTileGlitchState
+    extends ConsumerState<_GeniexModelTileGlitch> {
+  bool _busy = false;
+  double? _progress;
+  String? _stage;
+  String? _error;
+
+  Future<void> _download() async {
+    setState(() {
+      _busy = true;
+      _progress = 0;
+      _stage = 'download';
+      _error = null;
+    });
+    try {
+      await geniexDownloadModelGlitch(
+        onProgress: (progress, stage) {
+          if (mounted) {
+            setState(() {
+              _progress = progress;
+              _stage = stage;
+            });
+          }
+        },
+      );
+      ref.invalidate(geniexModelInstalledProviderGlitch);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await geniexDeleteModelGlitch();
+      ref.invalidate(geniexModelInstalledProviderGlitch);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ko = widget.ko;
+    final installed =
+        ref.watch(geniexModelInstalledProviderGlitch).asData?.value ?? false;
+    final subtitle = _busy
+        ? (_stage == 'verify'
+              ? (ko ? 'SHA-256 검증 중…' : 'Verifying SHA-256…')
+              : '${((_progress ?? 0) * 100).round()}% · 1.03 GB')
+        : _error != null
+        ? (ko ? '실패: $_error' : 'Failed: $_error')
+        : installed
+        ? (ko ? '설치됨 · 1.03 GB (SHA-256 검증됨)' : 'Installed · 1.03 GB')
+        : (ko
+              ? '다운로드 필요 · 1.03 GB (GitHub 릴리즈)'
+              : 'Download required · 1.03 GB');
+    return ShioriSettingRow(
+      icon: installed ? Symbols.check_circle_rounded : Symbols.download_rounded,
+      title: ko ? 'Qwen3 1.7B 모델' : 'Qwen3 1.7B model',
+      subtitle: subtitle,
+      trailing: _busy
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(
+              installed
+                  ? (ko ? '삭제' : 'Delete')
+                  : (ko ? '다운로드' : 'Download'),
+            ),
+      onTap: _busy ? null : (installed ? _delete : _download),
     );
   }
 }

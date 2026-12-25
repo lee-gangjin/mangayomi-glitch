@@ -17,6 +17,7 @@ import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_novel_job_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_translate_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/geniex_translate_glitch.dart';
 
 Future<({String key, PageContextGlitch? context})> novelContextGlitch(
   Chapter? chapter,
@@ -29,7 +30,8 @@ Future<({String key, PageContextGlitch? context})> novelContextGlitch(
   bool network = true,
   Map<String, dynamic>? liveHealth,
 }) async {
-  if (provider == PageTranslateSettingGlitch.translatorPlatform) {
+  if (provider == PageTranslateSettingGlitch.translatorPlatform ||
+      provider == PageTranslateSettingGlitch.translatorGeniex) {
     return (
       key: jsonEncode(['novel', provider, source, target]),
       context: null,
@@ -97,7 +99,8 @@ Future<String> translateNovelHtmlGlitch(
   required GlitchRequestCancellation cancellation,
 }) async {
   final platform = translator == PageTranslateSettingGlitch.translatorPlatform;
-  consistencySummary = consistencySummary && !platform;
+  final geniex = translator == PageTranslateSettingGlitch.translatorGeniex;
+  consistencySummary = consistencySummary && !platform && !geniex;
   final serialKey =
       '${contextChapter?.mangaId ?? series}|$translator|$source|$target';
   final preceding = consistencySummary
@@ -144,9 +147,10 @@ Future<String> translateNovelHtmlGlitch(
     }
     final cloud =
         !platform &&
+        !geniex &&
         translator != PageTranslateSettingGlitch.translatorAssistant;
     if (cloud) await aiApiSettingGlitch.load();
-    final health = cloud || platform
+    final health = cloud || platform || geniex
         ? <String, dynamic>{}
         : await assistantContextHealthGlitch(url, token);
     final summaryModel = assistantSummaryModelGlitch(health);
@@ -177,6 +181,12 @@ Future<String> translateNovelHtmlGlitch(
     }
     final translated = texts.isEmpty
         ? <String>[]
+        : geniex
+        ? await geniexTranslateTextsGlitch(
+            texts,
+            novel: true,
+            cancellation: cancellation,
+          )
         : platform
         ? await translateTextsGlitch(
             texts,
