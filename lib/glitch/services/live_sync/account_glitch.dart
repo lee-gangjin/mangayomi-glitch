@@ -1015,7 +1015,9 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
   }
 
   Future<void> _loadDevices() async {
-    final data = await _authorized('devices');
+    final scope = state.session?.scope;
+    if (scope == null) throw const LiveSyncErrorGlitch('unauthorized');
+    final data = await _authorized(scope, 'devices');
     final devices = data['devices'];
     if (devices is! List ||
         devices.length > 20 ||
@@ -1049,7 +1051,14 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
   }
 
   Future<void> _nameThisDevice(String name) async {
-    await _authorized('devices/current', method: 'PATCH', body: {'name': name});
+    final scope = state.session?.scope;
+    if (scope == null) throw const LiveSyncErrorGlitch('unauthorized');
+    await _authorized(
+      scope,
+      'devices/current',
+      method: 'PATCH',
+      body: {'name': name},
+    );
     _set(
       devices: [
         for (final item in state.devices)
@@ -1067,6 +1076,7 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
           throw const LiveSyncErrorGlitch('incompatible_server');
         }
         final response = await _authorized(
+          session.scope,
           'account',
           method: 'PATCH',
           body: {'username': username.trim(), 'password': password},
@@ -1089,6 +1099,7 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     if (session == null) throw const LiveSyncErrorGlitch('unauthorized');
     await _checkServer(session.server);
     final response = await _authorized(
+      session.scope,
       'password',
       method: 'POST',
       body: {'password': current, 'new_password': next},
@@ -1115,8 +1126,14 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
   });
 
   Future<void> revokeDevice(String id) => _run(() async {
-    final current = state.session?.deviceId == id;
-    await _authorized('devices/${Uri.encodeComponent(id)}', method: 'DELETE');
+    final session = state.session;
+    if (session == null) throw const LiveSyncErrorGlitch('unauthorized');
+    final current = session.deviceId == id;
+    await _authorized(
+      session.scope,
+      'devices/${Uri.encodeComponent(id)}',
+      method: 'DELETE',
+    );
     if (current) {
       await _save(null);
       _set(clearSession: true);
