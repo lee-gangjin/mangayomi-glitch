@@ -426,6 +426,10 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
 
   Future<void> negotiate({bool refresh = false}) async {
     await ready;
+    final current = state.session;
+    if (!refresh && current != null && _checkedServer == current.server) {
+      return;
+    }
     await _exclusive(() async {
       final session = state.session;
       if (session == null) throw const LiveSyncErrorGlitch('unauthorized');
@@ -458,18 +462,14 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     Set<String> features = const {},
   }) async {
     await ready;
-    return _exclusive(() {
-      if (state.session?.scope != scope || _storageFailed) {
-        throw const LiveSyncErrorGlitch('unauthorized');
-      }
-      return _authorized(
-        path,
-        method: method,
-        body: body,
-        protocol: protocol,
-        features: features,
-      );
-    });
+    return _authorized(
+      scope,
+      path,
+      method: method,
+      body: body,
+      protocol: protocol,
+      features: features,
+    );
   }
 
   Future<Map<String, dynamic>> pairingRequest(
@@ -922,44 +922,62 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     return refreshed;
   }
 
+  Future<(LiveSyncSessionGlitch, bool)> _prepareSession(
+    String scope, {
+    LiveSyncSessionGlitch? failed,
+  }) => _exclusive(() async {
+    var session = state.session;
+    if (session == null || session.scope != scope || _storageFailed) {
+      throw const LiveSyncErrorGlitch('unauthorized');
+    }
+    var renewed = false;
+    await _checkServer(session.server);
+    if (failed != null) {
+      if (session.accessToken == failed.accessToken) {
+        session = await _renew(session);
+        renewed = true;
+      }
+      return (session, renewed);
+    }
+    if (session.needsRefresh) {
+      session = await _renew(session);
+      renewed = true;
+    }
+    if (session.data['api_key'] == null &&
+        _capabilities.contains('device_keys')) {
+      final random = Random.secure();
+      final key =
+          'ls2_${base64UrlEncode(List.generate(32, (_) => random.nextInt(256))).replaceAll('=', '')}';
+      final upgraded = await _api.request(
+        session.server,
+        'device-key',
+        protocol: 3,
+        token: session.accessToken,
+        body: {'api_key': key},
+      );
+      if (upgraded['device_id'] != session.deviceId) {
+        throw const LiveSyncErrorGlitch('invalid_response');
+      }
+      session = LiveSyncSessionGlitch(session.server, {
+        ...session.data,
+        'api_key': key,
+      });
+      await _save(session);
+      _set(session: session);
+    }
+    return (session, renewed);
+  });
+
   Future<Map<String, dynamic>> _authorized(
+    String scope,
     String path, {
     String method = 'GET',
     Map<String, dynamic> body = const {},
     int protocol = 3,
     Set<String> features = const {},
   }) async {
-    var session = state.session;
-    if (session == null) throw const LiveSyncErrorGlitch('unauthorized');
-    var renewed = false;
     try {
-      await _checkServer(session.server);
-      if (session.needsRefresh) {
-        session = await _renew(session);
-        renewed = true;
-      }
-      if (session.data['api_key'] == null &&
-          _capabilities.contains('device_keys')) {
-        final random = Random.secure();
-        final key =
-            'ls2_${base64UrlEncode(List.generate(32, (_) => random.nextInt(256))).replaceAll('=', '')}';
-        final upgraded = await _api.request(
-          session.server,
-          'device-key',
-          protocol: 3,
-          token: session.accessToken,
-          body: {'api_key': key},
-        );
-        if (upgraded['device_id'] != session.deviceId) {
-          throw const LiveSyncErrorGlitch('invalid_response');
-        }
-        session = LiveSyncSessionGlitch(session.server, {
-          ...session.data,
-          'api_key': key,
-        });
-        await _save(session);
-        _set(session: session);
-      }
+      var (session, renewed) = await _prepareSession(scope);
       try {
         return await _api.request(
           session.server,
@@ -972,7 +990,7 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
         );
       } on LiveSyncErrorGlitch catch (error) {
         if (renewed || error.code != 'unauthorized') rethrow;
-        session = await _renew(session);
+        (session, renewed) = await _prepareSession(scope, failed: session);
         return await _api.request(
           session.server,
           path,
@@ -985,8 +1003,12 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
       }
     } on LiveSyncErrorGlitch catch (error) {
       if (error.code == 'unauthorized' || error.code == 'refresh_reused') {
-        _set(clearSession: true);
-        await _save(null);
+        await _exclusive(() async {
+          if (!_storageFailed && state.session?.scope == scope) {
+            _set(clearSession: true);
+            await _save(null);
+          }
+        });
       }
       rethrow;
     }

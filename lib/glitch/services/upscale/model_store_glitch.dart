@@ -27,7 +27,7 @@ class UpscaleModelStoreGlitch extends ChangeNotifier {
     this.oldDirectory,
     String? platform,
     this.baseUrl =
-        'https://codeflation.com/api/v4/projects/357/packages/generic/reader-models/$upscaleModelRevisionGlitch',
+        'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/toonviewer-models',
     Map<String, dynamic>? catalog,
   }) : platform =
            platform ??

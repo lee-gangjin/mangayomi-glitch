@@ -120,6 +120,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
   DateTime? _lastPull;
   DateTime? _lastE2eeSync;
   bool _cookiesDirtyGlitch = false;
+  String? _lastCookiesSigGlitch;
   int _snapshotRecoverAttempts = 0;
   bool _retryFromServer = false;
   String? _pushCursor;
@@ -238,6 +239,7 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
     _lastPull = null;
     _lastE2eeSync = null;
     _cookiesDirtyGlitch = false;
+    _lastCookiesSigGlitch = null;
     _snapshotRecoverAttempts = 0;
     _retryFromServer = false;
     final j = journal;
@@ -1065,6 +1067,16 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
 
   Future<void> _cookiesChanged(LiveSyncJournalGlitch j) async {
     try {
+      final cookies = j.db.settings.getSync(227)?.cookiesList;
+      final sig = cookies == null || cookies.isEmpty
+          ? ''
+          : cookies
+                .map((c) => '${c.host ?? ''}\x1f${c.cookie ?? ''}')
+                .join('\x1e');
+      if (_lastCookiesSigGlitch != null && _lastCookiesSigGlitch == sig) {
+        return;
+      }
+      _lastCookiesSigGlitch = sig;
       if (!await e2eeVault(j).stampCookies()) return;
       _cookiesDirtyGlitch = true;
       if (_cookieTimer?.isActive == true) return;

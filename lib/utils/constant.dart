@@ -102,9 +102,9 @@ TrackStatus toTrackStatus(TrackStatus status, ItemType itemType, int syncId) {
       const Color.fromRGBO(190, 22, 36, 1),
     ),
     7 => (
-      "assets/trackers_icons/tracker_local.png",
+      "assets/trackers_icons/tracker_mangabaka.png",
       "MangaBaka",
-      const Color.fromRGBO(220, 65, 50, 1),
+      const Color.fromRGBO(56, 130, 120, 1),
     ),
     _ => (
       "assets/trackers_icons/tracker_trakt.webp",

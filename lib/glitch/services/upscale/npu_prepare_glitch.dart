@@ -19,7 +19,8 @@ const gpuBundleHashGlitch =
 class NpuPrepareGlitch {
   NpuPrepareGlitch._();
 
-  static const _base = 'https://mangayomi-99c143.espr.page/npu';
+  static const _base =
+      'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/toonviewer-models';
   static String versions = npuVersionsGlitch;
   static int size = npuBundleSizeGlitch;
   static String hash = npuBundleHashGlitch;

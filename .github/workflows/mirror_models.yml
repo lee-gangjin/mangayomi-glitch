@@ -1,0 +1,79 @@
+name: Mirror Upscale Models & NPU Bundles (One-Time)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    name: Mirror static zips to toonviewer-models release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Download and verify upscale models & NPU bundles
+        run: |
+          set -euo pipefail
+          mkdir -p mirror_assets
+
+          MODEL_BASE="https://codeflation.com/api/v4/projects/357/packages/generic/reader-models/1"
+          for name in desktop-1 desktop-2 desktop-3 desktop-4 desktop-8 android-21 apple-1 apple-2 apple-3 apple-4 apple-8 apple-20; do
+            echo "Downloading ${name}.zip..."
+            curl -fSL --retry 3 -o "mirror_assets/${name}.zip" "${MODEL_BASE}/${name}.zip"
+          done
+
+          NPU_BASE="https://mangayomi-99c143.espr.page/npu"
+          for name in 1.29.0-2.42.0-aca51991ec1e 1.29.0-webgpu-13109939cdb6; do
+            echo "Downloading ${name}.zip..."
+            curl -fSL --retry 3 -o "mirror_assets/${name}.zip" "${NPU_BASE}/${name}.zip"
+          done
+
+          python3 - << 'EOF'
+          import hashlib, pathlib, re, sys
+
+          catalog = pathlib.Path("lib/glitch/services/upscale/model_catalog_glitch.dart").read_text(encoding="utf-8")
+          for m in re.finditer(r'"((?:desktop|android|apple)-\d+)":\s*\{\s*"size":\s*(\d+),\s*"sha256":\s*"([0-9a-f]{64})"', catalog):
+              name, size, sha = m.group(1), int(m.group(2)), m.group(3)
+              p = pathlib.Path(f"mirror_assets/{name}.zip")
+              if not p.exists():
+                  print(f"MISSING {p}")
+                  sys.exit(1)
+              data = p.read_bytes()
+              actual_sha = hashlib.sha256(data).hexdigest()
+              if len(data) != size or actual_sha != sha:
+                  print(f"MISMATCH {name}: size={len(data)}/{size} sha={actual_sha}/{sha}")
+                  sys.exit(1)
+              print(f"VERIFIED {name}.zip ({size} bytes)")
+
+          for name, size, sha in [
+              ("1.29.0-2.42.0-aca51991ec1e", 74615820, "aca51991ec1ee5766d2493341e06ea7243ca50dfbc7211653e92ac01433f77fc"),
+              ("1.29.0-webgpu-13109939cdb6", 12122587, "13109939cdb6c40d57ec396553f5c599af8e1232a31f9a4e0fa924c5ec66200e"),
+          ]:
+              p = pathlib.Path(f"mirror_assets/{name}.zip")
+              data = p.read_bytes()
+              actual_sha = hashlib.sha256(data).hexdigest()
+              if len(data) != size or actual_sha != sha:
+                  print(f"MISMATCH {name}: size={len(data)}/{size} sha={actual_sha}/{sha}")
+                  sys.exit(1)
+              print(f"VERIFIED {name}.zip ({size} bytes)")
+          EOF
+
+          ls -lh mirror_assets/
+
+      - name: Upload assets to toonviewer-models release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view toonviewer-models >/dev/null 2>&1; then
+            gh release create toonviewer-models \
+              --prerelease \
+              --target "${{ github.sha }}" \
+              --title "ToonViewer Mirrored Models & NPU Bundles" \
+              --notes "Mirrored static reader upscale models (each zip includes its own LICENSE.txt) and NPU/WebGPU bundles to avoid hitting upstream personal servers."
+          fi
+          gh release upload toonviewer-models mirror_assets/*.zip --clobber

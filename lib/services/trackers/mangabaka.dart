@@ -11,8 +11,9 @@ import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/trackers/base_tracker.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 
-/// MangaBaka (https://mangabaka.org/) tracker using the v1 REST API and
-/// a Personal Access Token (PAT) generated in account settings.
+/// MangaBaka (https://mangabaka.org/) tracker using the v1 REST API.
+/// Authenticates Personal Access Tokens via `x-api-key` (with a fallback
+/// to `Authorization: Bearer` for OAuth access tokens during login).
 /// Supports manga, manhwa, manhua, and light novels / web novels.
 class MangaBakaTracker implements BaseTracker {
   MangaBakaTracker({
@@ -28,6 +29,9 @@ class MangaBakaTracker implements BaseTracker {
   static const _baseUrl = 'https://mangabaka.org';
   static const _baseApiUrl = 'https://api.mangabaka.org';
   static const _libraryUrl = '$_baseApiUrl/v1/my/library';
+  static const _userAgent = 'ToonViewer/0.9.667';
+  static const _completedStatuses = {'completed', 'cancelled'};
+  static const _validRatingSteps = {1, 5, 10, 20, 25};
 
   static InterceptedClient? _sharedHttp;
   InterceptedClient get http =>
@@ -39,15 +43,27 @@ class MangaBakaTracker implements BaseTracker {
       return (false, 'Token is required');
     }
     try {
-      final response = await _get(
+      // MangaBaka PATs use `x-api-key`; OAuth access tokens use `Authorization: Bearer`.
+      var authHeader = 'x-api-key';
+      var response = await _get(
         Uri.parse('$_baseApiUrl/v1/my/profile'),
-        trimmed,
+        _MangaBakaAuth(trimmed, authHeader),
       );
       if (response.statusCode == 401 || response.statusCode == 403) {
-        return (false, 'Invalid token (${response.statusCode})');
+        authHeader = 'bearer';
+        response = await _get(
+          Uri.parse('$_baseApiUrl/v1/my/profile'),
+          _MangaBakaAuth(trimmed, authHeader),
+        );
       }
       if (response.statusCode != 200) {
-        return (false, 'Login failed (${response.statusCode})');
+        final detail = _errorDetail(response);
+        return (
+          false,
+          detail.isEmpty
+              ? 'Login failed (${response.statusCode})'
+              : 'Login failed (${response.statusCode}): $detail',
+        );
       }
       final body =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -60,13 +76,17 @@ class MangaBakaTracker implements BaseTracker {
           _nonEmpty(profile?['nickname']) ??
           _nonEmpty(profile?['preferred_username']) ??
           id;
+      final ratingSteps = _parseRatingSteps(profile?['rating_steps']);
       await trackRepository.savePreference(
         TrackPreference(
           syncId: syncId,
           username: id,
           displayName: displayName,
-          prefs: '',
-          oAuth: jsonEncode({'access_token': trimmed}),
+          prefs: jsonEncode({'rating_steps': ratingSteps}),
+          oAuth: jsonEncode({
+            'access_token': trimmed,
+            'auth_header': authHeader,
+          }),
         ),
       );
       return (true, '');
@@ -78,19 +98,41 @@ class MangaBakaTracker implements BaseTracker {
 
   @override
   Future<bool> checkRefresh() async {
-    final token = _getAccessToken();
-    if (token == null) return false;
+    final auth = _getAuth();
+    if (auth == null) return false;
     try {
       final response = await _get(
         Uri.parse('$_baseApiUrl/v1/my/profile'),
-        token,
+        auth,
       );
       if (response.statusCode == 401 || response.statusCode == 403) {
         return false;
       }
-      return response.statusCode == 200;
+      if (response.statusCode != 200) return false;
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final profile = body['data'] as Map<String, dynamic>?;
+      if (profile != null) {
+        await trackRepository.writeTransaction(() {
+          final current = trackRepository.getPreferenceById(syncId);
+          if (current == null) return;
+          current
+            ..displayName =
+                _nonEmpty(profile['nickname']) ??
+                _nonEmpty(profile['preferred_username']) ??
+                current.displayName
+            ..prefs = jsonEncode({
+              'rating_steps': _parseRatingSteps(profile['rating_steps']),
+            });
+          trackRepository.putAllPreferencesSync([current]);
+        });
+      }
+      return true;
     } catch (e) {
-      AppLogger.log('MangaBaka checkRefresh failed: $e', logLevel: LogLevel.error);
+      AppLogger.log(
+        'MangaBaka checkRefresh failed: $e',
+        logLevel: LogLevel.error,
+      );
       return false;
     } finally {
       await setTrackerRefreshingGlitch(syncId, false);
@@ -108,7 +150,19 @@ class MangaBakaTracker implements BaseTracker {
   ];
 
   @override
-  (int, int) getScoreValue() => (100, 1);
+  (int, int) getScoreValue() {
+    final raw = trackRepository.getPreferenceById(syncId)?.prefs;
+    var step = 1;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          step = _parseRatingSteps(decoded['rating_steps']);
+        }
+      } catch (_) {}
+    }
+    return (100, step);
+  }
 
   @override
   String displayScore(int score) => score.toString();
@@ -118,7 +172,7 @@ class MangaBakaTracker implements BaseTracker {
     final uri = Uri.parse('$_baseApiUrl/v1/series/search').replace(
       queryParameters: {'q': query, 'limit': '50'},
     );
-    final response = await http.get(uri, headers: _headers(_getAccessToken()));
+    final response = await http.get(uri, headers: _headers(_getAuth()));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('MangaBaka search failed (${response.statusCode})');
     }
@@ -134,14 +188,16 @@ class MangaBakaTracker implements BaseTracker {
 
   @override
   Future<Track?> findLibItem(Track track, bool isManga) async {
-    final token = _requireAccessToken();
+    final auth = _requireAuth();
     final mediaId = track.mediaId;
     if (mediaId == null) return null;
 
-    final libRes = await _get(Uri.parse('$_libraryUrl/$mediaId'), token);
+    final libRes = await _get(Uri.parse('$_libraryUrl/$mediaId'), auth);
     if (libRes.statusCode == 404) return null;
     if (libRes.statusCode < 200 || libRes.statusCode >= 300) {
-      throw StateError('MangaBaka library lookup failed (${libRes.statusCode})');
+      throw StateError(
+        'MangaBaka library lookup failed (${libRes.statusCode})',
+      );
     }
     final libBody =
         jsonDecode(utf8.decode(libRes.bodyBytes)) as Map<String, dynamic>;
@@ -152,7 +208,7 @@ class MangaBakaTracker implements BaseTracker {
     try {
       final seriesRes = await _get(
         Uri.parse('$_baseApiUrl/v1/series/$mediaId'),
-        token,
+        auth,
       );
       if (seriesRes.statusCode == 200) {
         final sBody =
@@ -181,7 +237,7 @@ class MangaBakaTracker implements BaseTracker {
 
   @override
   Future<Track> update(Track track, bool isManga) async {
-    final token = _requireAccessToken();
+    final auth = _requireAuth();
     final mediaId = track.mediaId;
     if (mediaId == null) {
       throw StateError('MangaBaka mediaId is missing');
@@ -202,16 +258,16 @@ class MangaBakaTracker implements BaseTracker {
 
     final body = jsonEncode(payload);
     final response = isNew
-        ? await http.post(uri, headers: _headers(token), body: body)
-        : await http.put(uri, headers: _headers(token), body: body);
+        ? await http.post(uri, headers: _headers(auth), body: body)
+        : await http.put(uri, headers: _headers(auth), body: body);
 
     // If an entry already existed remotely, retry as PUT on 409;
     // if it was removed remotely, retry as POST on 404.
     Response finalRes = response;
     if (isNew && response.statusCode == 409) {
-      finalRes = await http.put(uri, headers: _headers(token), body: body);
+      finalRes = await http.put(uri, headers: _headers(auth), body: body);
     } else if (!isNew && response.statusCode == 404) {
-      finalRes = await http.post(uri, headers: _headers(token), body: body);
+      finalRes = await http.post(uri, headers: _headers(auth), body: body);
     }
 
     if (finalRes.statusCode < 200 || finalRes.statusCode >= 300) {
@@ -233,13 +289,15 @@ class MangaBakaTracker implements BaseTracker {
 
   @override
   Future<List<TrackSearch>> fetchUserData({bool isManga = true}) async {
-    final token = _requireAccessToken();
+    final auth = _requireAuth();
     final uri = Uri.parse(_libraryUrl).replace(
       queryParameters: {'limit': '50'},
     );
-    final response = await _get(uri, token);
+    final response = await _get(uri, auth);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError('MangaBaka library fetch failed (${response.statusCode})');
+      throw StateError(
+        'MangaBaka library fetch failed (${response.statusCode})',
+      );
     }
     final decoded =
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -332,8 +390,18 @@ class MangaBakaTracker implements BaseTracker {
     return 'ID: ${item['id']}';
   }
 
-  int _totalChapters(Map<String, dynamic> item) =>
-      _toInt(item['total_chapters']) ?? 0;
+  // Matches Mihon: only treat total_chapters as final for completed/cancelled works
+  // so ongoing series aren't prematurely marked completed.
+  int _totalChapters(Map<String, dynamic> item) {
+    final status = item['status']?.toString().toLowerCase();
+    if (!_completedStatuses.contains(status)) return 0;
+    return _toInt(item['total_chapters']) ?? 0;
+  }
+
+  int _parseRatingSteps(Object? raw) {
+    final parsed = _toInt(raw);
+    return _validRatingSteps.contains(parsed) ? parsed! : 1;
+  }
 
   int? _toInt(Object? raw) {
     if (raw is num) return raw.toInt();
@@ -389,31 +457,60 @@ class MangaBakaTracker implements BaseTracker {
     return value.trim();
   }
 
-  String? _getAccessToken() {
+  String _errorDetail(Response response) {
+    try {
+      final text = utf8.decode(response.bodyBytes).trim();
+      if (text.isEmpty) return '';
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        final msg = decoded['message'] ?? decoded['error'] ?? decoded['detail'];
+        if (msg != null && '$msg'.trim().isNotEmpty) return '$msg'.trim();
+      }
+      return text.length > 120 ? '${text.substring(0, 120)}…' : text;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  _MangaBakaAuth? _getAuth() {
     final raw = trackRepository.getPreferenceById(syncId)?.oAuth;
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) return null;
-      return _nonEmpty(decoded['access_token']);
+      final token = _nonEmpty(decoded['access_token']);
+      if (token == null) return null;
+      final header = decoded['auth_header'] == 'bearer'
+          ? 'bearer'
+          : 'x-api-key';
+      return _MangaBakaAuth(token, header);
     } catch (_) {
       return null;
     }
   }
 
-  String _requireAccessToken() {
-    final token = _getAccessToken();
-    if (token == null) {
+  _MangaBakaAuth _requireAuth() {
+    final auth = _getAuth();
+    if (auth == null) {
       throw StateError('MangaBaka account is not logged in');
     }
-    return token;
+    return auth;
   }
 
-  Map<String, String> _headers(String? token) => {
+  Map<String, String> _headers(_MangaBakaAuth? auth) => {
     'Content-Type': 'application/json',
-    if (token != null) 'Authorization': 'Bearer $token',
+    'User-Agent': _userAgent,
+    if (auth != null && auth.header == 'bearer')
+      'Authorization': 'Bearer ${auth.token}',
+    if (auth != null && auth.header != 'bearer') 'x-api-key': auth.token,
   };
 
-  Future<Response> _get(Uri uri, String token) =>
-      http.get(uri, headers: _headers(token));
+  Future<Response> _get(Uri uri, _MangaBakaAuth auth) =>
+      http.get(uri, headers: _headers(auth));
+}
+
+class _MangaBakaAuth {
+  const _MangaBakaAuth(this.token, this.header);
+  final String token;
+  final String header;
 }
