@@ -1,10 +1,14 @@
-name: Build Android APK (Test Release)
+name: Build Android APK (Release & In-App Feed)
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (leave empty for auto timestamp tag)
+        description: Release tag (leave empty to use v<pubspec version>)
+        required: false
+        type: string
+      notes:
+        description: Release notes shown in-app and on GitHub
         required: false
         type: string
 
@@ -38,7 +42,7 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   build-android-apk:
-    name: Build & Publish Android APK (arm64)
+    name: Build & Publish ToonViewer APK (arm64)
     needs: analyze
     runs-on: ubuntu-latest
     steps:
@@ -67,20 +71,28 @@ jobs:
         env:
           JAVA_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=512m"
 
-      - name: Ensure Android build-tools 36.0.0 and debug keystore
+      - name: Ensure Android build-tools 36.0.0
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           if [ ! -d "$SDK_ROOT/build-tools/36.0.0" ]; then
             yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" || true
           fi
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Restore permanent signing keystore
+        env:
+          SIGNING_KEY_STORE_BASE64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
+          SIGNING_KEY_PROPERTIES: ${{ secrets.SIGNING_KEY_PROPERTIES }}
+        run: |
+          if [ -z "$SIGNING_KEY_STORE_BASE64" ] || [ -z "$SIGNING_KEY_PROPERTIES" ]; then
+            echo "::error::Missing SIGNING_KEY_STORE_BASE64 or SIGNING_KEY_PROPERTIES secret"
+            exit 1
           fi
+          printf '%s' "$SIGNING_KEY_STORE_BASE64" | tr -d '\r\n' | base64 -d > android/app/upload-keystore.p12
+          printf '%s\n' "$SIGNING_KEY_PROPERTIES" | tr -d '\r' > android/key.properties
+          # Verify keystore can be opened by Java keytool before building
+          STORE_PASS=$(grep '^storePassword=' android/key.properties | cut -d= -f2-)
+          keytool -list -keystore android/app/upload-keystore.p12 -storepass "$STORE_PASS" >/dev/null
+          echo "Permanent keystore verified OK."
 
       - name: Setup Gradle properties for CI
         run: |
@@ -91,31 +103,82 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build Glitch release APK (arm64)
+      - name: Build ToonViewer signed release APK (arm64)
         run: |
           export GRADLE_OPTS="-Xmx4096m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
           flutter build apk --flavor glitch --release --target-platform android-arm64 --verbose
-          ls -lh build/app/outputs/flutter-apk/
+          RAW_VER=$(grep -E '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([^ #]+).*/\1/')
+          APP_VER="${RAW_VER%%+*}"
+          BUILD_NUM="${RAW_VER#*+}"
+          if [ "$BUILD_NUM" = "$RAW_VER" ]; then BUILD_NUM="0"; fi
           TAG="${{ inputs.tag }}"
           if [ -z "$TAG" ]; then
-            TAG="test-apk-$(date -u +%Y%m%d-%H%M)"
+            TAG="v${APP_VER}"
           fi
+          APK_NAME="ToonViewer-${TAG}-android-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-glitch-release.apk "$APK_NAME"
+          APK_SIZE=$(stat -c%s "$APK_NAME")
+          echo "APP_VER=$APP_VER" >> "$GITHUB_ENV"
+          echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          cp build/app/outputs/flutter-apk/app-glitch-release.apk "ToonViewer-${TAG}-arm64-v8a.apk"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+          echo "APK_SIZE=$APK_SIZE" >> "$GITHUB_ENV"
+          ls -lh "$APK_NAME"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: ToonViewer-${{ env.RELEASE_TAG }}-arm64-v8a
-          path: ToonViewer-*-arm64-v8a.apk
+          name: ToonViewer-${{ env.RELEASE_TAG }}-android-arm64-v8a
+          path: ${{ env.APK_NAME }}
 
-      - name: Publish GitHub pre-release
+      - name: Publish GitHub release and update in-app feed
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_NOTES: ${{ inputs.notes }}
         run: |
-          gh release create "${{ env.RELEASE_TAG }}" \
-            "ToonViewer-${{ env.RELEASE_TAG }}-arm64-v8a.apk" \
-            --prerelease \
-            --target "${{ github.sha }}" \
-            --title "툰뷰어 Test APK (${{ env.RELEASE_TAG }})" \
-            --notes "Android arm64 test build from \`${{ github.ref_name }}\` (\`${{ github.sha }}\`)."
+          NOTES="${INPUT_NOTES:-툰뷰어 (ToonViewer) Android arm64 release (${RELEASE_TAG}).}"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK_NAME" \
+              --target "${{ github.sha }}" \
+              --title "툰뷰어 ${RELEASE_TAG}" \
+              --notes "$NOTES"
+          fi
+
+          APK_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/${APK_NAME}"
+          HTML_URL="https://github.com/${{ github.repository }}/releases/tag/${RELEASE_TAG}"
+          PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          python3 - "$APP_VER" "$BUILD_NUM" "$RELEASE_TAG" "$HTML_URL" "$NOTES" "$APK_URL" "$APK_SIZE" "$PUBLISHED_AT" << 'EOF'
+          import json, sys
+          app_ver, build_num, tag, html_url, notes, apk_url, apk_size, published_at = sys.argv[1:9]
+          feed = {
+              "version": app_ver,
+              "buildNumber": int(build_num),
+              "tag": tag,
+              "htmlUrl": html_url,
+              "notes": notes,
+              "assets": [apk_url],
+              "packages": {
+                  "android": {
+                      "url": apk_url,
+                      "size": int(apk_size),
+                  }
+              },
+              "publishedAt": published_at,
+          }
+          with open("latest.json", "w", encoding="utf-8") as f:
+              json.dump(feed, f, ensure_ascii=False, indent=2)
+          EOF
+
+          cat latest.json
+          if gh release view toonviewer-feed >/dev/null 2>&1; then
+            gh release upload toonviewer-feed latest.json --clobber
+          else
+            gh release create toonviewer-feed latest.json \
+              --prerelease \
+              --target "${{ github.sha }}" \
+              --title "ToonViewer In-App Update Feed" \
+              --notes "Do not delete: provides latest.json for ToonViewer in-app updates."
+          fi

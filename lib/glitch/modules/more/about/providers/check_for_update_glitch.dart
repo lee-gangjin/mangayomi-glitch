@@ -10,7 +10,7 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 const String glitchReleaseFeedUrl =
-    'https://mangayomi-99c143.espr.page/latest.json';
+    'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/toonviewer-feed/latest.json';
 
 String glitchNormalizeVersion(String version, String buildNumber) {
   final v = version.trim();
