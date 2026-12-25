@@ -22,7 +22,7 @@ import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mangayomi/glitch/services/engine_workers_glitch.dart';
 
-const int glitchSniProxyPort = 48799;
+const int glitchSniProxyPort = 48798;
 
 class SniFragmentConfig {
   const SniFragmentConfig({

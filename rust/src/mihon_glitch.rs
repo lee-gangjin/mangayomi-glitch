@@ -1100,7 +1100,7 @@ impl PublicWeb<'_> {
                         pins.insert("x-glitch-pin", list.collect::<Vec<_>>().join(",").parse()?);
                         builder
                             .dns_resolver(Arc::new(Pinned(addresses.clone(), Arc::default())))
-                            .proxy(reqwest::Proxy::https("http://127.0.0.1:48799")?.headers(pins))
+                            .proxy(reqwest::Proxy::https("http://127.0.0.1:48798")?.headers(pins))
                     } else {
                         if matches!(url.host(), Some(url::Host::Domain(_))) {
                             opens = Some(Arc::default());
