@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/providers/browse_state_provider.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
@@ -67,7 +68,7 @@ Future<void> fetchItemSourcesList(
       final listed = await fetchRepoSources(repo: repo, itemType: itemType);
       await recordRepoSources(listed, repo, itemType);
       if (listed.isNotEmpty && repo.jsonUrl != null) {
-        readRepos.add(repo.jsonUrl!);
+        readRepos.add(repoKeyGlitch(repo.jsonUrl!));
       }
       for (final source in listed) {
         if (source.id == null) continue;

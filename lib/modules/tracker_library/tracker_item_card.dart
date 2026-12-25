@@ -9,6 +9,11 @@ import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/cached_network.dart';
 import 'package:mangayomi/utils/constant.dart';
 
+String _formatScore(double score) {
+  if (score % 1 == 0) return score.toInt().toString();
+  return score >= 10 ? score.round().toString() : score.toStringAsFixed(1);
+}
+
 /// Opens a tracker entry from the tracker library in a sheet.
 Future<void> showTrackerItemSheet(
   BuildContext context, {
@@ -48,7 +53,7 @@ class TrackerItemCard extends StatelessWidget {
     final tokens = context.shiori;
     final c = tokens.color;
     final meta = [
-      if (track.score != null) '★ ${track.score}',
+      if (track.score != null) '★ ${_formatScore(track.score!)}',
       if (track.totalChapter != null && track.totalChapter! > 0)
         '${track.totalChapter} ${itemType == ItemType.anime ? l10n.episodes : l10n.chapters}',
       ?track.publishingType,

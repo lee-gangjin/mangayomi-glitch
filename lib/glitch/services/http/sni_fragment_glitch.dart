@@ -271,11 +271,14 @@ class GlitchSniProxy {
     if (_checkedAt != null && now.difference(_checkedAt!) < _probeTtl) {
       return true;
     }
-    _checkedAt = now;
-    if (_probe()) return true;
+    if (_probe()) {
+      _checkedAt = now;
+      return true;
+    }
     final config = lastConfig;
     final dns = _dns;
     if (config == null || dns == null) return false;
+    _checkedAt = now;
     _restarting = true;
     if (kDebugMode) debugPrint('GlitchSniProxy: not answering, restarting');
     apply(config, dns, forceRestart: true).whenComplete(() {

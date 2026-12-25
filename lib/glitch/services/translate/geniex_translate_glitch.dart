@@ -142,10 +142,19 @@ Future<void> geniexDownloadModelGlitch({
 Future<List<String>> geniexTranslateTextsGlitch(
   List<String> texts, {
   required bool novel,
+  String? source,
+  String? target,
   GlitchRequestCancellation? cancellation,
 }) async {
   if (texts.isEmpty) return const [];
   cancellation?.throwIfCancelled();
+  if ((source != null && source.isNotEmpty && source != 'en') ||
+      (target != null && target.isNotEmpty && target != 'ko')) {
+    throw PlatformException(
+      code: 'unsupported_language',
+      message: 'Qwen3 1.7B GGUF supports EN->KO only',
+    );
+  }
   if (!geniexTranslatePlatformGlitch) {
     throw PlatformException(
       code: 'unsupported',

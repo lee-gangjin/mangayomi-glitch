@@ -29,6 +29,7 @@ object GenieXTranslateGlitch {
     private var wrapper: LlmWrapper? = null
     private var loadedModelPath: String? = null
     private var loadedRuntimeId: String? = null
+    private var loadedContextLen: Int = 0
 
     fun attach(context: Context, engine: FlutterEngine) {
         val appContext = context.applicationContext
@@ -142,7 +143,11 @@ object GenieXTranslateGlitch {
             throw IllegalArgumentException("Model not found: $modelPath")
         }
         synchronized(lock) {
-            if (wrapper != null && loadedModelPath == modelPath && loadedRuntimeId == runtimeId) {
+            if (wrapper != null &&
+                loadedModelPath == modelPath &&
+                loadedRuntimeId == runtimeId &&
+                loadedContextLen == contextLen
+            ) {
                 return
             }
             unloadLocked()
@@ -160,6 +165,7 @@ object GenieXTranslateGlitch {
             }
             loadedModelPath = modelPath
             loadedRuntimeId = runtimeId
+            loadedContextLen = contextLen
             Log.i(TAG, "Loaded GenieX model runtime=$runtimeId path=$modelPath ctx=$contextLen")
         }
     }
@@ -211,7 +217,11 @@ object GenieXTranslateGlitch {
                     }
                     try {
                         llm.reset()
-                    } catch (_: Throwable) {}
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "GenieX reset failed; reloading wrapper on next call", e)
+                        unloadLocked()
+                        throw e
+                    }
                     if (failed != null) throw failed!!
                     cleanOutput(output.toString(), stopTokens)
                 }
@@ -246,6 +256,7 @@ object GenieXTranslateGlitch {
             wrapper = null
             loadedModelPath = null
             loadedRuntimeId = null
+            loadedContextLen = 0
         }
     }
 }

@@ -177,8 +177,7 @@ Future<void> verifyDesktopArchiveGlitch(
               : parts.first != 'data' &&
                     (parts.length != 1 ||
                         !(name.toLowerCase().endsWith('.dll') ||
-                            name.toLowerCase() == 'toonviewer.exe' ||
-                            name == 'mangayomi-glitch.exe')))) {
+                            name.toLowerCase() == 'toonviewer.exe')))) {
         throw const DesktopUpdateErrorGlitch('archive');
       }
       if (file.isSymbolicLink) {
@@ -197,12 +196,11 @@ Future<void> verifyDesktopArchiveGlitch(
     }
     if (decoder.directory.fileHeaders.length != archive.length ||
         links.any((link) => names.any((name) => name.startsWith('$link/'))) ||
-        !(names.contains(
-              mac
-                  ? 'mangayomi glitch.app/contents/macos/mangayomi glitch'
-                  : 'toonviewer.exe',
-            ) ||
-            (!mac && names.contains('mangayomi-glitch.exe'))) ||
+        !names.contains(
+          mac
+              ? 'mangayomi glitch.app/contents/macos/mangayomi glitch'
+              : 'toonviewer.exe',
+        ) ||
         !names.contains(
           mac ? 'mangayomi glitch.app/contents/info.plist' : 'data/app.so',
         )) {

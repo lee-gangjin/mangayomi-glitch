@@ -182,6 +182,9 @@ jobs:
                   if old.get("version") == app_ver:
                       packages = dict(old.get("packages") or {})
                       assets = list(old.get("assets") or [])
+                      old_notes = old.get("notes")
+                      if old_notes and notes.startswith("툰뷰어 (ToonViewer) Android arm64 release"):
+                          notes = old_notes
               except Exception:
                   pass
           packages["android"] = {

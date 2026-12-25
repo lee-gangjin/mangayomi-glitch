@@ -748,6 +748,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
             e2eeDue &&
             account.supportsE2eeDevices &&
             E2eeVaultGlitch.enabledFor(j.scope)) {
+          final wasCookiesDirty = _cookiesDirtyGlitch;
+          _cookiesDirtyGlitch = false;
           try {
             Future<void> sync() =>
                 e2eeVault(j).sync(skip: settingStartsGlitch.value.keys.toSet());
@@ -756,9 +758,9 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
               test: (e) => e.code == 'e2ee_conflict',
             );
             _lastE2eeSync = _now();
-            _cookiesDirtyGlitch = false;
             _retryCookies();
           } catch (e) {
+            if (wasCookiesDirty) _cookiesDirtyGlitch = true;
             if (epoch == _epoch) {
               E2eeSecretsGlitch.notice.value = e is E2eeFailureGlitch
                   ? e.code
@@ -1076,8 +1078,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       if (_lastCookiesSigGlitch != null && _lastCookiesSigGlitch == sig) {
         return;
       }
-      _lastCookiesSigGlitch = sig;
       if (!await e2eeVault(j).stampCookies()) return;
+      _lastCookiesSigGlitch = sig;
       _cookiesDirtyGlitch = true;
       if (_cookieTimer?.isActive == true) return;
       final wait =

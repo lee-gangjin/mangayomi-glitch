@@ -65,8 +65,8 @@ class MangaBakaTracker implements BaseTracker {
               : 'Login failed (${response.statusCode}): $detail',
         );
       }
-      final body =
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      final body = decoded is Map<String, dynamic> ? decoded : const {};
       final profile = body['data'] as Map<String, dynamic>?;
       final id = profile?['id']?.toString();
       if (id == null || id.isEmpty) {
@@ -75,6 +75,7 @@ class MangaBakaTracker implements BaseTracker {
       final displayName =
           _nonEmpty(profile?['nickname']) ??
           _nonEmpty(profile?['preferred_username']) ??
+          _nonEmpty(profile?['username']) ??
           id;
       final ratingSteps = _parseRatingSteps(profile?['rating_steps']);
       await trackRepository.savePreference(
@@ -109,8 +110,8 @@ class MangaBakaTracker implements BaseTracker {
         return false;
       }
       if (response.statusCode != 200) return false;
-      final body =
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      final body = decoded is Map<String, dynamic> ? decoded : const {};
       final profile = body['data'] as Map<String, dynamic>?;
       if (profile != null) {
         await trackRepository.writeTransaction(() {
@@ -119,6 +120,7 @@ class MangaBakaTracker implements BaseTracker {
           final name =
               _nonEmpty(profile['nickname']) ??
               _nonEmpty(profile['preferred_username']) ??
+              _nonEmpty(profile['username']) ??
               current.displayName ??
               current.username;
           current
@@ -202,8 +204,10 @@ class MangaBakaTracker implements BaseTracker {
         'MangaBaka library lookup failed (${libRes.statusCode})',
       );
     }
-    final libBody =
-        jsonDecode(utf8.decode(libRes.bodyBytes)) as Map<String, dynamic>;
+    final libDecoded = jsonDecode(utf8.decode(libRes.bodyBytes));
+    final libBody = libDecoded is Map<String, dynamic>
+        ? libDecoded
+        : const <String, dynamic>{};
     final entry = libBody['data'] as Map<String, dynamic>?;
     if (entry == null) return null;
 
@@ -214,14 +218,16 @@ class MangaBakaTracker implements BaseTracker {
         auth,
       );
       if (seriesRes.statusCode == 200) {
-        final sBody =
-            jsonDecode(utf8.decode(seriesRes.bodyBytes)) as Map<String, dynamic>;
-        series = sBody['data'] as Map<String, dynamic>?;
+        final sBody = jsonDecode(utf8.decode(seriesRes.bodyBytes));
+        if (sBody is Map<String, dynamic> &&
+            sBody['data'] is Map<String, dynamic>) {
+          series = sBody['data'] as Map<String, dynamic>;
+        }
       }
     } catch (_) {}
 
     final progress = _toInt(entry['progress_chapter']);
-    final rating = _toInt(entry['rating']);
+    final rating = _toDouble(entry['rating'])?.round();
     return track
       ..mediaId = mediaId
       ..libraryId = mediaId
@@ -293,18 +299,29 @@ class MangaBakaTracker implements BaseTracker {
   @override
   Future<List<TrackSearch>> fetchUserData({bool isManga = true}) async {
     final auth = _requireAuth();
-    final uri = Uri.parse(_libraryUrl).replace(
-      queryParameters: {'limit': '50'},
-    );
-    final response = await _get(uri, auth);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError(
-        'MangaBaka library fetch failed (${response.statusCode})',
+    const pageSize = 50;
+    const maxPages = 20;
+    final list = <dynamic>[];
+    for (var page = 1; page <= maxPages; page++) {
+      final uri = Uri.parse(_libraryUrl).replace(
+        queryParameters: {'limit': '$pageSize', 'page': '$page'},
       );
+      final response = await _get(uri, auth);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (page == 1) {
+          throw StateError(
+            'MangaBaka library fetch failed (${response.statusCode})',
+          );
+        }
+        break;
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic>) break;
+      final pageItems = decoded['data'] as List<dynamic>? ?? const [];
+      if (pageItems.isEmpty) break;
+      list.addAll(pageItems);
+      if (pageItems.length < pageSize) break;
     }
-    final decoded =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    final list = decoded['data'] as List<dynamic>? ?? const [];
     final results = <TrackSearch>[];
     final entries = <(int, Map<String, dynamic>, Map<String, dynamic>?)>[];
     for (final raw in list) {
@@ -354,7 +371,9 @@ class MangaBakaTracker implements BaseTracker {
       item
         ..libraryId = id
         ..status = _fromApiStatus(raw['state']?.toString()).name
-        ..score = userRating ?? item.score
+        ..score = (userRating != null && userRating > 0)
+            ? userRating
+            : item.score
         ..lastChapterRead = _toInt(raw['progress_chapter']) ?? 0
         ..startedReadingDate = _parseIsoDate(raw['start_date']?.toString())
         ..finishedReadingDate = _parseIsoDate(raw['finish_date']?.toString());
@@ -369,6 +388,9 @@ class MangaBakaTracker implements BaseTracker {
     final coverMap = item['cover'] as Map<String, dynamic>?;
     final coverUrl =
         _nonEmpty((coverMap?['x250'] as Map<String, dynamic>?)?['x1']) ??
+        _nonEmpty((coverMap?['x250'] as Map<String, dynamic>?)?['x2']) ??
+        _nonEmpty((coverMap?['x350'] as Map<String, dynamic>?)?['x1']) ??
+        _nonEmpty((coverMap?['x150'] as Map<String, dynamic>?)?['x1']) ??
         _nonEmpty((coverMap?['raw'] as Map<String, dynamic>?)?['url']) ??
         '';
     final published = item['published'] as Map<String, dynamic>?;

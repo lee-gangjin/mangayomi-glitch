@@ -57,7 +57,7 @@ class TrackerLibraryImageCard extends StatelessWidget {
                           child: EntryBadgeChip(
                             label: isLocal
                                 ? _progress(track)
-                                : '★ ${track.score ?? "?"}',
+                                : '★ ${track.score == null ? "?" : _formatScore(track.score!)}',
                           ),
                         ),
                       ],
@@ -107,4 +107,9 @@ String _progress(TrackSearch track) {
   final read = track.lastChapterRead ?? 0;
   final total = track.totalChapter ?? 0;
   return total > 0 ? '$read/$total' : '$read';
+}
+
+String _formatScore(double score) {
+  if (score % 1 == 0) return score.toInt().toString();
+  return score >= 10 ? score.round().toString() : score.toStringAsFixed(1);
 }

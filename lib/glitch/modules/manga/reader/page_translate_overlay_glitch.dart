@@ -24,6 +24,7 @@ import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/geniex_translate_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/crop_rect_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart';
@@ -237,12 +238,18 @@ class _PageTranslateOverlayGlitchState
     }
     final platformTranslate =
         translator == PageTranslateSettingGlitch.translatorPlatform;
+    final geniexTranslate =
+        translator == PageTranslateSettingGlitch.translatorGeniex;
     final assistant =
-        ocr != PageTranslateSettingGlitch.ocrPlatform && !platformTranslate;
+        ocr != PageTranslateSettingGlitch.ocrPlatform &&
+        !platformTranslate &&
+        !geniexTranslate;
     try {
       final supported =
           assistant ||
-          await ref.read(pageTranslateSupportedProviderGlitch.future);
+          (geniexTranslate
+              ? await geniexSupportedGlitch()
+              : await ref.read(pageTranslateSupportedProviderGlitch.future));
       cancellation.throwIfCancelled();
       if (!supported) {
         if (!_warned) {

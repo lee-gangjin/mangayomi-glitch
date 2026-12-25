@@ -182,8 +182,9 @@ jobs:
           }
 
           $mergePy = @"
-          import json, pathlib, sys
-          app_ver, build_num, tag, html_url, notes, win_url, win_size, win_sha, published_at = sys.argv[1:10]
+          import json, os, pathlib, sys
+          app_ver, build_num, tag, html_url, win_url, win_size, win_sha, published_at = sys.argv[1:9]
+          notes = os.environ.get("MERGE_NOTES", "")
           existing_path = pathlib.Path("existing_latest.json")
           packages = {}
           assets = []
@@ -220,7 +221,8 @@ jobs:
           }
           pathlib.Path("latest.json").write_text(json.dumps(feed, ensure_ascii=False, indent=2), encoding="utf-8")
           "@
-          $mergePy | python - $env:APP_VER $env:BUILD_NUM $tag $htmlUrl $notes $winUrl $env:ZIP_SIZE $env:ZIP_SHA256 $publishedAt
+          $env:MERGE_NOTES = $notes
+          $mergePy | python - $env:APP_VER $env:BUILD_NUM $tag $htmlUrl $winUrl $env:ZIP_SIZE $env:ZIP_SHA256 $publishedAt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           Get-Content -LiteralPath "latest.json"

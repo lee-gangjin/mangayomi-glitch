@@ -446,9 +446,13 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
         await write();
       });
 
+  static const _inExclusiveZone = #liveSyncInExclusive;
   Future<void> _operations = Future.value();
   Future<T> _exclusive<T>(Future<T> Function() operation) {
-    final result = _operations.then((_) => operation());
+    if (Zone.current[_inExclusiveZone] == true) return operation();
+    final result = _operations.then(
+      (_) => runZoned(operation, zoneValues: {_inExclusiveZone: true}),
+    );
     _operations = result.then((_) {}, onError: (_) {});
     return result;
   }

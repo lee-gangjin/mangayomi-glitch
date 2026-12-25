@@ -1,1 +1,2 @@
 -keep class ai.onnxruntime.** { *; }
+-keep class com.geniex.sdk.** { *; }

@@ -128,7 +128,7 @@ class TrackState extends _$TrackState {
     final syncId = track!.syncId!;
     if (_usesCustomScoreScale(syncId)) {
       final tracker = getNotifier(syncId);
-      return tracker.displayScore(int.parse(numberText));
+      return tracker.displayScore(int.tryParse(numberText) ?? 0);
     } else {
       return numberText;
     }
@@ -192,7 +192,7 @@ class TrackState extends _$TrackState {
       findManga = await tracker.findLibItem(newTrack, _isManga);
       findManga ??= await tracker.update(newTrack, _isManga);
     }
-    writeBack(findManga!);
+    if (findManga != null) writeBack(findManga);
   }
 
   /// Starts tracking [manga] on the local tracker: there is nothing to

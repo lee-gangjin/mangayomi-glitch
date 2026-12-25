@@ -185,6 +185,8 @@ Future<String> translateNovelHtmlGlitch(
         ? await geniexTranslateTextsGlitch(
             texts,
             novel: true,
+            source: source,
+            target: target,
             cancellation: cancellation,
           )
         : platform

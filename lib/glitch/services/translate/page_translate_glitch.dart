@@ -863,6 +863,8 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
                 )
               : cloud
               ? cloudPageContextGlitch(ai, provider, aiKey)
+              : setting.localGeniex
+              ? '$provider|$geniexModelIdGlitch'
               : compatible
               ? 'plain-device-v1'
               : '';
@@ -1101,6 +1103,8 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
               ? await geniexTranslateTextsGlitch(
                   texts,
                   novel: false,
+                  source: source,
+                  target: target,
                   cancellation: work.cancellation,
                 )
               : await translateTextsGlitch(

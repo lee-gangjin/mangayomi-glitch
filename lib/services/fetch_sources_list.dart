@@ -235,7 +235,7 @@ Future<void> applyExtensionUpdates({
                 installed.versionLast ?? '',
               ) <
               0;
-      if (pending && (from == null || readRepos.contains(from))) {
+      if (pending && (from == null || readRepos.contains(repoKeyGlitch(from)))) {
         await sourceRepository.save(
           installed
             ..versionLast = installed.version
@@ -471,7 +471,7 @@ Future<void> checkIfSourceIsObsolete(
   final toDelete = <int>[];
   for (var source in sources) {
     final isNowObsolete =
-        !sourceIds.contains(source.id) && source.repo?.jsonUrl == repo.jsonUrl;
+        !sourceIds.contains(source.id) && isSameRepo(source.repo, repo);
 
     if (!(source.isAdded ?? false) && isNowObsolete) {
       // Not installed and gone from the repo: nothing to install, so
