@@ -11,7 +11,13 @@ import 'package:path/path.dart' as p;
 import 'desktop_update_launch_glitch.dart';
 
 const desktopUpdateFeedGlitch =
-    'https://mangayomi-99c143.espr.page/latest.json';
+    'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/toonviewer-feed/latest.json';
+
+const _allowedRedirectHosts = {
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+};
 
 class DesktopUpdateErrorGlitch implements Exception {
   final String code;
@@ -36,15 +42,24 @@ class DesktopPackageGlitch {
           '${(feed['packages'] as Map?)?[mac ? 'macos' : 'windows']?['sha256']}',
       build = (feed['buildNumber'] as int?) ?? 0 {
     final origin = Uri.parse(desktopUpdateFeedGlitch);
+    final isReleasePath =
+        url.pathSegments.length == 6 &&
+        origin.pathSegments.length >= 2 &&
+        url.pathSegments[0] == origin.pathSegments[0] &&
+        url.pathSegments[1] == origin.pathSegments[1] &&
+        url.pathSegments[2] == 'releases' &&
+        url.pathSegments[3] == 'download' &&
+        url.pathSegments[4].isNotEmpty;
     if (feed['version'] != version ||
         url.scheme != 'https' ||
         url.origin != origin.origin ||
         url.userInfo.isNotEmpty ||
         url.hasQuery ||
         url.hasFragment ||
-        url.pathSegments.length != 1 ||
-        !RegExp(r'^mangayomi-glitch-[a-zA-Z0-9.\-]+-(macos|windows-x64)\.zip$')
-            .hasMatch(url.pathSegments.single) ||
+        !isReleasePath ||
+        !RegExp(
+          r'^(mangayomi-glitch|ToonViewer)-[a-zA-Z0-9.\-]+-(macos|windows-x64)\.zip$',
+        ).hasMatch(url.pathSegments.last) ||
         !url.path.endsWith(mac ? '-macos.zip' : '-windows-x64.zip') ||
         size <= 0 ||
         size > 1 << 30 ||
@@ -211,15 +226,34 @@ class DesktopUpdaterGlitch {
   String? _target;
 
   Future<HttpClientResponse> _get(Uri uri) async {
-    final request = await _client
-        .getUrl(uri)
-        .timeout(const Duration(seconds: 20));
-    request.followRedirects = false;
-    final response = await request.close().timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
+    var current = uri;
+    for (var redirects = 0; redirects <= 5; redirects++) {
+      final request = await _client
+          .getUrl(current)
+          .timeout(const Duration(seconds: 20));
+      request.followRedirects = false;
+      final response = await request.close().timeout(
+        const Duration(seconds: 20),
+      );
+      if (response.statusCode == 200) {
+        return response;
+      }
+      final location = response.headers.value(HttpHeaders.locationHeader);
+      if (response.isRedirect && location != null && redirects < 5) {
+        await response.drain<void>();
+        final next = current.resolve(location);
+        if (next.scheme != 'https' ||
+            next.userInfo.isNotEmpty ||
+            !_allowedRedirectHosts.contains(next.host.toLowerCase())) {
+          throw const DesktopUpdateErrorGlitch('network');
+        }
+        current = next;
+        continue;
+      }
+      await response.drain<void>();
       throw const DesktopUpdateErrorGlitch('network');
     }
-    return response;
+    throw const DesktopUpdateErrorGlitch('network');
   }
 
   void _checkCancelled() {

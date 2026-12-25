@@ -1,0 +1,230 @@
+name: Build Windows x64 (Release & In-App Feed)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (leave empty to use v<pubspec version>)
+        required: false
+        type: string
+      notes:
+        description: Release notes shown in-app and on GitHub
+        required: false
+        type: string
+
+concurrency:
+  group: windows-x64-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-zip:
+    name: Build & Publish ToonViewer Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+
+      - name: Cache Rust toolchain and build artifacts
+        uses: actions/cache@v4.2.0
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust/target/
+          key: windows-x64-${{ hashFiles('rust/**/Cargo.lock', 'pubspec.lock') }}
+          restore-keys: |
+            windows-x64-
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run desktop updater unit tests
+        run: flutter test test/glitch/services/desktop_update_glitch_test.dart
+
+      - name: Build Windows release
+        run: flutter build windows --release --verbose
+
+      - name: Package and verify Windows zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $verLine = (Get-Content pubspec.yaml | Where-Object { $_ -match '^version:\s*' } | Select-Object -First 1)
+          $rawVer = ($verLine -replace '^version:\s*', '').Split('#')[0].Trim()
+          $parts = $rawVer.Split('+')
+          $appVer = $parts[0]
+          $buildNum = if ($parts.Length -gt 1) { $parts[1] } else { '0' }
+          $tag = '${{ inputs.tag }}'
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = "v$appVer"
+          }
+          $zipName = "ToonViewer-$tag-windows-x64.zip"
+
+          Write-Host "Top-level Release directory contents:"
+          Get-ChildItem -LiteralPath "build/windows/x64/runner/Release" | Format-Table Name, Length, Mode
+
+          $script = @"
+          import hashlib, pathlib, sys, zipfile
+
+          release_dir = pathlib.Path("build/windows/x64/runner/Release")
+          zip_path = pathlib.Path(sys.argv[1])
+
+          entries = []
+          for path in sorted(release_dir.rglob("*")):
+              if not path.is_file():
+                  continue
+              rel = path.relative_to(release_dir).as_posix()
+              parts = rel.split("/")
+              if parts[0] == "data":
+                  entries.append((path, rel))
+              elif len(parts) == 1 and (rel == "mangayomi-glitch.exe" or rel.lower().endswith(".dll")):
+                  entries.append((path, rel))
+              else:
+                  print(f"Skipping non-runtime root file from update zip: {rel}")
+
+          rel_names = {r.lower() for _, r in entries}
+          for req in ("mangayomi-glitch.exe", "data/app.so"):
+              if req not in rel_names:
+                  print(f"ERROR: required file missing: {req}")
+                  sys.exit(1)
+
+          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for path, rel in entries:
+                  zf.write(path, arcname=rel)
+
+          size = zip_path.stat().st_size
+          h = hashlib.sha256()
+          with zip_path.open("rb") as f:
+              for chunk in iter(lambda: f.read(1 << 20), b""):
+                  h.update(chunk)
+          sha = h.hexdigest()
+
+          print(f"PACKAGED {zip_path} ({size} bytes, sha256={sha}, files={len(entries)})")
+          pathlib.Path("win_meta.txt").write_text(f"{size}\n{sha}\n", encoding="utf-8")
+          "@
+          $script | python - "$zipName"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $meta = Get-Content -LiteralPath "win_meta.txt"
+          "APP_VER=$appVer" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "BUILD_NUM=$buildNum" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ZIP_SIZE=$($meta[0].Trim())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ZIP_SHA256=$($meta[1].Trim())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ToonViewer-${{ env.RELEASE_TAG }}-windows-x64
+          path: ${{ env.ZIP_NAME }}
+
+      - name: Publish GitHub release and merge in-app feed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $zipName = $env:ZIP_NAME
+          $notes = $env:INPUT_NOTES
+          if ([string]::IsNullOrWhiteSpace($notes)) {
+            $notes = "툰뷰어 (ToonViewer) Windows x64 release ($tag)."
+          }
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zipName --clobber
+          } else {
+            gh release create $tag $zipName `
+              --target "${{ github.sha }}" `
+              --title "툰뷰어 $tag" `
+              --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $winUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/$zipName"
+          $htmlUrl = "https://github.com/${{ github.repository }}/releases/tag/$tag"
+          $publishedAt = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+
+          if (Test-Path -LiteralPath "existing_latest.json") { Remove-Item -LiteralPath "existing_latest.json" -Force }
+          gh release view toonviewer-feed *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release download toonviewer-feed -p latest.json --output existing_latest.json *> $null
+            if ($LASTEXITCODE -ne 0 -and (Test-Path -LiteralPath "existing_latest.json")) {
+              Remove-Item -LiteralPath "existing_latest.json" -Force
+            }
+          }
+
+          $mergePy = @"
+          import json, pathlib, sys
+          app_ver, build_num, tag, html_url, notes, win_url, win_size, win_sha, published_at = sys.argv[1:10]
+          existing_path = pathlib.Path("existing_latest.json")
+          packages = {}
+          assets = []
+          old_notes = None
+          if existing_path.exists():
+              try:
+                  old = json.loads(existing_path.read_text(encoding="utf-8"))
+                  if old.get("version") == app_ver:
+                      packages = dict(old.get("packages") or {})
+                      assets = list(old.get("assets") or [])
+                      old_notes = old.get("notes")
+              except Exception:
+                  pass
+          packages["windows"] = {
+              "url": win_url,
+              "size": int(win_size),
+              "sha256": win_sha,
+          }
+          if win_url not in assets:
+              assets.append(win_url)
+          if (old_notes and not notes) or (notes.startswith("툰뷰어 (ToonViewer) Windows x64") and old_notes):
+              final_notes = old_notes
+          else:
+              final_notes = notes
+          feed = {
+              "version": app_ver,
+              "buildNumber": int(build_num),
+              "tag": tag,
+              "htmlUrl": html_url,
+              "notes": final_notes,
+              "assets": assets,
+              "packages": packages,
+              "publishedAt": published_at,
+          }
+          pathlib.Path("latest.json").write_text(json.dumps(feed, ensure_ascii=False, indent=2), encoding="utf-8")
+          "@
+          $mergePy | python - $env:APP_VER $env:BUILD_NUM $tag $htmlUrl $notes $winUrl $env:ZIP_SIZE $env:ZIP_SHA256 $publishedAt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Get-Content -LiteralPath "latest.json"
+          gh release view toonviewer-feed *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload toonviewer-feed latest.json --clobber
+          } else {
+            gh release create toonviewer-feed latest.json `
+              --prerelease `
+              --target "${{ github.sha }}" `
+              --title "ToonViewer In-App Update Feed" `
+              --notes "Do not delete: provides latest.json for ToonViewer in-app updates."
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

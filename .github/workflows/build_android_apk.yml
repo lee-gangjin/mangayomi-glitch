@@ -165,22 +165,39 @@ jobs:
           HTML_URL="https://github.com/${{ github.repository }}/releases/tag/${RELEASE_TAG}"
           PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
+          rm -f existing_latest.json
+          if gh release view toonviewer-feed >/dev/null 2>&1; then
+            gh release download toonviewer-feed -p latest.json --output existing_latest.json || rm -f existing_latest.json
+          fi
+
           python3 - "$APP_VER" "$BUILD_NUM" "$RELEASE_TAG" "$HTML_URL" "$NOTES" "$APK_URL" "$APK_SIZE" "$PUBLISHED_AT" << 'EOF'
-          import json, sys
+          import json, pathlib, sys
           app_ver, build_num, tag, html_url, notes, apk_url, apk_size, published_at = sys.argv[1:9]
+          existing_path = pathlib.Path("existing_latest.json")
+          packages = {}
+          assets = []
+          if existing_path.exists():
+              try:
+                  old = json.loads(existing_path.read_text(encoding="utf-8"))
+                  if old.get("version") == app_ver:
+                      packages = dict(old.get("packages") or {})
+                      assets = list(old.get("assets") or [])
+              except Exception:
+                  pass
+          packages["android"] = {
+              "url": apk_url,
+              "size": int(apk_size),
+          }
+          if apk_url not in assets:
+              assets.append(apk_url)
           feed = {
               "version": app_ver,
               "buildNumber": int(build_num),
               "tag": tag,
               "htmlUrl": html_url,
               "notes": notes,
-              "assets": [apk_url],
-              "packages": {
-                  "android": {
-                      "url": apk_url,
-                      "size": int(apk_size),
-                  }
-              },
+              "assets": assets,
+              "packages": packages,
               "publishedAt": published_at,
           }
           with open("latest.json", "w", encoding="utf-8") as f:

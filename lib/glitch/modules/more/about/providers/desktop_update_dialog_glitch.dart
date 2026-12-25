@@ -126,7 +126,7 @@ class _DesktopUpdateDialogGlitchState extends State<DesktopUpdateDialogGlitch> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Mangayomi Glitch ${widget.version}'),
+              Text('툰뷰어 ${widget.version}'),
               const SizedBox(height: 16),
               Text(
                 _installing
@@ -168,7 +168,9 @@ class _DesktopUpdateDialogGlitchState extends State<DesktopUpdateDialogGlitch> {
           if (_error != null)
             ShioriButton.quiet(
               onPressed: () => launchUrl(
-                Uri.parse(desktopUpdateFeedGlitch).resolve('/'),
+                Uri.parse(
+                  'https://github.com/lee-gangjin/mangayomi-glitch/releases',
+                ),
                 mode: LaunchMode.externalApplication,
               ),
               label: tr('다운로드 페이지', 'Download page'),

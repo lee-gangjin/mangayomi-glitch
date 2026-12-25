@@ -7,24 +7,38 @@ import 'package:mangayomi/glitch/services/desktop_update_glitch.dart';
 
 void main() {
   test('desktop metadata accepts only the expected verified public package', () {
-    Map<String, dynamic> feed() => {
+    Map<String, dynamic> feed({String? url}) => {
       'version': '0.9.9-glitch.36',
       'buildNumber': 12736,
       'packages': {
         'macos': {
-          'url': 'https://mangayomi-99c143.espr.page/mangayomi-glitch-v0.9.9-glitch.36-macos.zip',
+          'url':
+              url ??
+              'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/v0.9.9-glitch.36/ToonViewer-v0.9.9-glitch.36-macos.zip',
           'size': 100,
           'sha256': 'a' * 64,
         },
       },
     };
     expect(DesktopPackageGlitch(feed(), '0.9.9-glitch.36', true).size, 100);
+    expect(
+      DesktopPackageGlitch(
+        feed(
+          url:
+              'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/v0.9.9-glitch.36/mangayomi-glitch-v0.9.9-glitch.36-macos.zip',
+        ),
+        '0.9.9-glitch.36',
+        true,
+      ).size,
+      100,
+    );
     for (final field in {
       'url': [
-        'http://mangayomi-99c143.espr.page/a.zip',
-        'https://evil.example/a.zip',
-        'https://mangayomi-99c143.espr.page/mangayomi-glitch-36-macos.zip?x=1',
-        'https://mangayomi-99c143.espr.page/mangayomi-glitch-36-windows-x64.zip',
+        'http://github.com/lee-gangjin/mangayomi-glitch/releases/download/v1/ToonViewer-v1-macos.zip',
+        'https://evil.example/lee-gangjin/mangayomi-glitch/releases/download/v1/ToonViewer-v1-macos.zip',
+        'https://github.com/other/repo/releases/download/v1/ToonViewer-v1-macos.zip',
+        'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/v1/ToonViewer-v1-macos.zip?x=1',
+        'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/v1/ToonViewer-v1-windows-x64.zip',
       ],
       'size': [0, -1, 2 << 30],
       'sha256': ['invalid', ''],
