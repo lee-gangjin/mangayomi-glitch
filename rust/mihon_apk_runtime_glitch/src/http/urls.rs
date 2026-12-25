@@ -52,6 +52,11 @@ impl Vm<'_> {
                 self.set(r, "url", S(text.into()))?;
                 r.clone()
             }
+            ("Landroid/net/Uri$Builder;", "build", [r]) => self.object(
+                "Landroid/net/Uri;",
+                "url",
+                self.field(r, "url", "URI")?.clone(),
+            )?,
             ("Landroid/net/Uri;" | "Landroid/net/Uri$Builder;", "toString", [r]) => {
                 self.field(r, "url", "URI")?.clone()
             }

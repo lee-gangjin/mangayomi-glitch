@@ -283,6 +283,87 @@ void main() {
       expect(GlitchSniProxy.managedPort, isNull);
     });
 
+    test('forwards a plaintext request in origin form, one per connection', () async {
+      final origin = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(origin.close);
+      final asked = <String>[];
+      origin.listen((s) {
+        final got = BytesBuilder();
+        s.listen((d) {
+          got.add(d);
+          final text = String.fromCharCodes(got.toBytes());
+          if (!text.endsWith(text.startsWith('POST') ? 'q=a' : '\r\n\r\n')) {
+            return;
+          }
+          asked.add(text);
+          s.write(
+            'HTTP/1.1 206 Partial Content\r\nContent-Length: 2\r\n\r\nok',
+          );
+          s.close();
+        });
+      });
+      final ready = ReceivePort();
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final proxyPort = probe.port;
+      await probe.close();
+      final iso = await Isolate.spawn<List<Object?>>(glitchSniProxyMain, [
+        ready.sendPort,
+        const SniFragmentConfig(enabled: true).toJson(),
+        const SniProxyDns().toMap(),
+        proxyPort,
+      ]);
+      addTearDown(() => iso.kill(priority: Isolate.immediate));
+      final port =
+          ((await ready.first.timeout(const Duration(seconds: 5))) as List)[0]
+              as int;
+      ready.close();
+      Future<String> send(String request) async {
+        final c = await Socket.connect(InternetAddress.loopbackIPv4, port);
+        addTearDown(c.destroy);
+        c.write(request);
+        await c.flush();
+        final bytes = await c
+            .fold<List<int>>([], (all, d) => all..addAll(d))
+            .timeout(const Duration(seconds: 5));
+        return String.fromCharCodes(bytes);
+      }
+
+      final there = 'http://127.0.0.1:${origin.port}';
+      expect(
+        await send(
+          'GET $there/a/b.ts?c=http://x/ HTTP/1.1\r\nHost: 127.0.0.1\r\n'
+          'Range: bytes=0-1\r\nProxy-Connection: keep-alive\r\n'
+          'Connection: keep-alive\r\nX-Glitch-Pin: 127.0.0.1\r\n\r\n',
+        ),
+        endsWith('\r\n\r\nok'),
+      );
+      expect(
+        await send('POST $there HTTP/1.1\r\nContent-Length: 3\r\n\r\nq=a'),
+        startsWith('HTTP/1.1 206'),
+      );
+      expect(asked, [
+        'GET /a/b.ts?c=http://x/ HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=0-1\r\nConnection: close\r\n\r\n',
+        'POST / HTTP/1.1\r\nContent-Length: 3\r\nConnection: close\r\n\r\nq=a',
+      ]);
+      for (final refused in [
+        'GET /a HTTP/1.1\r\n\r\n',
+        'GET https://127.0.0.1/a HTTP/1.1\r\n\r\n',
+        'GET http://u:p@127.0.0.1:${origin.port}/a HTTP/1.1\r\n\r\n',
+      ]) {
+        expect(
+          await send(refused),
+          startsWith('HTTP/1.1 405'),
+          reason: refused,
+        );
+      }
+      expect(glitchParsePlain('GET http://[::1]:81?x=1 HTTP/1.0')!.$1, '::1');
+      expect(glitchParsePlain('GET http://a.test?x=/1 HTTP/1.0'), (
+        'a.test',
+        80,
+        'GET /?x=/1 HTTP/1.0\r\nConnection: close\r\n\r\n',
+      ));
+    });
+
     test('tunnels a CONNECT and fragments the first TLS record', () async {
       final origin = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final received = BytesBuilder();

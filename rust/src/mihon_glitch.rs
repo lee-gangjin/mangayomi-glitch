@@ -449,7 +449,7 @@ fn interpret(
         web.authorize(&url::Url::parse(result.as_str().context("image URL")?)?)?;
     }
     if req["method"] == "getVideoList" {
-        web.filter_tracks(&mut result);
+        web.filter_media(&mut result);
     }
     let mut budget = 1usize << 20;
     let mut thumbnail = |entry: &mut Value| -> Result<()> {
@@ -669,17 +669,21 @@ impl<'a> PublicWeb<'a> {
         }
     }
 
-    fn filter_tracks(&self, result: &mut Value) {
+    fn filter_media(&self, result: &mut Value) {
+        let open =
+            |address: &str| url::Url::parse(address).is_ok_and(|url| self.authorize(&url).is_ok());
         if let Some(videos) = result.as_array_mut() {
+            videos.retain(|video| {
+                let named = |key: &str| {
+                    let address = video[key].as_str().map(str::trim);
+                    address.filter(|text| !text.is_empty() && *text != "null")
+                };
+                self.jellyfin || named("videoUrl").or(named("url")).is_none_or(open)
+            });
             for video in videos {
                 for key in ["subtitleTracks", "audioTracks"] {
                     if let Some(tracks) = video.get_mut(key).and_then(Value::as_array_mut) {
-                        tracks.retain(|track| {
-                            track["url"]
-                                .as_str()
-                                .and_then(|s| url::Url::parse(s).ok())
-                                .is_some_and(|url| self.authorize(&url).is_ok())
-                        });
+                        tracks.retain(|track| track["url"].as_str().is_some_and(open));
                     }
                 }
             }
@@ -697,6 +701,7 @@ impl<'a> PublicWeb<'a> {
     fn redirect(&self, from: &url::Url, location: &str) -> Result<url::Url> {
         let mut to = from.join(location)?;
         if !self.jellyfin
+            && from.scheme() == "https"
             && to.scheme() == "http"
             && to.domain() == from.domain()
             && to.port().is_none()
@@ -709,7 +714,14 @@ impl<'a> PublicWeb<'a> {
     }
 }
 
+#[cfg(test)]
+thread_local!(static LOOPBACK_PUBLIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
 fn public_address(ip: std::net::IpAddr) -> bool {
+    #[cfg(test)]
+    if ip.is_loopback() && LOOPBACK_PUBLIC.get() {
+        return true;
+    }
     match ip {
         std::net::IpAddr::V4(v) => {
             let [a, b, c, _] = v.octets();
@@ -762,7 +774,9 @@ impl PublicWeb<'_> {
             return Ok(Zone::Site);
         }
         ensure!(
-            url.scheme() == "https" && url.username().is_empty() && url.password().is_none(),
+            matches!(url.scheme(), "http" | "https")
+                && url.username().is_empty()
+                && url.password().is_none(),
             "Mihon source origin denied"
         );
         let Some(name) = url.domain() else {
@@ -782,8 +796,8 @@ impl PublicWeb<'_> {
             "local domain denied"
         );
         let own = |base: &url::Url| {
-            url.port().is_none()
-                && base.scheme() == "https"
+            url.scheme() == "https"
+                && url.port().is_none()
                 && base.port().is_none()
                 && base.username().is_empty()
                 && base.password().is_none()
@@ -1073,7 +1087,6 @@ impl PublicWeb<'_> {
                     let mut opens: Opens = None;
                     let mut builder = reqwest::Client::builder()
                         .no_proxy()
-                        .https_only(!self.jellyfin)
                         .pool_idle_timeout(Duration::from_secs(5))
                         .redirect(reqwest::redirect::Policy::none());
                     if cfg!(target_os = "android") {
@@ -1086,6 +1099,7 @@ impl PublicWeb<'_> {
                         let list = addresses.iter().map(|a| a.ip().to_string());
                         pins.insert("x-glitch-pin", list.collect::<Vec<_>>().join(",").parse()?);
                         builder
+                            .dns_resolver(Arc::new(Pinned(addresses.clone(), Arc::default())))
                             .proxy(reqwest::Proxy::https("http://127.0.0.1:48799")?.headers(pins))
                     } else {
                         if matches!(url.host(), Some(url::Host::Domain(_))) {
@@ -1292,7 +1306,7 @@ impl Host for PublicWeb<'_> {
     }
 
     fn plain_http(&self, url: &url::Url) -> bool {
-        self.jellyfin && self.authorize(url).is_ok()
+        self.authorize(url).is_ok()
     }
 
     fn base_url(&self, url: &str) {
@@ -1435,10 +1449,10 @@ mod tests {
             let url = url::Url::parse(target).unwrap();
             assert!(web.authorize(&url).is_err() && !web.plain_http(&url));
         }
-        assert!(
-            !PublicWeb::for_request(&json!({"baseUrl":"https://example.org"}))
-                .plain_http(&url::Url::parse("http://example.org").unwrap())
-        );
+        let open = json!({"baseUrl":"https://example.org"});
+        let web = PublicWeb::for_request(&open);
+        assert!(web.plain_http(&link("http://cdn.partner.net/clip.mp4")));
+        assert!(!web.plain_http(&link("http://192.168.0.10:8096/Users")));
         for key in ["digest", "sourceId", "generation", "origin", "address"] {
             let mut changed = req.clone();
             changed["jellyfinApproval"][key] = json!("invalid");
@@ -1502,23 +1516,50 @@ mod tests {
             "https://notexample.org",
             "https://93.184.216.34/clip.m3u8",
             "https://[2606:2800:220:1::1]/clip.m3u8",
+            "http://example.org",
+            "http://www.example.org/a",
+            "http://moved.example.net",
+            "http://player.partner.net",
+            "http://partner.net:8080/clip.m3u8",
+            "http://93.184.216.34/clip.m3u8",
+            "http://[2606:2800:220:1::1]/clip.m3u8",
         ] {
             assert_eq!(zone(outside), Some(Zone::Outside), "{outside}");
         }
         for denied in [
-            "http://example.org",
             "https://user@example.org",
-            "http://player.partner.net",
+            "http://user@example.org",
             "https://user:pass@player.partner.net",
+            "http://user:pass@player.partner.net",
             "https://10.0.0.1/x",
+            "http://10.0.0.1/x",
+            "http://192.168.0.2:8080/clip.m3u8",
+            "http://169.254.169.254/latest",
             "https://127.0.0.1",
+            "http://127.0.0.1",
             "https://[::1]",
+            "http://[::1]",
+            "http://[fe80::1]",
             "https://reader.local",
+            "http://reader.local",
             "https://intranet",
+            "http://intranet",
+            "http://localhost",
             "file:///tmp/clip.mp4",
+            "ftp://example.org/clip.mp4",
         ] {
             assert_eq!(zone(denied), None, "{denied}");
         }
+        let plain = json!({"baseUrl":"http://www.example.org"});
+        let web = PublicWeb::for_request(&plain);
+        assert_eq!(
+            web.authorize(&link("https://example.org/a")).unwrap(),
+            Zone::Site
+        );
+        assert_eq!(
+            web.authorize(&link("http://www.example.org/a")).unwrap(),
+            Zone::Outside
+        );
         let shared = json!({"baseUrl":"https://reader.github.io"});
         let web = PublicWeb::for_request(&shared);
         assert!(web.authorize(&link("https://reader.github.io/x")).is_ok());
@@ -1552,6 +1593,7 @@ mod tests {
             "https://other.net",
             "https://example.org.evil.net",
             "http://example.org",
+            "http://www.example.org/x",
             "https://example.org:8443",
             "https://127.0.0.1",
         ] {
@@ -1638,17 +1680,20 @@ mod tests {
     }
 
     #[test]
-    fn a_redirect_may_leave_the_site_but_not_for_plaintext_or_a_local_address() {
+    fn a_redirect_may_leave_the_site_but_not_for_a_local_address() {
         let req = json!({"baseUrl":"https://example.org","method":"getVideoList",
             "cookies":[["example.org","a=1"],["new-home.net","b=2"]]});
         let web = PublicWeb::for_request(&req);
         let site = link("https://www.example.org/list");
         for bad in [
-            "http://plain-home.net/",
+            "http://user@plain-home.net/",
             "https://user@new-home.net/",
             "https://10.0.0.1/",
+            "http://10.0.0.1/",
+            "http://127.0.0.1:8080/",
             "https://[::1]/",
             "https://printer.local/",
+            "http://printer.local/",
             "https://intranet/",
         ] {
             assert!(web.redirect(&site, bad).is_err(), "{bad}");
@@ -1666,10 +1711,15 @@ mod tests {
             ("X-Token".into(), "secret".into()),
             ("User-Agent".into(), "Extension/1".into()),
         ]);
-        let sent = web.outgoing(&home, &own, 1, false).unwrap().headers;
-        assert_eq!(sent, [("User-Agent".to_owned(), "Extension/1".to_owned())]);
-        assert!(Host::cookies(&web, &home).is_none());
-        web.receive(&home, "c=3");
+        let plain = web.redirect(&site, "http://plain-home.net/").unwrap();
+        let lower = web.redirect(&site, "http://cdn.example.org/list").unwrap();
+        for next in [&home, &plain, &lower] {
+            assert_eq!(web.authorize(next).unwrap(), Zone::Outside, "{next}");
+            let sent = web.outgoing(next, &own, 1, false).unwrap().headers;
+            assert_eq!(sent, [("User-Agent".to_owned(), "Extension/1".to_owned())]);
+            assert!(Host::cookies(&web, next).is_none());
+            web.receive(next, "c=3");
+        }
         assert!(web.changed.borrow().is_empty());
         let cancel = AtomicBool::new(true);
         for kind in [FORM, "Application/X-WWW-Form-Urlencoded; charset=UTF-8"] {
@@ -1724,7 +1774,26 @@ mod tests {
                 pair("User-Agent", "Extension/1"),
             ]
         );
-        assert!(send("http://api.partner.net/a", 0).is_err());
+        for plain in ["http://api.partner.net/a", "http://example.org/a"] {
+            assert_eq!(
+                send(plain, 0).unwrap(),
+                [
+                    pair("Authorization", "Bearer secret"),
+                    pair("Referer", "https://example.org/"),
+                    pair("User-Agent", "Extension/1"),
+                    pair("X-Token", "secret"),
+                ],
+                "{plain}"
+            );
+            assert_eq!(
+                send(plain, 1).unwrap(),
+                [
+                    pair("Referer", "https://example.org/"),
+                    pair("User-Agent", "Extension/1"),
+                ],
+                "{plain}"
+            );
+        }
         let site = Headers::from([
             ("Origin".into(), "https://example.org".into()),
             ("Referer".into(), "https://example.org/".into()),
@@ -1772,6 +1841,102 @@ mod tests {
             .outgoing(&link("https://example.org"), &Headers::new(), 0, false)
             .unwrap();
         assert_eq!(out.headers[1].1, "cf_clearance=pass");
+    }
+
+    #[test]
+    fn nothing_the_site_stored_rides_a_plaintext_request() {
+        for base in ["https://example.org", "http://example.org"] {
+            let req = json!({"baseUrl":base,"userAgent":"Browser/1",
+                "cookies":[[".example.org","cf_clearance=pass"],["=www.example.org","login=1"],
+                    ["example.org","seen=1"]]});
+            let web = PublicWeb::for_request(&req);
+            let own = Headers::from([
+                ("Cookie".into(), "own=1".into()),
+                ("User-Agent".into(), "Extension/1".into()),
+            ]);
+            for lower in ["http://example.org/a", "http://www.example.org/a"] {
+                let lower = link(lower);
+                for hop in [0, 1] {
+                    let out = web.outgoing(&lower, &own, hop, false).unwrap();
+                    assert!(!out.clearance && !out.paired, "{base} {lower}");
+                    assert_eq!(
+                        out.headers,
+                        [("User-Agent".to_owned(), "Extension/1".to_owned())],
+                        "{base} {lower}"
+                    );
+                }
+                assert!(Host::cookies(&web, &lower).is_none());
+                web.save_cookie(&lower, "planted=1");
+                web.receive(&lower, "planted=2; Domain=example.org");
+                web.receive(&lower, "login=; Max-Age=0");
+            }
+            assert!(web.changed.borrow().is_empty(), "{base}");
+            let upper = link("https://www.example.org/a");
+            let out = web.outgoing(&upper, &Headers::new(), 0, false).unwrap();
+            assert_eq!(
+                out.headers[1].1, "login=1; cf_clearance=pass; seen=1",
+                "{base}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plaintext_request_reaches_a_public_host_and_keeps_every_other_rule() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let server = std::thread::spawn(move || {
+            let mut seen = vec![];
+            for answer in [
+                "302 Found\r\nlocation: /b\r\nset-cookie: planted=1\r\n",
+                "200 OK\r\n",
+                "200 OK\r\n",
+                "307 Temporary Redirect\r\nlocation: http://127.0.0.1:1/c\r\n",
+            ] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut data = vec![];
+                let mut chunk = [0; 4096];
+                while !data.ends_with(b"\r\n\r\n") && !data.ends_with(b"q=a") {
+                    let n = stream.read(&mut chunk).unwrap();
+                    data.extend_from_slice(&chunk[..n]);
+                }
+                write!(
+                    stream,
+                    "HTTP/1.1 {answer}content-length: 2\r\nconnection: close\r\n\r\nok"
+                )
+                .unwrap();
+                seen.push(String::from_utf8(data).unwrap().to_lowercase());
+            }
+            seen
+        });
+        let cancel = AtomicBool::new(false);
+        let own = Headers::from([("Authorization".into(), "Bearer secret".into())]);
+        let first = link(&format!("{address}/a"));
+        let req = json!({"baseUrl":"https://example.org","cookies":[["example.org","a=1"]]});
+        let web = PublicWeb::for_request(&req);
+        assert_eq!(
+            Host::get(&web, &first, &own, &cancel)
+                .err()
+                .unwrap()
+                .to_string(),
+            "nonpublic Mihon destination"
+        );
+        LOOPBACK_PUBLIC.set(true);
+        let answer = Host::get(&web, &first, &own, &cancel).unwrap();
+        assert_eq!((answer.status, &answer.body[..]), (200, &b"ok"[..]));
+        assert_eq!(answer.headers[FINAL_URL], format!("{address}/b"));
+        assert!(web.changed.borrow().is_empty());
+        let managed = json!({"baseUrl":"https://example.org","managedSni":true});
+        let web = PublicWeb::for_request(&managed);
+        let answer = Host::get(&web, &link(&format!("{address}/d")), &own, &cancel).unwrap();
+        assert_eq!(answer.status, 200);
+        let form = web.send("POST", &first, &Headers::new(), FORM, b"q=a", &cancel);
+        assert_eq!(form.err().unwrap().to_string(), "Mihon form denied");
+        LOOPBACK_PUBLIC.set(false);
+        let seen = server.join().unwrap();
+        assert!(seen[0].starts_with("get /a ") && seen[0].contains("authorization: bearer secret"));
+        assert!(seen[1].starts_with("get /b ") && !seen[1].contains("authorization"));
+        assert!(seen[2].starts_with("get /d ") && seen[3].starts_with("post /a "));
+        assert!(seen.iter().all(|sent| !sent.contains("cookie")));
     }
 
     #[test]
@@ -2163,6 +2328,8 @@ mod tests {
             "https://cdn.example.org/search",
             "https://api.partner.net/search",
             "https://other.test/search",
+            "http://example.org/search",
+            "http://other.test/search",
         ] {
             assert_eq!(deny(target, "action=list&vars[paged]=1"), "cancelled");
         }
@@ -2177,7 +2344,7 @@ mod tests {
         );
         assert!(sent("https://cdn.example.org/search")
             .contains(&("cookie".into(), "session=secret".into())));
-        for target in ["http://example.org/search", "https://127.0.0.1/search"] {
+        for target in ["http://127.0.0.1/search", "https://127.0.0.1/search"] {
             assert_ne!(deny(target, "q=abc"), "cancelled", "{target}");
         }
         assert_eq!(deny("https://example.org/ajax/chapters/", ""), "cancelled");
@@ -2204,23 +2371,42 @@ mod tests {
     }
 
     #[test]
-    fn tracks_keep_only_addresses_a_request_may_reach() {
+    fn media_keeps_only_addresses_a_request_may_reach() {
         let req = json!({"baseUrl":"https://example.org"});
         let web = PublicWeb::for_request(&req);
         let mut result = json!([{
             "subtitleTracks":[{"url":"https://sub.example.org/en.vtt","lang":"en"},
                 {"url":"file:///tmp/sub.vtt"},{"url":"https://127.0.0.1/sub.vtt"}],
-            "audioTracks":[{"url":"https://cdn.partner.net/audio"},{"url":"http://example.org/audio"}]
+            "audioTracks":[{"url":"https://cdn.partner.net/audio"},{"url":"http://example.org/audio"},
+                {"url":"http://192.168.0.2/audio"},{"url":"http://user@example.org/audio"}]
         }]);
-        web.filter_tracks(&mut result);
+        web.filter_media(&mut result);
         assert_eq!(
             result[0]["subtitleTracks"],
             json!([{"url":"https://sub.example.org/en.vtt","lang":"en"}])
         );
         assert_eq!(
             result[0]["audioTracks"],
-            json!([{"url":"https://cdn.partner.net/audio"}])
+            json!([{"url":"https://cdn.partner.net/audio"},{"url":"http://example.org/audio"}])
         );
+        let mut videos = json!([
+            {"videoUrl":"https://cdn.partner.net/a.m3u8","url":"http://192.168.0.2/page"},
+            {"videoUrl":"http://cdn.partner.net/b.mp4"},
+            {"videoUrl":"null","url":" http://93.184.216.34/c.mp4 "},
+            {"quality":"none"},
+            {"videoUrl":"http://192.168.0.2/d.mp4","url":"https://example.org/d"},
+            {"videoUrl":"http://127.0.0.1:8080/e.mp4"},
+            {"url":"http://[fe80::1]/f.mp4"},
+            {"videoUrl":"http://user:pass@cdn.partner.net/g.mp4"},
+            {"videoUrl":"http://nas.local/h.mp4"},
+            {"videoUrl":"file:///tmp/i.mp4"}
+        ]);
+        web.filter_media(&mut videos);
+        assert_eq!(videos.as_array().unwrap().len(), 4, "{videos}");
+        let approved = approved_jellyfin();
+        let mut own = json!([{"videoUrl":"http://192.168.0.10:8096/Videos/1/stream"}]);
+        PublicWeb::for_request(&approved).filter_media(&mut own);
+        assert_eq!(own.as_array().unwrap().len(), 1);
     }
 
     #[test]
@@ -2312,7 +2498,15 @@ mod tests {
         ] {
             assert_eq!(web.authorize(&link(other)).unwrap(), Zone::Outside);
         }
-        assert!(web.authorize(&link("http://example.org/clip.mp4")).is_err());
+        let lower = link("http://example.org/clip.mp4");
+        assert_eq!(web.authorize(&lower).unwrap(), Zone::Outside);
+        let cancel = AtomicBool::new(true);
+        for kind in [FORM, "application/json"] {
+            let sent = web.send("POST", &lower, &Headers::new(), kind, b"{}", &cancel);
+            assert_ne!(sent.err().unwrap().to_string(), "cancelled");
+        }
+        let got = Host::get(&web, &lower, &Headers::new(), &cancel);
+        assert_eq!(got.err().unwrap().to_string(), "cancelled");
         req["method"] = json!("getPopularAnime");
         assert_eq!(
             PublicWeb::for_request(&req).authorize(&view).unwrap(),
@@ -2320,7 +2514,7 @@ mod tests {
         );
     }
     #[test]
-    fn redirects_are_revalidated_and_never_request_plaintext() {
+    fn a_redirect_from_tls_to_the_same_plaintext_host_stays_on_tls() {
         let req = json!({"baseUrl":"https://example.org"});
         let web = PublicWeb::for_request(&req);
         let url = url::Url::parse("https://example.org/archive").unwrap();
@@ -2330,13 +2524,26 @@ mod tests {
                 .as_str(),
             "https://example.org/start"
         );
-        for bad in [
+        for lower in [
             "http://cdn.example.org/start",
-            "http://other.test",
-            "http://example.org:8080",
-            "http://x@example.org",
+            "http://other.test/",
+            "http://example.org:8080/",
         ] {
-            assert!(web.redirect(&url, bad).is_err());
+            let next = web.redirect(&url, lower).unwrap();
+            assert_eq!(next.as_str(), lower);
+            assert_eq!(web.authorize(&next).unwrap(), Zone::Outside);
         }
+        assert!(web.redirect(&url, "http://x@example.org").is_err());
+        let plain = link("http://example.org/archive");
+        assert_eq!(
+            web.redirect(&plain, "/start").unwrap().as_str(),
+            "http://example.org/start"
+        );
+        assert_eq!(
+            web.redirect(&plain, "https://example.org/start")
+                .unwrap()
+                .as_str(),
+            "https://example.org/start"
+        );
     }
 }

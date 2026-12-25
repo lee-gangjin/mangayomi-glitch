@@ -78,12 +78,12 @@ class MangaRepository {
       .updatedAtGreaterThan(since, include: true)
       .findAllSync();
 
-  Manga? getByClientId(int clientId) => isar.mangas
-      .filter()
-      .clientIdEqualTo(clientId)
-      .or()
-      .idEqualTo(clientId)
-      .findFirstSync();
+  Manga? getByClientId(int clientId) {
+    final sent = isar.mangas.where().clientIdEqualTo(clientId).findFirstSync();
+    return sent != null && sent.id! <= clientId
+        ? sent
+        : isar.mangas.getSync(clientId) ?? sent;
+  }
 
   Manga? findByLinkAndItemType(String link, ItemType itemType) => isar.mangas
       .filter()

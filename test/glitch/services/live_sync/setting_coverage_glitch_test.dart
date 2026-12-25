@@ -77,7 +77,6 @@ const _synced = <String, Object>{
   'glitch_source_exit.json': ['extension_exit'],
   'glitch_back_dead_zone': ['client.reader_back_dead_zone'],
   'glitch_page_curl': ['client.reader_page_curl'],
-  'glitch_adaptive_ground': ['client.reader_adaptive_ground'],
   'glitch_skip_chapter_page': ['client.reader_skip_chapter_page'],
   'glitch_unfolded_reader_margin': ['client.reader_unfolded_margin'],
 };

@@ -311,9 +311,7 @@ Future<dynamic> updateMangaDetail(
         }
 
         await chapterRepository.putAllAsync(orderedNew);
-        for (final chap in orderedNew) {
-          await chap.manga.save();
-        }
+        await chapterRepository.linkAllToManga(orderedNew, savedMangaId);
 
         final updatesToInsert = <Update>[];
         for (final chap in orderedNew) {

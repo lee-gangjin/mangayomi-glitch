@@ -18,19 +18,14 @@ extension _ReaderPrefetchGlitch on _MangaChapterPageGalleryState {
     }
   }
 
-  List<UChapDataPreload> _unitGlitch(UChapDataPreload? page) =>
-      _sequence
-          .units(page?.chapter?.id)
-          .where((unit) => unit.contains(page))
-          .firstOrNull ??
-      const [];
-
   List<UChapDataPreload> _spreadGlitch(UChapDataPreload? page) =>
-      _sequence.continuous ? const [] : _unitGlitch(page);
-
-  List<UChapDataPreload> _shownUnitGlitch() => _unitGlitch(
-    pages.elementAtOrNull(pageViewToActualIndex(_currentIndex ?? 0)),
-  );
+      page == null || _sequence.continuous
+      ? const []
+      : _sequence
+                .units(page.chapter?.id)
+                .where((unit) => unit.contains(page))
+                .firstOrNull ??
+            const [];
 
   Future<void> _prefetchPagesInOrderGlitch() async {
     // GLITCH

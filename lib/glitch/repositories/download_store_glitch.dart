@@ -9,15 +9,7 @@ import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 class DownloadStoreGlitch {
   const DownloadStoreGlitch();
 
-  Future<List<Download>> pending() async {
-    final rows = await downloadRepository.getPendingStarted();
-    for (final row in rows) {
-      if (!row.chapter.isLoaded) row.chapter.loadSync();
-      final chapter = row.chapter.value;
-      if (chapter != null && !chapter.manga.isLoaded) chapter.manga.loadSync();
-    }
-    return rows;
-  }
+  Future<List<Download>> pending() => downloadRepository.getPendingStarted();
 
   Download? row(int id) => isar.downloads.getSync(id);
 

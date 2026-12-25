@@ -160,14 +160,30 @@ impl Vm<'_> {
                 "unsupported host call Landroid/webkit/WebView;.<init>"
             )),
             ("Lokhttp3/OkHttpClient$Builder;", "protocols", [r, _]) => return Ok(r.clone()),
-            ("Ljava/net/URI;", "getScheme", [r]) => {
+            ("Ljava/net/URL;", "<init>", [r, S(url)]) => {
+                if url::Url::parse(url).is_err() {
+                    bail!(GuestException::Raised(
+                        "Ljava/net/MalformedURLException;",
+                        "no protocol"
+                    ))
+                }
+                self.set(r, "uri", S(url.clone()))?;
+            }
+            ("Ljava/net/URL;" | "Ljava/net/URI;", "toString", [r]) => {
+                return self.field(r, "uri", "URI").cloned()
+            }
+            ("Ljava/net/URI;" | "Ljava/net/URL;", "getScheme" | "getProtocol", [r]) => {
                 let uri = url::Url::parse(self.field(r, "uri", "URI")?.text()?);
                 return Ok(uri.map_or(N(0), |uri| S(uri.scheme().into())));
             }
             ("Ljava/net/URI;", "<init>", [r, S(uri)]) => {
                 self.set(r, "uri", S(uri.clone()))?;
             }
-            ("Ljava/net/URI;", "getHost" | "getPath" | "getQuery" | "getFragment", [r]) => {
+            (
+                "Ljava/net/URI;" | "Ljava/net/URL;",
+                "getHost" | "getPath" | "getQuery" | "getFragment" | "getRef",
+                [r],
+            ) => {
                 let raw = self.field(r, "uri", "URI")?.text()?;
                 let url = url::Url::parse("https://invalid.invalid/")?.join(raw)?;
                 let part = match &*m.name {
@@ -175,6 +191,13 @@ impl Vm<'_> {
                         url.host_str()
                     }
                     "getHost" => None,
+                    // Java keeps the path as written, so an address that ends at its host has none.
+                    "getPath"
+                        if url.path() == "/"
+                            && !raw.split(['?', '#']).next().unwrap_or("").ends_with('/') =>
+                    {
+                        Some("")
+                    }
                     "getPath" => Some(url.path()),
                     "getQuery" => url.query(),
                     _ => url.fragment(),

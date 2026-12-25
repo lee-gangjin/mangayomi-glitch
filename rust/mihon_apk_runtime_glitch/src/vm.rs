@@ -50,6 +50,7 @@ mod lang;
 mod maps;
 mod numbers;
 mod patterns;
+pub(crate) use patterns::java_syntax;
 mod source_filters;
 mod source_models;
 mod strings;

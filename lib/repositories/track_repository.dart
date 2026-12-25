@@ -122,12 +122,12 @@ class TrackRepository {
       .updatedAtGreaterThan(since, include: true)
       .findAllSync();
 
-  Track? getByClientId(int clientId) => isar.tracks
-      .filter()
-      .clientIdEqualTo(clientId)
-      .or()
-      .idEqualTo(clientId)
-      .findFirstSync();
+  Track? getByClientId(int clientId) {
+    final sent = isar.tracks.where().clientIdEqualTo(clientId).findFirstSync();
+    return sent != null && sent.id! <= clientId
+        ? sent
+        : isar.tracks.getSync(clientId) ?? sent;
+  }
 
   Track? findBySyncIdAndMangaId(int? syncId, int? mangaId) => isar.tracks
       .filter()

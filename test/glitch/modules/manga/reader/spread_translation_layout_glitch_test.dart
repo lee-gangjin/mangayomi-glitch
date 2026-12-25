@@ -152,6 +152,7 @@ void main() {
                         if (attached) zoom = controller;
                       },
                       pages: ordered,
+                      backgroundColor: BackgroundColor.black,
                       scrollDirection: Axis.horizontal,
                     ).wrapGlitch(
                       (child) => spread

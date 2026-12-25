@@ -729,6 +729,10 @@ class DownloadTranslateGlitch {
                 await _translateFileGlitch('downloads_baseline.json'),
                 _initialIds!,
               );
+        if (!await PageTranslateOverrideGlitch.any()) {
+          _done.addAll(_downloads.map((download) => download.id).nonNulls);
+          continue;
+        }
         final queue = <_JobGlitch>[];
         for (final download in List.of(_downloads)) {
           if (_disposed || readingSessionActiveGlitch) return;

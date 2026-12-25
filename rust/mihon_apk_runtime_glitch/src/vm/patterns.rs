@@ -7,11 +7,47 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Writes the Unicode blocks packages name as the ranges they stand for.
-fn plain_blocks(pattern: &str) -> String {
-    pattern
+/// Writes a pattern as Java reads it: the Unicode blocks packages name become the ranges they stand for, and
+/// `\w`, `\d` and `\s` cover ASCII only, which also keeps a counted run of them from growing with all of Unicode.
+pub(crate) fn java_syntax(pattern: &str) -> String {
+    let pattern = pattern
         .replace(r"\p{InCombiningDiacriticalMarks}", r"[\u0300-\u036f]")
-        .replace(r"\p{InHangul_Syllables}", r"[\uac00-\ud7a3]")
+        .replace(r"\p{InHangul_Syllables}", r"[\uac00-\ud7a3]");
+    let mut out = String::with_capacity(pattern.len());
+    let (mut depth, mut quoted) = (0usize, false);
+    let mut rest = pattern.chars();
+    while let Some(c) = rest.next() {
+        if c != '\\' {
+            match c {
+                '[' if !quoted => depth += 1,
+                ']' if !quoted => depth = depth.saturating_sub(1),
+                _ => (),
+            }
+            out.push(c);
+            continue;
+        }
+        let Some(next) = rest.next() else {
+            out.push(c);
+            break;
+        };
+        let set = match next.to_ascii_lowercase() {
+            _ if quoted && next != 'E' => None,
+            'w' => Some("0-9A-Za-z_"),
+            'd' => Some("0-9"),
+            's' => Some(r" \t\n\x0B\f\r"),
+            _ => None,
+        };
+        match set {
+            Some(set) if next.is_ascii_uppercase() => out.extend(["[^", set, "]"]),
+            Some(set) if depth > 0 => out.push_str(set),
+            Some(set) => out.extend(["[", set, "]"]),
+            None => {
+                quoted = next == 'Q' || quoted && next != 'E';
+                out.extend([c, next]);
+            }
+        }
+    }
+    out
 }
 
 /// The busiest of 314 packages spends 21 ms of this, and a pattern that backtracks without end all of it.
@@ -167,7 +203,7 @@ impl Vm<'_> {
                 [r, S(text), N(0), _, _],
             ) => {
                 let fields = self.get(r)?.fields.clone();
-                let expr = plain_blocks(fields.get("pattern").context("missing pattern")?.text()?);
+                let expr = java_syntax(fields.get("pattern").context("missing pattern")?.text()?);
                 ensure!(expr.len() < 4096, "pattern length");
                 self.tick(128 + text.len() / 8, "regex budget")?;
                 let expr = if matches!(&*m.name, "matches" | "matchEntire") {
@@ -275,7 +311,7 @@ impl Vm<'_> {
                     pattern.len() < 4096 && flags & !42 == 0,
                     "unsupported pattern"
                 );
-                let pattern = plain_blocks(pattern);
+                let pattern = java_syntax(pattern);
                 regex::RegexBuilder::new(&pattern)
                     .size_limit(REGEX_SIZE)
                     .dfa_size_limit(262144)

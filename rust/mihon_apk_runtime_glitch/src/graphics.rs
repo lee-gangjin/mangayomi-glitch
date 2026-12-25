@@ -303,7 +303,7 @@ fn float(n: i64) -> Result<f32> {
 #[derive(Default)]
 pub(crate) struct Drawing {
     headers: Option<V>,
-    url: String,
+    pub(crate) url: String,
     bitmap: Option<(i64, i64)>,
     need_image: bool,
     layouts: Vec<Value>,

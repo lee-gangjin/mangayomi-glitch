@@ -19,10 +19,18 @@ class ChapterRepository {
   Chapter? findByIdSync(int id) => isar.chapters.getSync(id);
 
   Chapter? findByMangaIdAndName(int? mangaId, String? name) => isar.chapters
+      .where()
+      .mangaIdEqualToAnyIsRead(mangaId)
       .filter()
-      .mangaIdEqualTo(mangaId)
       .nameEqualTo(name)
-      .findFirstSync();
+      .findAllSync()
+      .fold(null, (first, c) => first == null || c.id! < first.id! ? c : first);
+
+  Future<void> linkAllToManga(List<Chapter> chapters, int mangaId) async {
+    final manga = (await isar.mangas.get(mangaId))!;
+    manga.chapters.addAll(chapters);
+    await manga.chapters.save();
+  }
 
   List<Chapter> getAll() => isar.chapters.filter().idIsNotNull().findAllSync();
 
@@ -31,12 +39,15 @@ class ChapterRepository {
       .updatedAtGreaterThan(since, include: true)
       .findAllSync();
 
-  Chapter? getByClientId(int clientId) => isar.chapters
-      .filter()
-      .clientIdEqualTo(clientId)
-      .or()
-      .idEqualTo(clientId)
-      .findFirstSync();
+  Chapter? getByClientId(int clientId) {
+    final sent = isar.chapters
+        .where()
+        .clientIdEqualTo(clientId)
+        .findFirstSync();
+    return sent != null && sent.id! <= clientId
+        ? sent
+        : isar.chapters.getSync(clientId) ?? sent;
+  }
 
   Chapter? findByUrlAndMangaId(String url, int mangaId) => isar.chapters
       .filter()

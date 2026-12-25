@@ -116,6 +116,20 @@ void main() {
     expect([1, 2, 3].map(stage), everyElement(DownloadStageGlitch.complete));
   });
 
+  test('a queued download whose chapter is gone never starts', () async {
+    await add(1);
+    await add(2);
+    gates[1] = Completer();
+    final running = build();
+    await running.start();
+    await untilGlitch(() => running.queue.value.pending.length == 2);
+    database.isar.writeTxnSync(() => database.isar.chapters.deleteSync(2));
+    gates[1]!.complete();
+    await running.idle();
+    expect(log, ['start 1', 'done 1']);
+    expect(running.queue.value.pending, isEmpty);
+  });
+
   test('queued downloads start in the order the queue screen lists, a '
       'manual order first', () async {
     for (final id in [110, 109, 108, 101]) {

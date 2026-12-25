@@ -623,6 +623,38 @@ class _Resolver {
   return (host, port);
 }
 
+(String, int, String)? glitchParsePlain(String head) {
+  final lines = head.split('\r\n');
+  final parts = lines.first.split(' ');
+  if (parts.length != 3 || !parts[1].toLowerCase().startsWith('http://')) {
+    return null;
+  }
+  final uri = Uri.tryParse(parts[1]);
+  if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+  final path = parts[1].indexOf('/', 7);
+  final query = parts[1].indexOf('?', 7);
+  final target = path >= 0 && (query < 0 || path < query)
+      ? parts[1].substring(path)
+      : '/${query < 0 ? '' : parts[1].substring(query)}';
+  final kept = lines.skip(1).where((line) {
+    final name = line.split(':').first.trim().toLowerCase();
+    return name != 'connection' &&
+        name != 'x-glitch-pin' &&
+        !name.startsWith('proxy-');
+  });
+  return (
+    uri.host,
+    uri.port,
+    [
+      '${parts[0]} $target ${parts[2]}',
+      ...kept,
+      'Connection: close',
+      '',
+      '',
+    ].join('\r\n'),
+  );
+}
+
 Future<void> _serve(
   Socket client,
   SniFragmentConfig config,
@@ -697,7 +729,10 @@ Future<void> _serve(
     }
     final head = latin1.decode(bytes.sublist(0, end));
     final rest = bytes.sublist(end + 4);
-    final target = glitchParseConnect(head.split('\n').first);
+    final plain = glitchParsePlain(head);
+    final target = plain == null
+        ? glitchParseConnect(head.split('\n').first)
+        : (plain.$1, plain.$2);
     if (target == null) {
       await fail('405 Method Not Allowed');
       return;
@@ -732,15 +767,21 @@ Future<void> _serve(
     resolver.note(target.$1, address, pinned: pins.isNotEmpty);
     track(upstream!);
     upstream!.setOption(SocketOption.tcpNoDelay, true);
-    client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-    await client.flush();
-    phase = 1;
+    if (plain == null) {
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      await client.flush();
+    }
+    phase = plain == null ? 1 : 2;
     unawaited(
       client.addStream(upstream!).then((_) => client.close()).catchError((_) {
         client.destroy();
       }),
     );
-    if (rest.isNotEmpty) await onTls(Uint8List.fromList(rest));
+    if (plain != null) {
+      await relayUp(Uint8List.fromList([...latin1.encode(plain.$3), ...rest]));
+    } else if (rest.isNotEmpty) {
+      await onTls(Uint8List.fromList(rest));
+    }
   }
 
   sub = client.listen(

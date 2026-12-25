@@ -288,6 +288,10 @@ impl Vm<'_> {
     fn send(&mut self, call: &V, request: &V, depth: usize) -> Result<V> {
         self.calls += 1;
         let url = Url::parse(self.field(request, "url", "missing URL")?.text()?)?;
+        // A picture to draw on is fetched by the application, which applies its own rule to the address.
+        if self.graphics.is_some() {
+            return self.drawing_input(request, &url);
+        }
         ensure!(
             (url.scheme() == "https"
                 || (url.scheme() == "http" && self.host.is_some_and(|h| h.plain_http(&url))))
@@ -295,9 +299,6 @@ impl Vm<'_> {
                 && url.password().is_none(),
             "invalid HTTPS URL"
         );
-        if self.graphics.is_some() {
-            return self.drawing_input(request, &url);
-        }
         if self.calls > REQUESTS {
             return Err(self.over("HTTP limit"));
         }

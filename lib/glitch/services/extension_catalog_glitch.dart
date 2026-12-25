@@ -55,7 +55,7 @@ Future<http.Response> downloadExtensionGlitch(
 Future<bool> newListingGlitch(Source listing, Repo repo) async {
   final id = listing.id;
   if (id == null) return false;
-  final existing = await sourceRepository.findByIdAsync(id);
+  final existing = sourceRepository.getById(id);
   if (existing == null) return true;
   if (existing.isLocal == true ||
       existing.sourceCodeLanguage != listing.sourceCodeLanguage ||

@@ -67,7 +67,6 @@ class MangaReaderSettingsGlitch extends StatelessWidget {
               title: ko ? '표시·입력' : 'Display & input',
               children: [
                 const FitResizeTileGlitch(),
-                const ChromeOptionTileGlitch(ChromeOptionGlitch.adaptiveGround),
                 if (DuoGlitch.current)
                   const ChromeOptionTileGlitch(
                     ChromeOptionGlitch.duoReaderRail,

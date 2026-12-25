@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/modules/manga/reader/adaptive_ground_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/rgba_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/reader/decoded_page_cache_glitch.dart'; // GLITCH
@@ -15,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_states.dart';
+import 'package:mangayomi/providers/reader_state_provider.dart';
+import 'package:mangayomi/modules/more/settings/reader/reader_screen.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
@@ -189,6 +190,7 @@ class _MinSubsamplingImageState extends ConsumerState<MinSubsamplingImage> {
       _hasError = false;
     }
 
+    final backgroundColor = ref.watch(backgroundColorStateProvider);
     final subsamplingState = SubsamplingImageState(
       loadState: _isLoading
           ? LoadState.loading
@@ -231,7 +233,8 @@ class _MinSubsamplingImageState extends ConsumerState<MinSubsamplingImage> {
           ? _loadingProgress!.cumulativeBytesLoaded /
                 _loadingProgress!.expectedTotalBytes!
           : 0;
-      return SizedBox(
+      return Container(
+        color: getBackgroundColor(backgroundColor),
         height: placeholderHeight,
         width: placeholderWidth,
         child: ReaderPageLoading(progress: progress),
@@ -239,7 +242,8 @@ class _MinSubsamplingImageState extends ConsumerState<MinSubsamplingImage> {
     }
 
     if (_uiImage == null) { // GLITCH
-      return SizedBox(
+      return Container(
+        color: getBackgroundColor(backgroundColor),
         height: placeholderHeight,
         width: placeholderWidth,
         child: ReaderPageError(

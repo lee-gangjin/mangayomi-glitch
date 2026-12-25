@@ -465,7 +465,7 @@ impl Vm<'_> {
         for test in 0..8 {
             let mark = format!("data-text-test-{test}");
             if let Some(found) = ATTR_PATTERN.captures(&query) {
-                let pattern = regex::RegexBuilder::new(&found[2])
+                let pattern = regex::RegexBuilder::new(&crate::vm::java_syntax(&found[2]))
                     .size_limit(crate::vm::REGEX_SIZE)
                     .dfa_size_limit(262144)
                     .build()?;
@@ -499,7 +499,7 @@ impl Vm<'_> {
             let wanted = query[open..close].trim().to_lowercase();
             let pattern = if name.contains("matches") {
                 Some(
-                    regex::RegexBuilder::new(&query[open..close])
+                    regex::RegexBuilder::new(&crate::vm::java_syntax(&query[open..close]))
                         .size_limit(crate::vm::REGEX_SIZE)
                         .dfa_size_limit(262144)
                         .build()?,
@@ -1024,7 +1024,7 @@ impl Vm<'_> {
                     })
                 }) {
                     text_match = Some(
-                        regex::RegexBuilder::new(pattern)
+                        regex::RegexBuilder::new(&crate::vm::java_syntax(pattern))
                             .size_limit(crate::vm::REGEX_SIZE)
                             .dfa_size_limit(262144)
                             .build()?,
@@ -1149,7 +1149,7 @@ impl Vm<'_> {
                                 .is_empty(),
                         "regex selector subject"
                     );
-                    let re = regex::RegexBuilder::new(&caps[2])
+                    let re = regex::RegexBuilder::new(&crate::vm::java_syntax(&caps[2]))
                         .size_limit(crate::vm::REGEX_SIZE)
                         .dfa_size_limit(262144)
                         .build()?;

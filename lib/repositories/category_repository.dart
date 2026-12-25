@@ -21,12 +21,15 @@ class CategoryRepository {
       .updatedAtGreaterThan(since, include: true)
       .findAllSync();
 
-  Category? getByClientId(int clientId) => isar.categorys
-      .filter()
-      .clientIdEqualTo(clientId)
-      .or()
-      .idEqualTo(clientId)
-      .findFirstSync();
+  Category? getByClientId(int clientId) {
+    final sent = isar.categorys
+        .where()
+        .clientIdEqualTo(clientId)
+        .findFirstSync();
+    return sent != null && sent.id! <= clientId
+        ? sent
+        : isar.categorys.getSync(clientId) ?? sent;
+  }
 
   // Async twin, for callers already inside an async writeTxn/writeTransactionAsync
   // — Isar rejects a sync findAllSync() call from inside an async transaction.

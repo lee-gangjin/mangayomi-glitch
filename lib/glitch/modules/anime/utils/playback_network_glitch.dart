@@ -39,10 +39,10 @@ Future<String> playbackUrlGlitch(
   final uri = Uri.tryParse(url);
   if (mihon && !isLocal) {
     if (uri == null ||
-        uri.scheme != 'https' ||
+        !['http', 'https'].contains(uri.scheme) ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty) {
-      throw const FormatException('Mihon playback requires HTTPS');
+      throw const FormatException('Mihon playback address');
     }
     return url;
   }

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:mangayomi/glitch/providers/back_dead_zone_glitch.dart';
-import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_ahead_glitch.dart';
 import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
 import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
@@ -80,13 +79,6 @@ final liveSyncClientSettingsGlitch = <String, LiveSyncClientSettingGlitch>{
     false,
     _bool,
     pageCurlProviderGlitch,
-    (notifier, value) => notifier.set(value),
-  ),
-  'client.reader_adaptive_ground': _file(
-    'reader_keys',
-    false,
-    _bool,
-    chromeOptionProviderGlitch(ChromeOptionGlitch.adaptiveGround),
     (notifier, value) => notifier.set(value),
   ),
   'client.reader_skip_chapter_page': _file(

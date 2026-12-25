@@ -14,10 +14,12 @@ void main() {
     expect(options['tls-ca-file'], roots.path);
   });
 
-  test('Mihon HTTPS streams stay on the verifying player', () async {
+  test('Mihon streams stay on the verifying player', () async {
     for (final url in [
       'https://media.example.org/show.m3u8',
       'https://media.example.org/show.mp4',
+      'http://media.example.org/show.m3u8',
+      'http://93.184.216.34:8080/show.mp4',
     ]) {
       expect(
         await playbackUrlGlitch(url, null, isLocal: false, mihon: true),
@@ -25,9 +27,11 @@ void main() {
       );
     }
     for (final url in [
-      'http://example.org/a',
       'file:///a',
+      'ftp://example.org/a',
+      'http:///a',
       'https://u@example.org/a',
+      'http://u:p@example.org/a',
     ]) {
       await expectLater(
         playbackUrlGlitch(url, null, isLocal: false, mihon: true),

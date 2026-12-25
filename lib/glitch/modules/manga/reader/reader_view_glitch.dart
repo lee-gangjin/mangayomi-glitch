@@ -105,6 +105,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
   }
 
   Widget _buildGlitch(BuildContext context) {
+    final backgroundColor = ref.watch(backgroundColorStateProvider);
     final fullScreenReader = ref.watch(fullScreenReaderStateProvider);
     final readerMode = ref.watch(_currentReaderMode);
     if (readerMode == null) return const SizedBox.shrink();
@@ -223,6 +224,10 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                   : null,
               onPage: (forward) => handlePageNavigation(forward: forward),
               child: UpscaleReaderSurfaceGlitch(
+                backgroundColor: readerBackgroundColorGlitch(
+                  context,
+                  backgroundColor,
+                ),
                 child: SafeArea(
                   top: readerPageTopSafeGlitch(
                     context,
@@ -244,6 +249,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
                               chapter: widget.chapter,
                               readerMode: readerMode,
                               pageMode: currentEffectivePageMode,
+                              backgroundColor: backgroundColor,
                               isCurrentPageZoomed: isCurrentPageZoomed,
                               continuousScrollController:
                                   _continuousScrollController,
@@ -647,11 +653,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
         );
     return ListenableBuilder(
       listenable: _chapterShown,
-      child: AdaptiveGroundScopeGlitch(
-        listenable: Listenable.merge([_sequence, _currentPageViewIndex]),
-        unit: _shownUnitGlitch,
-        child: ReaderGroundGlitch(child: reader),
-      ),
+      child: reader,
       builder: (context, child) => child!.castSurfaceGlitch(
         'manga/${identityHashCode(this)}/${chapter.id}',
       ),

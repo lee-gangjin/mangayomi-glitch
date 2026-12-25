@@ -60,6 +60,7 @@ class _ReaderState extends ConsumerState<_Reader>
         focusNode: focus,
         child: DoublePageView.paged(
           pages: const [],
+          backgroundColor: BackgroundColor.black,
           scrollDirection: Axis.horizontal,
           onControllerChanged: (controller, attached) {
             if (attached) {

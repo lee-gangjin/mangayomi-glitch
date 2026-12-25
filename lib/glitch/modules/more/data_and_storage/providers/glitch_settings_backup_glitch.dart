@@ -26,7 +26,6 @@ const glitchBackupFilesGlitch = [
   'glitch_seek_hide',
   'glitch_menu_always',
   'glitch_duo_reader_rail',
-  'glitch_adaptive_ground',
   'glitch_grid_extent',
   'glitch_neural_engine',
   'glitch_download_translate',

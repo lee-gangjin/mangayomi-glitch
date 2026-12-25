@@ -18,6 +18,14 @@ typedef DownloadNetworkGlitch = ({bool online, bool unmetered});
 typedef DownloadActivityGlitch = ({DownloadStageGlitch stage, double fraction});
 typedef DownloadQueueGlitch = ({Set<int> pending, int blocked});
 
+String? _source(Download row) {
+  if (!row.chapter.isLoaded) row.chapter.loadSync();
+  final chapter = row.chapter.value;
+  if (chapter == null) return null;
+  if (!chapter.manga.isLoaded) chapter.manga.loadSync();
+  return chapter.manga.value == null ? null : chapterSourceKey(chapter);
+}
+
 class DownloadRunGlitch {
   DownloadRunGlitch._(this._engine, this.job, this.wifiOnly);
   final DownloadEngineGlitch _engine;
@@ -134,6 +142,7 @@ class DownloadEngineGlitch {
   final _active = <int, DownloadRunGlitch>{};
   final _nextStart = <String, DateTime>{};
   final _wifiOnly = <int, bool>{};
+  final _sources = <int, (int, String)>{};
   final _settlers = <int, List<Completer<void>>>{};
   Timer? _timer;
   bool _started = false, _paused = false, _held = false;
@@ -267,22 +276,27 @@ class DownloadEngineGlitch {
     _timer?.cancel();
     _timer = null;
     final asked = _settlers.keys.toSet();
-    final jobs = [
-      for (final row in DownloadQueueOrder.sorted(await store.pending()))
-        if (row.chapter.value case final chapter?
-            when chapter.manga.value != null)
-          DownloadJobGlitch(
-            id: row.id!,
-            generation: row.generation,
-            stage: DownloadStageGlitch.of(row),
-            source: chapterSourceKey(chapter),
-            wait: DownloadWaitGlitch.of(row.detail),
-            retryAt: row.retryAt,
-            attempts: row.attempts,
-            prepared: row.transferPlan != null,
-          ),
-    ];
+    final jobs = <DownloadJobGlitch>[];
+    for (final row in DownloadQueueOrder.sorted(await store.pending())) {
+      final known = _sources[row.id!];
+      final source = known?.$1 == row.generation ? known!.$2 : _source(row);
+      if (source == null) continue;
+      _sources[row.id!] = (row.generation, source);
+      jobs.add(
+        DownloadJobGlitch(
+          id: row.id!,
+          generation: row.generation,
+          stage: DownloadStageGlitch.of(row),
+          source: source,
+          wait: DownloadWaitGlitch.of(row.detail),
+          retryAt: row.retryAt,
+          attempts: row.attempts,
+          prepared: row.transferPlan != null,
+        ),
+      );
+    }
     final ids = {for (final job in jobs) job.id};
+    _sources.removeWhere((id, _) => !ids.contains(id));
     var blockedCount = 0;
     onPending?.call(ids);
     _wifiOnly.removeWhere((id, _) => !ids.contains(id));
@@ -348,6 +362,11 @@ class DownloadEngineGlitch {
       final gate = _nextStart[job.source];
       if (gate != null && gate.isAfter(time)) {
         later(gate);
+        continue;
+      }
+      if (_source(current) != job.source) {
+        _sources.remove(job.id);
+        wake();
         continue;
       }
       _nextStart[job.source] = time.add(_delay(limit.delaySeconds));

@@ -536,6 +536,13 @@ class PageTranslateOverrideGlitch
   static Future<void> delete(int mangaId) =>
       deleteTitleSettingFileGlitch(pageTranslateOverridesDirGlitch, mangaId);
 
+  static Future<bool> any() async {
+    final dir = Directory(
+      '${(await getApplicationSupportDirectory()).path}/$pageTranslateOverridesDirGlitch',
+    );
+    return await dir.exists() && !await dir.list().isEmpty;
+  }
+
   static Future<void> resetAll() => pageTranslateWritesGlitch.run(() async {
     final dir = Directory(
       '${(await getApplicationSupportDirectory()).path}/$pageTranslateOverridesDirGlitch',

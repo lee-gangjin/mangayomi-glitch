@@ -6,14 +6,6 @@ extension _MinSubsamplingImageGlitch on _MinSubsamplingImageState {
       widget.imageIdentityGlitch != null &&
       widget.imageIdentityGlitch == oldWidget.imageIdentityGlitch;
 
-  void _sampleEdgeGlitch(ui.Image image) {
-    final full = Offset.zero & ui.Size(image.width + 0.0, image.height + 0.0);
-    final rect = decodedSourceRectGlitch[widget.data];
-    sampleReaderEdgeGlitch(widget.imageIdentityGlitch ?? widget.data, [
-      (image, rect == null ? full : full.shift(-rect.topLeft)),
-    ], (rect ?? full).size);
-  }
-
   void _reloadKeepingImageGlitch() {
     if (widget.data.decodedImage != null) {
       _uiImage?.dispose();
@@ -84,7 +76,6 @@ extension _MinSubsamplingImageGlitch on _MinSubsamplingImageState {
             widget.data.decodedImage?.dispose();
             widget.data.decodedImage = info.image.clone();
             decodedSourceRectGlitch[widget.data] = widget.data.srcRect;
-            _sampleEdgeGlitch(info.image);
             final old = _uiImage;
             setState(() {
               _uiImage = info.image.clone();
@@ -236,7 +227,6 @@ extension _MinSubsamplingImageGlitch on _MinSubsamplingImageState {
         widget.data.decodedImage?.dispose();
         widget.data.decodedImage = img.clone();
         decodedSourceRectGlitch[widget.data] = null;
-        _sampleEdgeGlitch(img);
         final old = _uiImage;
         setState(() {
           _uiImage = img;

@@ -401,6 +401,7 @@ void main() {
         expect(all[2].lastPageRead, '7');
         expect(all.last.name, '1 - Prologue');
         expect(all.last.isRead ?? false, false);
+        expect((all.last..manga.loadSync()).manga.value?.id, all.last.mangaId);
         expect(db.updates.where().findAllSync().map((u) => u.chapterName), [
           '1 - Prologue',
         ]);

@@ -1,6 +1,6 @@
 import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/reader_background_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
+import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/settings.dart';
@@ -12,6 +12,7 @@ import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_states.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/image_actions_dialog.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
+import 'package:mangayomi/modules/more/settings/reader/reader_screen.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 
 /// The reader's actual page content: the continuous (webtoon) list, or the
@@ -25,6 +26,7 @@ class ReaderPageContent extends ConsumerWidget {
   final Chapter chapter;
   final ReaderMode readerMode;
   final PageMode pageMode;
+  final BackgroundColor backgroundColor;
   final bool isCurrentPageZoomed;
   final ScrollController continuousScrollController;
   final Axis scrollDirection;
@@ -39,6 +41,7 @@ class ReaderPageContent extends ConsumerWidget {
     required this.chapter,
     required this.readerMode,
     required this.pageMode,
+    required this.backgroundColor,
     required this.isCurrentPageZoomed,
     required this.continuousScrollController,
     required this.scrollDirection,
@@ -64,7 +67,20 @@ class ReaderPageContent extends ConsumerWidget {
       );
     }
 
-    return ReaderGroundGlitch(child: sequence(curlGlitch));
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(
+        end: getBackgroundColor(backgroundColor) ?? context.shiori.color.ink0,
+      ),
+      duration: ShioriMotion.enter,
+      builder: (context, animColor, animChild) {
+        return Material(
+          color: animColor,
+          shadowColor: animColor,
+          child: animChild,
+        );
+      },
+      child: sequence(curlGlitch),
+    );
   }
 }
 
@@ -77,6 +93,7 @@ class ReaderPagedItem extends ConsumerWidget {
   final PageController pageController;
   final ssiv.SubsamplingScaleImageViewController controller;
   final bool isVisible;
+  final BackgroundColor backgroundColor;
   final void Function(UChapDataPreload page, bool failed) onFailedToLoadImage;
   final void Function(int index, double width, double height) onWidePage;
   final void Function(int index) onWideSinglePageLoaded;
@@ -89,6 +106,7 @@ class ReaderPagedItem extends ConsumerWidget {
     required this.pageController,
     required this.controller,
     required this.isVisible,
+    required this.backgroundColor,
     required this.onFailedToLoadImage,
     required this.onWidePage,
     required this.onWideSinglePageLoaded,
@@ -116,7 +134,10 @@ class ReaderPagedItem extends ConsumerWidget {
               ? loadingProgress!.cumulativeBytesLoaded /
                     loadingProgress.expectedTotalBytes!
               : 0;
-          return SizedBox(
+          return Container(
+            color:
+                getBackgroundColor(backgroundColor) ??
+                context.shiori.color.ink0,
             height: context.height(0.8),
             child: ReaderPageLoading(progress: progress),
           );
@@ -127,7 +148,10 @@ class ReaderPagedItem extends ConsumerWidget {
         }
         if (state.loadState == ssiv.LoadState.failed) {
           onFailedToLoadImage(page, true);
-          return SizedBox(
+          return Container(
+            color:
+                getBackgroundColor(backgroundColor) ??
+                context.shiori.color.ink0,
             height: context.height(0.8),
             child: ReaderPageError(
               onRetry: () {

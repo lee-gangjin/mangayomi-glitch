@@ -416,6 +416,9 @@ impl Vm<'_> {
                 "clear",
                 [r],
             ) => self.edit(r)?.items.clear(),
+            ("Lkotlin/collections/CollectionsKt;" | "Ljava/util/Collections;", "reverse", [r]) => {
+                self.edit(r)?.items.reverse()
+            }
             (
                 "Lkotlin/collections/CollectionsKt;" | "Lkotlin/ranges/RangesKt;",
                 "reversed" | "asReversed" | "asReversedMutable",

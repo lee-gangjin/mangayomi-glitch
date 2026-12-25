@@ -290,6 +290,83 @@ void main() {
     expect(db.chapters.where().findFirstSync()!.isRead, true);
   });
 
+  test(
+    'local archive reading never enters the upload on awaited writes',
+    () async {
+      final local = work()..isLocalArchive = true;
+      await db.writeTxn(() async {
+        await db.mangas.liveGlitch.put(local);
+        final chapter = Chapter(
+          mangaId: local.id,
+          name: 'local',
+          url: '/local/1',
+        );
+        await db.chapters.liveGlitch.putAll([chapter]);
+        await db.historys.liveGlitch.put(
+          History(
+            itemType: ItemType.manga,
+            chapterId: chapter.id,
+            mangaId: local.id,
+            date: '1700000000000',
+          ),
+        );
+      });
+      expect(outbox(), isEmpty);
+    },
+  );
+
+  test(
+    'chapters saved together leave the rows saving them one by one does',
+    () {
+      Map<String, List<String>> rows() {
+        final found = <String, List<String>>{};
+        for (final record in journal.records.where().findAllSync()) {
+          final data = jsonDecode(record.data);
+          if (data is Map) {
+            data
+              ..remove('id')
+              ..remove('tail')
+              ..remove('identity')
+              ..remove('predecessor');
+          }
+          (found['${record.kind} ${record.entity}'] ??= []).add(
+            '${record.urgent} ${jsonEncode(data)}',
+          );
+        }
+        return found;
+      }
+
+      final manga = work();
+      List<Chapter> chapters() => [
+        for (var i = 0; i < 4; i++)
+          Chapter(mangaId: manga.id, name: '$i', url: '/chapter/$i')
+            ..id = i + 1,
+      ];
+      db.writeTxnSync(() {
+        db.mangas.putSync(manga);
+        for (final chapter in chapters()) {
+          db.chapters.liveGlitch.putSync(chapter);
+        }
+        for (final chapter in chapters().take(2)) {
+          db.chapters.liveGlitch.putSync(chapter..isRead = true);
+        }
+      });
+      final single = rows();
+      db.writeTxnSync(() {
+        journal.records.clearSync();
+        db.chapters.liveGlitch.putAllSync(chapters());
+        db.chapters.liveGlitch.putAllSync([
+          for (final chapter in chapters().take(2)) chapter..isRead = true,
+        ]);
+      });
+      expect(rows(), single);
+      expect(
+        single.keys.where((key) => key.startsWith('outbox')),
+        hasLength(5),
+      );
+    },
+  );
+
   test('extended settings persist and refresh watched UI providers', () async {
     db.writeTxnSync(() => db.settings.putSync(Settings()));
     final container = ProviderContainer();

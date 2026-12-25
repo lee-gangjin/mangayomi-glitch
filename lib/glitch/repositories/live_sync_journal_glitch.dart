@@ -154,177 +154,227 @@ class LiveSyncJournalGlitch {
   bool get lenientIdentities =>
       getSync('control', 'lenient_identity')?.data == 'true';
 
-  bool _localArchive(Object object) {
-    final chapter = switch (object) {
-      Chapter c => c,
-      History h => db.chapters.getSync(h.chapterId ?? -1),
-      _ => null,
-    };
-    final mangaId =
-        chapter?.mangaId ?? (object is History ? object.mangaId : null);
-    return (chapter?.archivePath ?? '').isNotEmpty ||
-        (mangaId != null &&
-            db.mangas
-                    .where()
-                    .idEqualTo(mangaId)
-                    .isLocalArchiveProperty()
-                    .findFirstSync() ==
-                true);
-  }
-
-  void captureSync(Object object, {bool deleted = false, bool force = false}) {
-    if (_localArchive(object)) return;
-    final key = entity(object);
-    if (key == null ||
-        applying ||
-        (object is Settings && groupedReaderSettings)) {
-      return;
-    }
-    captureDependenciesSync(object);
-    final previous = getSync('local', key);
-    final remote = getSync(
-      'remote',
-      object is History ? 'chapter/${object.chapterId}' : key,
-    );
-    final parentId = object is Chapter
-        ? object.mangaId
-        : object is History
-        ? object.mangaId
-        : null;
-    final parent = parentId == null
-        ? null
-        : getSync('remote', 'work/$parentId');
-    final workGeneration = parent == null
-        ? null
-        : jsonDecode(parent.data)['generation'] as String?;
-    final tail = previous == null
-        ? null
-        : jsonDecode(previous.data)['tail'] as String?;
-    final pending = tail == null ? null : getSync('outbox', tail);
-    final changes = _capture(
-      key,
-      object,
-      previous,
-      remote,
-      deleted,
-      pending,
-      workGeneration,
-      force,
-    );
-    for (final record in changes) {
-      records.putSync(record);
-    }
-  }
-
-  void captureDependenciesSync(Object object) {
-    for (final (kind, id) in dependencies(object)) {
-      final key = '$kind/$id';
-      final upload =
-          kind != 'source' &&
-          getSync('server', key) == null &&
-          getSync('remote', key) == null &&
-          records
-              .where()
-              .entityEqualTo(key)
-              .filter()
-              .scopeEqualTo(scope)
-              .kindEqualTo('outbox')
-              .isEmptySync();
-      if (getSync('local', key) == null || upload) {
-        final dependency = _collection(kind).getSync(id);
-        if (dependency is Manga &&
-            (dependency.sourceId == null ||
-                db.sources.getSync(dependency.sourceId!) == null)) {
-          continue;
-        }
-        if (dependency == null) continue;
-        final previous = getSync('local', key);
-        final remembered = previous == null ? null : jsonDecode(previous.data);
-        final tail = remembered?['tail'] as String?;
-        if (upload &&
-            tail != null &&
-            (getSync('conflict', recordKey('outbox', tail)) != null ||
-                getSync('excluded', recordKey('outbox', tail)) != null) &&
-            jsonEncode(remembered['value']) == jsonEncode(value(dependency))) {
-          continue;
-        }
-        captureSync(dependency, force: upload);
-      }
-    }
-  }
+  void captureSync(Object object, {bool deleted = false, bool force = false}) =>
+      captureAllSync([object], deleted: deleted, force: force);
 
   Future<void> capture(
     Object object, {
     bool deleted = false,
     bool force = false,
+  }) => captureAll([object], deleted: deleted, force: force);
+
+  void captureAllSync(
+    List<Object> objects, {
+    bool deleted = false,
+    bool force = false,
+  }) {
+    for (final step in _steps(objects, deleted, force)) {
+      step.runSync();
+    }
+  }
+
+  Future<void> captureAll(
+    List<Object> objects, {
+    bool deleted = false,
+    bool force = false,
   }) async {
-    final key = entity(object);
-    if (key == null || applying) return;
-    for (final (kind, id) in dependencies(object)) {
-      final dependencyKey = '$kind/$id';
-      final upload =
-          kind != 'source' &&
-          await get('server', dependencyKey) == null &&
-          await get('remote', dependencyKey) == null &&
-          await records
+    for (final step in _steps(objects, deleted, force)) {
+      await step.run();
+    }
+  }
+
+  void captureDependenciesSync(Object object) {
+    for (final step in _dependencySteps([object])) {
+      step.runSync();
+    }
+  }
+
+  _StepGlitch<List<LiveSyncRecordGlitch?>> _read(List<String> keys) =>
+      _StepGlitch(
+        () => records.getAllByKeySync(keys),
+        () => records.getAllByKey(keys),
+      );
+
+  Iterable<_StepGlitch<Object?>> _synced(
+    List<Object> objects,
+    List<Object> kept,
+  ) sync* {
+    final archives = <int, bool>{};
+    for (final object in objects) {
+      var chapter = object is Chapter ? object : null;
+      if (object is History) {
+        final id = object.chapterId ?? -1;
+        final read = _StepGlitch(
+          () => db.chapters.getSync(id),
+          () => db.chapters.get(id),
+        );
+        yield read;
+        chapter = read.value;
+      }
+      if ((chapter?.archivePath ?? '').isNotEmpty) continue;
+      final mangaId =
+          chapter?.mangaId ?? (object is History ? object.mangaId : null);
+      if (mangaId != null) {
+        if (!archives.containsKey(mangaId)) {
+          final query = db.mangas
               .where()
-              .entityEqualTo(dependencyKey)
+              .idEqualTo(mangaId)
+              .isLocalArchiveProperty();
+          final read = _StepGlitch(query.findFirstSync, query.findFirst);
+          yield read;
+          archives[mangaId] = read.value == true;
+        }
+        if (archives[mangaId]!) continue;
+      }
+      if (entity(object) == null || applying) continue;
+      if (object is Settings) {
+        final grouped = _read([
+          recordKey('control', 'grouped_reader_settings'),
+        ]);
+        yield grouped;
+        if (grouped.value.single?.data == 'true') continue;
+      }
+      kept.add(object);
+    }
+  }
+
+  Iterable<_StepGlitch<Object?>> _dependencySteps(List<Object> objects) sync* {
+    final checked = <String>{};
+    for (final object in objects) {
+      for (final (kind, id) in dependencies(object)) {
+        final key = '$kind/$id';
+        if (!checked.add(key)) continue;
+        final known = _read([
+          for (final state in const ['server', 'remote', 'local'])
+            recordKey(state, key),
+        ]);
+        yield known;
+        var upload =
+            kind != 'source' &&
+            known.value[0] == null &&
+            known.value[1] == null;
+        if (upload) {
+          final query = records
+              .where()
+              .entityEqualTo(key)
               .filter()
               .scopeEqualTo(scope)
-              .kindEqualTo('outbox')
-              .isEmpty();
-      if (await get('local', dependencyKey) == null || upload) {
-        final dependency = await _collection(kind).get(id);
-        if (dependency is Manga &&
-            (dependency.sourceId == null ||
-                await db.sources.get(dependency.sourceId!) == null)) {
-          continue;
+              .kindEqualTo('outbox');
+          final unsent = _StepGlitch(query.isEmptySync, query.isEmpty);
+          yield unsent;
+          upload = unsent.value;
         }
+        final previous = known.value[2];
+        if (previous != null && !upload) continue;
+        final found = _StepGlitch<Object?>(
+          () => _collection(kind).getSync(id),
+          () => _collection(kind).get(id),
+        );
+        yield found;
+        final dependency = found.value;
         if (dependency == null) continue;
-        final previous = await get('local', dependencyKey);
+        if (dependency is Manga) {
+          final sourceId = dependency.sourceId;
+          if (sourceId == null) continue;
+          final source = _StepGlitch(
+            () => db.sources.getSync(sourceId),
+            () => db.sources.get(sourceId),
+          );
+          yield source;
+          if (source.value == null) continue;
+        }
         final remembered = previous == null ? null : jsonDecode(previous.data);
         final tail = remembered?['tail'] as String?;
         if (upload &&
             tail != null &&
-            (await get('conflict', recordKey('outbox', tail)) != null ||
-                await get('excluded', recordKey('outbox', tail)) != null) &&
             jsonEncode(remembered['value']) == jsonEncode(value(dependency))) {
-          continue;
+          final parked = _read([
+            for (final state in const ['conflict', 'excluded'])
+              recordKey(state, recordKey('outbox', tail)),
+          ]);
+          yield parked;
+          if (parked.value.any((record) => record != null)) continue;
         }
-        await capture(dependency, force: upload);
+        yield* _steps([dependency], false, upload);
       }
     }
-    final previous = await get('local', key);
-    final remote = await get(
-      'remote',
-      object is History ? 'chapter/${object.chapterId}' : key,
-    );
-    final parentId = object is Chapter
-        ? object.mangaId
-        : object is History
-        ? object.mangaId
-        : null;
-    final parent = parentId == null
-        ? null
-        : await get('remote', 'work/$parentId');
-    final workGeneration = parent == null
-        ? null
-        : jsonDecode(parent.data)['generation'] as String?;
-    final tail = previous == null
-        ? null
-        : jsonDecode(previous.data)['tail'] as String?;
-    final pending = tail == null ? null : await get('outbox', tail);
-    for (final record in _capture(
-      key,
-      object,
-      previous,
-      remote,
-      deleted,
-      pending,
-      workGeneration,
-      force,
-    )) {
-      await records.put(record);
+  }
+
+  Iterable<_StepGlitch<Object?>> _steps(
+    List<Object> objects,
+    bool deleted,
+    bool force,
+  ) sync* {
+    final kept = <Object>[];
+    yield* _synced(objects, kept);
+    yield* _dependencySteps(kept);
+    final generations = <int, String?>{};
+    for (var start = 0; start < kept.length;) {
+      final keys = <String>{};
+      var end = start;
+      while (end < kept.length && keys.add(entity(kept[end])!)) {
+        end++;
+      }
+      final batch = kept.sublist(start, end);
+      start = end;
+      final parents = [
+        for (final object in batch)
+          switch (object) {
+            Chapter c => c.mangaId,
+            History h => h.mangaId,
+            _ => null,
+          },
+      ];
+      final unknown = {
+        for (final id in parents)
+          if (id != null && !generations.containsKey(id)) id,
+      }.toList();
+      final known = _read([
+        for (final key in keys) recordKey('local', key),
+        for (final object in batch)
+          recordKey(
+            'remote',
+            object is History ? 'chapter/${object.chapterId}' : entity(object)!,
+          ),
+        for (final id in unknown) recordKey('remote', 'work/$id'),
+      ]);
+      yield known;
+      for (final (index, id) in unknown.indexed) {
+        final parent = known.value[batch.length * 2 + index];
+        generations[id] = parent == null
+            ? null
+            : jsonDecode(parent.data)['generation'] as String?;
+      }
+      final tails = [
+        for (final previous in known.value.take(batch.length))
+          previous == null
+              ? null
+              : jsonDecode(previous.data)['tail'] as String?,
+      ];
+      final sent = _read([
+        for (final tail in tails)
+          if (tail != null) recordKey('outbox', tail),
+      ]);
+      yield sent;
+      final pending = sent.value.iterator;
+      final changes = [
+        for (final (index, object) in batch.indexed)
+          ..._capture(
+            entity(object)!,
+            object,
+            known.value[index],
+            known.value[batch.length + index],
+            deleted,
+            tails[index] != null && pending.moveNext() ? pending.current : null,
+            generations[parents[index]],
+            force,
+          ),
+      ];
+      if (changes.isEmpty) continue;
+      yield _StepGlitch(
+        () => records.putAllSync(changes),
+        () => records.putAll(changes),
+      );
     }
   }
 
@@ -453,6 +503,15 @@ class LiveSyncJournalGlitch {
   }
 }
 
+class _StepGlitch<T> {
+  _StepGlitch(this.sync, this.async);
+  final T Function() sync;
+  final Future<T> Function() async;
+  late T value;
+  void runSync() => value = sync();
+  Future<void> run() async => value = await async();
+}
+
 extension LiveSyncWritesGlitch<T> on IsarCollection<T> {
   LiveSyncCollectionGlitch<T> get liveGlitch => LiveSyncCollectionGlitch(this);
 }
@@ -479,9 +538,7 @@ class LiveSyncCollectionGlitch<T> {
     final ids = collection.putAllSync(values);
     final active = journal;
     if (active != null) {
-      for (final value in values) {
-        active.captureSync(value as Object);
-      }
+      active.captureAllSync(values.cast<Object>());
     }
     return ids;
   }
@@ -490,9 +547,7 @@ class LiveSyncCollectionGlitch<T> {
     final ids = await collection.putAll(values);
     final active = journal;
     if (active != null) {
-      for (final value in values) {
-        await active.capture(value as Object);
-      }
+      await active.captureAll(values.cast<Object>());
     }
     return ids;
   }

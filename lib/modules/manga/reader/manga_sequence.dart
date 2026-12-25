@@ -304,6 +304,7 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
     if (unit == null) return const SizedBox.shrink();
     final all = reader.pages;
     final index = all.indexOf(unit.first);
+    final background = reader.ref.watch(backgroundColorStateProvider);
     if (continuous) {
       return WebtoonItem(
         unit: unit,
@@ -314,6 +315,7 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
             reader.ref.watch(showPageGapsStateProvider) &&
             reader._cachedReaderMode != ReaderMode.webtoon &&
             part < units(entry.chapter.id).length - 1,
+        backgroundColor: background,
         onLongPressData: (data) => ImageActionsDialog.show(
           context: context,
           data: data,
@@ -346,6 +348,7 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
           pageController: pages,
           controller: reader._pageControllerFor(unit.first),
           isVisible: index == visible,
+          backgroundColor: background,
           onFailedToLoadImage: reader._onFailedToLoadImage,
           onWidePage: reader.splitWidePage,
           onWideSinglePageLoaded: reader._onWideSinglePageLoaded,
@@ -354,6 +357,7 @@ class _MangaSequence extends ReaderSequence<ReaderEntry> {
     }
     return DoublePageView.paged(
       pages: reverse ? unit.reversed.toList() : unit,
+      backgroundColor: background,
       scrollDirection: axis,
       onZoomChanged: (zoomed) {
         if (identical(unit.first, reader.currentZoomPage) &&

@@ -4,8 +4,7 @@ import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
 
 enum ChromeOptionGlitch {
   menuAlways('glitch_menu_always'),
-  duoReaderRail('glitch_duo_reader_rail'),
-  adaptiveGround('glitch_adaptive_ground');
+  duoReaderRail('glitch_duo_reader_rail');
 
   const ChromeOptionGlitch(this.file);
   final String file;
@@ -21,7 +20,6 @@ enum ChromeOptionGlitch {
   String title(bool ko) => switch (this) {
     menuAlways => ko ? '하단 메뉴 항상 표시' : 'Always show bottom menu',
     duoReaderRail => ko ? '듀오 뷰어 우측 레일' : 'Duo reader right rail',
-    adaptiveGround => ko ? '적응형 바탕색' : 'Adaptive background',
   };
 
   static final changes = ValueNotifier<int>(0);

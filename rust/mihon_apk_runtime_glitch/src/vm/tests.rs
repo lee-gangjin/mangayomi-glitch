@@ -2109,6 +2109,79 @@ fn endless_recursion_stops_on_a_small_stack() -> Result<()> {
     run.join().expect("stack overflow")
 }
 #[test]
+fn a_pattern_reads_its_classes_as_java_does() -> Result<()> {
+    for (java, read) in [
+        (r"\w+\d\s", r"[0-9A-Za-z_]+[0-9][ \t\n\x0B\f\r]"),
+        (r"\W\D\S", r"[^0-9A-Za-z_][^0-9][^ \t\n\x0B\f\r]"),
+        (r"[\w.-]+[^\d]", r"[0-9A-Za-z_.-]+[^0-9]"),
+        (r"[\Wx][a[\s]]", r"[[^0-9A-Za-z_]x][a[ \t\n\x0B\f\r]]"),
+        (r"\\w\[\d\]\.", r"\\w\[[0-9]\]\."),
+        (r"\Q\w[\E\w", r"\Q\w[\E[0-9A-Za-z_]"),
+        (r"\p{InHangul_Syllables}\b\", r"[\uac00-\ud7a3]\b\"),
+    ] {
+        assert_eq!(java_syntax(java), read, "{java}");
+    }
+    let mut vm = blank();
+    vm.bytes = 8 << 20;
+    vm.steps = 1 << 20;
+    let mut found = |pattern: &str, text: &str| {
+        let regex = vm.object("Lkotlin/text/Regex;", "pattern", S(pattern.into()))?;
+        let args = [regex, S(text.into())];
+        invoke(&mut vm, "Lkotlin/text/Regex;", "containsMatchIn", &args)
+    };
+    for (pattern, text, hit) in [
+        (r"^\w+$", "abc_09", 1),
+        (r"^\w+$", "가나", 0),
+        (r"\d", "٣", 0),
+        (r"\s", "\u{a0}", 0),
+        (r"^[\W]+$", "가 !", 1),
+        (r"^[\S]+\s\D$", "가\tx", 1),
+        (r"^.\w$", "가a", 1),
+    ] {
+        assert_eq!(found(pattern, text)?, N(hit), "{pattern} {text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_address_keeps_its_path_as_written_and_a_list_turns_in_place() -> Result<()> {
+    let mut vm = blank();
+    for class in ["Ljava/net/URL;", "Ljava/net/URI;"] {
+        for (address, path) in [
+            ("http://127.0.0.1:3000", ""),
+            ("https://a.test?x=/1#/2", ""),
+            ("https://a.test/", "/"),
+            ("https://a.test/lrr/x?y=1", "/lrr/x"),
+        ] {
+            let made = vm.alloc(class)?;
+            invoke(&mut vm, class, "<init>", &[made.clone(), S(address.into())])?;
+            let got = invoke(&mut vm, class, "getPath", &[made.clone()])?;
+            assert_eq!(got.text()?, path, "{class} {address}");
+            let text = invoke(&mut vm, class, "toString", &[made])?;
+            assert_eq!(text.text()?, address);
+        }
+    }
+    let made = vm.alloc("Ljava/net/URL;")?;
+    let bad = invoke(&mut vm, "Ljava/net/URL;", "<init>", &[made, S("/x".into())]);
+    assert!(bad.is_err_and(|e| e.is::<GuestException>()));
+    let uri = "Landroid/net/Uri;";
+    let parsed = invoke(&mut vm, uri, "parse", &[S("https://a.test/x".into())])?;
+    let builder = invoke(&mut vm, uri, "buildUpon", &[parsed])?;
+    let built = invoke(&mut vm, "Landroid/net/Uri$Builder;", "build", &[builder])?;
+    assert_eq!(invoke(&mut vm, uri, "getHost", &[built])?.text()?, "a.test");
+    let list = vm.alloc("Ljava/util/ArrayList;")?;
+    vm.edit(&list)?.items = vec![N(1), N(2), N(3)];
+    invoke(
+        &mut vm,
+        "Lkotlin/collections/CollectionsKt;",
+        "reverse",
+        &[list.clone()],
+    )?;
+    assert_eq!(vm.get(&list)?.items, [N(3), N(2), N(1)]);
+    Ok(())
+}
+
+#[test]
 fn large_and_hostile_patterns_stop() -> Result<()> {
     let mut vm = blank();
     vm.bytes = 8 << 20;
@@ -2135,7 +2208,20 @@ fn large_and_hostile_patterns_stop() -> Result<()> {
         assert_eq!(kotlin(&mut vm, usual, &text)?, N(0));
         java(&mut vm, usual)?;
     }
-    for large in [r"\w{1,1000}", r"(\w{1,20}){1,20}", r"[\w\s]{1,100}"] {
+    for counted in [
+        r"\w{1,1000}",
+        r"(\w{1,20}){1,20}",
+        r"[\w\s]{1,100}",
+        r"(?:/reader\?id=)?(TANK_[0-9]{10}|\w{40})(?:/thumbnail)?",
+    ] {
+        assert_eq!(kotlin(&mut vm, counted, &text)?, N(1), "{counted}");
+        java(&mut vm, counted)?;
+    }
+    for large in [
+        r"\p{L}{1,1000}",
+        r"(\p{L}{1,20}){1,20}",
+        r"[\p{L}\p{N}]{1,100}",
+    ] {
         assert!(kotlin(&mut vm, large, &text).is_err(), "{large}");
         assert!(java(&mut vm, large).is_err(), "{large}");
     }
@@ -3331,6 +3417,33 @@ fn a_refused_picture_shows_the_next_address_asked() -> Result<()> {
     }
     assert!(ask(&mut vm, 2).is_err_and(|e| e.is::<crate::pace::Paced>()));
     assert_eq!(vm.refused.map(|(_, asked)| asked.len()), Some(3));
+    Ok(())
+}
+
+#[test]
+fn a_picture_to_draw_on_is_left_to_the_application_whatever_its_scheme() -> Result<()> {
+    for (url, drawn) in [
+        ("https://a.test/1.jpg", true),
+        ("http://a.test/1.jpg", true),
+        ("http://a.test/1.jpg", false),
+    ] {
+        let mut vm = blank();
+        let call = vm.alloc("Lokhttp3/Call;")?;
+        let request = vm.object("Lokhttp3/Request;", "url", S(url.into()))?;
+        vm.set(&call, "request", request)?;
+        if drawn {
+            let mut drawing = crate::graphics::Drawing::default();
+            drawing.url = url.into();
+            vm.graphics = Some(drawing);
+        }
+        let asked = vm.exchange(&call, false).unwrap_err().to_string();
+        let expected = if drawn {
+            "host drawing required"
+        } else {
+            "invalid HTTPS URL"
+        };
+        assert_eq!(asked, expected, "{url}");
+    }
     Ok(())
 }
 

@@ -7,6 +7,7 @@ import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GL
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui show Codec, ImmutableBuffer;
 
@@ -27,17 +28,30 @@ part '../../glitch/services/http/image_file_cache_glitch.dart'; // GLITCH
 // The on-disk cache plus Flutter's decoded imageCache already cover repeat
 // loads; an extra encoded-bytes layer only added ~50MB of resident memory.
 
-/// Cache metadata for LRU eviction
-class _CacheMetadata {
-  final String path;
-  final int size;
-  final DateTime lastAccessed;
-
-  _CacheMetadata({
-    required this.path,
-    required this.size,
-    required this.lastAccessed,
-  });
+@visibleForTesting
+void evictOldestFiles(String path, int maxSize) {
+  final files = <(String, FileStat)>[];
+  var size = 0;
+  for (final entity in Directory(path).listSync(recursive: true)) {
+    if (entity is! File) continue;
+    final stat = entity.statSync();
+    if (stat.type != FileSystemEntityType.file) continue;
+    files.add((entity.path, stat));
+    size += stat.size;
+  }
+  if (size <= maxSize) return;
+  DateTime last(FileStat stat) =>
+      stat.accessed.isAfter(stat.modified) ? stat.accessed : stat.modified;
+  files.sort((a, b) => last(a.$2).compareTo(last(b.$2)));
+  for (final (file, stat) in files) {
+    if (size <= maxSize) break;
+    try {
+      File(file).deleteSync();
+      size -= stat.size;
+    } catch (e) {
+      if (kDebugMode) print('Failed to delete cache file: $e');
+    }
+  }
 }
 
 /// Global cache manager
@@ -46,20 +60,6 @@ class _CacheManager {
   static final Map<String, DateTime> _lastEvictionCheck = {};
   static const _evictionThrottleInterval = Duration(minutes: 10);
   static bool _isEvicting = false;
-
-  static Future<int> getCacheSize(Directory cacheDir) async {
-    if (!await cacheDir.exists()) return 0;
-
-    int totalSize = 0;
-    try {
-      await for (final entity in cacheDir.list(recursive: true)) {
-        if (entity is File) {
-          totalSize += await entity.length();
-        }
-      }
-    } catch (_) {}
-    return totalSize;
-  }
 
   /// Triggers cache eviction asynchronously in the background without blocking the UI
   static void evictOldestIfNeededThrottled(Directory cacheDir) {
@@ -77,46 +77,9 @@ class _CacheManager {
     if (_isEvicting) return;
     _isEvicting = true;
     try {
-      final size = await getCacheSize(cacheDir);
-      if (size <= _maxCacheSize) return;
-
-      // Collect all cache files with metadata
-      final List<_CacheMetadata> files = [];
-      await for (final entity in cacheDir.list(recursive: true)) {
-        if (entity is File) {
-          try {
-            final stat = await entity.stat();
-            final lastTime = stat.accessed.isAfter(stat.modified)
-                ? stat.accessed
-                : stat.modified;
-            files.add(
-              _CacheMetadata(
-                path: entity.path,
-                size: stat.size,
-                lastAccessed: lastTime,
-              ),
-            );
-          } catch (_) {}
-        }
-      }
-
-      // Sort by last accessed/modified (oldest first)
-      files.sort((a, b) => a.lastAccessed.compareTo(b.lastAccessed));
-
-      // Delete until under limit
-      int currentSize = size;
-      for (final file in files) {
-        if (currentSize <= _maxCacheSize) break;
-        try {
-          final f = File(file.path);
-          if (await f.exists()) {
-            await f.delete();
-            currentSize -= file.size;
-          }
-        } catch (e) {
-          if (kDebugMode) print('Failed to delete cache file: $e');
-        }
-      }
+      final path = cacheDir.path;
+      if (!await cacheDir.exists()) return;
+      await Isolate.run(() => evictOldestFiles(path, _maxCacheSize));
     } catch (e) {
       if (kDebugMode) print('Error during cache eviction: $e');
     } finally {
