@@ -29,7 +29,7 @@ class MangaBakaTracker implements BaseTracker {
   static const _baseUrl = 'https://mangabaka.org';
   static const _baseApiUrl = 'https://api.mangabaka.org';
   static const _libraryUrl = '$_baseApiUrl/v1/my/library';
-  static const _userAgent = 'ToonViewer/0.9.668';
+  static const _userAgent = 'ToonViewer/0.9.669';
   static const _completedStatuses = {'completed', 'cancelled'};
   static const _validRatingSteps = {1, 5, 10, 20, 25};
 
