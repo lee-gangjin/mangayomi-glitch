@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/eval/javascript/service.dart';
+import 'package:http/http.dart' as http;
 import 'package:mangayomi/glitch/eval/mihon/runtime_glitch.dart';
+import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
 import 'package:mangayomi/glitch/services/http/cookie_host_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
@@ -12,6 +15,25 @@ import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/services/http/m_client.dart';
+
+Future<String?> _workerAgent((String, int) at) async {
+  final (dir, port) = at;
+  webviewAgentGlitch.file = () async => File('$dir/agent');
+  await Isar.initializeIsarCore(download: true);
+  isar = await Isar.open(
+    [SourceSchema, SettingsSchema],
+    directory: dir,
+    name: 'cookie_host',
+  );
+  try {
+    final request = await MCookieManager(null).interceptRequest(
+      request: http.Request('GET', Uri.parse('http://127.0.0.1:$port/')),
+    );
+    return request.headers[HttpHeaders.userAgentHeader];
+  } finally {
+    await isar.close();
+  }
+}
 
 void main() {
   test('stored hosts match exactly or on a domain boundary only', () {
@@ -173,6 +195,9 @@ void main() {
           ]
           ..userAgent = 'stored-ua',
       );
+      webviewAgentGlitch.file = () async => File('${dir.path}/agent');
+      await keepWebviewAgentGlitch('webview-ua');
+      webviewAgentGlitch.current = '';
       site = await HttpServer.bind(InternetAddress.anyIPv4, 0);
       site.listen((req) {
         req.response
@@ -186,12 +211,23 @@ void main() {
       });
     });
     tearDownAll(() async {
+      webviewAgentGlitch.current = '';
       await dbWriteQueue.run(() async {});
       await site.close(force: true);
       await isar.close(deleteFromDisk: true);
       dir.deleteSync(recursive: true);
       HttpOverrides.global = saved;
     });
+
+    test(
+      'a worker isolate sends a clearance with the web view agent',
+      () async {
+        expect(
+          await compute(_workerAgent, (dir.path, site.port)),
+          'webview-ua',
+        );
+      },
+    );
 
     test('stored cookie and UA go to the stored host only', () async {
       final service = JsExtensionService(
@@ -211,7 +247,7 @@ void main() {
       try {
         final popular = await service.getPopular(1);
         expect(jsonDecode(popular.list.single.name!), {
-          'same': {'cookie': 'cf_clearance=stored', 'ua': 'stored-ua'},
+          'same': {'cookie': 'cf_clearance=stored', 'ua': 'webview-ua'},
           'other': {'cookie': null, 'ua': 'ext-ua'},
         });
       } finally {

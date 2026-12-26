@@ -28,6 +28,9 @@ for version in 16 15 14; do
   test "${avif##*/}" = "libavif.so.$version" || ln -s "${avif##*/}" "$app/usr/lib/libavif.so.$version"
 done
 sed -e 's|^Exec=.*|Exec=mangayomi-glitch|' -e 's|^Name=.*|Name=Mangayomi Glitch|' linux/mangayomi.desktop > "$app/mangayomi.desktop"
+gtk=$(pkg-config --variable=libdir gtk+-3.0)/gtk-3.0/$(pkg-config --variable=gtk_binary_version gtk+-3.0)
+mkdir -p "$app/usr/lib/gtk-3.0/immodules"
+cp -L "$gtk/immodules/im-wayland.so" "$gtk/immodules/im-xim.so" "$app/usr/lib/gtk-3.0/immodules/"
 cat > "$app/AppRun" <<'EOF'
 #!/bin/sh
 SELF=$(readlink -f "$0")
@@ -38,8 +41,18 @@ for fallback in "${HERE}"/usr/fallback/*; do
   /sbin/ldconfig -p 2> /dev/null | grep -q "${fallback##*/}" || LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${fallback}"
 done
 export LD_LIBRARY_PATH
+if [ -z "${GTK_IM_MODULE_FILE:-}" ] && [ ! -e "@gtk@/immodules.cache" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && [ -O "${XDG_RUNTIME_DIR}" ]; then
+  export GTK_IM_MODULE_FILE="${XDG_RUNTIME_DIR}/mangayomi-glitch-immodules.cache"
+  printf '"%s/im-wayland.so"\n"wayland" "Wayland" "gtk30" "/usr/share/locale" ""\n\n"%s/im-xim.so"\n"xim" "X Input Method" "gtk30" "/usr/share/locale" "ko:ja:th:zh"\n' "${HERE}/usr/lib/gtk-3.0/immodules" "${HERE}/usr/lib/gtk-3.0/immodules" > "$GTK_IM_MODULE_FILE"
+  if [ -n "${WAYLAND_DISPLAY:-}" ] && [ "${GDK_BACKEND:-wayland}" != x11 ]; then
+    export GTK_IM_MODULE="${GTK_IM_MODULE:+${GTK_IM_MODULE}:}wayland"
+  elif [ -n "${GTK_IM_MODULE:-}" ]; then
+    export GTK_IM_MODULE="${GTK_IM_MODULE}:xim"
+  fi
+fi
 exec "${HERE}/usr/bin/mangayomi-glitch" "$@"
 EOF
+sed -i "s|@gtk@|$gtk|" "$app/AppRun"
 chmod +x "$app/AppRun"
 for name in libasound.so libjack.so libpipewire-0.3.so libusb-1.0.so; do
   fallback=$(library "$name") || continue

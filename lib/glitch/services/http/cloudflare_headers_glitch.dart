@@ -20,6 +20,20 @@ Future<bool> keepWebviewAgentGlitch(String userAgent) async {
   return true;
 }
 
+Future<void> freshWebviewAgentGlitch(String? cookies) async {
+  if (!(cookies ?? '').contains('cf_clearance=')) return;
+  final kept = webviewAgentGlitch.current;
+  try {
+    await webviewAgentGlitch.reload();
+  } catch (_) {}
+  if (webviewAgentGlitch.current.isEmpty) webviewAgentGlitch.current = kept;
+}
+
+int? cookieExpiryMillisGlitch(int? reported) =>
+    reported != null && reported > 0 && reported < 100000000000
+    ? reported * 1000
+    : reported;
+
 String clearanceUserAgentGlitch(String? chosen) =>
     webviewAgentGlitch.current.isNotEmpty
     ? webviewAgentGlitch.current

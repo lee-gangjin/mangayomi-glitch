@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
 import 'package:mangayomi/services/http/m_client.dart';
+import 'package:mangayomi/utils/constant.dart';
 
 http.Request request({String? userAgent, String? cookie}) {
   final request = http.Request('GET', Uri.parse('https://source.example/'));
@@ -32,6 +33,33 @@ void main() {
     expect(imageHeadersGlitch({'user-agent': 'App browser'}, const {}), {
       'user-agent': 'App browser',
     });
+  });
+
+  test('a cookie expiry in seconds becomes milliseconds', () {
+    expect(cookieExpiryMillisGlitch(1900000000), 1900000000000);
+    expect(cookieExpiryMillisGlitch(1900000000000), 1900000000000);
+    expect(cookieExpiryMillisGlitch(-1), -1);
+    expect(cookieExpiryMillisGlitch(null), null);
+  });
+
+  test('only windows web views take the chosen user agent', () {
+    expect(webviewUserAgentGlitch(windows: true, chosen: '"Chosen"'), 'Chosen');
+    expect(webviewUserAgentGlitch(windows: false, chosen: 'Chosen'), null);
+    expect(
+      webviewUserAgentGlitch(windows: true, chosen: defaultUserAgent),
+      null,
+    );
+  });
+
+  test('a failed reread keeps the web view agent', () async {
+    webviewAgentGlitch.current = 'Device WebView';
+    webviewAgentGlitch.file = () async => throw StateError('no folder');
+    await freshWebviewAgentGlitch('cf_clearance=x');
+    expect(webviewAgentGlitch.current, 'Device WebView');
+    webviewAgentGlitch.file = () async => File('/nonexistent/agent');
+    await freshWebviewAgentGlitch('cf_clearance=x');
+    expect(webviewAgentGlitch.current, 'Device WebView');
+    webviewAgentGlitch.current = '';
   });
 
   group('stored Cloudflare headers', () {

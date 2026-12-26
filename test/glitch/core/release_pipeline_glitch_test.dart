@@ -245,4 +245,73 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
+
+  test('the Linux package brings its own input method modules', () async {
+    final script = File('tool/package_linux_glitch.sh').readAsStringSync();
+    final start = script.indexOf("<<'EOF'\n") + 8;
+    final launcher = script.substring(start, script.indexOf('\nEOF\n', start));
+    final directory = await Directory.systemTemp.createTemp('linux-ime-');
+    try {
+      final root = directory.resolveSymbolicLinksSync();
+      final run = File('$root/AppRun')..writeAsStringSync(launcher);
+      File('$root/usr/bin/mangayomi-glitch')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          '#!/bin/sh\necho "\${GTK_IM_MODULE:-}|\${GTK_IM_MODULE_FILE:-}"\n',
+        );
+      Process.runSync('chmod', ['+x', '$root/usr/bin/mangayomi-glitch']);
+      Directory('$root/run').createSync();
+      Future<String> launch(Map<String, String> environment) async {
+        final result = await Process.run(
+          'sh',
+          [run.path],
+          environment: {'PATH': Platform.environment['PATH']!, ...environment},
+          includeParentEnvironment: false,
+        );
+        return (result.stdout as String).trim();
+      }
+
+      final cache = '$root/run/mangayomi-glitch-immodules.cache';
+      expect(
+        await launch({'XDG_RUNTIME_DIR': '$root/run', 'WAYLAND_DISPLAY': 'w'}),
+        'wayland|$cache',
+      );
+      expect(
+        File(cache).readAsStringSync(),
+        '"$root/usr/lib/gtk-3.0/immodules/im-wayland.so"\n'
+        '"wayland" "Wayland" "gtk30" "/usr/share/locale" ""\n\n'
+        '"$root/usr/lib/gtk-3.0/immodules/im-xim.so"\n'
+        '"xim" "X Input Method" "gtk30" "/usr/share/locale" "ko:ja:th:zh"\n',
+      );
+      expect(
+        await launch({
+          'XDG_RUNTIME_DIR': '$root/run',
+          'WAYLAND_DISPLAY': 'w',
+          'GTK_IM_MODULE': 'fcitx',
+        }),
+        'fcitx:wayland|$cache',
+      );
+      expect(
+        await launch({
+          'XDG_RUNTIME_DIR': '$root/run',
+          'WAYLAND_DISPLAY': 'w',
+          'GDK_BACKEND': 'x11',
+          'GTK_IM_MODULE': 'fcitx',
+        }),
+        'fcitx:xim|$cache',
+      );
+      expect(await launch({'XDG_RUNTIME_DIR': '$root/run'}), '|$cache');
+      expect(
+        await launch({
+          'XDG_RUNTIME_DIR': '$root/run',
+          'GTK_IM_MODULE_FILE': '/own',
+          'GTK_IM_MODULE': 'ibus',
+        }),
+        'ibus|/own',
+      );
+      expect(await launch({'GTK_IM_MODULE': 'ibus'}), 'ibus|');
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
 }

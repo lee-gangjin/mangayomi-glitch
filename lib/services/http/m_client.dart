@@ -258,6 +258,7 @@ class MCookieManager extends InterceptorContract {
       request.url.toString(),
       cookiesList: settings?.cookiesList ?? const <MCookie>[],
     );
+    await freshWebviewAgentGlitch(cookie[HttpHeaders.cookieHeader]); // GLITCH
     applyStoredRequestHeaders(
       request,
       cookieHeaders: cookie,
@@ -616,6 +617,7 @@ Future<void> _evaluateJavascriptViaWebview(HttpRequest request) async {
     try {
       headlessWebView = flutter_inappwebview.HeadlessInAppWebView(
         webViewEnvironment: webViewEnvironment,
+        initialSettings: webviewSettingsGlitch(), // GLITCH
         onWebViewCreated: (controller) {
           controller.addJavaScriptHandler(
             handlerName: 'setResponse',

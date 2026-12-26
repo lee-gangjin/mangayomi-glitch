@@ -229,7 +229,7 @@ class MihonRuntimeGlitch {
     final approval = await jellyfinRequestApprovalGlitch(source, digest, body);
     if (approval == null) await E2eeCookiesGlitch.fresh(source.baseUrl ?? '');
     final settings = settingsRepository.currentOrNull;
-    await webviewAgentGlitch.load();
+    await webviewAgentGlitch.reload();
     final payload = jsonEncode({
       ...body,
       if (title != null) 'mangaData': {...work as Map, 'title': title},

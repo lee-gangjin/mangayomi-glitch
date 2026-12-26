@@ -31,6 +31,24 @@ Future<void> _handleResolveCfGlitch(HttpRequest request) async {
   }
 }
 
+String? webviewUserAgentGlitch({bool? windows, String? chosen}) {
+  chosen = userAgentGlitch(
+    chosen ?? settingsRepository.currentOrNull?.userAgent,
+  );
+  return (windows ?? Platform.isWindows) &&
+          chosen.isNotEmpty &&
+          chosen != defaultUserAgent
+      ? chosen
+      : null;
+}
+
+flutter_inappwebview.InAppWebViewSettings? webviewSettingsGlitch() {
+  final agent = webviewUserAgentGlitch();
+  return agent == null
+      ? null
+      : flutter_inappwebview.InAppWebViewSettings(userAgent: agent);
+}
+
 Future<bool> _solveCloudflareWebviewGlitch(Uri url) async {
   flutter_inappwebview.HeadlessInAppWebView? webview;
   flutter_inappwebview.InAppWebViewController? controller;
@@ -51,6 +69,7 @@ Future<bool> _solveCloudflareWebviewGlitch(Uri url) async {
     final previous = await clearance().timeout(const Duration(seconds: 2));
     webview = flutter_inappwebview.HeadlessInAppWebView(
       webViewEnvironment: webViewEnvironment,
+      initialSettings: webviewSettingsGlitch(),
       initialUrlRequest: flutter_inappwebview.URLRequest(url: webUri),
       onWebViewCreated: (value) => controller = value,
     );
@@ -94,7 +113,10 @@ Future<void> _saveWebviewCookiesGlitch(
   if (found.isNotEmpty) {
     await noteCookieExpiryGlitch(host, {
       for (final cookie in found)
-        cookie.name: ('${cookie.value}', cookie.expiresDate),
+        cookie.name: (
+          '${cookie.value}',
+          cookieExpiryMillisGlitch(cookie.expiresDate),
+        ),
     });
     await settingsRepository.update(
       (s) => s.cookiesList = mergeWebviewCookiesGlitch(

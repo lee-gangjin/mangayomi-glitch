@@ -9,11 +9,9 @@ import 'package:shiori/shiori.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/modules/more/settings/general/providers/general_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/external_browser.dart';
 import 'package:mangayomi/services/http/m_client.dart';
-import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
@@ -72,10 +70,21 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
   void _closeBrowser() {
     if (_browserClosed) return;
     _browserClosed = true;
-    if (browser != null && browser!.isOpened()) {
-      browser!.close();
-    }
-    browser?.dispose();
+    final browser = this.browser;
+    final controller = _webViewController;
+    if (browser == null) return;
+    final opened = browser.isOpened();
+    (opened && controller != null
+            ? E2eeCookiesGlitch.captureWebview(
+                _url,
+                controller,
+              ).timeout(const Duration(seconds: 2), onTimeout: () {})
+            : Future<void>.value())
+        .whenComplete(() {
+          if (opened && !browser.isOpened()) return;
+          if (opened) browser.close();
+          browser.dispose();
+        }); // GLITCH
   }
 
   Webview? _desktopWebview;
@@ -106,10 +115,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
   }
 
   Future<void> _runWebViewDesktop() async {
-    String? ua = ref.watch(userAgentStateProvider);
-    if (ua == defaultUserAgent) {
-      ua = null;
-    }
+    final ua = webviewUserAgentGlitch(); // GLITCH
     if (Platform.isLinux) {
       // Like Windows, the controls live in this screen rather than in the
       // webview window, so the native title bar only shows the title and host.
@@ -369,7 +375,9 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                             if (Platform.isLinux) {
                               WebviewWindow.clearAll();
                             } else {
-                              CookieManager.instance().deleteAllCookies();
+                              CookieManager.instance(
+                                webViewEnvironment: webViewEnvironment,
+                              ).deleteAllCookies(); // GLITCH
                             }
                             MClient.deleteAllCookies(_url);
                           },
@@ -518,6 +526,9 @@ class MyInAppBrowser extends InAppBrowser {
       await MClient.setCookie(url.toString(), ua, webViewController);
     }
   }
+
+  @override
+  void onUpdateVisitedHistory(url, isReload) => onLoadStop(url); // GLITCH
 
   @override
   Future<NavigationActionPolicy> shouldOverrideUrlLoading(

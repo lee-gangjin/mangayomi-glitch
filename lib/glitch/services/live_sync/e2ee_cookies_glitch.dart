@@ -545,9 +545,12 @@ class E2eeCookiesGlitch {
     }
   }
 
-  static Future<void> captureWebview(String url) async {
+  static Future<void> captureWebview(
+    String url, [
+    InAppWebViewController? controller,
+  ]) async {
     try {
-      await MClient.setCookie(url, '', null);
+      await MClient.setCookie(url, '', controller);
     } catch (error) {
       recordError(error.runtimeType, source: 'cookie webview');
     }
