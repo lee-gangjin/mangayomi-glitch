@@ -191,6 +191,110 @@ class MangaBakaTracker implements BaseTracker {
     ];
   }
 
+  /// Finds a MangaBaka series matching an AniList entry.
+  /// Tries direct AniList source lookup first, then searches by title and
+  /// accepts only an exact `source.anilist.id` or exact normalized title match.
+  Future<TrackSearch?> findSeriesByAniList({
+    int? anilistId,
+    required String title,
+  }) async {
+    final auth = _getAuth();
+    if (anilistId != null && anilistId > 0) {
+      try {
+        final uri = Uri.parse('$_baseApiUrl/v1/source/anilist/$anilistId');
+        final res = await http
+            .get(uri, headers: _headers(auth))
+            .timeout(const Duration(seconds: 10));
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+          if (decoded is Map<String, dynamic>) {
+            final data = decoded['data'];
+            Map<String, dynamic>? series;
+            if (data is Map<String, dynamic>) {
+              series = data['series'] is Map<String, dynamic>
+                  ? data['series'] as Map<String, dynamic>
+                  : (data['Series'] is Map<String, dynamic>
+                        ? data['Series'] as Map<String, dynamic>
+                        : data);
+            } else if (data is List && data.isNotEmpty) {
+              final first = data.first;
+              if (first is Map<String, dynamic>) {
+                series = first['series'] is Map<String, dynamic>
+                    ? first['series'] as Map<String, dynamic>
+                    : first;
+              }
+            }
+            if (series != null) {
+              final matched = _toTrackSearch(series);
+              if (matched != null) return matched;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    final query = title.trim();
+    if (query.isEmpty) return null;
+
+    final uri = Uri.parse('$_baseApiUrl/v1/series/search').replace(
+      queryParameters: {'q': query, 'limit': '10'},
+    );
+    final response = await http
+        .get(uri, headers: _headers(auth))
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return null;
+    }
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) return null;
+    final list = (decoded['data'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    if (anilistId != null && anilistId > 0) {
+      for (final raw in list) {
+        if (_sourceAniListId(raw) == anilistId) {
+          final matched = _toTrackSearch(raw);
+          if (matched != null) return matched;
+        }
+      }
+    }
+
+    final normalized = query.toLowerCase();
+    for (final raw in list) {
+      if (_matchesExactTitle(raw, normalized)) {
+        final matched = _toTrackSearch(raw);
+        if (matched != null) return matched;
+      }
+    }
+    return null;
+  }
+
+  int? _sourceAniListId(Map<String, dynamic> raw) {
+    final source = raw['source'];
+    if (source is Map<String, dynamic>) {
+      final anilist = source['anilist'];
+      if (anilist is Map<String, dynamic>) {
+        return _toInt(anilist['id']);
+      }
+    }
+    return null;
+  }
+
+  bool _matchesExactTitle(Map<String, dynamic> raw, String normalizedTarget) {
+    final direct = _nonEmpty(raw['title'])?.toLowerCase();
+    if (direct == normalizedTarget) return true;
+    final titles = raw['titles'];
+    if (titles is List) {
+      for (final t in titles.whereType<Map<String, dynamic>>()) {
+        if (_nonEmpty(t['title'])?.toLowerCase() == normalizedTarget) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   @override
   Future<Track?> findLibItem(Track track, bool isManga) async {
     final auth = _requireAuth();

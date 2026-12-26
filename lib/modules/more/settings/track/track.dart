@@ -4,6 +4,8 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/modules/more/settings/track/providers/track_providers.dart';
@@ -158,6 +160,20 @@ class TrackScreen extends ConsumerWidget {
                       trailing: const Icon(Symbols.chevron_forward_rounded),
                       onTap: () => context.push('/manageTrackers'),
                     ),
+                    if (entries.any(
+                          (e) => e.syncId == TrackerProviders.anilist.syncId,
+                        ) &&
+                        entries.any(
+                          (e) => e.syncId == TrackerProviders.mangaBaka.syncId,
+                        ))
+                      ShioriSettingRow(
+                        icon: Symbols.sync_rounded,
+                        title: 'AniList → MangaBaka 일괄 연동',
+                        subtitle: '보관함의 AniList 연동 작품을 망가바카에도 함께 연동',
+                        trailing: const Icon(Symbols.chevron_forward_rounded),
+                        onTap: () =>
+                            _showAniListToMangaBakaSyncDialog(context, ref),
+                      ),
                   ],
                 ),
               ],
@@ -401,4 +417,224 @@ Future<void> _showMangaBakaLoginDialog(
     ),
   );
   tokenController.dispose();
+}
+
+Future<void> _showAniListToMangaBakaSyncDialog(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final anilistTracks = [
+    ...trackRepository.getBySyncIdAndItemType(
+      TrackerProviders.anilist.syncId,
+      ItemType.manga,
+    ),
+    ...trackRepository.getBySyncIdAndItemType(
+      TrackerProviders.anilist.syncId,
+      ItemType.novel,
+    ),
+  ].where((t) => t.mangaId != null).toList();
+
+  final existingKeys = {
+    for (final t in [
+      ...trackRepository.getBySyncIdAndItemType(
+        TrackerProviders.mangaBaka.syncId,
+        ItemType.manga,
+      ),
+      ...trackRepository.getBySyncIdAndItemType(
+        TrackerProviders.mangaBaka.syncId,
+        ItemType.novel,
+      ),
+    ])
+      if (t.mangaId != null) '${t.itemType.index}:${t.mangaId}',
+  };
+
+  final pending = [
+    for (final t in anilistTracks)
+      if (!existingKeys.contains('${t.itemType.index}:${t.mangaId}')) t,
+  ];
+  final alreadyLinked = anilistTracks.length - pending.length;
+
+  if (pending.isEmpty) {
+    await showDialog(
+      context: context,
+      builder: (context) => ShioriDialog(
+        title: 'AniList → MangaBaka 일괄 연동',
+        content: Text(
+          anilistTracks.isEmpty
+              ? '연동된 AniList 만화/소설 작품이 없습니다.'
+              : '모든 AniList 작품(${alreadyLinked}개)이 이미 망가바카에 연동되어 있습니다.',
+        ),
+        actions: [
+          ShioriButton(
+            label: '확인',
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
+
+  var started = false;
+  var cancelled = false;
+  var done = false;
+  var processed = 0;
+  var linked = 0;
+  var currentTitle = '';
+  final unmatched = <String>[];
+
+  await showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        Future<void> run() async {
+          final tracker = MangaBakaTracker(
+            syncId: TrackerProviders.mangaBaka.syncId,
+            itemType: ItemType.manga,
+            widgetRef: ref,
+          );
+          for (final ani in pending) {
+            if (cancelled) break;
+            final title = (ani.title ?? '').trim();
+            if (dialogContext.mounted) {
+              setState(() => currentTitle = title.isEmpty ? 'ID ${ani.mediaId}' : title);
+            }
+            try {
+              final matched = await tracker.findSeriesByAniList(
+                anilistId: ani.mediaId,
+                title: title,
+              );
+              if (matched == null || matched.mediaId == null) {
+                unmatched.add(title.isEmpty ? 'ID ${ani.mediaId}' : title);
+              } else {
+                final candidate = Track(
+                  mangaId: ani.mangaId,
+                  syncId: TrackerProviders.mangaBaka.syncId,
+                  mediaId: matched.mediaId,
+                  itemType: ani.itemType,
+                  title: matched.title ?? title,
+                  trackingUrl: matched.trackingUrl,
+                  totalChapter: (matched.totalChapter ?? 0) > 0
+                      ? matched.totalChapter
+                      : (ani.totalChapter ?? 0),
+                  status: ani.status,
+                  lastChapterRead: ani.lastChapterRead ?? 0,
+                  score: ani.score ?? 0,
+                  startedReadingDate: ani.startedReadingDate ?? 0,
+                  finishedReadingDate: ani.finishedReadingDate ?? 0,
+                );
+                final remote = await tracker.findLibItem(
+                  Track(
+                    mangaId: ani.mangaId,
+                    syncId: TrackerProviders.mangaBaka.syncId,
+                    mediaId: matched.mediaId,
+                    itemType: ani.itemType,
+                    title: matched.title ?? title,
+                    status: ani.status,
+                  ),
+                  true,
+                );
+                if (remote != null) {
+                  candidate.libraryId = remote.libraryId;
+                  if ((remote.lastChapterRead ?? 0) >
+                      (candidate.lastChapterRead ?? 0)) {
+                    candidate.lastChapterRead = remote.lastChapterRead;
+                  }
+                  if ((remote.score ?? 0) > 0 && (candidate.score ?? 0) == 0) {
+                    candidate.score = remote.score;
+                  }
+                  if ((remote.startedReadingDate ?? 0) > 0 &&
+                      (candidate.startedReadingDate ?? 0) == 0) {
+                    candidate.startedReadingDate = remote.startedReadingDate;
+                  }
+                  if ((remote.finishedReadingDate ?? 0) > 0 &&
+                      (candidate.finishedReadingDate ?? 0) == 0) {
+                    candidate.finishedReadingDate = remote.finishedReadingDate;
+                  }
+                }
+                final saved = await tracker.update(candidate, true);
+                await trackRepository.save(saved);
+                linked++;
+              }
+            } catch (_) {
+              unmatched.add(title.isEmpty ? 'ID ${ani.mediaId}' : title);
+            }
+            processed++;
+            if (dialogContext.mounted) {
+              setState(() {});
+            }
+          }
+          if (dialogContext.mounted) {
+            setState(() => done = true);
+          }
+        }
+
+        if (!started) {
+          started = true;
+          Future.microtask(run);
+        }
+
+        if (!done) {
+          return ShioriDialog(
+            title: 'AniList → MangaBaka 연동 중',
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: ShioriSpace.s12,
+              children: [
+                Text('$processed / ${pending.length} 처리 중 (연동: $linked)'),
+                if (currentTitle.isNotEmpty)
+                  Text(
+                    currentTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                const LinearProgressIndicator(),
+              ],
+            ),
+            actions: [
+              ShioriButton.quiet(
+                label: '중단',
+                onPressed: () {
+                  cancelled = true;
+                },
+              ),
+            ],
+          );
+        }
+
+        final preview = unmatched.take(10).join('\n');
+        final extra = unmatched.length > 10
+            ? '\n...외 ${unmatched.length - 10}개'
+            : '';
+        return ShioriDialog(
+          title: 'AniList → MangaBaka 연동 결과',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: ShioriSpace.s8,
+            children: [
+              Text('새로 연동: ${linked}개'),
+              Text('이미 연동됨: ${alreadyLinked}개'),
+              Text('미매칭/실패: ${unmatched.length}개'),
+              if (unmatched.isNotEmpty) ...[
+                const SizedBox(height: ShioriSpace.s4),
+                Text(
+                  '$preview$extra',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            ShioriButton(
+              label: '확인',
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
