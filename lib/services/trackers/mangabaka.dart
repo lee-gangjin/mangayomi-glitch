@@ -379,7 +379,6 @@ class MangaBakaTracker implements BaseTracker {
       list.addAll(pageItems);
       if (pageItems.length < pageSize) break;
     }
-    final results = <TrackSearch>[];
     final entries = <(int, Map<String, dynamic>, Map<String, dynamic>?)>[];
     for (final raw in list) {
       if (raw is! Map<String, dynamic>) continue;
@@ -420,6 +419,7 @@ class MangaBakaTracker implements BaseTracker {
       );
     }
 
+    final sortable = <(TrackSearch, int, int)>[];
     for (final (id, raw, nested) in entries) {
       final series = fetchedSeries[id] ?? nested ?? raw;
       final item = _toTrackSearch({...series, 'id': id});
@@ -434,9 +434,13 @@ class MangaBakaTracker implements BaseTracker {
         ..lastChapterRead = _toInt(raw['progress_chapter']) ?? 0
         ..startedReadingDate = _parseIsoDate(raw['start_date']?.toString())
         ..finishedReadingDate = _parseIsoDate(raw['finish_date']?.toString());
-      results.add(item);
+      sortable.add((item, _entryUpdatedAt(raw), sortable.length));
     }
-    return results;
+    sortable.sort((a, b) {
+      final cmp = b.$2.compareTo(a.$2);
+      return cmp != 0 ? cmp : a.$3.compareTo(b.$3);
+    });
+    return [for (final (item, _, _) in sortable) item];
   }
 
   TrackSearch? _toTrackSearch(Map<String, dynamic> item) {
@@ -570,6 +574,30 @@ class MangaBakaTracker implements BaseTracker {
     'plan_to_read' || 'considering' => TrackStatus.planToRead,
     _ => TrackStatus.planToRead,
   };
+
+  int _entryUpdatedAt(Map<String, dynamic> raw) {
+    for (final key in const [
+      'updated_at',
+      'last_read_at',
+      'last_updated_at',
+      'modified_at',
+      'created_at',
+    ]) {
+      final ts = _parseIsoTimestamp(raw[key]);
+      if (ts > 0) return ts;
+    }
+    return _parseIsoDate(raw['start_date']?.toString());
+  }
+
+  int _parseIsoTimestamp(Object? value) {
+    if (value is num) {
+      return value > 1000000000000 ? value.toInt() : (value * 1000).toInt();
+    }
+    if (value is String && value.trim().isNotEmpty) {
+      return DateTime.tryParse(value.trim())?.millisecondsSinceEpoch ?? 0;
+    }
+    return 0;
+  }
 
   int _parseIsoDate(String? iso) {
     if (iso == null || iso.isEmpty) return 0;
