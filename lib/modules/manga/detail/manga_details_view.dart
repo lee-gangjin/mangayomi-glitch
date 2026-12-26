@@ -1,5 +1,6 @@
 import '../../../glitch/modules/manga/detail/widgets/author_link_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
+import 'package:mangayomi/glitch/services/auto_track_glitch.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/detail_header_action.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,6 +83,9 @@ class _MangaDetailsViewState extends ConsumerState<MangaDetailsView> {
       model.favorite = true;
       model.dateAdded = DateTime.now().millisecondsSinceEpoch;
       await mangaRepository.save(model);
+      if (context.mounted) {
+        triggerAutoTrackOnFavorite(context: context, ref: ref, manga: model);
+      }
     }
   }
 

@@ -4,6 +4,7 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mangayomi/glitch/services/auto_track_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
@@ -150,6 +151,7 @@ class TrackScreen extends ConsumerWidget {
                         on ? local.enable() : local.disable();
                       },
                     ),
+                    const _AutoTrackSwitchRow(),
                   ],
                 ),
                 ShioriSettingsGroup(
@@ -417,6 +419,46 @@ Future<void> _showMangaBakaLoginDialog(
     ),
   );
   tokenController.dispose();
+}
+
+class _AutoTrackSwitchRow extends StatefulWidget {
+  const _AutoTrackSwitchRow();
+
+  @override
+  State<_AutoTrackSwitchRow> createState() => _AutoTrackSwitchRowState();
+}
+
+class _AutoTrackSwitchRowState extends State<_AutoTrackSwitchRow> {
+  bool _enabled = false;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    isAutoTrackOnFavoriteEnabled().then((value) {
+      if (mounted) {
+        setState(() {
+          _enabled = value;
+          _loaded = true;
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ShioriSwitchRow(
+      title: '보관함 추가 시 자동 트래킹 연동',
+      subtitle: '만화·소설은 MangaBaka·AniList, 애니는 Trakt에 자동 등록 (3화 이하 예정 / 초과 읽는중)',
+      value: _enabled,
+      onChanged: _loaded
+          ? (on) {
+              setState(() => _enabled = on);
+              setAutoTrackOnFavoriteEnabled(on);
+            }
+          : null,
+    );
+  }
 }
 
 Future<void> _showAniListToMangaBakaSyncDialog(
