@@ -129,9 +129,10 @@ void triggerAutoTrackOnFavorite({
   // Read count snapshot before leaving the current frame.
   var readCount = 0;
   try {
-    if (manga.chapters.isLoaded) {
-      readCount = manga.chapters.where((c) => c.isRead == true).length;
+    if (!manga.chapters.isLoaded) {
+      manga.chapters.loadSync();
     }
+    readCount = manga.chapters.where((c) => c.isRead == true).length;
   } catch (_) {}
 
   Future<void>(() async {
@@ -152,25 +153,52 @@ void triggerAutoTrackOnFavorite({
       };
 
       final failed = <String>[];
-      final normalized = title.toLowerCase();
+      int? aniListIdHint;
+      String? altTitleHint;
 
       for (final (syncId, label, tracker) in targets) {
         if (existingSyncIds.contains(syncId)) continue;
         try {
           TrackSearch? matched;
           if (tracker is MangaBakaTracker) {
-            matched = await tracker
-                .findSeriesByAniList(title: title)
+            final resolved = await tracker
+                .resolveSeriesWithHints(title: title)
                 .timeout(const Duration(seconds: 12));
+            matched = resolved.series;
+            aniListIdHint ??= resolved.anilistId;
+            altTitleHint ??= resolved.altTitle;
+          } else if (syncId == TrackerProviders.anilist.syncId &&
+              aniListIdHint != null &&
+              aniListIdHint > 0) {
+            final pathSegment = manga.itemType == ItemType.anime
+                ? 'anime'
+                : 'manga';
+            matched = TrackSearch(
+              mediaId: aniListIdHint,
+              syncId: syncId,
+              title: altTitleHint ?? title,
+              trackingUrl: 'https://anilist.co/$pathSegment/$aniListIdHint',
+            );
           } else {
-            final results = await tracker
-                .search(title, isManga)
-                .timeout(const Duration(seconds: 12));
-            for (final item in results) {
-              if ((item.title ?? '').trim().toLowerCase() == normalized) {
-                matched = item;
-                break;
+            final queries = <String>[
+              if (syncId == TrackerProviders.anilist.syncId &&
+                  altTitleHint != null &&
+                  altTitleHint.toLowerCase() != title.toLowerCase())
+                altTitleHint,
+              title,
+            ];
+            for (final q in queries) {
+              final results = await tracker
+                  .search(q, isManga)
+                  .timeout(const Duration(seconds: 12));
+              final normQ = q.trim().toLowerCase();
+              for (final item in results) {
+                if ((item.title ?? '').trim().toLowerCase() == normQ) {
+                  matched = item;
+                  break;
+                }
               }
+              if (matched != null) break;
             }
           }
 
@@ -204,6 +232,7 @@ void triggerAutoTrackOnFavorite({
                   mediaId: matched.mediaId,
                   itemType: manga.itemType,
                   title: matched.title ?? title,
+                  trackingUrl: matched.trackingUrl,
                   status: initialStatus,
                 ),
                 isManga,

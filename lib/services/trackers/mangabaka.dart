@@ -197,7 +197,13 @@ class MangaBakaTracker implements BaseTracker {
   Future<TrackSearch?> findSeriesByAniList({
     int? anilistId,
     required String title,
-  }) async {
+  }) async =>
+      (await resolveSeriesWithHints(anilistId: anilistId, title: title)).series;
+
+  /// Resolves a MangaBaka series along with cross-tracker hints
+  /// (`source.anilist.id` and a preferred non-Korean fallback title).
+  Future<({TrackSearch? series, int? anilistId, String? altTitle})>
+  resolveSeriesWithHints({int? anilistId, required String title}) async {
     final auth = _getAuth();
     if (anilistId != null && anilistId > 0) {
       try {
@@ -226,7 +232,13 @@ class MangaBakaTracker implements BaseTracker {
             }
             if (series != null) {
               final matched = _toTrackSearch(series);
-              if (matched != null) return matched;
+              if (matched != null) {
+                return (
+                  series: matched,
+                  anilistId: _sourceAniListId(series) ?? anilistId,
+                  altTitle: _altTitleForAniList(series),
+                );
+              }
             }
           }
         }
@@ -234,7 +246,9 @@ class MangaBakaTracker implements BaseTracker {
     }
 
     final query = title.trim();
-    if (query.isEmpty) return null;
+    if (query.isEmpty) {
+      return (series: null, anilistId: null, altTitle: null);
+    }
 
     final uri = Uri.parse('$_baseApiUrl/v1/series/search').replace(
       queryParameters: {'q': query, 'limit': '10'},
@@ -243,10 +257,12 @@ class MangaBakaTracker implements BaseTracker {
         .get(uri, headers: _headers(auth))
         .timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      return null;
+      return (series: null, anilistId: null, altTitle: null);
     }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! Map<String, dynamic>) return null;
+    if (decoded is! Map<String, dynamic>) {
+      return (series: null, anilistId: null, altTitle: null);
+    }
     final list = (decoded['data'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
         .toList();
@@ -255,7 +271,13 @@ class MangaBakaTracker implements BaseTracker {
       for (final raw in list) {
         if (_sourceAniListId(raw) == anilistId) {
           final matched = _toTrackSearch(raw);
-          if (matched != null) return matched;
+          if (matched != null) {
+            return (
+              series: matched,
+              anilistId: anilistId,
+              altTitle: _altTitleForAniList(raw),
+            );
+          }
         }
       }
     }
@@ -264,9 +286,32 @@ class MangaBakaTracker implements BaseTracker {
     for (final raw in list) {
       if (_matchesExactTitle(raw, normalized)) {
         final matched = _toTrackSearch(raw);
-        if (matched != null) return matched;
+        if (matched != null) {
+          return (
+            series: matched,
+            anilistId: _sourceAniListId(raw),
+            altTitle: _altTitleForAniList(raw),
+          );
+        }
       }
     }
+    return (series: null, anilistId: null, altTitle: null);
+  }
+
+  String? _altTitleForAniList(Map<String, dynamic> raw) {
+    final titles = raw['titles'];
+    if (titles is List) {
+      final list = titles.whereType<Map<String, dynamic>>();
+      for (final lang in const ['en', 'ja-Latn', 'ko-Latn']) {
+        final match = list.firstWhere(
+          (t) => t['language'] == lang && _nonEmpty(t['title']) != null,
+          orElse: () => const {},
+        );
+        if (match.isNotEmpty) return match['title'].toString().trim();
+      }
+    }
+    final direct = _nonEmpty(raw['title']);
+    if (direct != null) return direct;
     return null;
   }
 
