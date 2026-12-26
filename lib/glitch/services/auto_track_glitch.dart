@@ -159,6 +159,8 @@ void triggerAutoTrackOnFavorite({
       for (final (syncId, label, tracker) in targets) {
         if (existingSyncIds.contains(syncId)) continue;
         try {
+          final hintId = aniListIdHint;
+          final hintTitle = altTitleHint;
           TrackSearch? matched;
           if (tracker is MangaBakaTracker) {
             final resolved = await tracker
@@ -168,23 +170,23 @@ void triggerAutoTrackOnFavorite({
             aniListIdHint ??= resolved.anilistId;
             altTitleHint ??= resolved.altTitle;
           } else if (syncId == TrackerProviders.anilist.syncId &&
-              aniListIdHint != null &&
-              aniListIdHint > 0) {
+              hintId != null &&
+              hintId > 0) {
             final pathSegment = manga.itemType == ItemType.anime
                 ? 'anime'
                 : 'manga';
             matched = TrackSearch(
-              mediaId: aniListIdHint,
+              mediaId: hintId,
               syncId: syncId,
-              title: altTitleHint ?? title,
-              trackingUrl: 'https://anilist.co/$pathSegment/$aniListIdHint',
+              title: hintTitle ?? title,
+              trackingUrl: 'https://anilist.co/$pathSegment/$hintId',
             );
           } else {
             final queries = <String>[
               if (syncId == TrackerProviders.anilist.syncId &&
-                  altTitleHint != null &&
-                  altTitleHint.toLowerCase() != title.toLowerCase())
-                altTitleHint,
+                  hintTitle != null &&
+                  hintTitle.toLowerCase() != title.toLowerCase())
+                hintTitle,
               title,
             ];
             for (final q in queries) {
