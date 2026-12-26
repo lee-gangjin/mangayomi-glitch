@@ -34,14 +34,18 @@ class ExtensionScreen extends ConsumerStatefulWidget {
 class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
   final ScrollController controller = ScrollController();
   bool isUpdating = false;
-  Future<void> _refreshSources() {
-    return ref.refresh(
-      fetchItemSourcesListProvider(
-        id: null,
-        reFresh: true,
-        itemType: widget.itemType,
-      ).future,
-    );
+  Future<void> _refreshSources() async {
+    try {
+      await ref
+          .refresh(
+            fetchItemSourcesListProvider(
+              id: null,
+              reFresh: true,
+              itemType: widget.itemType,
+            ).future,
+          )
+          .timeout(const Duration(seconds: 25));
+    } catch (_) {}
   }
 
   @override

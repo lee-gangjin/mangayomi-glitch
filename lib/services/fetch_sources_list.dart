@@ -191,13 +191,23 @@ Future<void> followMovedRepos({
 }) async {
   final installed = sourceRepository.getAddedByItemType(itemType);
   final resolve = resolveIndexUrl ?? _resolveIndexUrl;
-  for (final url in movedOriginCandidates(installed, repos, offers)) {
-    final resolved = await resolve(url);
+  final candidates = movedOriginCandidates(installed, repos, offers).toList();
+  if (candidates.isEmpty) return;
+
+  final resolvedList = await Future.wait([
+    for (final url in candidates)
+      resolve(url)
+          .timeout(const Duration(seconds: 12), onTimeout: () => null)
+          .catchError((_) => null),
+  ]);
+  for (var i = 0; i < candidates.length; i++) {
+    final resolved = resolvedList[i];
     if (resolved == null) continue;
     final current = repos
         .where((r) => isSameRepo(r, Repo(jsonUrl: resolved)))
         .firstOrNull;
     if (current == null) continue;
+    final url = candidates[i];
     for (final source in installed) {
       if (source.repo?.jsonUrl != url) continue;
       await sourceRepository.save(source..repo = current);
@@ -207,7 +217,7 @@ Future<void> followMovedRepos({
 
 Future<String?> _resolveIndexUrl(String url) async {
   final http = MClient.init(reqcopyWith: repoRequestGlitch); // GLITCH
-  return (await ExtensionStoreService.fetchStore(url, http))?.indexUrl;
+  return (await readCatalogGlitch(url, http))?.indexUrl; // GLITCH
 }
 
 /// Sets each installed extension's update from what the repositories offer
@@ -255,7 +265,7 @@ Future<void> applyExtensionUpdates({
           // GLITCH
           offer.repo,
           itemType,
-        );
+        ).timeout(const Duration(seconds: 40));
         continue;
       } catch (e, st) {
         recordError(

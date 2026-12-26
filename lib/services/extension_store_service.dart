@@ -27,7 +27,7 @@ class ExtensionStoreFetchResult {
 }
 
 class ExtensionStoreService {
-  static const _requestTimeout = Duration(seconds: 15);
+  static const _requestTimeout = Duration(seconds: 10);
 
   static List<int> _decompressIfGzipped(List<int> bytes) {
     if (bytes.length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B) {

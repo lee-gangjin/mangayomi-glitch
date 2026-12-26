@@ -64,16 +64,18 @@ Future<void> fetchItemSourcesList(
   // made among all of them rather than by whichever was read first.
   final fetched = await Future.wait([
     for (final repo in repos)
-      fetchRepoSources(repo: repo, itemType: itemType).then<List<Source>?>(
-        (listed) => listed,
-        onError: (Object e, StackTrace st) {
-          AppLogger.log(
-            'fetchItemSources: repo fetch failed: ${e.runtimeType}\n$st', // GLITCH
-            logLevel: LogLevel.error,
-          );
-          return null;
-        },
-      ),
+      fetchRepoSources(repo: repo, itemType: itemType)
+          .timeout(const Duration(seconds: 20))
+          .then<List<Source>?>(
+            (listed) => listed,
+            onError: (Object e, StackTrace st) {
+              AppLogger.log(
+                'fetchItemSources: repo fetch failed: ${e.runtimeType}\n$st', // GLITCH
+                logLevel: LogLevel.error,
+              );
+              return null;
+            },
+          ),
   ]);
   final offers = <int, List<ExtensionOffer>>{};
   final readRepos = <String>{};
