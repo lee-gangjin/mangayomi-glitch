@@ -26,10 +26,10 @@ const int glitchSniProxyPort = 48798;
 
 class SniFragmentConfig {
   const SniFragmentConfig({
-    this.enabled = false,
+    this.enabled = true,
     this.fragments = 3,
     this.delayMs = 2,
-    this.ignoreCertificateErrors = false,
+    this.ignoreCertificateErrors = true,
   });
 
   static const defaults = SniFragmentConfig();
