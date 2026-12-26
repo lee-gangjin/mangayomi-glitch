@@ -136,7 +136,8 @@ class Kitsu extends _$Kitsu implements BaseTracker {
         track.libraryId = found.libraryId;
         return track;
       }
-      final jsonData = jsonDecode(response.body) as Map<String, dynamic>;
+      final jsonData =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       track.libraryId = int.parse(jsonData['data']['id']);
     } else {
       final response = await http.patch(url, headers: headers, body: payload);

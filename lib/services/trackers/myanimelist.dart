@@ -96,7 +96,8 @@ class MyAnimeList extends _$MyAnimeList
         },
       );
       if (!trackerRefreshAcceptedGlitch(response.statusCode, response.body)) return null; // GLITCH
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       return buildExpiringOAuth(body, cid);
     }
 
@@ -125,7 +126,8 @@ class MyAnimeList extends _$MyAnimeList
     final url = Uri.parse('$_baseApiUrl/${isManga ? "manga" : "anime"}')
         .replace(queryParameters: {'q': query.trim(), 'nsfw': 'true'});
     final result = await _makeGetRequest(url, accessToken);
-    final res = jsonDecode(result.body) as Map<String, dynamic>;
+    final res =
+        jsonDecode(utf8.decode(result.bodyBytes)) as Map<String, dynamic>;
 
     List<int> mangaIds = res['data'] == null
         ? []
@@ -154,7 +156,8 @@ class MyAnimeList extends _$MyAnimeList
     );
 
     final result = await _makeGetRequest(url, accessToken);
-    final res = jsonDecode(result.body) as Map<String, dynamic>;
+    final res =
+        jsonDecode(utf8.decode(result.bodyBytes)) as Map<String, dynamic>;
 
     return TrackSearch(
       mediaId: res["id"],
@@ -188,7 +191,8 @@ class MyAnimeList extends _$MyAnimeList
       },
     );
     final result = await _makeGetRequest(url, accessToken);
-    final res = jsonDecode(result.body) as Map<String, dynamic>;
+    final res =
+        jsonDecode(utf8.decode(result.bodyBytes)) as Map<String, dynamic>;
 
     return res['data'] == null
         ? []
@@ -228,7 +232,8 @@ class MyAnimeList extends _$MyAnimeList
       },
     );
     final result = await _makeGetRequest(url, accessToken);
-    final res = jsonDecode(result.body) as Map<String, dynamic>;
+    final res =
+        jsonDecode(utf8.decode(result.bodyBytes)) as Map<String, dynamic>;
 
     return res['data'] == null
         ? []
@@ -342,7 +347,7 @@ class MyAnimeList extends _$MyAnimeList
       Uri.parse('$_baseOAuthUrl/token'),
       body: params,
     );
-    return jsonDecode(response.body);
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
   /// The account behind the token.
@@ -354,7 +359,9 @@ class MyAnimeList extends _$MyAnimeList
       Uri.parse('$_baseApiUrl/users/@me'),
       accessToken,
     );
-    return malAccount(jsonDecode(response.body) as Map<String, dynamic>);
+    return malAccount(
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+    );
   }
 
   @override
@@ -368,7 +375,7 @@ class MyAnimeList extends _$MyAnimeList
       },
     );
     final response = await _makeGetRequest(uri, accessToken);
-    final mJson = jsonDecode(response.body);
+    final mJson = jsonDecode(utf8.decode(response.bodyBytes));
     track.totalChapter = mJson[contentUnit] ?? 0;
     if (mJson['my_list_status'] != null) {
       track = _parseItem(mJson["my_list_status"], track, isManga);

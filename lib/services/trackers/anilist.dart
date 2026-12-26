@@ -70,7 +70,7 @@ class Anilist extends _$Anilist implements BaseTracker {
           'code': code,
         },
       );
-      final res = jsonDecode(response.body) as Map<String, dynamic>;
+      final res = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       final aLOAuth = OAuth.fromJson(res)
         ..expiresIn = DateTime.now()
             .add(Duration(seconds: res['expires_in']))
@@ -415,7 +415,7 @@ class Anilist extends _$Anilist implements BaseTracker {
 
       Map<String, dynamic>? decoded;
       try {
-        final parsed = jsonDecode(response.body);
+        final parsed = jsonDecode(utf8.decode(response.bodyBytes));
         if (parsed is Map<String, dynamic>) decoded = parsed;
       } catch (_) {
         decoded = null;
