@@ -68,7 +68,7 @@ Future<List<Source>> fetchRepoSources({
           .get(Uri.parse(url))
           .timeout(const Duration(seconds: 15));
       if (req.statusCode == 200) {
-        final decoded = jsonDecode(req.body);
+        final decoded = jsonDecode(utf8.decode(req.bodyBytes));
         if (decoded is List) {
           sourceList = decoded
               .expand((e) sync* {
@@ -353,7 +353,7 @@ Future<void> updateSource(
       (source.sourceCodeLanguage == SourceCodeLanguage.mihon ||
           source.sourceCodeLanguage == SourceCodeLanguage.aidoku)
       ? base64.encode(req.bodyBytes)
-      : req.body;
+      : utf8.decode(req.bodyBytes);
   if (!sourceCodeFitsGlitch(sourceCode)) throw sourceTooLargeGlitch(source); // GLITCH
 
   Map<String, String> headers = {};

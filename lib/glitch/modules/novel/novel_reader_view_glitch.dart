@@ -64,6 +64,7 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
     openSession();
     _autoScroll.addListener(onAutoScrollChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       scrollController.addListener(onScroll);
       final initFontSize = ref.read(novelFontSizeStateProvider);
       setState(() {

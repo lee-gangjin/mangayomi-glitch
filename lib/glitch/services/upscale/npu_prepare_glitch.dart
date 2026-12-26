@@ -33,12 +33,18 @@ class NpuPrepareGlitch {
   static Future<Stream<List<int>>> Function(Uri uri) fetch = (uri) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20);
-    final response = await (await client.getUrl(uri)).close();
-    client.close();
-    if (response.statusCode != 200) {
-      throw HttpException('${response.statusCode}', uri: uri);
+    try {
+      final response = await (await client.getUrl(uri)).close();
+      client.close();
+      if (response.statusCode != 200) {
+        await response.drain<void>().timeout(const Duration(seconds: 10));
+        throw HttpException('${response.statusCode}', uri: uri);
+      }
+      return response.timeout(const Duration(seconds: 30));
+    } catch (_) {
+      client.close(force: true);
+      rethrow;
     }
-    return response.timeout(const Duration(seconds: 30));
   };
 
   static Future<String?> ready() async {
@@ -74,9 +80,15 @@ class NpuPrepareGlitch {
           }
           progress(received * 100 ~/ size);
         },
-        onError: (error, stack) => done.completeError(error, stack),
-        onWriteFailed: (error, stack) => done.completeError(error, stack),
-        onDone: () async => done.complete(),
+        onError: (error, stack) {
+          if (!done.isCompleted) done.completeError(error, stack);
+        },
+        onWriteFailed: (error, stack) {
+          if (!done.isCompleted) done.completeError(error, stack);
+        },
+        onDone: () async {
+          if (!done.isCompleted) done.complete();
+        },
       );
       try {
         await done.future;

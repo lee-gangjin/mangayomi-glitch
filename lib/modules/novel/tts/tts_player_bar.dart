@@ -63,6 +63,7 @@ class _TtsPlayerBarState extends ConsumerState<TtsPlayerBar> {
     if (language != null) {
       await _tts.setLanguage(language);
     }
+    if (!mounted) return;
 
     final paragraphs = _tts.extractParagraphs(widget.htmlContent);
     setState(() => _totalParagraphs = paragraphs.length);

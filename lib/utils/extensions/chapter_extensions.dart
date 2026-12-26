@@ -15,6 +15,7 @@ import 'package:mangayomi/router/push_router.dart';
 import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 import 'package:mangayomi/providers/track_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
+import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 import 'package:path/path.dart' as p;
@@ -102,6 +103,7 @@ extension ChapterExtension on Chapter {
 
   void updateTrackChapterRead(dynamic ref) {
     if (!(ref is WidgetRef || ref is Ref)) return;
+    if (ref is Ref && !ref.mounted) return;
     final updateProgressAfterReading = ref.read(
       updateProgressAfterReadingStateProvider,
     );
@@ -151,6 +153,9 @@ extension ChapterExtension on Chapter {
       ref
           .read(trackerSyncProvider.notifier)
           .update(track, manga.itemType)
+          .catchError((Object e, StackTrace st) {
+            recordError(e, stack: st, source: 'tracker sync');
+          })
           .whenComplete(() {
             if (_inFlightTrackChapter[trackKey] == chapterNumber) {
               _inFlightTrackChapter.remove(trackKey);

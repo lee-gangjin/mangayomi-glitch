@@ -263,7 +263,7 @@ mixin AnimeMpvBridgeMixin<T extends riv.ConsumerStatefulWidget>
         final start = data.length > 2 ? int.tryParse(data[2]) : null;
         final stop = data.length > 3 ? int.tryParse(data[3]) : null;
         final step = data.length > 4 ? int.tryParse(data[4]) : null;
-        if (start == null || stop == null || step == null || step <= 0 || stop < start) {
+        if (data.length <= 5 || start == null || stop == null || step == null || step <= 0 || stop < start) {
           nativePlayer.setProperty("user-data/aniyomi/launch_int_picker", "");
           break;
         }

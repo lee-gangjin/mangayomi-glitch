@@ -241,7 +241,7 @@ class DesktopUpdaterGlitch {
       }
       final location = response.headers.value(HttpHeaders.locationHeader);
       if (response.isRedirect && location != null && redirects < 5) {
-        await response.drain<void>();
+        await response.drain<void>().timeout(const Duration(seconds: 20));
         final next = current.resolve(location);
         if (next.scheme != 'https' ||
             next.userInfo.isNotEmpty ||
@@ -251,7 +251,7 @@ class DesktopUpdaterGlitch {
         current = next;
         continue;
       }
-      await response.drain<void>();
+      await response.drain<void>().timeout(const Duration(seconds: 20));
       throw const DesktopUpdateErrorGlitch('network');
     }
     throw const DesktopUpdateErrorGlitch('network');

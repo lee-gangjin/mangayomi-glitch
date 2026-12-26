@@ -176,10 +176,11 @@ class DoHResolver {
     final response = await request.close().timeout(_requestTimeout);
 
     if (response.statusCode == 200) {
-      final body = await utf8.decodeStream(response);
+      final body = await utf8.decodeStream(response).timeout(_requestTimeout);
       return _parseDoHResponse(body);
     }
 
+    await response.drain<void>().timeout(_requestTimeout);
     _log('HTTP ${response.statusCode} from hostname (${provider.name})');
     return [];
   }

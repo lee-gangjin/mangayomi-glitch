@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_search.dart';
+import 'package:mangayomi/providers/track_state_providers.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/services/trackers/anilist.dart';
 import 'package:mangayomi/services/trackers/base_tracker.dart';
@@ -75,6 +76,7 @@ void triggerAutoTrackOnFavorite({
 
   final isAnime = manga.itemType == ItemType.anime;
   final rootContext = Navigator.of(context, rootNavigator: true).context;
+  final appRef = ref.read(trackerSyncProvider.notifier).appRef;
 
   final targets = <(int, String, BaseTracker)>[];
   if (isAnime) {
@@ -83,11 +85,11 @@ void triggerAutoTrackOnFavorite({
       targets.add((
         TrackerProviders.trakt.syncId,
         'Trakt',
-        ref.read(
+        appRef.read(
           traktTvProvider(
             syncId: TrackerProviders.trakt.syncId,
             itemType: manga.itemType,
-            widgetRef: ref,
+            widgetRef: appRef,
           ).notifier,
         ),
       ));
@@ -103,7 +105,7 @@ void triggerAutoTrackOnFavorite({
         MangaBakaTracker(
           syncId: TrackerProviders.mangaBaka.syncId,
           itemType: manga.itemType,
-          widgetRef: ref,
+          widgetRef: appRef,
         ),
       ));
     }
@@ -114,11 +116,11 @@ void triggerAutoTrackOnFavorite({
       targets.add((
         TrackerProviders.anilist.syncId,
         'AniList',
-        ref.read(
+        appRef.read(
           anilistProvider(
             syncId: TrackerProviders.anilist.syncId,
             itemType: manga.itemType,
-            widgetRef: ref,
+            widgetRef: appRef,
           ).notifier,
         ),
       ));

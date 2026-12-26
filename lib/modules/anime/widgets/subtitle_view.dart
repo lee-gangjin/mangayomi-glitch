@@ -44,6 +44,7 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
   void initState() {
     super.initState();
     subscription = widget.controller.player.stream.subtitle.listen((value) {
+      if (!mounted) return;
       setState(() {
         subtitle = value;
       });

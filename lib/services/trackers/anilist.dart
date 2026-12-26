@@ -123,9 +123,9 @@ class Anilist extends _$Anilist implements BaseTracker {
       idVarName: idVarValue,
       'progress': track.lastChapterRead,
       'status': toAniListStatus(track.status, isManga),
-      if (!isNew) 'score': track.score!,
-      if (!isNew) 'startedAt': createDate(track.startedReadingDate!),
-      if (!isNew) 'completedAt': createDate(track.finishedReadingDate!),
+      if (!isNew) 'score': track.score ?? 0,
+      if (!isNew) 'startedAt': createDate(track.startedReadingDate ?? 0),
+      if (!isNew) 'completedAt': createDate(track.finishedReadingDate ?? 0),
     };
 
     final data = await _executeGraphQL(document, vars);
@@ -171,9 +171,9 @@ class Anilist extends _$Anilist implements BaseTracker {
 
   @override
   Future<Track?> findLibItem(Track track, bool isManga) async {
-    final userId = int.parse(
-      widgetRef.read(tracksProvider(syncId: syncId))!.username!,
-    );
+    final pref = widgetRef.read(tracksProvider(syncId: syncId));
+    final userId = int.tryParse(pref?.username ?? '');
+    if (userId == null) return null;
     final type = isManga ? "MANGA" : "ANIME";
     final typeVar = isManga ? "manga_id" : "anime_id";
     final contentUnit = isManga ? "chapters" : "episodes";
@@ -302,9 +302,9 @@ class Anilist extends _$Anilist implements BaseTracker {
     required String status,
     bool isManga = true,
   }) async {
-    final userId = int.parse(
-      widgetRef.read(tracksProvider(syncId: syncId))!.username!,
-    );
+    final pref = widgetRef.read(tracksProvider(syncId: syncId));
+    final userId = int.tryParse(pref?.username ?? '');
+    if (userId == null) return [];
     final type = isManga ? "MANGA" : "ANIME";
     final contentUnit = isManga ? "chapters" : "episodes";
 

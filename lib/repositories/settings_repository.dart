@@ -63,7 +63,7 @@ class SettingsRepository {
       .watch(fireImmediately: true)
       .map((l) {
         _cached = null;
-        return l.first;
+        return l.firstOrNull ?? Settings();
       });
 
   Stream<void> watchLazy([Isar? db]) =>

@@ -384,20 +384,25 @@ class MyAnimeList extends _$MyAnimeList
     track.status = isRepeating
         ? (isManga ? TrackStatus.reReading : TrackStatus.reWatching)
         : _getMALTrackStatus(mJson["status"], isManga);
-    track.lastChapterRead = int.parse(
-      mJson[isManga ? "num_chapters_read" : "num_episodes_watched"].toString(),
-    );
-    track.score = int.parse(mJson["score"].toString());
-    track.startedReadingDate = _parseDate(mJson["start_date"]);
-    track.finishedReadingDate = _parseDate(mJson["finish_date"]);
+    track.lastChapterRead =
+        (mJson[isManga ? "num_chapters_read" : "num_episodes_watched"] as num?)
+            ?.toInt() ??
+        0;
+    track.score = (mJson["score"] as num?)?.toInt() ?? 0;
+    track.startedReadingDate = _parseDate(mJson["start_date"]?.toString());
+    track.finishedReadingDate = _parseDate(mJson["finish_date"]?.toString());
     return track;
   }
 
   int? _parseDate(String? isoDate) {
-    if (isoDate == null) return null;
-
-    final date = DateFormat('yyyy-MM-dd', 'en_US').parse(isoDate);
-    return date.millisecondsSinceEpoch;
+    if (isoDate == null || isoDate.isEmpty) return null;
+    final parsed = DateTime.tryParse(isoDate);
+    if (parsed != null) return parsed.millisecondsSinceEpoch;
+    try {
+      return DateFormat('yyyy-MM-dd', 'en_US').parse(isoDate).millisecondsSinceEpoch;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

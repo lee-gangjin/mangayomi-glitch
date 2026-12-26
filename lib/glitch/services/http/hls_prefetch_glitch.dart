@@ -203,7 +203,7 @@ class HlsPrefetchGlitch {
     }
     final response = request.response;
     response.headers.contentType = contentTypeForPath(path);
-    final (started, _) = await entry.pipe(response);
+    final (started, ok) = await entry.pipe(response);
     if (entry.file == null && identical(_entries[key], entry)) {
       _entries.remove(key);
     }
@@ -212,7 +212,7 @@ class HlsPrefetchGlitch {
       response.contentLength = -1;
       return false;
     }
-    await response.close();
+    if (ok) await response.close();
     return true;
   }
 

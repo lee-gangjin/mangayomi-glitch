@@ -88,7 +88,9 @@ class SourcePaceGlitch {
 
   Future<RequestPaceGlitch?> _readNow(Uri url) async {
     try {
-      final (rules, moved) = await _ask(url);
+      final (rules, moved) = await _ask(
+        url,
+      ).timeout(const Duration(seconds: 5));
       if (moved) _moved.add(_place(url));
       return rules.isEmpty
           ? null

@@ -85,7 +85,7 @@ class MClient {
         });
       } catch (_) {}
     }
-    return defaultClient;
+    return SharedClientGlitch(defaultClient);
   }
 
   static InterceptedClient init({

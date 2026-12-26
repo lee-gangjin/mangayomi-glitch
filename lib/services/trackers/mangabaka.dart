@@ -29,7 +29,7 @@ class MangaBakaTracker implements BaseTracker {
   static const _baseUrl = 'https://mangabaka.org';
   static const _baseApiUrl = 'https://api.mangabaka.org';
   static const _libraryUrl = '$_baseApiUrl/v1/my/library';
-  static const _userAgent = 'ToonViewer/0.9.671';
+  static const _userAgent = 'ToonViewer/0.9.672';
   static const _completedStatuses = {'completed', 'cancelled'};
   static const _validRatingSteps = {1, 5, 10, 20, 25};
 
@@ -177,7 +177,9 @@ class MangaBakaTracker implements BaseTracker {
     final uri = Uri.parse('$_baseApiUrl/v1/series/search').replace(
       queryParameters: {'q': query, 'limit': '50'},
     );
-    final response = await http.get(uri, headers: _headers(_getAuth()));
+    final response = await http
+        .get(uri, headers: _headers(_getAuth()))
+        .timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('MangaBaka search failed (${response.statusCode})');
     }
@@ -405,9 +407,8 @@ class MangaBakaTracker implements BaseTracker {
     final uri = Uri.parse('$_libraryUrl/$mediaId');
     final payload = <String, dynamic>{
       'state': _toApiStatus(track.status),
-      if ((track.lastChapterRead ?? 0) > 0)
-        'progress_chapter': track.lastChapterRead,
-      if ((track.score ?? 0) > 0) 'rating': track.score!.clamp(0, 100),
+      'progress_chapter': track.lastChapterRead ?? 0,
+      'rating': (track.score ?? 0) > 0 ? track.score!.clamp(0, 100) : null,
       if ((track.startedReadingDate ?? 0) > 0)
         'start_date': _formatIsoDate(track.startedReadingDate!),
       if ((track.finishedReadingDate ?? 0) > 0)
@@ -415,17 +416,24 @@ class MangaBakaTracker implements BaseTracker {
     };
 
     final body = jsonEncode(payload);
-    final response = isNew
-        ? await http.post(uri, headers: _headers(auth), body: body)
-        : await http.put(uri, headers: _headers(auth), body: body);
+    final response =
+        (isNew
+                ? http.post(uri, headers: _headers(auth), body: body)
+                : http.put(uri, headers: _headers(auth), body: body))
+            .timeout(const Duration(seconds: 15));
+    final firstRes = await response;
 
     // If an entry already existed remotely, retry as PUT on 409;
     // if it was removed remotely, retry as POST on 404.
-    Response finalRes = response;
-    if (isNew && response.statusCode == 409) {
-      finalRes = await http.put(uri, headers: _headers(auth), body: body);
-    } else if (!isNew && response.statusCode == 404) {
-      finalRes = await http.post(uri, headers: _headers(auth), body: body);
+    Response finalRes = firstRes;
+    if (isNew && firstRes.statusCode == 409) {
+      finalRes = await http
+          .put(uri, headers: _headers(auth), body: body)
+          .timeout(const Duration(seconds: 15));
+    } else if (!isNew && firstRes.statusCode == 404) {
+      finalRes = await http
+          .post(uri, headers: _headers(auth), body: body)
+          .timeout(const Duration(seconds: 15));
     }
 
     if (finalRes.statusCode < 200 || finalRes.statusCode >= 300) {
@@ -446,7 +454,9 @@ class MangaBakaTracker implements BaseTracker {
     final uri = Uri.parse('$_baseApiUrl/v1/series/search').replace(
       queryParameters: {'sort_by': sortBy, 'limit': '30'},
     );
-    final response = await http.get(uri, headers: _headers(_getAuth()));
+    final response = await http
+        .get(uri, headers: _headers(_getAuth()))
+        .timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError(
         'MangaBaka general fetch failed (${response.statusCode})',
@@ -493,13 +503,12 @@ class MangaBakaTracker implements BaseTracker {
     final future = _fetchAllLibraryUncached(auth);
     _inFlightLibrary = future;
     _inFlightLibraryToken = auth.token;
-    future.whenComplete(() {
+    return future.whenComplete(() {
       if (identical(_inFlightLibrary, future)) {
         _inFlightLibrary = null;
         _inFlightLibraryToken = null;
       }
     });
-    return future;
   }
 
   Future<List<TrackSearch>> _fetchAllLibraryUncached(
@@ -817,7 +826,7 @@ class MangaBakaTracker implements BaseTracker {
   };
 
   Future<Response> _get(Uri uri, _MangaBakaAuth auth) =>
-      http.get(uri, headers: _headers(auth));
+      http.get(uri, headers: _headers(auth)).timeout(const Duration(seconds: 15));
 }
 
 class _MangaBakaAuth {

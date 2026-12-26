@@ -760,6 +760,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
             mayEnterFullScreenOnItsOwn;
         // Delay fullscreen until after the first frame so the window is ready.
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
           setFullScreen(value: globalFullscreen);
           ref.read(fullscreenProvider.notifier).state = globalFullscreen;
           widget.desktopFullScreenPlayer.call(globalFullscreen);

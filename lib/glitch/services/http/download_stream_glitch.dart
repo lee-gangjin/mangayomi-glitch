@@ -21,6 +21,7 @@ StreamSubscription<List<int>> downloadToFileGlitch(
         await sink.flush();
       } catch (e, st) {
         failed = true;
+        sink.close().ignore();
         await subscription.cancel();
         onWriteFailed(e, st);
         return;

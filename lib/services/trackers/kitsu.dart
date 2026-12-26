@@ -109,9 +109,9 @@ class Kitsu extends _$Kitsu implements BaseTracker {
         "attributes": {
           "status": toKitsuStatus(track.status, isManga),
           "progress": track.lastChapterRead,
-          if (!isNew) "ratingTwenty": _toKitsuScore(track.score!),
-          if (!isNew) "startedAt": _convertDate(track.startedReadingDate!),
-          if (!isNew) "finishedAt": _convertDate(track.finishedReadingDate!),
+          if (!isNew) "ratingTwenty": _toKitsuScore(track.score ?? 0),
+          if (!isNew) "startedAt": _convertDate(track.startedReadingDate ?? 0),
+          if (!isNew) "finishedAt": _convertDate(track.finishedReadingDate ?? 0),
         },
         if (isNew)
           "relationships": {

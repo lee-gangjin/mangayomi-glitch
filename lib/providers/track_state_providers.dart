@@ -23,6 +23,8 @@ class TrackerSync extends _$TrackerSync {
   @override
   void build() {}
 
+  Ref get appRef => ref;
+
   Future<void> update(Track track, ItemType itemType) => ref
       .read(
         trackStateProvider(

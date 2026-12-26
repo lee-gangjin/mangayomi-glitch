@@ -93,7 +93,9 @@ class ExtensionStoreService {
               .get(Uri.parse('$baseUrl/repo.json'))
               .timeout(_requestTimeout);
           if (repoRes.statusCode == 200) {
-            final repoJson = jsonDecode(repoRes.body);
+            final repoJson = jsonDecode(
+              utf8.decode(_decompressIfGzipped(repoRes.bodyBytes)),
+            );
             if (repoJson is Map) {
               if (repoJson['index_v2'] != null &&
                   (repoJson['index_v2'] as String).isNotEmpty) {
