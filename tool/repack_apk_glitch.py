@@ -26,6 +26,10 @@ def libdeflate():
 
 
 def check_arm64(name, raw):
+    # Qualcomm Hexagon DSP/HTP skeleton libraries (32-bit ELF, EM_QDSP6=164)
+    # are loaded by FastRPC, not by the Android arm64 linker.
+    if raw[:6] == b'\x7fELF\x01\x01' and len(raw) > 20 and struct.unpack_from('<H', raw, 18)[0] == 164:
+        return
     if raw[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<H', raw, 18)[0] != 183:
         raise ValueError(f'Expected arm64 ELF: {name}')
     offset = struct.unpack_from('<Q', raw, 32)[0]
