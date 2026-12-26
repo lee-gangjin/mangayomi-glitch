@@ -498,6 +498,7 @@ class CustomExtendedNetworkImageProvider
       final StreamedResponse? response = await _tryGetResponse(resolved, own, chunkEvents); // GLITCH
 
       if (response == null || response.statusCode != HttpStatus.ok) {
+        unawaited(response?.stream.listen(null).cancel());
         return null;
       }
 

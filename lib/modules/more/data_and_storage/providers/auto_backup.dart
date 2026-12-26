@@ -44,7 +44,8 @@ class AutoBackupLocationState extends _$AutoBackupLocationState {
   }
 
   void set(String location) {
-    state = (p.join(_storageProvider!.path, "backup"), location);
+    final basePath = _storageProvider?.path;
+    state = (basePath != null ? p.join(basePath, "backup") : "", location);
     settingsRepository.update((s) => s.autoBackupLocation = location);
   }
 
@@ -82,19 +83,21 @@ Future<void> checkAndBackup(Ref ref) async {
     backupDirectory = await (storageProvider.getIosBackupDirectory());
   } else {
     final defaultDirectory = await storageProvider.getDefaultDirectory();
+    if (backupLocation.isEmpty && defaultDirectory == null) return;
     backupDirectory = Directory(
       backupLocation.isEmpty
           ? p.join(defaultDirectory!.path, "backup")
           : backupLocation,
     );
   }
-  await storageProvider.createDirectorySafely(backupDirectory!.path);
-  ref.read(
+  if (backupDirectory == null) return;
+  await storageProvider.createDirectorySafely(backupDirectory.path);
+  await ref.read(
     doBackUpProvider(
       list: ref.read(backupFrequencyOptionsStateProvider),
       path: backupDirectory.path,
       context: null,
-    ),
+    ).future,
   );
 }
 

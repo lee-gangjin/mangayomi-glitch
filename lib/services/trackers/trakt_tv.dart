@@ -92,7 +92,7 @@ class TraktTv extends _$TraktTv
       },
     );
     final result = await _makeGetRequest(url, accessToken);
-    final data = jsonDecode(result.body) as List?;
+    final data = jsonDecode(utf8.decode(result.bodyBytes)) as List?;
     return data?.map((e) {
           final type = isManga ? "movie" : "show";
           final typeName = type == 'movie' ? 'movies' : 'shows';
@@ -122,7 +122,7 @@ class TraktTv extends _$TraktTv
             ),
             startDate: e["first_aired"] ?? e[type]?["first_aired"] ?? "",
             publishingType: type,
-            publishingStatus: e["status"] ?? e[type]["status"],
+            publishingStatus: e["status"] ?? e[type]?["status"],
             trackingUrl:
                 "https://trakt.tv/$typeName/${e['ids']?['slug'] ?? e[type]?['ids']?['slug']}",
             syncId: syncId,
@@ -142,7 +142,8 @@ class TraktTv extends _$TraktTv
     final watchedUrl = Uri.parse('$_baseApiUrl/sync/watched/$type')
         .replace(queryParameters: {"extended": "full,images"});
     final watchedResult = await _makeGetRequest(watchedUrl, accessToken);
-    final watchedData = (jsonDecode(watchedResult.body) as List?) ?? [];
+    final watchedData =
+        (jsonDecode(utf8.decode(watchedResult.bodyBytes)) as List?) ?? [];
 
     return _parseTraktItems(watchedData);
   }
@@ -157,7 +158,8 @@ class TraktTv extends _$TraktTv
     final watchlistUrl = Uri.parse('$_baseApiUrl/sync/watchlist/$type')
         .replace(queryParameters: {"extended": "full,images"});
     final watchlistResult = await _makeGetRequest(watchlistUrl, accessToken);
-    final watchlistData = (jsonDecode(watchlistResult.body) as List?) ?? [];
+    final watchlistData =
+        (jsonDecode(utf8.decode(watchlistResult.bodyBytes)) as List?) ?? [];
 
     return _parseTraktItems(watchlistData);
   }
@@ -190,14 +192,14 @@ class TraktTv extends _$TraktTv
                     false
               ? 'https://wsrv.nl/?url=${e[itemType]?['images']?['poster'][0]}'
               : '',
-          title: e[itemType]['title'] ?? 'Unknown Title',
+          title: e[itemType]?['title'] ?? 'Unknown Title',
           score: double.tryParse(
             (e[itemType]?["rating"] as num?)?.toDouble().toStringAsFixed(2) ??
                 "",
           ),
           startDate: e[itemType]?["first_aired"] ?? "",
           publishingType: itemType,
-          publishingStatus: e[itemType]["status"],
+          publishingStatus: e[itemType]?["status"],
           trackingUrl:
               "https://trakt.tv/$typeName/${e[itemType]?['ids']?['slug']}",
           syncId: syncId,
@@ -221,7 +223,8 @@ class TraktTv extends _$TraktTv
           queryParameters: {"extended": "full", "page": "1", "limit": "3000"},
         );
     final historyResult = await _makeGetRequest(historyUrl, accessToken);
-    final historyData = jsonDecode(historyResult.body) as List?;
+    final historyData =
+        jsonDecode(utf8.decode(historyResult.bodyBytes)) as List?;
 
     if (historyData?.isNotEmpty ?? false) {
       final data = historyData!;
@@ -253,7 +256,8 @@ class TraktTv extends _$TraktTv
       final watchlistUrl = Uri.parse('$_baseApiUrl/sync/watchlist/$type')
           .replace(queryParameters: {"extended": "full"});
       final watchlistResult = await _makeGetRequest(watchlistUrl, accessToken);
-      final watchlistData = jsonDecode(watchlistResult.body) as List?;
+      final watchlistData =
+          jsonDecode(utf8.decode(watchlistResult.bodyBytes)) as List?;
 
       final inWatchlist =
           watchlistData?.any((e) {
@@ -287,7 +291,7 @@ class TraktTv extends _$TraktTv
       },
     );
     final result = await _makeGetRequest(url, accessToken);
-    final data = jsonDecode(result.body) as List?;
+    final data = jsonDecode(utf8.decode(result.bodyBytes)) as List?;
     return data?.map((e) {
           final type = e['type'];
           final typeName = e['type'] == 'movie' ? 'movies' : 'shows';
@@ -304,7 +308,7 @@ class TraktTv extends _$TraktTv
                 : (e[type]?['images']?['poster'] as List?)?.isNotEmpty ?? false
                 ? 'https://wsrv.nl/?url=${e[type]?['images']?['poster'][0]}'
                 : '',
-            title: e[type]['title'] ?? 'Unknown Title',
+            title: e[type]?['title'] ?? 'Unknown Title',
             score: double.tryParse(
               (e["rating"] ?? e[type]?["rating"] as num?)
                       ?.toDouble()
@@ -313,7 +317,7 @@ class TraktTv extends _$TraktTv
             ),
             startDate: e[type]?["first_aired"] ?? "",
             publishingType: type,
-            publishingStatus: e[type]["status"],
+            publishingStatus: e[type]?["status"],
             trackingUrl:
                 "https://trakt.tv/$typeName/${e[type]?['ids']?['slug']}",
             syncId: syncId,
@@ -355,7 +359,16 @@ class TraktTv extends _$TraktTv
                 },
               ],
             };
-      await _makePostRequest(watchlistUrl, accessToken, watchlistBody);
+      final watchlistRes = await _makePostRequest(
+        watchlistUrl,
+        accessToken,
+        watchlistBody,
+      );
+      if (watchlistRes.statusCode < 200 || watchlistRes.statusCode >= 300) {
+        throw StateError(
+          'Trakt watchlist update failed (${watchlistRes.statusCode})',
+        );
+      }
     } else {
       // 2. watching / completed -> History에 동기화
       // 실제로 본 에피소드 수를 결정: completed이고 totalChapter가 있으면 전체 수, 아니면 lastChapterRead
@@ -475,7 +488,7 @@ class TraktTv extends _$TraktTv
       final url = Uri.parse('$_baseApiUrl/shows/$mediaId/seasons')
           .replace(queryParameters: {'extended': 'episodes'});
       final result = await _makeGetRequest(url, accessToken);
-      final data = jsonDecode(result.body) as List?;
+      final data = jsonDecode(utf8.decode(result.bodyBytes)) as List?;
       if (data == null) return [];
 
       return data

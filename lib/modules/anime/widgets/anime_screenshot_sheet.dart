@@ -30,40 +30,46 @@ Future<void> showAnimeShareScreenshotActions(
     includeLibassSubtitles: includeSubtitles(),
   );
   onChanged?.call(false);
+  final manga = episode.manga.value;
   final name =
-      "${episode.manga.value!.name} ${episode.name} - ${currentPosition.toString()}"
+      "${manga?.name ?? ''} ${episode.name ?? ''} - ${currentPosition.toString()}"
           .replaceAll(RegExp(r'[^a-zA-Z0-9 .()\-\s]'), '_');
   await showShioriSheet<void>(
     sheetContext,
     builder: (context) => ImageActionsSheet(
       onSetCover: (context) async {
         final imageBytes = await screenshot();
-        if (!context.mounted) return;
+        if (!context.mounted || manga == null || imageBytes == null) return;
         final confirmed = await confirmUseAsMangaCover(context);
         if (!confirmed || !context.mounted) return;
-        await applyMangaCover(context, episode.manga.value!, imageBytes);
+        await applyMangaCover(context, manga, imageBytes);
         if (context.mounted) Navigator.pop(context);
       },
       onShare: (context) async {
         final imageBytes = await screenshot();
-        if (context.mounted) {
-          final box = context.findRenderObject() as RenderBox?;
-          await shareOrCopy(
-            ShareParams(
-              files: [
-                XFile.fromData(imageBytes!, name: name, mimeType: 'image/png'),
-              ],
-              sharePositionOrigin: box!.localToGlobal(Offset.zero) & box.size,
-            ),
-            fallbackName: name,
-          );
-        }
+        if (!context.mounted || imageBytes == null) return;
+        final box = context.findRenderObject() as RenderBox?;
+        await shareOrCopy(
+          ShareParams(
+            files: [
+              XFile.fromData(imageBytes, name: name, mimeType: 'image/png'),
+            ],
+            sharePositionOrigin: box != null
+                ? box.localToGlobal(Offset.zero) & box.size
+                : null,
+          ),
+          fallbackName: name,
+        );
       },
       onSave: (context) async {
         final imageBytes = await screenshot();
         final dir = await StorageProvider().getGalleryDirectory();
-        final file = File(path.join(dir!.path, "$name.png"));
-        file.writeAsBytesSync(imageBytes!);
+        if (imageBytes == null || dir == null) {
+          if (context.mounted) botToast(context.l10n.failed, second: 3);
+          return;
+        }
+        final file = File(path.join(dir.path, "$name.png"));
+        file.writeAsBytesSync(imageBytes);
         if (context.mounted) {
           botToast(context.l10n.picture_saved, second: 3);
         }

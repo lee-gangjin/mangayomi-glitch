@@ -25,19 +25,17 @@ class Tracks extends _$Tracks {
     }); // GLITCH
   }
 
-  void login(TrackPreference trackPreference) {
-    trackRepository.savePreference(trackPreference).then((_) {
-      if (ref.mounted) ref.invalidateSelf();
-    });
+  Future<void> login(TrackPreference trackPreference) async {
+    await trackRepository.savePreference(trackPreference);
+    if (ref.mounted) ref.invalidateSelf();
   }
 
-  void logout() {
+  Future<void> logout() async {
     final id = syncId;
     if (id == null) return;
     trackerLibraryCacheRepository.deleteByPrefix('$id-');
-    trackRepository.deletePreference(id).then((_) {
-      if (ref.mounted) ref.invalidateSelf();
-    });
+    await trackRepository.deletePreference(id);
+    if (ref.mounted) ref.invalidateSelf();
   }
 
   void updateTrackManga(Track track, ItemType itemType) {

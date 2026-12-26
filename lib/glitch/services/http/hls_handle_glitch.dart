@@ -130,6 +130,7 @@ extension HlsHandleGlitch on HlsProxyService {
         if (!isPlaylist && upstreamResponse.contentLength != null) {
           request.response.contentLength = upstreamResponse.contentLength!;
         }
+        unawaited(upstreamResponse.stream.listen(null).cancel());
         await request.response.close();
         return;
       }

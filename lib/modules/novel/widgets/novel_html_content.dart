@@ -88,10 +88,10 @@ class NovelScrollProgressBanner extends StatelessWidget {
                 Expanded(
                   child: Container(
                     color: Color(
-                      int.parse(
+                      int.tryParse(
                         'FF${customBackgroundColor.replaceAll('#', '')}',
                         radix: 16,
-                      ),
+                      ) ?? 0xFFFFFFFF,
                     ),
                     child: Center(
                       child: Padding(
@@ -100,10 +100,10 @@ class NovelScrollProgressBanner extends StatelessWidget {
                           displayLabel,
                           style: TextStyle(
                             color: Color(
-                              int.parse(
+                              int.tryParse(
                                 'FF${customTextColor.replaceAll('#', '')}',
                                 radix: 16,
-                              ),
+                              ) ?? 0xFF000000,
                             ),
                             fontSize: context.shiori.text.row.fontSize,
                             fontWeight: FontWeight.bold,

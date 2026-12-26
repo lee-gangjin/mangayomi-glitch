@@ -997,6 +997,11 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     _isCompleted.dispose();
     _tempPosition.dispose();
     _fit.dispose();
+    _chapterMarks.dispose();
+    _currentChapterMark.dispose();
+    _selectedShader.dispose();
+    _customButton.dispose();
+    _customButtons.dispose();
     _isLocked.dispose();
     _skipRanges.dispose();
     _autoplayNext.dispose();

@@ -44,7 +44,9 @@ class _SubtitlesWidgetSearchState extends ConsumerState<SubtitlesWidgetSearch> {
   initState() {
     super.initState();
     // After the first frame, so the sheet is up before the network is.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _search());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _search();
+    });
   }
 
   /// Runs [load] behind the loading state, and shows its failure if any.
@@ -300,10 +302,14 @@ class _SubtitlesWidgetSearchState extends ConsumerState<SubtitlesWidgetSearch> {
               widget.chapter.manga.value?.source == "local"
           ? Directory(path.dirname(resolvedArchivePath))
           : null;
-      final chapterDirectory = (await storageProvider.getMangaChapterDirectory(
+      final chapterDirectory = await storageProvider.getMangaChapterDirectory(
         widget.chapter,
         mangaMainDirectory: animeDir,
-      ))!;
+      );
+      if (chapterDirectory == null) {
+        if (mounted) botToast(context.l10n.failed);
+        return;
+      }
       final subtitleFile = File(
         path.join(
           '${chapterDirectory.path}_subtitles',

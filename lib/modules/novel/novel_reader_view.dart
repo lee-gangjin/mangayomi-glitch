@@ -315,7 +315,8 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
                 manga.source!,
                 manga.sourceId,
                 installedOnly: true,
-              )!;
+              );
+              if (source == null) return;
               final url = chapter.url!.startsWith('/')
                   ? '${source.baseUrl}/${chapter.url!}'
                   : chapter.url!;

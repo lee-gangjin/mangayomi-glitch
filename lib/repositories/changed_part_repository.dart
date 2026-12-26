@@ -23,6 +23,7 @@ class ChangedPartRepository {
       isar.changedParts.filter().idIsNotNull().findAllSync();
 
   List<ChangedPart> getByActions(List<ActionType> actionTypes) {
+    if (actionTypes.isEmpty) return [];
     var query = isar.changedParts
         .filter()
         .idIsNotNull()
@@ -53,12 +54,12 @@ class ChangedPartRepository {
     bool writeTxn, {
     int? clientId,
   }) {
-    final changedPart = isar.changedParts
-        .filter()
-        .actionTypeEqualTo(action)
-        .isarIdEqualTo(isarId)
-        .findFirstSync();
     void putChangedPart() {
+      final changedPart = isar.changedParts
+          .filter()
+          .actionTypeEqualTo(action)
+          .isarIdEqualTo(isarId)
+          .findFirstSync();
       if (changedPart != null) {
         isar.changedParts.putSync(
           changedPart
@@ -93,12 +94,12 @@ class ChangedPartRepository {
     bool writeTxn, {
     int? clientId,
   }) async {
-    final changedPart = isar.changedParts
-        .filter()
-        .actionTypeEqualTo(action)
-        .isarIdEqualTo(isarId)
-        .findFirstSync();
     Future<void> putChangedPart() async {
+      final changedPart = isar.changedParts
+          .filter()
+          .actionTypeEqualTo(action)
+          .isarIdEqualTo(isarId)
+          .findFirstSync();
       if (changedPart != null) {
         await isar.changedParts.put(
           changedPart
@@ -127,6 +128,7 @@ class ChangedPartRepository {
   }
 
   Future<void> clear(List<ActionType> actions, bool txn) async {
+    if (actions.isEmpty) return;
     var temp = isar.changedParts.filter().actionTypeEqualTo(actions.first);
     for (ActionType action in actions.skip(1)) {
       temp = temp.or().actionTypeEqualTo(action);
