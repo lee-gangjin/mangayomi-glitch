@@ -1,5 +1,6 @@
 import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/providers/browse_state_provider.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
 import 'package:mangayomi/services/extension_update.dart';
@@ -61,11 +62,26 @@ Future<void> fetchItemSourcesList(
 
   // Every repository is read before any update is chosen, so the choice is
   // made among all of them rather than by whichever was read first.
+  final fetched = await Future.wait([
+    for (final repo in repos)
+      fetchRepoSources(repo: repo, itemType: itemType).then<List<Source>?>(
+        (listed) => listed,
+        onError: (Object e, StackTrace st) {
+          AppLogger.log(
+            'fetchItemSources: repo fetch failed: ${e.runtimeType}\n$st', // GLITCH
+            logLevel: LogLevel.error,
+          );
+          return null;
+        },
+      ),
+  ]);
   final offers = <int, List<ExtensionOffer>>{};
   final readRepos = <String>{};
-  for (final repo in repos) {
+  for (var i = 0; i < repos.length; i++) {
+    final repo = repos[i];
+    final listed = fetched[i];
+    if (listed == null) continue;
     try {
-      final listed = await fetchRepoSources(repo: repo, itemType: itemType);
       await recordRepoSources(listed, repo, itemType);
       if (listed.isNotEmpty && repo.jsonUrl != null) {
         readRepos.add(repoKeyGlitch(repo.jsonUrl!));

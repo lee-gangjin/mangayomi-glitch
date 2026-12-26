@@ -27,6 +27,8 @@ class ExtensionStoreFetchResult {
 }
 
 class ExtensionStoreService {
+  static const _requestTimeout = Duration(seconds: 15);
+
   static List<int> _decompressIfGzipped(List<int> bytes) {
     if (bytes.length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B) {
       try {
@@ -58,16 +60,19 @@ class ExtensionStoreService {
       var currentUrl = indexUrl;
       http.Response response;
       try {
-        response = await client.get(Uri.parse(currentUrl));
+        response = await client
+            .get(Uri.parse(currentUrl))
+            .timeout(_requestTimeout);
       } on SocketException {
         await Future<void>.delayed(const Duration(milliseconds: 300));
-        response = await client.get(Uri.parse(currentUrl));
+        response = await client
+            .get(Uri.parse(currentUrl))
+            .timeout(_requestTimeout);
       } on http.ClientException {
         await Future<void>.delayed(const Duration(milliseconds: 300));
-        response = await client.get(Uri.parse(currentUrl));
-      } on TimeoutException {
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        response = await client.get(Uri.parse(currentUrl));
+        response = await client
+            .get(Uri.parse(currentUrl))
+            .timeout(_requestTimeout);
       }
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
         return null;
@@ -84,7 +89,9 @@ class ExtensionStoreService {
         String? repoWebsite;
         final baseUrl = repoDirectoryGlitch(currentUrl); // GLITCH
         try {
-          final repoRes = await client.get(Uri.parse('$baseUrl/repo.json'));
+          final repoRes = await client
+              .get(Uri.parse('$baseUrl/repo.json'))
+              .timeout(_requestTimeout);
           if (repoRes.statusCode == 200) {
             final repoJson = jsonDecode(repoRes.body);
             if (repoJson is Map) {
@@ -181,7 +188,9 @@ class ExtensionStoreService {
         final resolvedListUrl = Uri.parse(indexUrl)
             .resolve(store.extensionListUrl)
             .toString();
-        final listRes = await client.get(Uri.parse(resolvedListUrl));
+        final listRes = await client
+            .get(Uri.parse(resolvedListUrl))
+            .timeout(_requestTimeout);
         if (listRes.statusCode == 200 && listRes.bodyBytes.isNotEmpty) {
           final listBytes = _decompressIfGzipped(listRes.bodyBytes);
           if (listBytes.isNotEmpty && listBytes[0] == 0x7B) {
@@ -260,7 +269,9 @@ class ExtensionStoreService {
         final listUrl = Uri.parse(indexUrl)
             .resolve(jsonMap['extensionListUrl'] as String)
             .toString();
-        final listRes = await client.get(Uri.parse(listUrl));
+        final listRes = await client
+            .get(Uri.parse(listUrl))
+            .timeout(_requestTimeout);
         if (listRes.statusCode == 200) {
           final listBytes = _decompressIfGzipped(listRes.bodyBytes);
           final jsonList = jsonDecode(utf8.decode(listBytes));

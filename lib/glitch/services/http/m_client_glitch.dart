@@ -3,7 +3,9 @@ part of '../../../services/http/m_client.dart';
 Client defaultClientGlitch() => GlitchCertificateClient(
   (ignoreErrors, exitPort) => IOClient(
     glitchConfigureCertificateValidation(
-      HttpClient()..findProxy = exitFindProxyGlitch(exitPort),
+      HttpClient()
+        ..connectionTimeout = const Duration(seconds: 15)
+        ..findProxy = exitFindProxyGlitch(exitPort),
       ignoreErrors,
     ),
   ),

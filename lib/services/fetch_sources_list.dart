@@ -64,7 +64,9 @@ Future<List<Source>> fetchRepoSources({
   } else {
     // Fallback parsing for non-Mihon direct JSON lists (LNReader or custom format)
     try {
-      final req = await http.get(Uri.parse(url));
+      final req = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 15));
       if (req.statusCode == 200) {
         final decoded = jsonDecode(req.body);
         if (decoded is List) {

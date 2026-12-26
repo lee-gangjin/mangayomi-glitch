@@ -15,9 +15,11 @@ Future<ExtensionStoreFetchResult?> readCatalogGlitch(
   InterceptedClient client,
 ) => _pending.putIfAbsent(
   url,
-  () => ExtensionStoreService.fetchStore(url, client).whenComplete(() {
-    _pending.remove(url);
-  }),
+  () => ExtensionStoreService.fetchStore(url, client)
+      .timeout(const Duration(seconds: 30), onTimeout: () => null)
+      .whenComplete(() {
+        _pending.remove(url);
+      }),
 );
 
 Future<void> installOnceGlitch(Source source, Future<void> Function() install) {
@@ -42,7 +44,9 @@ Future<http.Response> downloadExtensionGlitch(
   String url,
 ) async {
   try {
-    final response = await client.get(Uri.parse(url));
+    final response = await client
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 30));
     if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
       return response;
     }
