@@ -293,12 +293,69 @@ class MangaBakaTracker implements BaseTracker {
     bool isManga = true,
     String rankingType = '',
   }) async {
-    return const [];
+    final sortBy = rankingType.isEmpty ? 'popularity_asc' : rankingType;
+    final uri = Uri.parse('$_baseApiUrl/v1/series/search').replace(
+      queryParameters: {'sort_by': sortBy, 'limit': '30'},
+    );
+    final response = await http.get(uri, headers: _headers(_getAuth()));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'MangaBaka general fetch failed (${response.statusCode})',
+      );
+    }
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) return const [];
+    final list = decoded['data'] as List<dynamic>? ?? const [];
+    return [
+      for (final raw in list)
+        if (raw is Map<String, dynamic>)
+          if (_toTrackSearch(raw) case final item?) item,
+    ];
   }
+
+  static Future<List<TrackSearch>>? _inFlightLibrary;
+  static String? _inFlightLibraryToken;
 
   @override
   Future<List<TrackSearch>> fetchUserData({bool isManga = true}) async {
+    final all = await _fetchAllLibrary();
+    return all
+        .where(
+          (item) =>
+              item.status == TrackStatus.reading.name ||
+              item.status == TrackStatus.reReading.name,
+        )
+        .toList();
+  }
+
+  Future<List<TrackSearch>> fetchPlanningData({bool isManga = true}) async {
+    final all = await _fetchAllLibrary();
+    return all
+        .where((item) => item.status == TrackStatus.planToRead.name)
+        .toList();
+  }
+
+  Future<List<TrackSearch>> _fetchAllLibrary() {
     final auth = _requireAuth();
+    final existing = _inFlightLibrary;
+    if (existing != null && _inFlightLibraryToken == auth.token) {
+      return existing;
+    }
+    final future = _fetchAllLibraryUncached(auth);
+    _inFlightLibrary = future;
+    _inFlightLibraryToken = auth.token;
+    future.whenComplete(() {
+      if (identical(_inFlightLibrary, future)) {
+        _inFlightLibrary = null;
+        _inFlightLibraryToken = null;
+      }
+    });
+    return future;
+  }
+
+  Future<List<TrackSearch>> _fetchAllLibraryUncached(
+    _MangaBakaAuth auth,
+  ) async {
     const pageSize = 50;
     const maxPages = 20;
     final list = <dynamic>[];

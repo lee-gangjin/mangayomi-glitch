@@ -244,9 +244,17 @@ class TrackState extends _$TrackState {
     return await tracker.fetchUserData(isManga: _isManga);
   }
 
-  // AniList exclusive: Plan to read / Plan to watch
+  // AniList / MangaBaka: Plan to read / Plan to watch
   Future<List<TrackSearch>?> fetchPlanningData() async {
     final syncId = track!.syncId!;
+    if (syncId == TrackerProviders.mangaBaka.syncId) {
+      final tracker = MangaBakaTracker(
+        syncId: syncId,
+        itemType: itemType,
+        widgetRef: widgetRef,
+      );
+      return await tracker.fetchPlanningData(isManga: _isManga);
+    }
     if (syncId != TrackerProviders.anilist.syncId) return [];
     final tracker = widgetRef.read(
       anilistProvider(

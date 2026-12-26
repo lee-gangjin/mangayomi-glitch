@@ -51,6 +51,41 @@ List<TrackLibrarySection> _sectionsMangaBaka(WidgetRef ref, int syncId) => [
     syncId: syncId,
     func: _fetchUserData(ref, syncId, ItemType.manga),
   ),
+  TrackLibrarySection(
+    name: 'Plan to read',
+    syncId: syncId,
+    func: _fetchPlanningData(ref, syncId, ItemType.manga),
+  ),
+  TrackLibrarySection(
+    name: 'Popular',
+    syncId: syncId,
+    func: _fetchGeneralData(
+      ref,
+      syncId,
+      ItemType.manga,
+      rankingType: 'popularity_asc',
+    ),
+  ),
+  TrackLibrarySection(
+    name: 'Top Rated',
+    syncId: syncId,
+    func: _fetchGeneralData(
+      ref,
+      syncId,
+      ItemType.manga,
+      rankingType: 'score_desc',
+    ),
+  ),
+  TrackLibrarySection(
+    name: 'Latest',
+    syncId: syncId,
+    func: _fetchGeneralData(
+      ref,
+      syncId,
+      ItemType.manga,
+      rankingType: 'latest',
+    ),
+  ),
 ];
 
 /// One shelf per status, in the order the tracking sheet lists them.
