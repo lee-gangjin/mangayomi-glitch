@@ -490,7 +490,11 @@ void _showImportResultToast(
       if (safetyBackupPath != null)
         ShioriToastAction(
           l10n.roll_back,
-          () => offerLibraryRollback(context, ref, safetyBackupPath),
+          () {
+            if (context.mounted) {
+              offerLibraryRollback(context, ref, safetyBackupPath);
+            }
+          },
         ),
     ],
   );

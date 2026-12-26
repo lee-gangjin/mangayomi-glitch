@@ -62,6 +62,10 @@ class AutoTrackSettingsGlitch {
 
 AutoTrackSettingsGlitch? _cachedSettings;
 
+void resetAutoTrackSettingsCacheGlitch() {
+  _cachedSettings = null;
+}
+
 /// Dynamically returns all tracker providers applicable to manga/novel or anime
 /// so any newly added `TrackerProviders` entry appears automatically.
 List<TrackerProviders> autoTrackCandidatesForGlitch({required bool isAnime}) {
@@ -151,7 +155,7 @@ Future<void> setAutoTrackOnFavoriteEnabled(bool enabled) async {
   await saveAutoTrackSettingsGlitch(current.copyWith(enabled: enabled));
 }
 
-BaseTracker? _buildTracker(int syncId, ItemType itemType, dynamic appRef) {
+BaseTracker? buildTrackerForGlitch(int syncId, ItemType itemType, dynamic appRef) {
   return switch (syncId) {
     1 => appRef.read(
       myAnimeListProvider(
@@ -234,7 +238,7 @@ void triggerAutoTrackOnFavorite({
       if (trackRepository.findPreferenceBySyncId(provider.syncId) == null) {
         continue;
       }
-      final tracker = _buildTracker(provider.syncId, manga.itemType, appRef);
+      final tracker = buildTrackerForGlitch(provider.syncId, manga.itemType, appRef);
       if (tracker != null) {
         targets.add((provider.syncId, provider.name, tracker));
       }

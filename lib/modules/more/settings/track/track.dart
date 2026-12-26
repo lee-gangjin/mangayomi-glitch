@@ -8,6 +8,8 @@ import 'package:mangayomi/glitch/services/auto_track_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
+import 'package:mangayomi/models/track_search.dart';
+import 'package:mangayomi/providers/track_state_providers.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/modules/more/settings/track/providers/track_providers.dart';
 import 'package:mangayomi/modules/more/settings/track/widgets/track_listile.dart';
@@ -163,18 +165,17 @@ class TrackScreen extends ConsumerWidget {
                       onTap: () => context.push('/manageTrackers'),
                     ),
                     if (entries.any(
-                          (e) => e.syncId == TrackerProviders.anilist.syncId,
-                        ) &&
-                        entries.any(
-                          (e) => e.syncId == TrackerProviders.mangaBaka.syncId,
-                        ))
+                      (e) =>
+                          e.syncId != null &&
+                          e.syncId != TrackerProviders.local.syncId,
+                    ))
                       ShioriSettingRow(
                         icon: Symbols.sync_rounded,
-                        title: 'AniList → MangaBaka 일괄 연동',
-                        subtitle: '보관함의 AniList 연동 작품을 망가바카에도 함께 연동',
+                        title: '트래커 일괄 연동 (A → B)',
+                        subtitle: '원본 트래커 작품을 다른 트래커로 복사 또는 이동',
                         trailing: const Icon(Symbols.chevron_forward_rounded),
                         onTap: () =>
-                            _showAniListToMangaBakaSyncDialog(context, ref),
+                            _showTrackerMigrateDialog(context, ref, entries),
                       ),
                   ],
                 ),
@@ -535,57 +536,47 @@ class _AutoTrackSwitchRowState extends State<_AutoTrackSwitchRow> {
   }
 }
 
-Future<void> _showAniListToMangaBakaSyncDialog(
+bool _trackerSupportsType(TrackerProviders provider, ItemType type) {
+  if (provider == TrackerProviders.mangaBaka) {
+    return type != ItemType.anime;
+  }
+  if (provider == TrackerProviders.simkl ||
+      provider == TrackerProviders.trakt) {
+    return type == ItemType.anime;
+  }
+  return true;
+}
+
+Future<void> _showTrackerMigrateDialog(
   BuildContext context,
   WidgetRef ref,
+  List<TrackPreference> entries,
 ) async {
-  final anilistTracks = [
-    ...trackRepository.getBySyncIdAndItemType(
-      TrackerProviders.anilist.syncId,
-      ItemType.manga,
-    ),
-    ...trackRepository.getBySyncIdAndItemType(
-      TrackerProviders.anilist.syncId,
-      ItemType.novel,
-    ),
-  ].where((t) => t.mangaId != null).toList();
-
-  final existingKeys = {
-    for (final t in [
-      ...trackRepository.getBySyncIdAndItemType(
-        TrackerProviders.mangaBaka.syncId,
-        ItemType.manga,
-      ),
-      ...trackRepository.getBySyncIdAndItemType(
-        TrackerProviders.mangaBaka.syncId,
-        ItemType.novel,
-      ),
-    ])
-      if (t.mangaId != null) '${t.itemType.index}:${t.mangaId}',
+  final loggedInIds = {
+    for (final e in entries)
+      if (e.syncId != null && e.syncId != TrackerProviders.local.syncId)
+        e.syncId!,
   };
-
-  final seenPending = <String>{};
-  final pending = [
-    for (final t in anilistTracks)
-      if (!existingKeys.contains('${t.itemType.index}:${t.mangaId}') &&
-          seenPending.add('${t.itemType.index}:${t.mangaId}'))
-        t,
+  final sourceOptions = [
+    for (final p in TrackerProviders.values)
+      if (p != TrackerProviders.local &&
+          trackRepository.countBySyncId(p.syncId) > 0)
+        p,
   ];
-  final alreadyLinked = existingKeys
-      .where(
-        (k) => anilistTracks.any((t) => '${t.itemType.index}:${t.mangaId}' == k),
-      )
-      .length;
+  final targetOptions = [
+    for (final p in TrackerProviders.values)
+      if (p != TrackerProviders.local && loggedInIds.contains(p.syncId)) p,
+  ];
 
-  if (pending.isEmpty) {
+  if (sourceOptions.isEmpty || targetOptions.isEmpty) {
     await showDialog(
       context: context,
       builder: (context) => ShioriDialog(
-        title: 'AniList → MangaBaka 일괄 연동',
+        title: '트래커 일괄 연동 (A → B)',
         content: Text(
-          anilistTracks.isEmpty
-              ? '연동된 AniList 만화/소설 작품이 없습니다.'
-              : '모든 AniList 작품(${alreadyLinked}개)이 이미 망가바카에 연동되어 있습니다.',
+          sourceOptions.isEmpty
+              ? '로컬에 연동된 트래커 작품이 없습니다.'
+              : '대상으로 선택할 로그인된 트래커가 없습니다.',
         ),
         actions: [
           ShioriButton(
@@ -598,6 +589,137 @@ Future<void> _showAniListToMangaBakaSyncDialog(
     return;
   }
 
+  TrackerProviders source = sourceOptions.first;
+  TrackerProviders target = targetOptions.firstWhere(
+    (p) => p != source,
+    orElse: () => targetOptions.first,
+  );
+  var moveMode = false;
+
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        final canStart = source != target;
+        return ShioriDialog(
+          title: '트래커 일괄 연동 (A → B)',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: ShioriSpace.s12,
+            children: [
+              DropdownButtonFormField<TrackerProviders>(
+                initialValue: source,
+                decoration: const InputDecoration(labelText: '원본 트래커 (A)'),
+                items: [
+                  for (final p in sourceOptions)
+                    DropdownMenuItem(value: p, child: Text(p.name)),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() {
+                    source = v;
+                    if (target == source) {
+                      target = targetOptions.firstWhere(
+                        (p) => p != source,
+                        orElse: () => target,
+                      );
+                    }
+                  });
+                },
+              ),
+              DropdownButtonFormField<TrackerProviders>(
+                initialValue: target,
+                decoration: const InputDecoration(labelText: '대상 트래커 (B)'),
+                items: [
+                  for (final p in targetOptions)
+                    DropdownMenuItem(value: p, child: Text(p.name)),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => target = v);
+                },
+              ),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('이동 모드 (성공 시 A 로컬 연결 제거)'),
+                subtitle: const Text('해제 시 동시 연동(복사) — 원격 A 기록은 유지됩니다'),
+                value: moveMode,
+                onChanged: (v) => setState(() => moveMode = v ?? false),
+              ),
+            ],
+          ),
+          actions: [
+            ShioriButton.quiet(
+              label: '취소',
+              onPressed: () => Navigator.pop(dialogContext, false),
+            ),
+            ShioriButton(
+              label: '시작',
+              onPressed: canStart
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+
+  final sourceTracks = [
+    for (final type in ItemType.values)
+      if (_trackerSupportsType(target, type))
+        ...trackRepository.getBySyncIdAndItemType(source.syncId, type),
+  ].where((t) => t.mangaId != null).toList();
+
+  final existingKeys = {
+    for (final type in ItemType.values)
+      if (_trackerSupportsType(target, type))
+        for (final t in trackRepository.getBySyncIdAndItemType(
+          target.syncId,
+          type,
+        ))
+          if (t.mangaId != null) '${t.itemType.index}:${t.mangaId}',
+  };
+
+  final seenPending = <String>{};
+  final pending = [
+    for (final t in sourceTracks)
+      if (!existingKeys.contains('${t.itemType.index}:${t.mangaId}') &&
+          seenPending.add('${t.itemType.index}:${t.mangaId}'))
+        t,
+  ];
+  final alreadyLinked = existingKeys
+      .where(
+        (k) => sourceTracks.any((t) => '${t.itemType.index}:${t.mangaId}' == k),
+      )
+      .length;
+
+  if (pending.isEmpty) {
+    await showDialog(
+      context: context,
+      builder: (context) => ShioriDialog(
+        title: '${source.name} → ${target.name} 연동',
+        content: Text(
+          sourceTracks.isEmpty
+              ? '${source.name}에서 ${target.name}(으)로 옮길 호환 작품이 없습니다.'
+              : '모든 호환 작품($alreadyLinked개)이 이미 ${target.name}에 연동되어 있습니다.',
+        ),
+        actions: [
+          ShioriButton(
+            label: '확인',
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
+
+  final appRef = ref.read(trackerSyncProvider.notifier).appRef;
   var started = false;
   var cancelled = false;
   var done = false;
@@ -612,52 +734,120 @@ Future<void> _showAniListToMangaBakaSyncDialog(
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) {
         Future<void> run() async {
-          final tracker = MangaBakaTracker(
-            syncId: TrackerProviders.mangaBaka.syncId,
-            itemType: ItemType.manga,
-            widgetRef: ref,
-          );
-          for (final ani in pending) {
+          for (final src in pending) {
             if (cancelled) break;
-            final title = (ani.title ?? '').trim();
+            final title = (src.title ?? '').trim();
+            final isManga = src.itemType != ItemType.anime;
             if (dialogContext.mounted) {
-              setState(() => currentTitle = title.isEmpty ? 'ID ${ani.mediaId}' : title);
+              setState(
+                () => currentTitle = title.isEmpty ? 'ID ${src.mediaId}' : title,
+              );
             }
             try {
-              final matched = await tracker.findSeriesByAniList(
-                anilistId: ani.mediaId,
-                title: title,
+              final tracker = buildTrackerForGlitch(
+                target.syncId,
+                src.itemType,
+                appRef,
               );
+              if (tracker == null) {
+                unmatched.add(title.isEmpty ? 'ID ${src.mediaId}' : title);
+                processed++;
+                if (dialogContext.mounted) setState(() {});
+                continue;
+              }
+
+              TrackSearch? matched;
+              if (target == TrackerProviders.mangaBaka &&
+                  tracker is MangaBakaTracker) {
+                matched = (await tracker
+                        .resolveSeriesWithHints(
+                          anilistId: source == TrackerProviders.anilist
+                              ? src.mediaId
+                              : null,
+                          title: title,
+                        )
+                        .timeout(const Duration(seconds: 12)))
+                    .series;
+              } else if (source == TrackerProviders.mangaBaka &&
+                  target == TrackerProviders.anilist &&
+                  title.isNotEmpty) {
+                final mb = MangaBakaTracker(
+                  syncId: TrackerProviders.mangaBaka.syncId,
+                  itemType: src.itemType,
+                  widgetRef: appRef,
+                );
+                final resolved = await mb
+                    .resolveSeriesWithHints(title: title)
+                    .timeout(const Duration(seconds: 12));
+                final hintId = resolved.anilistId;
+                final hintTitle = resolved.altTitle;
+                if (hintId != null && hintId > 0) {
+                  matched = TrackSearch(
+                    mediaId: hintId,
+                    syncId: target.syncId,
+                    title: hintTitle ?? title,
+                    trackingUrl:
+                        'https://anilist.co/${isManga ? 'manga' : 'anime'}/$hintId',
+                  );
+                } else {
+                  final q = hintTitle ?? title;
+                  final results = await tracker
+                      .search(q, isManga)
+                      .timeout(const Duration(seconds: 12));
+                  final normQ = q.trim().toLowerCase();
+                  for (final item in results) {
+                    if ((item.title ?? '').trim().toLowerCase() == normQ) {
+                      matched = item;
+                      break;
+                    }
+                  }
+                }
+              } else if (title.isNotEmpty) {
+                final results = await tracker
+                    .search(title, isManga)
+                    .timeout(const Duration(seconds: 12));
+                final norm = title.toLowerCase();
+                for (final item in results) {
+                  if ((item.title ?? '').trim().toLowerCase() == norm) {
+                    matched = item;
+                    break;
+                  }
+                }
+              }
+
               if (matched == null || matched.mediaId == null) {
-                unmatched.add(title.isEmpty ? 'ID ${ani.mediaId}' : title);
+                unmatched.add(title.isEmpty ? 'ID ${src.mediaId}' : title);
               } else {
                 final candidate = Track(
-                  mangaId: ani.mangaId,
-                  syncId: TrackerProviders.mangaBaka.syncId,
+                  mangaId: src.mangaId,
+                  syncId: target.syncId,
                   mediaId: matched.mediaId,
-                  itemType: ani.itemType,
+                  itemType: src.itemType,
                   title: matched.title ?? title,
                   trackingUrl: matched.trackingUrl,
                   totalChapter: (matched.totalChapter ?? 0) > 0
                       ? matched.totalChapter
-                      : (ani.totalChapter ?? 0),
-                  status: ani.status,
-                  lastChapterRead: ani.lastChapterRead ?? 0,
-                  score: ani.score ?? 0,
-                  startedReadingDate: ani.startedReadingDate ?? 0,
-                  finishedReadingDate: ani.finishedReadingDate ?? 0,
+                      : (src.totalChapter ?? 0),
+                  status: src.status,
+                  lastChapterRead: src.lastChapterRead ?? 0,
+                  score: src.score ?? 0,
+                  startedReadingDate: src.startedReadingDate ?? 0,
+                  finishedReadingDate: src.finishedReadingDate ?? 0,
                 );
-                final remote = await tracker.findLibItem(
-                  Track(
-                    mangaId: ani.mangaId,
-                    syncId: TrackerProviders.mangaBaka.syncId,
-                    mediaId: matched.mediaId,
-                    itemType: ani.itemType,
-                    title: matched.title ?? title,
-                    status: ani.status,
-                  ),
-                  true,
-                );
+                final remote = await tracker
+                    .findLibItem(
+                      Track(
+                        mangaId: src.mangaId,
+                        syncId: target.syncId,
+                        mediaId: matched.mediaId,
+                        itemType: src.itemType,
+                        title: matched.title ?? title,
+                        trackingUrl: matched.trackingUrl,
+                        status: src.status,
+                      ),
+                      isManga,
+                    )
+                    .timeout(const Duration(seconds: 12));
                 var needsRemoteUpdate = remote == null;
                 if (remote != null) {
                   candidate.libraryId = remote.libraryId;
@@ -688,13 +878,18 @@ Future<void> _showAniListToMangaBakaSyncDialog(
                   }
                 }
                 final saved = needsRemoteUpdate
-                    ? await tracker.update(candidate, true)
+                    ? await tracker
+                          .update(candidate, isManga)
+                          .timeout(const Duration(seconds: 15))
                     : candidate;
                 await trackRepository.save(saved);
+                if (moveMode && src.id != null) {
+                  await trackRepository.delete(src);
+                }
                 linked++;
               }
             } catch (_) {
-              unmatched.add(title.isEmpty ? 'ID ${ani.mediaId}' : title);
+              unmatched.add(title.isEmpty ? 'ID ${src.mediaId}' : title);
             }
             processed++;
             if (dialogContext.mounted) {
@@ -713,7 +908,7 @@ Future<void> _showAniListToMangaBakaSyncDialog(
 
         if (!done) {
           return ShioriDialog(
-            title: 'AniList → MangaBaka 연동 중',
+            title: '${source.name} → ${target.name} 연동 중',
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -745,20 +940,25 @@ Future<void> _showAniListToMangaBakaSyncDialog(
             ? '\n...외 ${unmatched.length - 10}개'
             : '';
         return ShioriDialog(
-          title: 'AniList → MangaBaka 연동 결과',
+          title: '${source.name} → ${target.name} 연동 결과',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: ShioriSpace.s8,
             children: [
-              Text('새로 연동: ${linked}개'),
-              Text('이미 연동됨: ${alreadyLinked}개'),
+              Text('새로 연동: $linked개'),
+              Text('이미 연동됨: $alreadyLinked개'),
               Text('미매칭/실패: ${unmatched.length}개'),
               if (unmatched.isNotEmpty) ...[
                 const SizedBox(height: ShioriSpace.s4),
-                Text(
-                  '$preview$extra',
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 180),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      '$preview$extra',
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                  ),
                 ),
               ],
             ],

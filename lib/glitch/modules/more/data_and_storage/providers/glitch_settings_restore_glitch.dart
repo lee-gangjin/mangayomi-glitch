@@ -1,5 +1,6 @@
 import 'package:mangayomi/glitch/providers/cast_assistant_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_assistant_glitch.dart';
+import 'package:mangayomi/glitch/services/auto_track_glitch.dart';
 import 'package:mangayomi/glitch/services/cast/assistant_relay_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
@@ -52,6 +53,7 @@ Future<void> restoreGlitchSettingsGlitch(
   if (written.isEmpty) return;
   await ExtensionReadingGlitch.load();
   ref.invalidate(extensionReadingGlitchProvider);
+  resetAutoTrackSettingsCacheGlitch();
   for (final store in [
     aiApiSettingGlitch,
     CastAssistantGlitch.store,

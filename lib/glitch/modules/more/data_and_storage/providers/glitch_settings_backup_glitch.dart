@@ -56,6 +56,7 @@ const glitchBackupFilesGlitch = [
   'glitch_live_sync_settings.json',
   'glitch_exit_nodes.json',
   'glitch_source_exit.json',
+  'auto_track_glitch.json',
 ];
 
 const glitchBackupOverridesDirGlitch = 'glitch_manga_upscale_overrides';
