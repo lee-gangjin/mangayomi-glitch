@@ -207,7 +207,7 @@ object GenieXTranslateGlitch {
                     var failed: Throwable? = null
                     llm.generateStreamFlow(
                         prompt,
-                        generationConfig = config,
+                        config = config,
                     ).collect { event ->
                         when (event) {
                             is LlmStreamResult.Token -> output.append(event.text)
