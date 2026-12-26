@@ -476,16 +476,34 @@ class MangaBakaTracker implements BaseTracker {
   }
 
   String _bestTitle(Map<String, dynamic> item) {
+    final titles = item['titles'];
+    if (titles is List) {
+      final list = titles.whereType<Map<String, dynamic>>();
+      final koPrimary = list.firstWhere(
+        (t) =>
+            t['language'] == 'ko' &&
+            t['is_primary'] == true &&
+            _nonEmpty(t['title']) != null,
+        orElse: () => const {},
+      );
+      if (koPrimary.isNotEmpty) return koPrimary['title'].toString().trim();
+
+      final koAny = list.firstWhere(
+        (t) => t['language'] == 'ko' && _nonEmpty(t['title']) != null,
+        orElse: () => const {},
+      );
+      if (koAny.isNotEmpty) return koAny['title'].toString().trim();
+    }
+
     final direct = _nonEmpty(item['title']);
     if (direct != null) return direct;
-    final titles = item['titles'];
+
     if (titles is List) {
       const priorities = [
         'en',
         'ja-Latn',
         'ja',
         'ko-Latn',
-        'ko',
         'zh-Latn',
         'zh',
       ];
