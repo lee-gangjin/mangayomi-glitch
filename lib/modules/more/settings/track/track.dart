@@ -448,11 +448,18 @@ Future<void> _showAniListToMangaBakaSyncDialog(
       if (t.mangaId != null) '${t.itemType.index}:${t.mangaId}',
   };
 
+  final seenPending = <String>{};
   final pending = [
     for (final t in anilistTracks)
-      if (!existingKeys.contains('${t.itemType.index}:${t.mangaId}')) t,
+      if (!existingKeys.contains('${t.itemType.index}:${t.mangaId}') &&
+          seenPending.add('${t.itemType.index}:${t.mangaId}'))
+        t,
   ];
-  final alreadyLinked = anilistTracks.length - pending.length;
+  final alreadyLinked = existingKeys
+      .where(
+        (k) => anilistTracks.any((t) => '${t.itemType.index}:${t.mangaId}' == k),
+      )
+      .length;
 
   if (pending.isEmpty) {
     await showDialog(
@@ -535,14 +542,21 @@ Future<void> _showAniListToMangaBakaSyncDialog(
                   ),
                   true,
                 );
+                var needsRemoteUpdate = remote == null;
                 if (remote != null) {
                   candidate.libraryId = remote.libraryId;
                   if ((remote.lastChapterRead ?? 0) >
                       (candidate.lastChapterRead ?? 0)) {
                     candidate.lastChapterRead = remote.lastChapterRead;
+                  } else if ((candidate.lastChapterRead ?? 0) >
+                      (remote.lastChapterRead ?? 0)) {
+                    needsRemoteUpdate = true;
                   }
                   if ((remote.score ?? 0) > 0 && (candidate.score ?? 0) == 0) {
                     candidate.score = remote.score;
+                  } else if ((candidate.score ?? 0) > 0 &&
+                      (remote.score ?? 0) == 0) {
+                    needsRemoteUpdate = true;
                   }
                   if ((remote.startedReadingDate ?? 0) > 0 &&
                       (candidate.startedReadingDate ?? 0) == 0) {
@@ -552,8 +566,14 @@ Future<void> _showAniListToMangaBakaSyncDialog(
                       (candidate.finishedReadingDate ?? 0) == 0) {
                     candidate.finishedReadingDate = remote.finishedReadingDate;
                   }
+                  if (candidate.status != remote.status &&
+                      remote.status != TrackStatus.completed) {
+                    needsRemoteUpdate = true;
+                  }
                 }
-                final saved = await tracker.update(candidate, true);
+                final saved = needsRemoteUpdate
+                    ? await tracker.update(candidate, true)
+                    : candidate;
                 await trackRepository.save(saved);
                 linked++;
               }
@@ -595,10 +615,10 @@ Future<void> _showAniListToMangaBakaSyncDialog(
             ),
             actions: [
               ShioriButton.quiet(
-                label: '중단',
-                onPressed: () {
-                  cancelled = true;
-                },
+                label: cancelled ? '중단 중...' : '중단',
+                onPressed: cancelled
+                    ? null
+                    : () => setState(() => cancelled = true),
               ),
             ],
           );
