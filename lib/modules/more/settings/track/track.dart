@@ -816,7 +816,9 @@ Future<void> _showTrackerMigrateDialog(
               }
 
               if (matched == null || matched.mediaId == null) {
-                unmatched.add(title.isEmpty ? 'ID ${src.mediaId}' : title);
+                unmatched.add(
+                  '${title.isEmpty ? 'ID ${src.mediaId}' : title} (미매칭)',
+                );
               } else {
                 final candidate = Track(
                   mangaId: src.mangaId,
@@ -888,8 +890,10 @@ Future<void> _showTrackerMigrateDialog(
                 }
                 linked++;
               }
-            } catch (_) {
-              unmatched.add(title.isEmpty ? 'ID ${src.mediaId}' : title);
+            } catch (e) {
+              unmatched.add(
+                '${title.isEmpty ? 'ID ${src.mediaId}' : title} ($e)',
+              );
             }
             processed++;
             if (dialogContext.mounted) {

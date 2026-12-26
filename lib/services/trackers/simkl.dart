@@ -104,7 +104,7 @@ class Simkl extends _$Simkl implements BaseTracker {
         if (rankingType == "airing") 'sort': 'rank',
         if (rankingType == "best") 'filter': 'all',
         if (rankingType == "best") 'type': 'series',
-        'clientId': _clientId,
+        'client_id': _clientId,
         'limit': '15',
       },
     );
@@ -205,11 +205,11 @@ class Simkl extends _$Simkl implements BaseTracker {
   @override
   Future<List<TrackSearch>> search(String query, bool isManga) async {
     final accessToken = await _getAccessToken();
-    final urlMovies = Uri.parse('$_baseApiUrl/search/movies').replace(
+    final urlMovies = Uri.parse('$_baseApiUrl/search/movie').replace(
       queryParameters: {
         'q': query,
         'extended': 'full',
-        'clientId': _clientId,
+        'client_id': _clientId,
         'limit': '15',
       },
     );
@@ -244,7 +244,7 @@ class Simkl extends _$Simkl implements BaseTracker {
           queryParameters: {
             'q': query,
             'extended': 'full',
-            'clientId': _clientId,
+            'client_id': _clientId,
             'limit': '15',
           },
         );
@@ -274,7 +274,7 @@ class Simkl extends _$Simkl implements BaseTracker {
           );
         }).toList() ??
         [];
-    return movies + series;
+    return isManga ? movies + series : series + movies;
   }
 
   @override
@@ -301,7 +301,7 @@ class Simkl extends _$Simkl implements BaseTracker {
         ).replace(
           queryParameters: {
             'extended': 'full',
-            'clientId': _clientId,
+            'client_id': _clientId,
             'limit': '15',
           },
         );
@@ -341,10 +341,13 @@ class Simkl extends _$Simkl implements BaseTracker {
       throw StateError('Simkl update failed (${result.statusCode})');
     }
     track.libraryId = 1;
-    if (result.statusCode == 201) {
+    if (result.statusCode == 201 || result.bodyBytes.isEmpty) {
       return track;
     }
-    final temp = (jsonDecode(result.body) as Map<String, dynamic>?)?["added"];
+    final decoded = jsonDecode(utf8.decode(result.bodyBytes));
+    final temp = decoded is Map<String, dynamic>
+        ? decoded["added"] as Map<String, dynamic>?
+        : null;
     final data = _extractTrackData(
       temp?[isMovie ? "movies" : "shows"] as List?,
       track.mediaId,
