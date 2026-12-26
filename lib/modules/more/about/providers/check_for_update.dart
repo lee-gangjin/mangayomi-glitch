@@ -165,7 +165,7 @@ Future<UpdateInfo?> _fetchLatestRelease() async {
       }
       return null;
     }
-    final release = jsonDecode(res.body) as Map<String, dynamic>;
+    final release = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final tagName =
         (release['tag_name'] as String?) ?? (release['name'] as String?) ?? '';
     final cleanVersion = tagName

@@ -138,7 +138,7 @@ Future<UpdateInfo?> glitchUpdateFromFeed(
       );
       return null;
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final version = (json['version'] as String?)?.trim() ?? '';
     if (version.isEmpty) return null;
     if (glitchCompareVersions(currentVersion, version) >= 0) return null;
