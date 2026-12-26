@@ -9,7 +9,10 @@ import 'package:mangayomi/providers/track_state_providers.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/services/trackers/anilist.dart';
 import 'package:mangayomi/services/trackers/base_tracker.dart';
+import 'package:mangayomi/services/trackers/kitsu.dart';
 import 'package:mangayomi/services/trackers/mangabaka.dart';
+import 'package:mangayomi/services/trackers/myanimelist.dart';
+import 'package:mangayomi/services/trackers/simkl.dart';
 import 'package:mangayomi/services/trackers/trakt_tv.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,26 +21,95 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shiori/shiori.dart';
 
 const _prefsFileName = 'auto_track_glitch.json';
-bool? _cachedEnabled;
 final _inFlightMangaIds = <int>{};
+
+final _defaultMangaSyncIds = <int>{
+  TrackerProviders.mangaBaka.syncId,
+  TrackerProviders.anilist.syncId,
+};
+final _defaultAnimeSyncIds = <int>{
+  TrackerProviders.trakt.syncId,
+  TrackerProviders.simkl.syncId,
+};
+
+class AutoTrackSettingsGlitch {
+  final bool enabled;
+  final Set<int> mangaSyncIds;
+  final Set<int> animeSyncIds;
+
+  const AutoTrackSettingsGlitch({
+    required this.enabled,
+    required this.mangaSyncIds,
+    required this.animeSyncIds,
+  });
+
+  factory AutoTrackSettingsGlitch.defaults() => AutoTrackSettingsGlitch(
+    enabled: false,
+    mangaSyncIds: {..._defaultMangaSyncIds},
+    animeSyncIds: {..._defaultAnimeSyncIds},
+  );
+
+  AutoTrackSettingsGlitch copyWith({
+    bool? enabled,
+    Set<int>? mangaSyncIds,
+    Set<int>? animeSyncIds,
+  }) => AutoTrackSettingsGlitch(
+    enabled: enabled ?? this.enabled,
+    mangaSyncIds: mangaSyncIds ?? this.mangaSyncIds,
+    animeSyncIds: animeSyncIds ?? this.animeSyncIds,
+  );
+}
+
+AutoTrackSettingsGlitch? _cachedSettings;
+
+/// Dynamically returns all tracker providers applicable to manga/novel or anime
+/// so any newly added `TrackerProviders` entry appears automatically.
+List<TrackerProviders> autoTrackCandidatesForGlitch({required bool isAnime}) {
+  return TrackerProviders.values.where((provider) {
+    if (provider == TrackerProviders.local) return false;
+    if (isAnime) {
+      return provider != TrackerProviders.mangaBaka;
+    }
+    return provider != TrackerProviders.simkl &&
+        provider != TrackerProviders.trakt;
+  }).toList();
+}
 
 Future<File> _prefsFile() async {
   final dir = await getApplicationSupportDirectory();
   return File(p.join(dir.path, _prefsFileName));
 }
 
-Future<bool> isAutoTrackOnFavoriteEnabled() async {
-  if (_cachedEnabled != null) return _cachedEnabled!;
+Set<int> _parseSyncIds(Object? raw, Set<int> fallback) {
+  if (raw is! List) return {...fallback};
+  return {
+    for (final item in raw)
+      if (item is int) item else if (item is num) item.toInt(),
+  };
+}
+
+Future<AutoTrackSettingsGlitch> loadAutoTrackSettingsGlitch() async {
+  if (_cachedSettings != null) return _cachedSettings!;
   try {
     final file = await _prefsFile();
     if (!await file.exists()) {
-      _cachedEnabled = false;
-      return false;
+      _cachedSettings = AutoTrackSettingsGlitch.defaults();
+      return _cachedSettings!;
     }
     final decoded = jsonDecode(await file.readAsString());
     if (decoded is Map<String, dynamic>) {
-      _cachedEnabled = decoded['enabled'] == true;
-      return _cachedEnabled!;
+      _cachedSettings = AutoTrackSettingsGlitch(
+        enabled: decoded['enabled'] == true,
+        mangaSyncIds: _parseSyncIds(
+          decoded['mangaSyncIds'],
+          _defaultMangaSyncIds,
+        ),
+        animeSyncIds: _parseSyncIds(
+          decoded['animeSyncIds'],
+          _defaultAnimeSyncIds,
+        ),
+      );
+      return _cachedSettings!;
     }
   } catch (e) {
     AppLogger.log(
@@ -45,16 +117,24 @@ Future<bool> isAutoTrackOnFavoriteEnabled() async {
       logLevel: LogLevel.warning,
     );
   }
-  _cachedEnabled = false;
-  return false;
+  _cachedSettings = AutoTrackSettingsGlitch.defaults();
+  return _cachedSettings!;
 }
 
-Future<void> setAutoTrackOnFavoriteEnabled(bool enabled) async {
-  _cachedEnabled = enabled;
+Future<void> saveAutoTrackSettingsGlitch(
+  AutoTrackSettingsGlitch settings,
+) async {
+  _cachedSettings = settings;
   try {
     final file = await _prefsFile();
     await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode({'enabled': enabled}));
+    await file.writeAsString(
+      jsonEncode({
+        'enabled': settings.enabled,
+        'mangaSyncIds': settings.mangaSyncIds.toList()..sort(),
+        'animeSyncIds': settings.animeSyncIds.toList()..sort(),
+      }),
+    );
   } catch (e) {
     AppLogger.log(
       'auto_track_glitch: failed to save setting: $e',
@@ -63,8 +143,63 @@ Future<void> setAutoTrackOnFavoriteEnabled(bool enabled) async {
   }
 }
 
-/// Captures tracker notifiers synchronously so auto-linking remains safe even
-/// if the calling dialog closes right after adding the work to the library.
+Future<bool> isAutoTrackOnFavoriteEnabled() async =>
+    (await loadAutoTrackSettingsGlitch()).enabled;
+
+Future<void> setAutoTrackOnFavoriteEnabled(bool enabled) async {
+  final current = await loadAutoTrackSettingsGlitch();
+  await saveAutoTrackSettingsGlitch(current.copyWith(enabled: enabled));
+}
+
+BaseTracker? _buildTracker(int syncId, ItemType itemType, dynamic appRef) {
+  return switch (syncId) {
+    1 => appRef.read(
+      myAnimeListProvider(
+        syncId: syncId,
+        itemType: itemType,
+        widgetRef: appRef,
+      ).notifier,
+    ),
+    2 => appRef.read(
+      anilistProvider(
+        syncId: syncId,
+        itemType: itemType,
+        widgetRef: appRef,
+      ).notifier,
+    ),
+    3 => appRef.read(
+      kitsuProvider(
+        syncId: syncId,
+        itemType: itemType,
+        widgetRef: appRef,
+      ).notifier,
+    ),
+    4 => appRef.read(
+      simklProvider(
+        syncId: syncId,
+        itemType: itemType,
+        widgetRef: appRef,
+      ).notifier,
+    ),
+    5 => appRef.read(
+      traktTvProvider(
+        syncId: syncId,
+        itemType: itemType,
+        widgetRef: appRef,
+      ).notifier,
+    ),
+    7 => MangaBakaTracker(
+      syncId: syncId,
+      itemType: itemType,
+      widgetRef: appRef,
+    ),
+    _ => null,
+  };
+}
+
+/// Captures tracker notifiers synchronously using the keepAlive `appRef` so
+/// auto-linking remains safe even if the calling dialog closes right after
+/// adding the work to the library.
 void triggerAutoTrackOnFavorite({
   required BuildContext context,
   required WidgetRef ref,
@@ -78,56 +213,6 @@ void triggerAutoTrackOnFavorite({
   final rootContext = Navigator.of(context, rootNavigator: true).context;
   final appRef = ref.read(trackerSyncProvider.notifier).appRef;
 
-  final targets = <(int, String, BaseTracker)>[];
-  if (isAnime) {
-    if (trackRepository.findPreferenceBySyncId(TrackerProviders.trakt.syncId) !=
-        null) {
-      targets.add((
-        TrackerProviders.trakt.syncId,
-        'Trakt',
-        appRef.read(
-          traktTvProvider(
-            syncId: TrackerProviders.trakt.syncId,
-            itemType: manga.itemType,
-            widgetRef: appRef,
-          ).notifier,
-        ),
-      ));
-    }
-  } else {
-    if (trackRepository.findPreferenceBySyncId(
-          TrackerProviders.mangaBaka.syncId,
-        ) !=
-        null) {
-      targets.add((
-        TrackerProviders.mangaBaka.syncId,
-        'MangaBaka',
-        MangaBakaTracker(
-          syncId: TrackerProviders.mangaBaka.syncId,
-          itemType: manga.itemType,
-          widgetRef: appRef,
-        ),
-      ));
-    }
-    if (trackRepository.findPreferenceBySyncId(
-          TrackerProviders.anilist.syncId,
-        ) !=
-        null) {
-      targets.add((
-        TrackerProviders.anilist.syncId,
-        'AniList',
-        appRef.read(
-          anilistProvider(
-            syncId: TrackerProviders.anilist.syncId,
-            itemType: manga.itemType,
-            widgetRef: appRef,
-          ).notifier,
-        ),
-      ));
-    }
-  }
-  if (targets.isEmpty) return;
-
   // Read count snapshot before leaving the current frame.
   var readCount = 0;
   try {
@@ -138,8 +223,31 @@ void triggerAutoTrackOnFavorite({
   } catch (_) {}
 
   Future<void>(() async {
-    if (!await isAutoTrackOnFavoriteEnabled()) return;
+    final settings = await loadAutoTrackSettingsGlitch();
+    if (!settings.enabled) return;
+
+    final selectedIds = isAnime ? settings.animeSyncIds : settings.mangaSyncIds;
+    final candidates = autoTrackCandidatesForGlitch(isAnime: isAnime);
+    final targets = <(int, String, BaseTracker)>[];
+    for (final provider in candidates) {
+      if (!selectedIds.contains(provider.syncId)) continue;
+      if (trackRepository.findPreferenceBySyncId(provider.syncId) == null) {
+        continue;
+      }
+      final tracker = _buildTracker(provider.syncId, manga.itemType, appRef);
+      if (tracker != null) {
+        targets.add((provider.syncId, provider.name, tracker));
+      }
+    }
+    // Resolve MangaBaka first so AniList can reuse its ID/altTitle hints.
+    targets.sort((a, b) {
+      if (a.$1 == TrackerProviders.mangaBaka.syncId) return -1;
+      if (b.$1 == TrackerProviders.mangaBaka.syncId) return 1;
+      return 0;
+    });
+    if (targets.isEmpty) return;
     if (!_inFlightMangaIds.add(mangaId)) return;
+
     try {
       final isManga = !isAnime;
       final initialStatus = readCount > 3
@@ -174,9 +282,7 @@ void triggerAutoTrackOnFavorite({
           } else if (syncId == TrackerProviders.anilist.syncId &&
               hintId != null &&
               hintId > 0) {
-            final pathSegment = manga.itemType == ItemType.anime
-                ? 'anime'
-                : 'manga';
+            final pathSegment = isAnime ? 'anime' : 'manga';
             matched = TrackSearch(
               mediaId: hintId,
               syncId: syncId,

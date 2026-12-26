@@ -109,7 +109,9 @@ class Simkl extends _$Simkl implements BaseTracker {
       },
     );
     final result = await _makeGetRequest(url, accessToken);
-    final data = jsonDecode(result.body) as List?;
+    if (result.statusCode < 200 || result.statusCode >= 300) return [];
+    final decoded = jsonDecode(utf8.decode(result.bodyBytes));
+    final data = decoded is List ? decoded : null;
     return data?.map((e) {
           return TrackSearch(
             mediaId: e['ids']?['simkl_id'] ?? e['ids']?['simkl'],
@@ -139,12 +141,15 @@ class Simkl extends _$Simkl implements BaseTracker {
     final accessToken = await _getAccessToken();
     final url = Uri.parse('$_baseApiUrl/sync/all-items/$type');
     final result = await _makeGetRequest(url, accessToken);
-    final data = jsonDecode(result.body) as Map<String, dynamic>?;
+    if (result.statusCode < 200 || result.statusCode >= 300) return [];
+    final decoded = jsonDecode(utf8.decode(result.bodyBytes));
+    final data = decoded is Map<String, dynamic> ? decoded : null;
     return (data?[type] as List?)?.map((e) {
           // Simkl models anime as shows internally, so an entry under the
           // anime key can still arrive with a "show" node. Accept either
           // rather than depend on which one this account happens to get.
           final node = e['anime'] ?? e['show'] ?? e['movie'];
+          if (node is! Map) return null;
           return TrackSearch(
             mediaId: node['ids']?['simkl'],
             summary: 'No summary available.',
@@ -160,7 +165,7 @@ class Simkl extends _$Simkl implements BaseTracker {
             trackingUrl: "https://simkl.com/$type/${node['ids']?['simkl']}",
             syncId: syncId,
           );
-        }).toList() ??
+        }).whereType<TrackSearch>().toList() ??
         [];
   }
 
@@ -172,31 +177,28 @@ class Simkl extends _$Simkl implements BaseTracker {
     final result = await _makePostRequest(url, accessToken, [
       {"simkl": track.mediaId},
     ]);
-    final data = jsonDecode(result.body) as List?;
-    if ((data?.isNotEmpty ?? false) &&
-        data!.firstOrNull?["result"] != "not_found") {
-      final node = data.firstOrNull;
-      if (node?["list"] is String) {
-        track.status = _trackFromSimklStatus(node!["list"]);
-        if (track.status == TrackStatus.completed &&
-            node?["last_watched_at"] is String) {
-          track.finishedReadingDate = DateTime.tryParse(
-            node!["last_watched_at"],
-          )?.millisecondsSinceEpoch;
-        }
-      }
-      if (node?["episodes_watched"] is num) {
-        track.lastChapterRead = (node!["episodes_watched"] as num).toInt();
-      }
-      if (node?["episodes_total"] is num) {
-        track.totalChapter = (node!["episodes_total"] as num).toInt();
-      }
-      track.libraryId = 1;
-      if (node?["result"] == false) {
-        track.libraryId = 0;
-        return await update(track, isManga);
+    if (result.statusCode < 200 || result.statusCode >= 300) return null;
+    final decoded = jsonDecode(utf8.decode(result.bodyBytes));
+    final data = decoded is List ? decoded : null;
+    final node = data?.firstOrNull;
+    if (node is! Map || node["result"] == "not_found") return null;
+    if (node["result"] == false) return null;
+    if (node["list"] is String) {
+      track.status = _trackFromSimklStatus(node["list"]);
+      if (track.status == TrackStatus.completed &&
+          node["last_watched_at"] is String) {
+        track.finishedReadingDate = DateTime.tryParse(
+          node["last_watched_at"],
+        )?.millisecondsSinceEpoch;
       }
     }
+    if (node["episodes_watched"] is num) {
+      track.lastChapterRead = (node["episodes_watched"] as num).toInt();
+    }
+    if (node["episodes_total"] is num) {
+      track.totalChapter = (node["episodes_total"] as num).toInt();
+    }
+    track.libraryId = 1;
     return track;
   }
 
@@ -212,7 +214,11 @@ class Simkl extends _$Simkl implements BaseTracker {
       },
     );
     final resultMovies = await _makeGetRequest(urlMovies, accessToken);
-    final dataMovies = jsonDecode(resultMovies.body) as List?;
+    final decodedMovies =
+        (resultMovies.statusCode >= 200 && resultMovies.statusCode < 300)
+        ? jsonDecode(utf8.decode(resultMovies.bodyBytes))
+        : null;
+    final dataMovies = decodedMovies is List ? decodedMovies : null;
     final movies =
         dataMovies?.map((e) {
           return TrackSearch(
@@ -243,7 +249,11 @@ class Simkl extends _$Simkl implements BaseTracker {
           },
         );
     final resultSeries = await _makeGetRequest(urlSeries, accessToken);
-    final dataSeries = jsonDecode(resultSeries.body) as List?;
+    final decodedSeries =
+        (resultSeries.statusCode >= 200 && resultSeries.statusCode < 300)
+        ? jsonDecode(utf8.decode(resultSeries.bodyBytes))
+        : null;
+    final dataSeries = decodedSeries is List ? decodedSeries : null;
     final series =
         dataSeries?.map((e) {
           return TrackSearch(
@@ -280,9 +290,9 @@ class Simkl extends _$Simkl implements BaseTracker {
   Future<Track> update(Track track, bool isManga) async {
     final accessToken = await _getAccessToken();
     final existRemote = track.libraryId == 1;
-    final isMovie =
-        track.trackingUrl?.replaceAll("https://simkl.com/", "").split("/")[0] ==
-        "movie";
+    final isMovie = const {'movie', 'movies'}.contains(
+      track.trackingUrl?.replaceAll("https://simkl.com/", "").split("/")[0],
+    );
     final url =
         Uri.parse(
           existRemote
@@ -371,10 +381,16 @@ class Simkl extends _$Simkl implements BaseTracker {
 
   Future<String> _getAccessToken() async {
     final track = widgetRef.read(tracksProvider(syncId: syncId));
-    final mALOAuth = OAuth.fromJson(
-      jsonDecode(track!.oAuth!) as Map<String, dynamic>,
-    );
-    return mALOAuth.accessToken!;
+    final raw = track?.oAuth;
+    if (raw == null || raw.isEmpty) {
+      throw StateError('Simkl account is not logged in');
+    }
+    final mALOAuth = OAuth.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    final token = mALOAuth.accessToken;
+    if (token == null || token.isEmpty) {
+      throw StateError('Simkl access token is missing');
+    }
+    return token;
   }
 
   OAuth _buildOAuth(Map<String, dynamic> json, String clientId) {
@@ -405,7 +421,9 @@ class Simkl extends _$Simkl implements BaseTracker {
       Uri.parse('$_baseApiUrl/users/settings'),
       accessToken,
     );
-    return simklAccount(jsonDecode(response.body) as Map<String, dynamic>);
+    return simklAccount(
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+    );
   }
 
   String _authUrl() {
@@ -420,23 +438,27 @@ class Simkl extends _$Simkl implements BaseTracker {
       'redirect_uri': _redirectUri,
       'grant_type': 'authorization_code',
     };
-    final response = await http.post(
-      Uri.parse('$_baseApiUrl/oauth/token'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(params),
-    );
-    return jsonDecode(response.body);
+    final response = await http
+        .post(
+          Uri.parse('$_baseApiUrl/oauth/token'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(params),
+        )
+        .timeout(const Duration(seconds: 15));
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
   Future<Response> _makeGetRequest(Uri url, String accessToken) async {
-    return await http.get(
-      url,
-      headers: {
-        'Authorization': 'Bearer $accessToken',
-        'simkl-api-key': _clientId,
-        'Content-Type': 'application/json',
-      },
-    );
+    return await http
+        .get(
+          url,
+          headers: {
+            'Authorization': 'Bearer $accessToken',
+            'simkl-api-key': _clientId,
+            'Content-Type': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 15));
   }
 
   Future<Response> _makePostRequest(
@@ -444,15 +466,17 @@ class Simkl extends _$Simkl implements BaseTracker {
     String accessToken,
     Object? body,
   ) async {
-    return await http.post(
-      url,
-      headers: {
-        'Authorization': 'Bearer $accessToken',
-        'simkl-api-key': _clientId,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode(body),
-    );
+    return await http
+        .post(
+          url,
+          headers: {
+            'Authorization': 'Bearer $accessToken',
+            'simkl-api-key': _clientId,
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
   }
 
   @override

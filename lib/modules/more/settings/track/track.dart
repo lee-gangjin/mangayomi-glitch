@@ -151,7 +151,7 @@ class TrackScreen extends ConsumerWidget {
                         on ? local.enable() : local.disable();
                       },
                     ),
-                    const _AutoTrackSwitchRow(),
+                    _AutoTrackSwitchRow(entries: entries),
                   ],
                 ),
                 ShioriSettingsGroup(
@@ -422,41 +422,115 @@ Future<void> _showMangaBakaLoginDialog(
 }
 
 class _AutoTrackSwitchRow extends StatefulWidget {
-  const _AutoTrackSwitchRow();
+  const _AutoTrackSwitchRow({required this.entries});
+  final List<TrackPreference> entries;
 
   @override
   State<_AutoTrackSwitchRow> createState() => _AutoTrackSwitchRowState();
 }
 
 class _AutoTrackSwitchRowState extends State<_AutoTrackSwitchRow> {
-  bool _enabled = false;
+  AutoTrackSettingsGlitch _settings = AutoTrackSettingsGlitch.defaults();
   bool _loaded = false;
 
   @override
   void initState() {
     super.initState();
-    isAutoTrackOnFavoriteEnabled().then((value) {
+    loadAutoTrackSettingsGlitch().then((value) {
       if (mounted) {
         setState(() {
-          _enabled = value;
+          _settings = value;
           _loaded = true;
         });
       }
     });
   }
 
+  void _update(AutoTrackSettingsGlitch next) {
+    setState(() => _settings = next);
+    saveAutoTrackSettingsGlitch(next);
+  }
+
+  Widget _buildGroup(
+    String label,
+    bool isAnime,
+    Set<int> selectedIds,
+    Set<int> loggedInIds,
+  ) {
+    final providers = autoTrackCandidatesForGlitch(isAnime: isAnime);
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: ShioriSpace.s16,
+        right: ShioriSpace.s16,
+        bottom: ShioriSpace.s8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          for (final provider in providers)
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(provider.name),
+              subtitle: loggedInIds.contains(provider.syncId)
+                  ? null
+                  : const Text('로그인 필요'),
+              value: selectedIds.contains(provider.syncId),
+              onChanged: (checked) {
+                final nextIds = {...selectedIds};
+                if (checked == true) {
+                  nextIds.add(provider.syncId);
+                } else {
+                  nextIds.remove(provider.syncId);
+                }
+                _update(
+                  isAnime
+                      ? _settings.copyWith(animeSyncIds: nextIds)
+                      : _settings.copyWith(mangaSyncIds: nextIds),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ShioriSwitchRow(
-      title: '보관함 추가 시 자동 트래킹 연동',
-      subtitle: '만화·소설은 MangaBaka·AniList, 애니는 Trakt에 자동 등록 (3화 이하 예정 / 초과 읽는중)',
-      value: _enabled,
-      onChanged: _loaded
-          ? (on) {
-              setState(() => _enabled = on);
-              setAutoTrackOnFavoriteEnabled(on);
-            }
-          : null,
+    final loggedInIds = {
+      for (final e in widget.entries)
+        if (e.syncId != null) e.syncId!,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ShioriSwitchRow(
+          title: '보관함 추가 시 자동 트래킹 연동',
+          subtitle: '체크한 로그인 트래커에 자동 등록 (3화 이하 예정 / 초과 읽는중·보는중)',
+          value: _settings.enabled,
+          onChanged: _loaded
+              ? (on) => _update(_settings.copyWith(enabled: on))
+              : null,
+        ),
+        if (_loaded && _settings.enabled) ...[
+          _buildGroup(
+            '만화 / 소설',
+            false,
+            _settings.mangaSyncIds,
+            loggedInIds,
+          ),
+          _buildGroup(
+            '애니',
+            true,
+            _settings.animeSyncIds,
+            loggedInIds,
+          ),
+        ],
+      ],
     );
   }
 }
