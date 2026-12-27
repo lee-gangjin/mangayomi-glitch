@@ -201,6 +201,247 @@ BaseTracker? buildTrackerForGlitch(int syncId, ItemType itemType, dynamic appRef
   };
 }
 
+/// External IDs and English title/year hints fetched from Trakt for Simkl matching.
+typedef TraktHintsGlitch = ({
+  int? tmdb,
+  int? tvdb,
+  String? imdb,
+  String? title,
+  int? year,
+  bool isMovie,
+});
+
+/// Resolves a tracker entry using cross-tracker hints (`MangaBaka → AniList`,
+/// `Trakt → Simkl`) when available, falling back to exact title search.
+Future<
+  ({
+    TrackSearch? matched,
+    int? aniListIdHint,
+    String? altTitleHint,
+    TraktHintsGlitch? traktHints,
+  })
+>
+resolveTrackerMatchGlitch({
+  required BaseTracker tracker,
+  required int targetSyncId,
+  required String title,
+  required ItemType itemType,
+  required bool isManga,
+  required dynamic appRef,
+  int? sourceSyncId,
+  int? sourceMediaId,
+  String? sourceTrackingUrl,
+  int? aniListIdHint,
+  String? altTitleHint,
+  TraktHintsGlitch? traktHints,
+}) async {
+  TrackSearch? matched;
+  int? nextAniListId = aniListIdHint;
+  String? nextAltTitle = altTitleHint;
+  TraktHintsGlitch? nextTraktHints = traktHints;
+
+  if (tracker is MangaBakaTracker) {
+    final resolved = await tracker
+        .resolveSeriesWithHints(
+          anilistId: sourceSyncId == TrackerProviders.anilist.syncId
+              ? sourceMediaId
+              : null,
+          title: title,
+        )
+        .timeout(const Duration(seconds: 12));
+    matched = resolved.series;
+    nextAniListId ??= resolved.anilistId;
+    nextAltTitle ??= resolved.altTitle;
+  } else if (targetSyncId == TrackerProviders.anilist.syncId) {
+    var hintId = aniListIdHint;
+    var hintTitle = altTitleHint;
+    if ((hintId == null || hintId <= 0) &&
+        sourceSyncId == TrackerProviders.mangaBaka.syncId &&
+        title.isNotEmpty) {
+      final mb = MangaBakaTracker(
+        syncId: TrackerProviders.mangaBaka.syncId,
+        itemType: itemType,
+        widgetRef: appRef,
+      );
+      final resolved = await mb
+          .resolveSeriesWithHints(title: title)
+          .timeout(const Duration(seconds: 12));
+      hintId = resolved.anilistId;
+      hintTitle = resolved.altTitle;
+      nextAniListId ??= hintId;
+      nextAltTitle ??= hintTitle;
+    }
+    if (hintId != null && hintId > 0) {
+      final pathSegment = isManga ? 'manga' : 'anime';
+      matched = TrackSearch(
+        mediaId: hintId,
+        syncId: targetSyncId,
+        title: hintTitle ?? title,
+        trackingUrl: 'https://anilist.co/$pathSegment/$hintId',
+      );
+    } else if (title.isNotEmpty) {
+      final queries = <String>[
+        if (hintTitle != null && hintTitle.toLowerCase() != title.toLowerCase())
+          hintTitle,
+        title,
+      ];
+      for (final q in queries) {
+        final results = await tracker
+            .search(q, isManga)
+            .timeout(const Duration(seconds: 12));
+        final normQ = q.trim().toLowerCase();
+        for (final item in results) {
+          if ((item.title ?? '').trim().toLowerCase() == normQ) {
+            matched = item;
+            break;
+          }
+        }
+        if (matched != null) break;
+      }
+    }
+  } else if (tracker is Simkl &&
+      ((sourceSyncId == TrackerProviders.trakt.syncId &&
+              sourceMediaId != null) ||
+          (traktHints != null &&
+              (traktHints.tmdb != null ||
+                  traktHints.tvdb != null ||
+                  traktHints.imdb != null ||
+                  traktHints.title != null)))) {
+    var hints = traktHints;
+    if (hints == null &&
+        sourceSyncId == TrackerProviders.trakt.syncId &&
+        sourceMediaId != null) {
+      final trakt = appRef.read(
+        traktTvProvider(
+          syncId: TrackerProviders.trakt.syncId,
+          itemType: itemType,
+          widgetRef: appRef,
+        ).notifier,
+      );
+      final isMovie = sourceTrackingUrl?.contains('/movies/') ?? false;
+      final ext = await trakt
+          .fetchExternalIds(mediaId: sourceMediaId, isMovie: isMovie)
+          .timeout(const Duration(seconds: 10));
+      hints = (
+        tmdb: ext.tmdb,
+        tvdb: ext.tvdb,
+        imdb: ext.imdb,
+        title: ext.title ?? title,
+        year: ext.year,
+        isMovie: isMovie,
+      );
+      nextTraktHints = hints;
+    }
+    if (hints != null) {
+      matched = await tracker
+          .resolveSeriesWithHints(
+            tmdbId: hints.tmdb,
+            tvdbId: hints.tvdb,
+            imdbId: hints.imdb,
+            titleHint: hints.title ?? title,
+            yearHint: hints.year,
+            isMovie: hints.isMovie,
+            isManga: isManga,
+          )
+          .timeout(const Duration(seconds: 15));
+    }
+  } else if (title.isNotEmpty) {
+    final results = await tracker
+        .search(title, isManga)
+        .timeout(const Duration(seconds: 12));
+    final normQ = title.trim().toLowerCase();
+    for (final item in results) {
+      if ((item.title ?? '').trim().toLowerCase() == normQ) {
+        matched = item;
+        break;
+      }
+    }
+  }
+
+  if (tracker is TraktTv && matched != null && matched.mediaId != null) {
+    final isMovie = matched.publishingType == 'movie' ||
+        (matched.trackingUrl?.contains('/movies/') ?? false);
+    final ext = await tracker
+        .fetchExternalIds(mediaId: matched.mediaId!, isMovie: isMovie)
+        .timeout(const Duration(seconds: 10));
+    nextTraktHints = (
+      tmdb: ext.tmdb,
+      tvdb: ext.tvdb,
+      imdb: ext.imdb,
+      title: ext.title ?? matched.title,
+      year: ext.year,
+      isMovie: isMovie,
+    );
+  }
+
+  return (
+    matched: matched,
+    aniListIdHint: nextAniListId,
+    altTitleHint: nextAltTitle,
+    traktHints: nextTraktHints,
+  );
+}
+
+/// Looks up the remote entry for [candidate], merges progress/score/dates
+/// while preserving local scores and remote completed status, pushes changes
+/// when needed, and saves the resulting [Track] locally.
+Future<Track> syncTrackWithRemoteGlitch({
+  required BaseTracker tracker,
+  required Track candidate,
+  required bool isManga,
+}) async {
+  final remote = await tracker
+      .findLibItem(
+        Track(
+          mangaId: candidate.mangaId,
+          syncId: candidate.syncId,
+          mediaId: candidate.mediaId,
+          itemType: candidate.itemType,
+          title: candidate.title,
+          trackingUrl: candidate.trackingUrl,
+          status: candidate.status,
+        ),
+        isManga,
+      )
+      .timeout(const Duration(seconds: 12));
+
+  var needsRemoteUpdate = remote == null;
+  if (remote != null) {
+    candidate.libraryId = remote.libraryId;
+    if ((remote.lastChapterRead ?? 0) > (candidate.lastChapterRead ?? 0)) {
+      candidate.lastChapterRead = remote.lastChapterRead;
+    } else if ((candidate.lastChapterRead ?? 0) >
+        (remote.lastChapterRead ?? 0)) {
+      needsRemoteUpdate = true;
+    }
+    if ((remote.score ?? 0) > 0 && (candidate.score ?? 0) == 0) {
+      candidate.score = remote.score;
+    } else if ((candidate.score ?? 0) > 0 && (remote.score ?? 0) == 0) {
+      needsRemoteUpdate = true;
+    }
+    if ((remote.startedReadingDate ?? 0) > 0 &&
+        (candidate.startedReadingDate ?? 0) == 0) {
+      candidate.startedReadingDate = remote.startedReadingDate;
+    }
+    if ((remote.finishedReadingDate ?? 0) > 0 &&
+        (candidate.finishedReadingDate ?? 0) == 0) {
+      candidate.finishedReadingDate = remote.finishedReadingDate;
+    }
+    if (candidate.status != remote.status &&
+        remote.status != TrackStatus.completed) {
+      needsRemoteUpdate = true;
+    }
+  }
+
+  final saved = needsRemoteUpdate
+      ? await tracker
+            .update(candidate, isManga)
+            .timeout(const Duration(seconds: 15))
+      : candidate;
+  await trackRepository.save(saved);
+  return saved;
+}
+
 /// Captures tracker notifiers synchronously using the keepAlive `appRef` so
 /// auto-linking remains safe even if the calling dialog closes right after
 /// adding the work to the library.
@@ -271,91 +512,26 @@ void triggerAutoTrackOnFavorite({
       final failed = <String>[];
       int? aniListIdHint;
       String? altTitleHint;
-      int? traktTmdbHint;
-      int? traktTvdbHint;
-      String? traktImdbHint;
-      String? traktTitleHint;
-      int? traktYearHint;
-      bool traktIsMovieHint = false;
+      TraktHintsGlitch? traktHints;
 
       for (final (syncId, label, tracker) in targets) {
         if (existingSyncIds.contains(syncId)) continue;
         try {
-          final hintId = aniListIdHint;
-          final hintTitle = altTitleHint;
-          final tTmdb = traktTmdbHint;
-          final tTvdb = traktTvdbHint;
-          final tImdb = traktImdbHint;
-          final tTitle = traktTitleHint;
-          final tYear = traktYearHint;
-          final tIsMovie = traktIsMovieHint;
-          TrackSearch? matched;
-          if (tracker is MangaBakaTracker) {
-            final resolved = await tracker
-                .resolveSeriesWithHints(title: title)
-                .timeout(const Duration(seconds: 12));
-            matched = resolved.series;
-            aniListIdHint ??= resolved.anilistId;
-            altTitleHint ??= resolved.altTitle;
-          } else if (syncId == TrackerProviders.anilist.syncId &&
-              hintId != null &&
-              hintId > 0) {
-            final pathSegment = isAnime ? 'anime' : 'manga';
-            matched = TrackSearch(
-              mediaId: hintId,
-              syncId: syncId,
-              title: hintTitle ?? title,
-              trackingUrl: 'https://anilist.co/$pathSegment/$hintId',
-            );
-          } else if (tracker is Simkl &&
-              (tTmdb != null || tTvdb != null || tImdb != null || tTitle != null)) {
-            matched = await tracker
-                .resolveSeriesWithHints(
-                  tmdbId: tTmdb,
-                  tvdbId: tTvdb,
-                  imdbId: tImdb,
-                  titleHint: tTitle ?? title,
-                  yearHint: tYear,
-                  isMovie: tIsMovie,
-                  isManga: isManga,
-                )
-                .timeout(const Duration(seconds: 15));
-          } else {
-            final queries = <String>[
-              if (syncId == TrackerProviders.anilist.syncId &&
-                  hintTitle != null &&
-                  hintTitle.toLowerCase() != title.toLowerCase())
-                hintTitle,
-              title,
-            ];
-            for (final q in queries) {
-              final results = await tracker
-                  .search(q, isManga)
-                  .timeout(const Duration(seconds: 12));
-              final normQ = q.trim().toLowerCase();
-              for (final item in results) {
-                if ((item.title ?? '').trim().toLowerCase() == normQ) {
-                  matched = item;
-                  break;
-                }
-              }
-              if (matched != null) break;
-            }
-          }
-
-          if (tracker is TraktTv && matched != null && matched.mediaId != null) {
-            final isMovie = matched.publishingType == 'movie' ||
-                (matched.trackingUrl?.contains('/movies/') ?? false);
-            final ext = await tracker
-                .fetchExternalIds(mediaId: matched.mediaId!, isMovie: isMovie)
-                .timeout(const Duration(seconds: 10));
-            traktTmdbHint ??= ext.tmdb;
-            traktTvdbHint ??= ext.tvdb;
-            traktImdbHint ??= ext.imdb;
-            traktTitleHint ??= ext.title ?? matched.title;
-            traktYearHint ??= ext.year;
-            traktIsMovieHint = isMovie;
-          }
+          final res = await resolveTrackerMatchGlitch(
+            tracker: tracker,
+            targetSyncId: syncId,
+            title: title,
+            itemType: manga.itemType,
+            isManga: isManga,
+            appRef: appRef,
+            aniListIdHint: aniListIdHint,
+            altTitleHint: altTitleHint,
+            traktHints: traktHints,
+          );
+          aniListIdHint = res.aniListIdHint;
+          altTitleHint = res.altTitleHint;
+          traktHints = res.traktHints;
+          final matched = res.matched;
 
           if (matched == null || matched.mediaId == null) {
             failed.add(label);
@@ -379,48 +555,11 @@ void triggerAutoTrackOnFavorite({
             finishedReadingDate: 0,
           );
 
-          final remote = await tracker
-              .findLibItem(
-                Track(
-                  mangaId: mangaId,
-                  syncId: syncId,
-                  mediaId: matched.mediaId,
-                  itemType: manga.itemType,
-                  title: matched.title ?? title,
-                  trackingUrl: matched.trackingUrl,
-                  status: initialStatus,
-                ),
-                isManga,
-              )
-              .timeout(const Duration(seconds: 12));
-
-          var needsRemoteUpdate = remote == null;
-          if (remote != null) {
-            candidate.libraryId = remote.libraryId;
-            if ((remote.lastChapterRead ?? 0) >=
-                (candidate.lastChapterRead ?? 0)) {
-              candidate.lastChapterRead = remote.lastChapterRead;
-              candidate.status = remote.status;
-            } else {
-              needsRemoteUpdate = true;
-            }
-            if ((remote.score ?? 0) > 0) {
-              candidate.score = remote.score;
-            }
-            if ((remote.startedReadingDate ?? 0) > 0) {
-              candidate.startedReadingDate = remote.startedReadingDate;
-            }
-            if ((remote.finishedReadingDate ?? 0) > 0) {
-              candidate.finishedReadingDate = remote.finishedReadingDate;
-            }
-          }
-
-          final saved = needsRemoteUpdate
-              ? await tracker
-                    .update(candidate, isManga)
-                    .timeout(const Duration(seconds: 15))
-              : candidate;
-          await trackRepository.save(saved);
+          await syncTrackWithRemoteGlitch(
+            tracker: tracker,
+            candidate: candidate,
+            isManga: isManga,
+          );
         } catch (e) {
           AppLogger.log(
             'auto_track_glitch: $label failed for "$title": $e',
