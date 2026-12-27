@@ -14,13 +14,20 @@ const _upcomingItemHeight = 96.0;
 class UpcomingItem extends ConsumerWidget {
   final Manga manga;
   final VoidCallback onTap;
+  final String? badge;
 
-  const UpcomingItem({required this.manga, required this.onTap, super.key});
+  const UpcomingItem({
+    required this.manga,
+    required this.onTap,
+    this.badge,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final days = manga.smartUpdateDays;
+    final scheduleLabel = badge ?? (days != null ? l10n.every_n_days(days) : null);
     return ShioriListRow(
       leading: ShioriThumbnail(
         height: _upcomingItemHeight - ShioriSpace.s16,
@@ -38,7 +45,7 @@ class UpcomingItem extends ConsumerWidget {
       // "upcoming" is based on.
       subtitle: [
         ?manga.source,
-        if (days != null) l10n.every_n_days(days),
+        ?scheduleLabel,
       ].join(' · '),
       onTap: onTap,
     );

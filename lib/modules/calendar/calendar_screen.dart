@@ -3,6 +3,7 @@ import 'package:mangayomi/modules/widgets/error_state.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mangayomi/glitch/services/tracker_calendar_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/modules/calendar/models/upcoming_ui_model.dart';
@@ -36,6 +37,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   /// Header GlobalKeys so clicking a calendar day scrolls to that date.
   final Map<DateTime, GlobalKey> _headerKeys = {};
+  bool _showTrackerSchedule = true;
+  bool _showLocalSchedule = true;
 
   @override
   void initState() {
@@ -59,11 +62,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final data = ref.watch(getCalendarStreamProvider(itemType: itemType));
+    final trackerEventsAsync = itemType == ItemType.anime
+        ? ref.watch(trackerAiringEventsProviderGlitch)
+        : null;
+    final trackerEvents =
+        trackerEventsAsync?.asData?.value ??
+        const <int, TrackerAiringEventGlitch>{};
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.calendar),
         actions: [
+          if (itemType == ItemType.anime)
+            IconButton(
+              icon: const Icon(Symbols.refresh_rounded),
+              tooltip: '트래커 일정 새로고침',
+              onPressed: () => ref.invalidate(trackerAiringEventsProviderGlitch),
+            ),
           IconButton(
             icon: const Icon(Symbols.help_rounded),
             tooltip: l10n.calendar_info,
@@ -87,7 +102,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ),
       body: data.when(
         data: (mangaList) {
-          final upcomingData = _buildUpcomingData(mangaList);
+          final upcomingData = _buildUpcomingData(mangaList, trackerEvents);
           final items = upcomingData.items;
           final events = upcomingData.events;
 
@@ -97,7 +112,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             _headerKeys[date] = GlobalKey();
           }
 
-          return _buildContent(items, events);
+          return _buildContent(items, events, upcomingData.badges);
         },
         error: (error, stackTrace) => ErrorState(
           message: l10n.calendar_no_data,
@@ -108,7 +123,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  Widget _buildContent(List<UpcomingUIModel> items, Map<DateTime, int> events) {
+  Widget _buildContent(
+    List<UpcomingUIModel> items,
+    Map<DateTime, int> events,
+    Map<int, String> badges,
+  ) {
     final l10n = context.l10n;
 
     return CustomScrollView(
@@ -129,6 +148,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 ],
                 selected: itemType ?? _visibleTypes.first,
                 onSelected: (type) => setState(() => itemType = type),
+              ),
+            ),
+          ),
+
+        if (itemType == ItemType.anime)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: ShioriSpace.s16,
+                vertical: ShioriSpace.s4,
+              ),
+              child: Wrap(
+                spacing: ShioriSpace.s8,
+                children: [
+                  FilterChip(
+                    label: const Text('트래커 일정'),
+                    selected: _showTrackerSchedule,
+                    onSelected: (v) => setState(() => _showTrackerSchedule = v),
+                  ),
+                  FilterChip(
+                    label: const Text('로컬 일정'),
+                    selected: _showLocalSchedule,
+                    onSelected: (v) => setState(() => _showLocalSchedule = v),
+                  ),
+                ],
               ),
             ),
           ),
@@ -169,6 +213,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 ),
                 UpcomingItem(:final manga) => widgets.UpcomingItem(
                   manga: manga,
+                  badge: manga.id != null ? badges[manga.id!] : null,
                   onTap: () =>
                       context.push('/manga-reader/detail', extra: manga.id),
                 ),
@@ -195,10 +240,25 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   /// Builds the upcoming UI model list, events map, and header indexes
   /// from the raw manga list.
-  _UpcomingData _buildUpcomingData(List<Manga> mangaList) {
+  _UpcomingData _buildUpcomingData(
+    List<Manga> mangaList,
+    Map<int, TrackerAiringEventGlitch> trackerEvents,
+  ) {
+    final badges = <int, String>{};
     // 1. Compute expected next update date for each manga
     final List<({Manga manga, DateTime expectedDate})> mangaWithDates = [];
     for (final manga in mangaList) {
+      final mangaId = manga.id;
+      final trackerEvent = itemType == ItemType.anime && mangaId != null
+          ? trackerEvents[mangaId]
+          : null;
+      if (trackerEvent != null) {
+        if (!_showTrackerSchedule) continue;
+        badges[mangaId!] = trackerEvent.badge;
+        mangaWithDates.add((manga: manga, expectedDate: trackerEvent.airingAt));
+        continue;
+      }
+      if (itemType == ItemType.anime && !_showLocalSchedule) continue;
       final expectedDate = _computeExpectedDate(manga);
       if (expectedDate != null) {
         mangaWithDates.add((manga: manga, expectedDate: expectedDate));
@@ -261,6 +321,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       items: items,
       events: events,
       headerIndexes: headerIndexes,
+      badges: badges,
     );
   }
 
@@ -284,11 +345,13 @@ class _UpcomingData {
   final List<UpcomingUIModel> items;
   final Map<DateTime, int> events;
   final Map<DateTime, int> headerIndexes;
+  final Map<int, String> badges;
 
   const _UpcomingData({
     required this.items,
     required this.events,
     required this.headerIndexes,
+    required this.badges,
   });
 }
 

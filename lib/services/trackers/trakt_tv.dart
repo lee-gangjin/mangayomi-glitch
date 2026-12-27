@@ -541,6 +541,46 @@ class TraktTv extends _$TraktTv
     return result;
   }
 
+  /// Fetches upcoming aired/airing episodes from the user's Trakt personal
+  /// calendar (`/calendars/my/shows/{start_date}/{days}`).
+  Future<List<({int traktId, DateTime airingAt, int? season, int? episode})>>
+  fetchCalendarShows({int days = 30}) async {
+    try {
+      final accessToken = await getAccessToken();
+      final now = DateTime.now();
+      final start =
+          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final url = Uri.parse('$_baseApiUrl/calendars/my/shows/$start/$days');
+      final res = await _makeGetRequest(url, accessToken);
+      if (res.statusCode < 200 || res.statusCode >= 300) return const [];
+      if (res.bodyBytes.isEmpty) return const [];
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      if (decoded is! List) return const [];
+      final out =
+          <({int traktId, DateTime airingAt, int? season, int? episode})>[];
+      for (final raw in decoded) {
+        if (raw is! Map<String, dynamic>) continue;
+        final traktId = (raw['show']?['ids']?['trakt'] as num?)?.toInt();
+        final airedRaw = raw['first_aired'];
+        final airingAt = airedRaw is String
+            ? DateTime.tryParse(airedRaw)?.toLocal()
+            : null;
+        if (traktId == null || airingAt == null) continue;
+        final ep = raw['episode'] as Map<String, dynamic>?;
+        out.add((
+          traktId: traktId,
+          airingAt: airingAt,
+          season: (ep?['season'] as num?)?.toInt(),
+          episode: (ep?['number'] as num?)?.toInt(),
+        ));
+      }
+      return out;
+    } catch (e) {
+      AppLogger.log('Trakt fetchCalendarShows error: $e');
+      return const [];
+    }
+  }
+
   /// Fetches external IDs (`tmdb`, `tvdb`, `imdb`) plus English title/year so
   /// trackers like Simkl can match works accurately without Korean title issues.
   Future<({int? tmdb, int? tvdb, String? imdb, String? title, int? year})>
