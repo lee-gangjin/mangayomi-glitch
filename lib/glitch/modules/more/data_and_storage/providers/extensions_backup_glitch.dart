@@ -7,7 +7,7 @@ import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
 
 List<int> backupOptionsGlitch(List<int>? saved) =>
-    saved ?? const [0, 1, 2, 3, 4, 5, 6, 7, 9, 10];
+    saved ?? const [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 String extensionBackupLabelGlitch(BuildContext context) =>
     context.koGlitch ? '확장 및 저장소' : 'Extensions and repositories';

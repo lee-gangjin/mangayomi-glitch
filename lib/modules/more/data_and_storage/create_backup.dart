@@ -1,4 +1,5 @@
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/extensions_backup_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/utils/locale_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -47,6 +48,15 @@ class _CreateBackupState extends ConsumerState<CreateBackup> {
             for (final (label, idx) in items)
               ShioriSwitchRow(
                 title: label,
+                subtitle: switch (idx) {
+                  6 => context.koGlitch
+                      ? '앱/Glitch 설정(라이브 싱크 모드·기기명, 번역, 업스케일, 자동 트래킹 등)'
+                      : 'App & Glitch settings (Live Sync mode/device, translate, upscale, auto-track)',
+                  8 => context.koGlitch
+                      ? '트래커 로그인 토큰, 라이브 싱크 서버 링크·계정, E2EE·AI API·원격 업스케일·출구 노드 키'
+                      : 'Tracker tokens, Live Sync server URL/account, E2EE, AI API, remote upscale & exit node keys',
+                  _ => null,
+                },
                 value: indexList.contains(idx),
                 onChanged: (_) => _set(idx, indexList),
               ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
+import 'package:mangayomi/services/secure_storage.dart';
 import 'package:flutter/services.dart' show RootIsolateToken;
 
 import 'package:path_provider/path_provider.dart';
@@ -54,10 +55,30 @@ const glitchBackupFilesGlitch = [
   'glitch_video_upscale_mode',
   'glitch_video_overlay',
   'glitch_live_sync_settings.json',
+  'glitch_live_sync_mode.json',
+  'glitch_live_sync_device_name.json',
+  'glitch_cast_remote.json',
   'glitch_exit_nodes.json',
   'glitch_source_exit.json',
   'auto_track_glitch.json',
 ];
+
+const glitchSecurePrefixGlitch = '__secure__:';
+const _glitchStaticSecureKeys = [
+  'glitch_live_sync_v1',
+  'glitch_e2ee_fresh_v1',
+  'glitch_e2ee_sync',
+  'glitch_assistant_pair',
+  'glitch_assistant_token',
+  'glitch_ai_api_key_openai',
+  'glitch_ai_api_key_claude',
+  'glitch_ai_api_key_openai_compatible',
+];
+final _glitchExitNodeSecretKey = RegExp(r'^glitch_exit_node_[A-Za-z0-9._-]+$');
+
+bool _allowedSecureKeyGlitch(String key) =>
+    _glitchStaticSecureKeys.contains(key) ||
+    _glitchExitNodeSecretKey.hasMatch(key);
 
 const glitchBackupOverridesDirGlitch = 'glitch_manga_upscale_overrides';
 const _overrideDirs = [
@@ -70,6 +91,8 @@ final _overrideName = RegExp(r'^\d+$');
 
 Future<Map<String, String>> backupGlitchSettingsGlitch([
   Future<Directory> Function() directory = getApplicationSupportDirectory,
+  bool includeFiles = true,
+  bool includeSecrets = false,
 ]) async {
   if (identical(directory, getApplicationSupportDirectory) &&
       RootIsolateToken.instance == null) {
@@ -93,24 +116,61 @@ Future<Map<String, String>> backupGlitchSettingsGlitch([
     } on FileSystemException {}
   }
 
-  for (final name in glitchBackupFilesGlitch) {
-    await read(name);
-  }
-  for (final dir in _overrideDirs) {
-    final overrides = Directory('${root.path}/$dir');
-    if (await overrides.exists()) {
-      await for (final entry in overrides.list()) {
-        final name = entry.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
-        if (entry is File && _overrideName.hasMatch(name)) {
-          await read('$dir/$name');
+  if (includeFiles) {
+    for (final name in glitchBackupFilesGlitch) {
+      await read(name);
+    }
+    for (final dir in _overrideDirs) {
+      final overrides = Directory('${root.path}/$dir');
+      if (await overrides.exists()) {
+        await for (final entry in overrides.list()) {
+          final name = entry.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+          if (entry is File && _overrideName.hasMatch(name)) {
+            await read('$dir/$name');
+          }
         }
       }
+    }
+  }
+  if (includeSecrets) {
+    Future<void> readSecret(String key) async {
+      try {
+        final value = await secureStorage.read(key: key);
+        if (value != null &&
+            value.isNotEmpty &&
+            utf8.encode(value).length <= 65536) {
+          result['$glitchSecurePrefixGlitch$key'] = value;
+        }
+      } catch (_) {}
+    }
+
+    for (final key in _glitchStaticSecureKeys) {
+      await readSecret(key);
+    }
+    final nodesFile = File('${root.path}/glitch_exit_nodes.json');
+    if (await nodesFile.exists()) {
+      try {
+        final raw = jsonDecode(await nodesFile.readAsString());
+        if (raw is List) {
+          for (final item in raw) {
+            final id = item is Map ? item['id'] : null;
+            if (id is String) {
+              final key = 'glitch_exit_node_$id';
+              if (_glitchExitNodeSecretKey.hasMatch(key)) {
+                await readSecret(key);
+              }
+            }
+          }
+        }
+      } catch (_) {}
     }
   }
   return result;
 }
 
 bool _allowed(String name) =>
+    (name.startsWith(glitchSecurePrefixGlitch) &&
+        _allowedSecureKeyGlitch(name.substring(glitchSecurePrefixGlitch.length))) ||
     glitchBackupFilesGlitch.contains(name) ||
     _overrideDirs.any(
       (dir) =>
@@ -139,7 +199,12 @@ Future<List<String>> writeGlitchSettingsBackupGlitch(
         utf8.encode(content).length > _maxFileBytes(name)) {
       continue;
     }
-    await writeTextFileGlitch(File('${root.path}/$name'), content);
+    if (name.startsWith(glitchSecurePrefixGlitch)) {
+      final key = name.substring(glitchSecurePrefixGlitch.length);
+      await secureStorage.write(key: key, value: content);
+    } else {
+      await writeTextFileGlitch(File('${root.path}/$name'), content);
+    }
     written.add(name);
   }
   return written;

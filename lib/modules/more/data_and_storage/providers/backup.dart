@@ -17,6 +17,7 @@ import 'package:mangayomi/utils/share.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shiori/shiori.dart';
 part 'backup.g.dart';
 
@@ -110,8 +111,12 @@ Future<String> writeMangayomiBackupZip({
       isar,
       file,
       list,
-      glitchSettings: list.contains(6)
-          ? await backupGlitchSettingsGlitch()
+      glitchSettings: (list.contains(6) || list.contains(8))
+          ? await backupGlitchSettingsGlitch(
+              getApplicationSupportDirectory,
+              list.contains(6),
+              list.contains(8),
+            )
           : const {},
       repositories: list.contains(9)
           ? backupExtensionRepositoriesGlitch(settingsRepository.current)

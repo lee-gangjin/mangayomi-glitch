@@ -34,6 +34,8 @@ import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_
 import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/device_name_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 import 'package:mangayomi/glitch/services/reader_keys_glitch.dart';
@@ -50,6 +52,22 @@ Future<void> restoreGlitchSettingsGlitch(
   Map<String, dynamic> backup,
 ) async {
   final written = await writeGlitchSettingsBackupGlitch(backup);
+  final section = backup['glitch'];
+  if (section is Map) {
+    for (final entry in section.entries) {
+      final name = entry.key, content = entry.value;
+      if (name is String &&
+          content is String &&
+          name.startsWith('${glitchSecurePrefixGlitch}glitch_ai_api_key_')) {
+        final provider = name.substring(
+          '${glitchSecurePrefixGlitch}glitch_ai_api_key_'.length,
+        );
+        if (aiApiProvidersGlitch.contains(provider)) {
+          await AiApiKeysGlitch.write(provider, content, fromSync: true);
+        }
+      }
+    }
+  }
   if (written.isEmpty) return;
   await ExtensionReadingGlitch.load();
   ref.invalidate(extensionReadingGlitchProvider);
@@ -128,6 +146,8 @@ Future<void> restoreGlitchSettingsGlitch(
     videoUpscaleModeProviderGlitch,
     videoEnhanceProviderGlitch,
     liveSyncSettingsProviderGlitch,
+    liveSyncAccountProviderGlitch,
+    liveSyncDeviceNameProviderGlitch,
     exitNodesGlitchProvider,
     sourceExitGlitchProvider,
   ]) {

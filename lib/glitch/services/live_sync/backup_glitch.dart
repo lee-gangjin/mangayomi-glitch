@@ -118,10 +118,12 @@ Future<void> writeBackupJsonGlitch(
         db.settings.where().idProperty().findAllSync(),
         (v) => v.toJson(),
       );
-      await output.writeString(',"glitch":${jsonEncode(glitchSettings)}');
     } else {
       final settings = Settings()..themeIsDark = isTv;
       await output.writeString(',"settings":${jsonEncode([settings])}');
+    }
+    if (list.contains(6) || glitchSettings.isNotEmpty) {
+      await output.writeString(',"glitch":${jsonEncode(glitchSettings)}');
     }
     if (list.contains(7)) {
       var ids = const <int>[];
