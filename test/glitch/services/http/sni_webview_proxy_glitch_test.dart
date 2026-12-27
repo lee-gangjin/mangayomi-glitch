@@ -195,13 +195,13 @@ void main() {
         );
         await releaseWebviewExitGlitch();
         await releaseWebviewExitGlitch();
-        expect(upstreams, [null, 7001, 7001, null]);
+        expect(upstreams, [48799, 7001, 7001, 48799]);
         await expectLater(
           acquireWebviewExitGlitch('node:gone'),
           throwsA(isA<ExitUnavailableGlitch>()),
         );
         expect(webviewExitGlitch, isNull);
-        expect(upstreams.last, isNull);
+        expect(upstreams.last, 48799);
       },
     );
 

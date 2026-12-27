@@ -53,7 +53,7 @@ bool Function() webviewProxySupportedGlitch = () =>
 
 Future<void> _target(int? port, {bool exit = false}) async {
   if (webviewSwitchPortGlitch != null) {
-    return webviewSwitchSetGlitch(exit ? port : null);
+    return webviewSwitchSetGlitch(port);
   }
   await webviewProxyOverrideGlitch(
     webviewProxySettingsGlitch(port, android: Platform.isAndroid, exit: exit),
