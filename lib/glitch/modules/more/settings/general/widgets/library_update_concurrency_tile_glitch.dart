@@ -18,6 +18,8 @@ class LibraryUpdateConcurrencyTileGlitch extends ConsumerWidget {
       int? perSource,
       bool? hideToast,
       bool? refreshOnOpen,
+      bool? smartUpdate,
+      bool? smartSkipFinished,
     }) async {
       try {
         await notifier.updateValues(
@@ -25,6 +27,8 @@ class LibraryUpdateConcurrencyTileGlitch extends ConsumerWidget {
           perSource: perSource,
           hideToast: hideToast,
           refreshOnOpen: refreshOnOpen,
+          smartUpdate: smartUpdate,
+          smartSkipFinished: smartSkipFinished,
         );
       } catch (_) {
         if (context.mounted) {
@@ -62,6 +66,21 @@ class LibraryUpdateConcurrencyTileGlitch extends ConsumerWidget {
           title: ko ? '시리즈 열람 시 갱신' : 'Refresh when opening a series',
           value: config.refreshOnOpen,
           onChanged: (v) => save(refreshOnOpen: v),
+        ),
+        ShioriSwitchRow(
+          title: ko ? '스마트 업데이트 (연재 주기 예측)' : 'Smart update (schedule prediction)',
+          subtitle: ko
+              ? '최근 회차 간격의 80% 이내에 갱신된 작품은 건너뜀'
+              : 'Skip works refreshed within 80% of predicted release interval',
+          value: config.smartUpdate,
+          onChanged: (v) => save(smartUpdate: v),
+        ),
+        ShioriSwitchRow(
+          title: ko
+              ? '완결·종료·중단 작품 자동 제외'
+              : 'Skip completed, finished & canceled',
+          value: config.smartSkipFinished,
+          onChanged: (v) => save(smartSkipFinished: v),
         ),
       ],
     );

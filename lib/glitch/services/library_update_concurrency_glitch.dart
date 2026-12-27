@@ -33,6 +33,8 @@ class LibraryUpdateConfigGlitch {
     this.perSource = libraryUpdatePerSourceDefaultGlitch,
     this.hideToast = false,
     this.refreshOnOpen = false,
+    this.smartUpdate = true,
+    this.smartSkipFinished = true,
   });
 
   final int concurrency;
@@ -42,6 +44,10 @@ class LibraryUpdateConfigGlitch {
   final bool hideToast;
 
   final bool refreshOnOpen;
+
+  final bool smartUpdate;
+
+  final bool smartSkipFinished;
 
   static const defaults = LibraryUpdateConfigGlitch();
 
@@ -65,6 +71,8 @@ class LibraryUpdateConfigGlitch {
         ),
         hideToast: json['hide_toast'] == true,
         refreshOnOpen: json['refresh_on_open'] == true,
+        smartUpdate: json['smart_update'] != false,
+        smartSkipFinished: json['smart_skip_finished'] != false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -77,11 +85,15 @@ class LibraryUpdateConfigGlitch {
     int? perSource,
     bool? hideToast,
     bool? refreshOnOpen,
+    bool? smartUpdate,
+    bool? smartSkipFinished,
   }) => LibraryUpdateConfigGlitch(
     concurrency: concurrency ?? this.concurrency,
     perSource: perSource ?? this.perSource,
     hideToast: hideToast ?? this.hideToast,
     refreshOnOpen: refreshOnOpen ?? this.refreshOnOpen,
+    smartUpdate: smartUpdate ?? this.smartUpdate,
+    smartSkipFinished: smartSkipFinished ?? this.smartSkipFinished,
   );
 
   @override
@@ -90,11 +102,19 @@ class LibraryUpdateConfigGlitch {
       other.concurrency == concurrency &&
       other.perSource == perSource &&
       other.hideToast == hideToast &&
-      other.refreshOnOpen == refreshOnOpen;
+      other.refreshOnOpen == refreshOnOpen &&
+      other.smartUpdate == smartUpdate &&
+      other.smartSkipFinished == smartSkipFinished;
 
   @override
-  int get hashCode =>
-      Object.hash(concurrency, perSource, hideToast, refreshOnOpen);
+  int get hashCode => Object.hash(
+    concurrency,
+    perSource,
+    hideToast,
+    refreshOnOpen,
+    smartUpdate,
+    smartSkipFinished,
+  );
 }
 
 class LibraryUpdateConfigStoreGlitch {
@@ -127,6 +147,8 @@ class LibraryUpdateConfigStoreGlitch {
       ...config.toJson(),
       'hide_toast': config.hideToast,
       'refresh_on_open': config.refreshOnOpen,
+      'smart_update': config.smartUpdate,
+      'smart_skip_finished': config.smartSkipFinished,
     });
   }
 }
@@ -160,12 +182,16 @@ class LibraryUpdateConfigNotifierGlitch
     int? perSource,
     bool? hideToast,
     bool? refreshOnOpen,
+    bool? smartUpdate,
+    bool? smartSkipFinished,
   }) => _update(
     (current) => current.copyWith(
       concurrency: concurrency,
       perSource: perSource,
       hideToast: hideToast,
       refreshOnOpen: refreshOnOpen,
+      smartUpdate: smartUpdate,
+      smartSkipFinished: smartSkipFinished,
     ),
   );
 
