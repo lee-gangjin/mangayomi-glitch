@@ -188,6 +188,7 @@ class TrackState extends _$TrackState {
       findManga = await tracker.update(newTrack, _isManga);
     } else if (syncId == TrackerProviders.simkl.syncId) {
       findManga = await tracker.findLibItem(newTrack, _isManga);
+      findManga ??= await tracker.update(newTrack, _isManga);
     } else if (syncId == TrackerProviders.trakt.syncId) {
       findManga = await tracker.findLibItem(newTrack, _isManga);
     } else if (syncId == TrackerProviders.mangaBaka.syncId) {

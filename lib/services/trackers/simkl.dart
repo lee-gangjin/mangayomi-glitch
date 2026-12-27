@@ -158,7 +158,7 @@ class Simkl extends _$Simkl implements BaseTracker {
                 ? "https://wsrv.nl/?url=https://simkl.in/posters/${node['poster']}_m.jpg"
                 : "",
             title: node['title'] ?? 'Unknown Title',
-            score: 0,
+            score: (e['user_rating'] as num?)?.toDouble(),
             startDate: "",
             publishingType: isManga ? "movie" : "anime",
             publishingStatus: e["status"],
@@ -224,7 +224,11 @@ class Simkl extends _$Simkl implements BaseTracker {
           return TrackSearch(
             mediaId: e['ids']?['simkl_id'] ?? e['ids']?['simkl'],
             summary: e['overview'] ?? 'No summary available.',
-            totalChapter: (e['ep_count'] as num?)?.toInt() ?? 0,
+            totalChapter:
+                ((e['ep_count'] ?? e['total_episodes'] ?? e['all_time_eps'])
+                        as num?)
+                    ?.toInt() ??
+                0,
             coverUrl: e['poster'] != null
                 ? 'https://wsrv.nl/?url=https://simkl.in/posters/${e['poster']}_m.webp'
                 : '',
@@ -259,7 +263,11 @@ class Simkl extends _$Simkl implements BaseTracker {
           return TrackSearch(
             mediaId: e['ids']?['simkl_id'] ?? e['ids']?['simkl'],
             summary: e['overview'] ?? 'No summary available.',
-            totalChapter: (e['ep_count'] as num?)?.toInt() ?? 0,
+            totalChapter:
+                ((e['ep_count'] ?? e['total_episodes'] ?? e['all_time_eps'])
+                        as num?)
+                    ?.toInt() ??
+                0,
             coverUrl: e['poster'] != null
                 ? 'https://wsrv.nl/?url=https://simkl.in/posters/${e['poster']}_m.webp'
                 : '',
@@ -432,15 +440,21 @@ class Simkl extends _$Simkl implements BaseTracker {
     final temp = decoded is Map<String, dynamic>
         ? decoded["added"] as Map<String, dynamic>?
         : null;
+    final rawList = temp?[isMovie ? "movies" : "shows"];
     final data = _extractTrackData(
-      temp?[isMovie ? "movies" : "shows"] as List?,
+      rawList is List ? rawList : null,
       track.mediaId,
     );
     return _parseTrack(track, data);
   }
 
   Map<String, dynamic>? _extractTrackData(List? data, int? mediaId) {
-    return data?.firstWhereOrNull((e) => e["ids"]?["simkl"] == mediaId);
+    return data?.firstWhereOrNull((e) {
+      if (e is! Map) return false;
+      final ids = e["ids"];
+      if (ids is! Map) return false;
+      return ids["simkl"] == mediaId || ids["simkl_id"] == mediaId;
+    });
   }
 
   Track _parseTrack(Track track, Map<String, dynamic>? data) {

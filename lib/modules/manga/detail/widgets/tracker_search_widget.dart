@@ -173,8 +173,12 @@ class _ResultRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.shiori;
     final c = tokens.color;
+    final year = RegExp(r'^\d{4}').stringMatch(result.startDate?.trim() ?? '');
+    final total = result.totalChapter ?? 0;
     final meta = [
       result.publishingType,
+      year,
+      total > 0 ? '$total화' : null,
       result.publishingStatus,
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
     final summary = result.summary?.trim() ?? '';
