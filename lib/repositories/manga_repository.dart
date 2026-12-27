@@ -407,7 +407,7 @@ class MangaRepository {
       );
     }
 
-    final chapters = isar.chapters.where().mangaIdEqualTo(manga.id).findAllSync();
+    final chapters = chapterRepository.getAllByMangaId(manga.id);
     for (var chapter in chapters) {
       isar.downloads.deleteSync(chapter.id!);
       isar.chapters.liveGlitch.deleteSync(chapter.id!);
