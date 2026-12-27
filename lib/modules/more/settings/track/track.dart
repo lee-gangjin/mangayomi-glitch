@@ -802,6 +802,32 @@ Future<void> _showTrackerMigrateDialog(
                     }
                   }
                 }
+              } else if (source == TrackerProviders.trakt &&
+                  target == TrackerProviders.simkl &&
+                  tracker is Simkl &&
+                  src.mediaId != null) {
+                final trakt = appRef.read(
+                  traktTvProvider(
+                    syncId: TrackerProviders.trakt.syncId,
+                    itemType: src.itemType,
+                    widgetRef: appRef,
+                  ).notifier,
+                );
+                final isMovie = src.trackingUrl?.contains('/movies/') ?? false;
+                final ext = await trakt
+                    .fetchExternalIds(mediaId: src.mediaId!, isMovie: isMovie)
+                    .timeout(const Duration(seconds: 10));
+                matched = await tracker
+                    .resolveSeriesWithHints(
+                      tmdbId: ext.tmdb,
+                      tvdbId: ext.tvdb,
+                      imdbId: ext.imdb,
+                      titleHint: ext.title ?? title,
+                      yearHint: ext.year,
+                      isMovie: isMovie,
+                      isManga: isManga,
+                    )
+                    .timeout(const Duration(seconds: 15));
               } else if (title.isNotEmpty) {
                 final results = await tracker
                     .search(title, isManga)

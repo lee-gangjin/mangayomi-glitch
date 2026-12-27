@@ -243,12 +243,14 @@ void triggerAutoTrackOnFavorite({
         targets.add((provider.syncId, provider.name, tracker));
       }
     }
-    // Resolve MangaBaka first so AniList can reuse its ID/altTitle hints.
-    targets.sort((a, b) {
-      if (a.$1 == TrackerProviders.mangaBaka.syncId) return -1;
-      if (b.$1 == TrackerProviders.mangaBaka.syncId) return 1;
-      return 0;
-    });
+    // Resolve MangaBaka before AniList, and Trakt before Simkl so cross-tracker
+    // ID and title hints can be reused.
+    int priority(int syncId) {
+      if (syncId == TrackerProviders.mangaBaka.syncId) return 0;
+      if (syncId == TrackerProviders.trakt.syncId) return 1;
+      return 2;
+    }
+    targets.sort((a, b) => priority(a.$1).compareTo(priority(b.$1)));
     if (targets.isEmpty) return;
     if (!_inFlightMangaIds.add(mangaId)) return;
 
@@ -269,12 +271,24 @@ void triggerAutoTrackOnFavorite({
       final failed = <String>[];
       int? aniListIdHint;
       String? altTitleHint;
+      int? traktTmdbHint;
+      int? traktTvdbHint;
+      String? traktImdbHint;
+      String? traktTitleHint;
+      int? traktYearHint;
+      bool traktIsMovieHint = false;
 
       for (final (syncId, label, tracker) in targets) {
         if (existingSyncIds.contains(syncId)) continue;
         try {
           final hintId = aniListIdHint;
           final hintTitle = altTitleHint;
+          final tTmdb = traktTmdbHint;
+          final tTvdb = traktTvdbHint;
+          final tImdb = traktImdbHint;
+          final tTitle = traktTitleHint;
+          final tYear = traktYearHint;
+          final tIsMovie = traktIsMovieHint;
           TrackSearch? matched;
           if (tracker is MangaBakaTracker) {
             final resolved = await tracker
@@ -293,6 +307,19 @@ void triggerAutoTrackOnFavorite({
               title: hintTitle ?? title,
               trackingUrl: 'https://anilist.co/$pathSegment/$hintId',
             );
+          } else if (tracker is Simkl &&
+              (tTmdb != null || tTvdb != null || tImdb != null || tTitle != null)) {
+            matched = await tracker
+                .resolveSeriesWithHints(
+                  tmdbId: tTmdb,
+                  tvdbId: tTvdb,
+                  imdbId: tImdb,
+                  titleHint: tTitle ?? title,
+                  yearHint: tYear,
+                  isMovie: tIsMovie,
+                  isManga: isManga,
+                )
+                .timeout(const Duration(seconds: 15));
           } else {
             final queries = <String>[
               if (syncId == TrackerProviders.anilist.syncId &&
@@ -314,6 +341,20 @@ void triggerAutoTrackOnFavorite({
               }
               if (matched != null) break;
             }
+          }
+
+          if (tracker is TraktTv && matched != null && matched.mediaId != null) {
+            final isMovie = matched.publishingType == 'movie' ||
+                (matched.trackingUrl?.contains('/movies/') ?? false);
+            final ext = await tracker
+                .fetchExternalIds(mediaId: matched.mediaId!, isMovie: isMovie)
+                .timeout(const Duration(seconds: 10));
+            traktTmdbHint ??= ext.tmdb;
+            traktTvdbHint ??= ext.tvdb;
+            traktImdbHint ??= ext.imdb;
+            traktTitleHint ??= ext.title ?? matched.title;
+            traktYearHint ??= ext.year;
+            traktIsMovieHint = isMovie;
           }
 
           if (matched == null || matched.mediaId == null) {

@@ -224,13 +224,13 @@ class Simkl extends _$Simkl implements BaseTracker {
           return TrackSearch(
             mediaId: e['ids']?['simkl_id'] ?? e['ids']?['simkl'],
             summary: e['overview'] ?? 'No summary available.',
-            totalChapter: 0,
+            totalChapter: (e['ep_count'] as num?)?.toInt() ?? 0,
             coverUrl: e['poster'] != null
                 ? 'https://wsrv.nl/?url=https://simkl.in/posters/${e['poster']}_m.webp'
                 : '',
             title: e['title'] ?? 'Unknown Title',
             score: (e["ratings"]?["simkl"]?["rating"] as num?)?.toDouble(),
-            startDate: e["release_date"] ?? "",
+            startDate: e["release_date"] ?? e["year"]?.toString() ?? "",
             publishingType: "movie",
             publishingStatus: e["status"],
             trackingUrl:
@@ -259,14 +259,14 @@ class Simkl extends _$Simkl implements BaseTracker {
           return TrackSearch(
             mediaId: e['ids']?['simkl_id'] ?? e['ids']?['simkl'],
             summary: e['overview'] ?? 'No summary available.',
-            totalChapter: 0,
+            totalChapter: (e['ep_count'] as num?)?.toInt() ?? 0,
             coverUrl: e['poster'] != null
                 ? 'https://wsrv.nl/?url=https://simkl.in/posters/${e['poster']}_m.webp'
                 : '',
             title: e['title'] ?? 'Unknown Title',
             score: (e["ratings"]?["simkl"]?["rating"] as num?)?.toDouble(),
-            startDate: e["release_date"] ?? "",
-            publishingType: simklSearchType(isManga),
+            startDate: e["release_date"] ?? e["year"]?.toString() ?? "",
+            publishingType: e["anime_type"] ?? simklSearchType(isManga),
             publishingStatus: e["status"],
             trackingUrl:
                 "https://simkl.com/${simklSearchType(isManga)}/${e['ids']?['simkl_id'] ?? e['ids']?['simkl']}",
@@ -275,6 +275,90 @@ class Simkl extends _$Simkl implements BaseTracker {
         }).toList() ??
         [];
     return isManga ? movies + series : series + movies;
+  }
+
+  /// Resolves a Simkl entry using external IDs first (`imdb` -> `tmdb` ->
+  /// `tvdb` via `/search/id`), then falling back to English title/year search.
+  Future<TrackSearch?> resolveSeriesWithHints({
+    int? tmdbId,
+    int? tvdbId,
+    String? imdbId,
+    String? titleHint,
+    int? yearHint,
+    bool isMovie = false,
+    bool isManga = false,
+  }) async {
+    final accessToken = await _getAccessToken();
+    final idLookups = <(String, String)>[
+      if (imdbId != null && imdbId.trim().isNotEmpty) ('imdb', imdbId.trim()),
+      if (tmdbId != null && tmdbId > 0) ('tmdb', '$tmdbId'),
+      if (tvdbId != null && tvdbId > 0) ('tvdb', '$tvdbId'),
+    ];
+    for (final (key, value) in idLookups) {
+      final url = Uri.parse('$_baseApiUrl/search/id').replace(
+        queryParameters: {key: value, 'client_id': _clientId},
+      );
+      final res = await _makeGetRequest(url, accessToken);
+      if (res.statusCode < 200 || res.statusCode >= 300) continue;
+      if (res.bodyBytes.isEmpty) continue;
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      if (decoded is! List || decoded.isEmpty) continue;
+      Map<String, dynamic>? picked;
+      for (final raw in decoded) {
+        if (raw is! Map<String, dynamic>) continue;
+        final type = raw['type'] as String?;
+        if (isMovie && type == 'movie') {
+          picked = raw;
+          break;
+        }
+        if (!isMovie && (type == 'show' || type == 'anime')) {
+          picked = raw;
+          break;
+        }
+      }
+      picked ??= decoded.whereType<Map<String, dynamic>>().firstOrNull;
+      if (picked == null) continue;
+      final type = (picked['type'] as String?) ?? (isMovie ? 'movie' : 'show');
+      final inner = picked[type] is Map<String, dynamic>
+          ? picked[type] as Map<String, dynamic>
+          : picked;
+      final id =
+          (inner['ids']?['simkl'] as num?)?.toInt() ??
+          (inner['ids']?['simkl_id'] as num?)?.toInt();
+      if (id == null) continue;
+      final pathType = type == 'movie'
+          ? 'movie'
+          : (isManga ? 'tv' : 'anime');
+      return TrackSearch(
+        mediaId: id,
+        title: inner['title'] as String? ?? titleHint ?? 'Unknown Title',
+        startDate: inner['year']?.toString() ?? '',
+        publishingType: type,
+        trackingUrl: 'https://simkl.com/$pathType/$id',
+        syncId: syncId,
+      );
+    }
+
+    final query = titleHint?.trim() ?? '';
+    if (query.isEmpty) return null;
+    final results = await search(query, isManga);
+    final norm = query.toLowerCase();
+    final yearStr = yearHint?.toString();
+    TrackSearch? titleMatch;
+    for (final item in results) {
+      final itemTitle = (item.title ?? '').trim().toLowerCase();
+      final itemIsMovie = item.publishingType == 'movie';
+      final itemYearMatches =
+          yearStr != null && (item.startDate ?? '').startsWith(yearStr);
+      if (itemTitle == norm && itemIsMovie == isMovie && itemYearMatches) {
+        return item;
+      }
+      if (titleMatch == null && itemTitle == norm && itemIsMovie == isMovie) {
+        titleMatch = item;
+      }
+    }
+    return titleMatch ??
+        results.where((item) => (item.title ?? '').trim().toLowerCase() == norm).firstOrNull;
   }
 
   @override

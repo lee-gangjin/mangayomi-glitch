@@ -541,6 +541,36 @@ class TraktTv extends _$TraktTv
     return result;
   }
 
+  /// Fetches external IDs (`tmdb`, `tvdb`, `imdb`) plus English title/year so
+  /// trackers like Simkl can match works accurately without Korean title issues.
+  Future<({int? tmdb, int? tvdb, String? imdb, String? title, int? year})>
+  fetchExternalIds({required int mediaId, required bool isMovie}) async {
+    try {
+      final accessToken = await getAccessToken();
+      final type = isMovie ? 'movies' : 'shows';
+      final url = Uri.parse('$_baseApiUrl/$type/$mediaId');
+      final res = await _makeGetRequest(url, accessToken);
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        return (tmdb: null, tvdb: null, imdb: null, title: null, year: null);
+      }
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (data is! Map<String, dynamic>) {
+        return (tmdb: null, tvdb: null, imdb: null, title: null, year: null);
+      }
+      final ids = data['ids'] as Map<String, dynamic>?;
+      return (
+        tmdb: (ids?['tmdb'] as num?)?.toInt(),
+        tvdb: (ids?['tvdb'] as num?)?.toInt(),
+        imdb: ids?['imdb'] is String ? ids!['imdb'] as String : null,
+        title: data['title'] is String ? data['title'] as String : null,
+        year: (data['year'] as num?)?.toInt(),
+      );
+    } catch (e) {
+      AppLogger.log('Trakt fetchExternalIds error: $e');
+      return (tmdb: null, tvdb: null, imdb: null, title: null, year: null);
+    }
+  }
+
   @override
   String get trackerName => "Trakt.tv";
 
