@@ -558,10 +558,11 @@ class TraktTv extends _$TraktTv
         return (tmdb: null, tvdb: null, imdb: null, title: null, year: null);
       }
       final ids = data['ids'] as Map<String, dynamic>?;
+      final imdb = ids?['imdb'];
       return (
         tmdb: (ids?['tmdb'] as num?)?.toInt(),
         tvdb: (ids?['tvdb'] as num?)?.toInt(),
-        imdb: ids?['imdb'] is String ? ids!['imdb'] as String : null,
+        imdb: imdb is String ? imdb : null,
         title: data['title'] is String ? data['title'] as String : null,
         year: (data['year'] as num?)?.toInt(),
       );
