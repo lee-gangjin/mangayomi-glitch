@@ -8,3 +8,4 @@ mod upscale_glitch; // GLITCH
 mod wireguard_glitch; // GLITCH
 
 mod mihon_glitch; // GLITCH
+mod text_glitch; // GLITCH

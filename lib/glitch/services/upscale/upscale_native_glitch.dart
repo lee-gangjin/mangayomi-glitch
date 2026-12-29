@@ -1,7 +1,7 @@
 import 'dart:ffi';
-import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:mangayomi/glitch/utils/rust_library_glitch.dart';
 
 typedef _RunNative = Int32 Function(
   Pointer<Utf8>,
@@ -24,15 +24,7 @@ typedef _Pause = void Function(int);
 typedef _SetMaxPixelsNative = Void Function(Uint64);
 typedef _SetMaxPixels = void Function(int);
 
-DynamicLibrary _openLibrary() {
-  if (Platform.isWindows) return DynamicLibrary.open('rust_lib_mangayomi.dll');
-  if (Platform.isAndroid || Platform.isLinux) {
-    return DynamicLibrary.open('librust_lib_mangayomi.so');
-  }
-  return DynamicLibrary.process();
-}
-
-final _library = _openLibrary();
+final _library = openRustLibraryGlitch();
 final _cancel = _library.lookupFunction<_CancelNative, _Cancel>(
   'glitch_upscale_cancel',
 );

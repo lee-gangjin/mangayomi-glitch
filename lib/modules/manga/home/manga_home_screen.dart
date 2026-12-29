@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/misc.dart' show AsyncProviderListenable; // GLITCH
 import 'package:mangayomi/utils/error_toast.dart'; // GLITCH
 import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart'; // GLITCH
@@ -78,7 +79,6 @@ class TypeMangaSelector {
 class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseMetadataStateGlitch { // GLITCH
   bool _isLoading = false;
   final ScrollController _scrollController = ScrollController();
-  int _fullDataLength = 50;
   int _page = 1;
   bool _hasNextPage = true;
   late int _selectedIndex = widget.isLatest
@@ -88,7 +88,7 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
       : 0;
   late Source source = widget.source;
   late bool isLocal = source.name == "local" && source.lang == "";
-  late List<dynamic> filters = isLocal ? [] : getFilterList(source: source);
+  List<dynamic> filters = []; // GLITCH
   final List<MManga> _mangaList = [];
   late StreamSubscription<List<Manga>> _mangaStreamSub;
   Map<String, Manga> _libraryIndex = {};
@@ -101,47 +101,54 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
     ];
   }
 
-  Future<MPages?> _loadMore() async {
-    final staleGlitch = listingGuardGlitch(); // GLITCH
-    MPages? mangaRes;
-    if (_isLoading) {
-      if (source.isFullData!) {
-        await Future.delayed(const Duration(milliseconds: 500));
-        _fullDataLength = _fullDataLength + 50;
-      } else {
-        if (_selectedIndex == 0 && !_isSearch && _query.isEmpty) {
-          mangaRes = await ref.read(
-            getPopularProvider(source: source, cancellation: listingCancellationGlitch, page: _page + 1).future, // GLITCH
-          );
-        } else if (_selectedIndex == 1 && !_isSearch && _query.isEmpty) {
-          mangaRes = await ref.read(
-            getLatestUpdatesProvider(source: source, cancellation: listingCancellationGlitch, page: _page + 1).future, // GLITCH
-          );
-        } else if (_selectedIndex == 2 && (_isSearch && _query.isNotEmpty) ||
-            _isFiltering) {
-          mangaRes = await ref.read(
-            searchProvider(
-              cancellation: listingCancellationGlitch, // GLITCH
-              source: source,
-              query: _query,
-              page: _page + 1,
-              filterList: filters,
-            ).future,
-          );
-        }
-      }
-      if (staleGlitch(mangaRes)) return null; // GLITCH
-      if (mangaRes!.list.isNotEmpty) {
-        if (mounted) {
-          setState(() {
-            _page = _page + 1;
-            _hasNextPage = mangaRes!.hasNextPage;
-          });
-        }
-      }
+  // GLITCH
+  AsyncProviderListenable<MPages?> _listing(int page) {
+    if (usesFiltersGlitch) {
+      return searchProvider(
+        source: source,
+        cancellation: listingCancellationGlitch,
+        query: _query,
+        page: page,
+        filterList: filters,
+      );
     }
+    return _selectedIndex == 1
+        ? getLatestUpdatesProvider(
+            source: source,
+            cancellation: listingCancellationGlitch,
+            page: page,
+          )
+        : getPopularProvider(
+            source: source,
+            cancellation: listingCancellationGlitch,
+            page: page,
+          );
+  }
 
-    return mangaRes;
+  Future<void> _loadMore() async {
+    if (_isLoading || !_hasNextPage || _getManga.isLoading) return;
+    final cancellation = listingCancellationGlitch;
+    final key = listingKeyGlitch;
+    bool current() =>
+        mounted &&
+        identical(cancellation, listingCancellationGlitch) &&
+        key == listingKeyGlitch;
+    setState(() => _isLoading = true);
+    try {
+      final next = await ref.read(_listing(_page + 1).future);
+      if (!current()) return;
+      _hasNextPage = next != null && next.list.isNotEmpty && next.hasNextPage;
+      if (next != null && next.list.isNotEmpty) {
+        _page++;
+        _mangaList.addAll(next.list);
+      }
+    } catch (error) {
+      if (current() && error is! GlitchRequestCancelled) {
+        toastError(error, source: 'browse list');
+      }
+    } finally {
+      if (current()) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -189,23 +196,9 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
 
   void _onScroll() {
     final position = _scrollController.position;
-    if (position.pixels >= position.maxScrollExtent - _prefetchDistance) {
-      if (_mangaList.isNotEmpty &&
-          _hasNextPage &&
-          !_isLoading &&
-          !(_getManga?.isLoading ?? false)) {
-        setState(() => _isLoading = true);
-        return unawaited(loadMoreGlitch(setState, context)); // GLITCH
-        // ignore: dead_code
-        _loadMore().then((value) {
-          if (mounted && value != null) {
-            setState(() {
-              _mangaList.addAll(value.list);
-              _isLoading = false;
-            });
-          }
-        });
-      }
+    if (_mangaList.isNotEmpty && // GLITCH
+        position.pixels >= position.maxScrollExtent - _prefetchDistance) {
+      unawaited(_loadMore());
     }
   }
 
@@ -228,23 +221,8 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
 
   /// Fetches again whatever the screen shows: a search or filter, the
   /// latest, or the popular list.
-  void _retry() {
-    if (_selectedIndex == 2 && (_isSearch && _query.isNotEmpty) ||
-        _isFiltering) {
-      ref.invalidate(
-        searchProvider(
-          cancellation: listingCancellationGlitch, // GLITCH
-          source: source,
-          query: _query,
-          page: 1,
-          filterList: filters,
-        ),
-      );
-    } else if (_selectedIndex == 1 && !_isSearch && _query.isEmpty) {
-      ref.invalidate(getLatestUpdatesProvider(source: source, cancellation: listingCancellationGlitch, page: 1)); // GLITCH
-    } else if (_selectedIndex == 0 && !_isSearch && _query.isEmpty) {
-      ref.invalidate(getPopularProvider(source: source, cancellation: listingCancellationGlitch, page: 1)); // GLITCH
-    }
+  void _retry() { // GLITCH
+    setState(() => prepareListingGlitch(listingKeyGlitch, force: true));
   }
 
   void _openOnGenre() {
@@ -262,13 +240,11 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
   }
 
   void _runSavedSearch(String query) {
-    _mangaList.clear();
-    _textEditingController.text = query;
+    _textEditingController.text = query; // GLITCH
     setState(() {
       _isSearch = true;
       _selectedIndex = 2;
       _query = query;
-      _page = 1;
     });
   }
 
@@ -280,13 +256,8 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
   final _postSearchFocus = FocusNode();
   late String _query = widget.query;
   late bool _isSearch = widget.isSearch;
-  AsyncValue<MPages?>? _getManga;
-  int _length = 0;
+  late AsyncValue<MPages?> _getManga; // GLITCH
   bool _isFiltering = false;
-  late final supportsLatest = isLocal
-      ? true
-      : ref.watch(supportsLatestProvider(source: source));
-  late final filterList = isLocal ? [] : getFilterList(source: source);
   Future<void> _onSourceOverflow(int value) async {
     if (value == 0) {
       final baseUrl = ref.refresh(sourceBaseUrlProvider(source: source)); // GLITCH
@@ -306,24 +277,10 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
   @override
   Widget build(BuildContext context) {
     if (prepareBuildGlitch(context) case final loading?) return loading; // GLITCH
-    if (_selectedIndex == 2 && (_isSearch && _query.isNotEmpty) ||
-        _isFiltering) {
-      _getManga = ref.watch(
-        searchProvider(
-          cancellation: listingCancellationGlitch, // GLITCH
-          source: source,
-          query: _query,
-          page: 1,
-          filterList: filters,
-        ),
-      );
-    } else if (_selectedIndex == 1 && _query.isEmpty) {
-      _getManga = ref.watch(getLatestUpdatesProvider(source: source, cancellation: listingCancellationGlitch, page: 1)); // GLITCH
-    } else if (_selectedIndex == 0 && _query.isEmpty) {
-      _getManga = ref.watch(getPopularProvider(source: source, cancellation: listingCancellationGlitch, page: 1)); // GLITCH
-    }
+    _getManga = ref.watch(_listing(1)); // GLITCH
     final l10n = context.l10n;
     final displayType = ref.watch(mangaHomeDisplayTypeStateProvider);
+    final types = _types(context); // GLITCH
     final displayTypeIcon = switch (displayType) {
       DisplayType.comfortableGrid ||
       DisplayType.compactGrid => Symbols.view_module_rounded,
@@ -362,16 +319,10 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
           _isSearch
               ? SeachFormTextField(
                   onFieldSubmitted: (submit) {
-                    _mangaList.clear();
                     setState(() {
-                      if (submit.isNotEmpty) {
-                        _selectedIndex = 2;
-
-                        _query = submit;
-                      } else {
-                        _selectedIndex = 0;
-                      }
-                      _page = 1;
+                      _query = submit; // GLITCH
+                      _selectedIndex = submit.isNotEmpty ? 2 : 0;
+                      if (submit.isEmpty) _isFiltering = false;
                     });
                     // Hand focus to the next button in the row so it never
                     // reverts to Popular / Latest.
@@ -384,9 +335,11 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                   onChanged: (value) {},
                   onSuffixPressed: () {
                     _textEditingController.clear();
-                    _mangaList.clear();
-                    _query = "";
-                    setState(() {});
+                    setState(() { // GLITCH
+                      _query = "";
+                      _selectedIndex = 0;
+                      _isFiltering = false;
+                    });
                   },
                   onPressed: () {
                     setState(() {
@@ -395,9 +348,7 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                         _query = "";
                         _isFiltering = false;
                         _selectedIndex = 0;
-                        _page = 1;
-                        _textEditingController.clear();
-                        _mangaList.clear();
+                        _textEditingController.clear(); // GLITCH
                       } else {
                         Navigator.pop(context);
                       }
@@ -538,7 +489,7 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                 child: SuperListView.builder(
                   scrollDirection: Axis.horizontal,
                   shrinkWrap: true,
-                  itemCount: 3,
+                  itemCount: types.length, // GLITCH
                   itemBuilder: (context, index) {
                     if (filterListGlitch.isEmpty && index == 2) { // GLITCH
                       return const SizedBox.shrink();
@@ -547,9 +498,9 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                       return const SizedBox.shrink();
                     }
                     return MangasCardSelector(
-                      icon: _types(context)[index].icon,
+                      icon: types[index].icon, // GLITCH
                       selected: _selectedIndex == index,
-                      text: _types(context)[index].title,
+                      text: types[index].title,
                       onPressed: () async {
                         if (filters.isEmpty) {
                           filters = filterListGlitch; // GLITCH
@@ -564,10 +515,7 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                                   filters: filters,
                                   onChanged: (values) =>
                                       setState(() => filters = values),
-                                  onReset: resetFiltersCallbackGlitch(context, setState) ?? () => setState( // GLITCH
-                                    () =>
-                                        filters = getFilterList(source: source),
-                                  ),
+                                  onReset: () => resetFiltersGlitch(context, setState), // GLITCH
                                   onApply: () =>
                                       Navigator.pop(context, 'filter'),
                                   resetLabel: l10n.reset,
@@ -576,38 +524,20 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                               },
                             ),
                           );
-                          if (result == 'filter') {
-                            _mangaList.clear();
-                            if (mounted) {
-                              setState(() {
-                                _selectedIndex = 2;
-                                _isFiltering = true;
-                                _page = 1;
-                                _isLoading = false;
-                              });
-                            }
-
-                            prepareListingGlitch(listingKeyGlitch, force: true); // GLITCH
-                            _getManga = ref.refresh(
-                              searchProvider(
-                                cancellation: listingCancellationGlitch, // GLITCH
-                                source: source,
-                                query: _query,
-                                page: 1,
-                                filterList: filters,
-                              ),
-                            );
+                          if (mounted && result == 'filter') { // GLITCH
+                            setState(() {
+                              _selectedIndex = 2;
+                              _isFiltering = true;
+                              prepareListingGlitch(listingKeyGlitch, force: true);
+                            });
                           }
                         } else {
-                          _mangaList.clear();
                           setState(() {
                             _selectedIndex = index;
                             _isFiltering = false;
                             _isSearch = false;
                             _query = "";
-                            _textEditingController.clear();
-                            _page = 1;
-                            _isLoading = false;
+                            _textEditingController.clear(); // GLITCH
                           });
                         }
                       },
@@ -629,7 +559,7 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
         children: [
           SourceCodeErrorBanner(source: source),
           Expanded(
-            child: _getManga!.isLoading
+            child: _getManga.isLoading
                 // Fetching a source page is the app's longest routine wait. Lay out
                 // the grid the covers will land in rather than a centred spinner;
                 // the list mode has no fixed cell shape to stand in for, so it keeps
@@ -649,25 +579,22 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                                 : 0.69,
                           ),
                         ))
-                : _getManga!.when(
+                : _getManga.when(
                     data: (data) {
-                      if (_hasNextPage) {
-                        if (!data!.hasNextPage) {
-                          if (mounted) {
-                            setState(() {
-                              _hasNextPage = false;
-                            });
-                          }
-                        }
+                      // GLITCH
+                      if (data == null || data.list.isEmpty) {
+                        return ShioriEmptyState(
+                          icon: Symbols.search_off_rounded,
+                          title: l10n.no_result,
+                          compact: true,
+                        );
                       }
-                      if (_mangaList.isEmpty && data!.list.isNotEmpty) {
+                      if (_mangaList.isEmpty) {
                         _mangaList.addAll(data.list);
+                        _hasNextPage = source.isFullData != true && data.hasNextPage;
                       }
                       Widget buildProgressIndicator() {
-                        return !(data!.list.isNotEmpty &&
-                                (data.hasNextPage || _hasNextPage))
-                            ? Container()
-                            : _isLoading
+                        return _isLoading
                             ? const Center(
                                 child: SizedBox(
                                   height: 100,
@@ -681,41 +608,13 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                                   child: ShioriButton.secondary(
                                     label: l10n.load_more,
                                     icon: Symbols.expand_more_rounded,
-                                    onPressed: () {
-                                      if (!_getManga!.isLoading) {
-                                        if (mounted) {
-                                          setState(() => _isLoading = true);
-                                        }
-                                        return unawaited(loadMoreGlitch(setState, context)); // GLITCH
-                                        // ignore: dead_code
-                                        _loadMore().then((value) {
-                                          if (mounted && value != null) {
-                                            setState(() {
-                                              _mangaList.addAll(value.list);
-                                              _isLoading = false;
-                                            });
-                                          }
-                                        });
-                                      }
-                                    },
+                                    onPressed: _loadMore, // GLITCH
                                   ),
                                 ),
                               );
                       }
 
-                      if (data!.list.isEmpty) {
-                        return ShioriEmptyState(
-                          icon: Symbols.search_off_rounded,
-                          title: l10n.no_result,
-                          compact: true,
-                        );
-                      }
-                      _length = source.isFullData!
-                          ? _fullDataLength
-                          : _mangaList.length;
-                      _length = (_mangaList.length < _length
-                          ? _mangaList.length
-                          : _length);
+                      final length = _mangaList.length; // GLITCH
                       final isComfortableGrid =
                           displayType == DisplayType.comfortableGrid;
                       return Padding(
@@ -726,9 +625,9 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                               child: displayType == DisplayType.list
                                   ? SuperListViewWidget(
                                       controller: _scrollController,
-                                      itemCount: _length + 1,
+                                      itemCount: length + (_hasNextPage ? 1 : 0), // GLITCH
                                       itemBuilder: (context, index) {
-                                        if (index == _length) {
+                                        if (index == length) {
                                           return buildProgressIndicator();
                                         }
                                         return MangaHomeImageCardListTile(
@@ -752,12 +651,12 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                                         return GridViewWidget(
                                           gridSize: gridSize,
                                           controller: _scrollController,
-                                          itemCount: _length + 1,
+                                          itemCount: length + (_hasNextPage ? 1 : 0), // GLITCH
                                           childAspectRatio: isComfortableGrid
                                               ? 0.642
                                               : 0.69,
                                           itemBuilder: (context, index) {
-                                            if (index == _length) {
+                                            if (index == length) {
                                               return buildProgressIndicator();
                                             }
                                             return MangaHomeImageCard(

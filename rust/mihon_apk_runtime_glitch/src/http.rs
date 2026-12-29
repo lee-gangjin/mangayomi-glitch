@@ -8,10 +8,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use url::Url;
 
 mod headers;
-mod jsoup;
+pub(crate) mod jsoup;
 mod requests;
 mod responses;
-mod streams;
+pub(crate) mod streams;
 mod urls;
 
 pub type Headers = BTreeMap<String, String>;
@@ -26,6 +26,22 @@ pub struct Response {
 }
 
 pub trait Host {
+    fn open_browser(&self) -> Result<Box<dyn crate::Browser>> {
+        bail!(GuestException::Raised(
+            "Landroid/util/AndroidRuntimeException;",
+            "isolated WebView host unavailable"
+        ))
+    }
+    fn browser_request(
+        &self,
+        _verb: &str,
+        _url: &Url,
+        _headers: &Headers,
+        _body: &[u8],
+        _cancel: &AtomicBool,
+    ) -> Result<Response> {
+        bail!("isolated WebView HTTP host unavailable")
+    }
     /// Application identifier exposed to extensions, independent of the APK package.
     fn package_name(&self) -> Option<&str> {
         None
@@ -39,12 +55,12 @@ pub trait Host {
     /// Receives the base address the source reports before each request.
     fn base_url(&self, _url: &str) {}
 
-    /// The `Cookie` header the application holds for this URL.
+    /// The `Cookie` header an extension may read for this URL; the host decides what it holds.
     fn cookies(&self, _url: &Url) -> Option<String> {
         None
     }
-    /// Stores one `name=value` pair that guest code set for this URL.
-    fn save_cookie(&self, _url: &Url, _pair: &str) {}
+    /// Stores one `Set-Cookie` line that guest code set for this URL.
+    fn save_cookie(&self, _url: &Url, _line: &str) {}
 
     /// Whether the application lets this request leave without TLS.
     fn plain_http(&self, _url: &Url) -> bool {
@@ -65,6 +81,17 @@ pub trait Host {
     }
     fn get_once(&self, _url: &Url, _headers: &Headers, _cancel: &AtomicBool) -> Result<Response> {
         bail!("redirect control unavailable")
+    }
+    fn send_once(
+        &self,
+        _verb: &str,
+        _url: &Url,
+        _headers: &Headers,
+        _kind: &str,
+        _body: &[u8],
+        _cancel: &AtomicBool,
+    ) -> Result<Response> {
+        bail!("body redirect control unavailable")
     }
     fn get(&self, url: &Url, headers: &Headers, cancel: &AtomicBool) -> Result<Response>;
 }
@@ -156,6 +183,73 @@ pub(crate) fn time_unit(name: Option<&V>) -> Result<i64> {
 }
 
 impl Vm<'_> {
+    pub(crate) fn browser_fetch(
+        &mut self,
+        url: &str,
+        method: &str,
+        headers: Headers,
+        body: Vec<u8>,
+        depth: usize,
+    ) -> Result<Response> {
+        ensure!(
+            matches!(method, "GET" | "POST" | "HEAD"),
+            "WebView method denied"
+        );
+        ensure!(
+            body.len() <= 65536 && headers.len() <= 128,
+            "WebView request limit"
+        );
+        let request = self.object("Lokhttp3/Request;", "url", S(url.into()))?;
+        let h = self.alloc("Lokhttp3/Headers;")?;
+        for (key, value) in headers {
+            ensure!(
+                !key.contains(['\r', '\n']) && !value.contains(['\r', '\n']),
+                "WebView header"
+            );
+            self.spend(key.len() + value.len(), "WebView header limit")?;
+            self.set(&h, &key, S(value.into()))?;
+        }
+        self.set(&request, "headers", h.clone())?;
+        if method != "GET" {
+            self.spend(body.len(), "WebView body budget")?;
+            let post = self.object(
+                "Lokhttp3/RequestBody;",
+                "bytes",
+                B(std::sync::Arc::new(body)),
+            )?;
+            let kind = self
+                .get(&h)?
+                .fields
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+                .map(|(_, v)| v.clone());
+            if let Some(kind) = kind {
+                let media = self.object("Lokhttp3/MediaType;", "value", kind)?;
+                self.set(&post, "media", media)?;
+            }
+            self.set(&request, "post", post)?;
+            self.set(&request, "verb", S(method.into()))?;
+        } else {
+            ensure!(body.is_empty(), "GET body denied");
+        }
+        let call = self.object("Lokhttp3/Call;", "followRedirects", N(0))?;
+        self.set(&call, ":browser", N(1))?;
+        let response = self.send(&call, &request, depth)?;
+        let status = self.field(&response, "code", "HTTP status")?.num()? as u16;
+        let h = self.field(&response, "headers", "HTTP headers")?.clone();
+        let headers = self
+            .get(&h)?
+            .fields
+            .iter()
+            .map(|(k, v)| Ok((k.to_string(), v.text()?.to_owned())))
+            .collect::<Result<_>>()?;
+        let body = self.field(&response, "body", "HTTP body")?.clone();
+        Ok(Response {
+            status,
+            headers,
+            body: self.body_bytes(&body, depth)?.as_ref().clone(),
+        })
+    }
     /// The rows or videos a package has already can go without what one more answer would add. A chapter list cannot.
     fn over(&self, limit: &'static str) -> anyhow::Error {
         if self.partial {
@@ -321,6 +415,8 @@ impl Vm<'_> {
         // A jar the extension installed chooses the cookies; otherwise the host does.
         if let Some(jar) = self.get(call)?.fields.get("cookieJar").cloned() {
             let class = self.get(&jar)?.class.clone();
+            let host_jar = &*class == "Lokhttp3/CookieJar;"
+                && self.get(&jar)?.fields.get("name") != Some(&S("NO_COOKIES".into()));
             let cookies = if &*class == "Lokhttp3/CookieJar;" {
                 self.http_builtin(&class, "loadForRequest", &[jar, S(url.as_str().into())])?
             } else {
@@ -339,9 +435,12 @@ impl Vm<'_> {
                 text.push_str(&self.cookie_pair(&cookie)?);
             }
             ensure!(text.len() <= 8192, "cookie size");
-            headers.retain(|key, _| !key.eq_ignore_ascii_case("cookie"));
-            headers.insert("Cookie".into(), text);
+            if !host_jar || !text.is_empty() {
+                headers.retain(|key, _| !key.eq_ignore_ascii_case("cookie"));
+                headers.insert("Cookie".into(), text);
+            }
         }
+        let browser = self.get(call)?.fields.get(":browser") == Some(&N(1));
         let mut response = if let Some(body) = self.get(request)?.fields.get("post").cloned() {
             let (kind, bytes) = self.posted(&body, depth)?;
             ensure!(bytes.len() <= 65536, "request size");
@@ -349,9 +448,15 @@ impl Vm<'_> {
                 Some(S(verb)) => verb.clone(),
                 _ => "POST".into(),
             };
-            host.send(&verb, &url, &headers, &kind, &bytes, self.cancel)?
+            if browser {
+                host.browser_request(&verb, &url, &headers, &bytes, self.cancel)?
+            } else {
+                host.send(&verb, &url, &headers, &kind, &bytes, self.cancel)?
+            }
         } else {
-            if self.get(call)?.fields.get("followRedirects") == Some(&N(0)) {
+            if browser {
+                host.browser_request("GET", &url, &headers, &[], self.cancel)?
+            } else if self.get(call)?.fields.get("followRedirects") == Some(&N(0)) {
                 host.get_once(&url, &headers, self.cancel)?
             } else {
                 host.get(&url, &headers, self.cancel)?
@@ -384,6 +489,7 @@ impl Vm<'_> {
             "Lokhttp3/Request;" => self.requests(m, args, depth),
             "Lokhttp3/Request$Builder;" => self.requests(m, args, depth),
             c if c.starts_with("Lokhttp3/RequestBody") => self.requests(m, args, depth),
+            c if c.starts_with("Lokhttp3/MultipartBody") => self.requests(m, args, depth),
             c if c.starts_with("Lokhttp3/FormBody") => self.requests(m, args, depth),
             "Leu/kanade/tachiyomi/network/RequestsKt;" => self.requests(m, args, depth),
             c if c.starts_with("Lokhttp3/CacheControl") => self.requests(m, args, depth),
@@ -513,6 +619,13 @@ impl Vm<'_> {
             {
                 self.alloc("Lokhttp3/OkHttpClient;")?
             }
+            (
+                HTTP | ANIME | PARSED | PARSED_ANIME,
+                "getSearchAnime" | "getSearchManga" | "getPopularAnime" | "getPopularManga"
+                | "getLatestUpdates" | "getAnimeDetails" | "getMangaDetails" | "getEpisodeList"
+                | "getChapterList" | "getVideoList" | "getPageList",
+                [source, rest @ ..],
+            ) => self.source_default(source, &m.name, rest)?,
             (HTTP | ANIME | PARSED | PARSED_ANIME, "getHeaders", [r]) => {
                 let ty = self.get(r)?.class.clone();
                 if let Some((owner, method)) = self.dex.find(&ty, "headersBuilder")? {
@@ -751,6 +864,11 @@ impl Vm<'_> {
             let obs = self.call(source, &fetch, params)?;
             return self.rx_single(&obs);
         }
+        self.source_default(source, name, args)
+    }
+
+    pub(crate) fn source_default(&mut self, source: &V, name: &str, args: &[V]) -> Result<V> {
+        let class = self.get(source)?.class.clone();
         let anime = self.dex.derives(&class, ANIME);
         let parsed = self.dex.derives(&class, PARSED) || self.dex.derives(&class, PARSED_ANIME);
         ensure!(

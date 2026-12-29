@@ -60,7 +60,6 @@ final settingsIndexGlitch = <SettingsEntry>[
     ('번역 캐시 관리', 'Manage translation cache', 'translate'),
     ('번역 캐시 초기화', 'Reset translation cache', 'translate'),
     ('다운로드 미리 번역', 'Translate downloads ahead', 'translate'),
-    ('뷰포트 맞춤 리사이즈', 'Fit-to-viewport resize', 'reader'),
     (
       '펼친 화면 웹툰·세로 읽기 좌우 여백',
       'Webtoon and vertical side margins when unfolded',

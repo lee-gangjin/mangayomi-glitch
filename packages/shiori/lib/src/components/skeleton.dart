@@ -67,16 +67,18 @@ class _ShioriSkeletonState extends State<ShioriSkeleton>
   @override
   Widget build(BuildContext context) {
     final fg = context.shiori.color.fg;
+    final radius = BorderRadius.circular(widget.radius);
     final box = AnimatedBuilder(
       animation: _pulse,
-      builder: (context, _) => DecoratedBox(
+      child: SizedBox(width: widget.width, height: widget.height),
+      builder: (context, child) => DecoratedBox(
         decoration: BoxDecoration(
           // Between the tint and twice the tint: visible on every surface,
           // never loud enough to read as content.
           color: fg.withValues(alpha: Alphas.tint * (1 + _pulse.value)),
-          borderRadius: BorderRadius.circular(widget.radius),
+          borderRadius: radius,
         ),
-        child: SizedBox(width: widget.width, height: widget.height),
+        child: child,
       ),
     );
     return ExcludeSemantics(

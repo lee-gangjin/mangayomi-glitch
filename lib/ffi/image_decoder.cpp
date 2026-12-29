@@ -618,7 +618,7 @@ static fn_AImageDecoder_setTargetSize pAImageDecoder_setTargetSize = NULL;
 static fn_AImageDecoder_setAndroidBitmapFormat pAImageDecoder_setAndroidBitmapFormat = NULL;
 static fn_AImageDecoder_decodeImage pAImageDecoder_decodeImage = NULL;
 
-static bool load_imagedecoder_symbols() {
+static bool resolve_imagedecoder_symbols_glitch() { // GLITCH
     static bool resolved = false;
     static bool available = false;
     if (resolved) return available;
@@ -649,6 +649,8 @@ static bool load_imagedecoder_symbols() {
     resolved = true;
     return available;
 }
+static const bool imagedecoder_available_glitch = resolve_imagedecoder_symbols_glitch(); // GLITCH
+static bool load_imagedecoder_symbols() { return imagedecoder_available_glitch; }
 
 static void perform_android_autocrop(ImageDecoderContext* ctx) {
     int w = ctx->width;
@@ -1241,7 +1243,7 @@ static const char* libjpeg_soname() {
 #endif
 }
 
-static bool load_libjpeg_symbols() {
+static bool resolve_libjpeg_symbols_glitch() { // GLITCH
     if (p_jpeg_CreateDecompress) return true;
 
     s_libjpeg_handle = dlopen(libjpeg_soname(), RTLD_LAZY | RTLD_LOCAL);
@@ -1268,6 +1270,7 @@ static bool load_libjpeg_symbols() {
 
     return true;
 }
+static bool load_libjpeg_symbols() { static const bool ok = resolve_libjpeg_symbols_glitch(); return ok; } // GLITCH
 
 static unsigned char* decode_jpeg_rgba(const char* file_path, int* out_w, int* out_h) {
     if (!load_libjpeg_symbols()) return NULL;
@@ -1390,7 +1393,7 @@ static fn_png_read_update_info p_png_read_update_info = NULL;
 static fn_png_read_image p_png_read_image = NULL;
 static fn_png_set_longjmp_fn p_png_set_longjmp_fn = NULL;
 
-static bool load_libpng_symbols() {
+static bool resolve_libpng_symbols_glitch() { // GLITCH
     if (p_png_create_read_struct) return true;
 
     static const char* candidates[] = {
@@ -1448,6 +1451,7 @@ static bool load_libpng_symbols() {
 
     return true;
 }
+static bool load_libpng_symbols() { static const bool ok = resolve_libpng_symbols_glitch(); return ok; } // GLITCH
 
 static unsigned char* decode_png_rgba(const char* file_path, int* out_w, int* out_h) {
     if (!load_libpng_symbols()) return NULL;
@@ -1559,7 +1563,7 @@ static fn_avifRGBImageAllocatePixels p_avifRGBImageAllocatePixels = NULL;
 static fn_avifRGBImageFreePixels p_avifRGBImageFreePixels = NULL;
 static fn_avifImageYUVToRGB p_avifImageYUVToRGB = NULL;
 
-static bool load_libavif_symbols() {
+static bool resolve_libavif_symbols_glitch() { // GLITCH
     if (p_avifDecoderCreate) return true;
 
     static const char* candidates[] = {
@@ -1601,6 +1605,7 @@ static bool load_libavif_symbols() {
 
     return true;
 }
+static bool load_libavif_symbols() { static const bool ok = resolve_libavif_symbols_glitch(); return ok; } // GLITCH
 
 static unsigned char* decode_avif_rgba(const char* file_path, int* out_w, int* out_h) {
     if (!load_libavif_symbols()) return NULL;
@@ -1679,7 +1684,7 @@ static void* s_libwebp_handle = NULL;
 static fn_WebPDecodeRGBA p_WebPDecodeRGBA = NULL;
 static fn_WebPFree p_WebPFree = NULL;
 
-static bool load_libwebp_symbols() {
+static bool resolve_libwebp_symbols_glitch() { // GLITCH
     if (p_WebPDecodeRGBA) return true;
 
     static const char* candidates[] = {
@@ -1708,6 +1713,7 @@ static bool load_libwebp_symbols() {
     }
     return true;
 }
+static bool load_libwebp_symbols() { static const bool ok = resolve_libwebp_symbols_glitch(); return ok; } // GLITCH
 
 static unsigned char* decode_webp_rgba(const char* file_path, int* out_w, int* out_h) {
     if (!load_libwebp_symbols()) return NULL;

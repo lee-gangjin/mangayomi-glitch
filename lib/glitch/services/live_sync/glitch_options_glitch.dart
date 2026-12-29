@@ -75,12 +75,13 @@ bool validLiveSyncGlitchOptionGlitch(String key, dynamic value) {
     case 'upscale_options':
       return value is Map &&
           value.length ==
-              3 +
+              2 +
+                  (value.containsKey('fit_resize') ? 1 : 0) +
                   UpscaleOptionGlitch.values.length +
                   (value.containsKey('neural_engine') ? 1 : 0) &&
           (!value.containsKey('neural_engine') ||
               value['neural_engine'] is bool) &&
-          value['fit_resize'] is bool &&
+          (!value.containsKey('fit_resize') || value['fit_resize'] is bool) &&
           integer(value['prefetch'], 0, 10) &&
           integer(
             value['max_pixels'],

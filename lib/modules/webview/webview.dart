@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/http/linux_webview_sandbox_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
@@ -115,6 +116,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
   }
 
   Future<void> _runWebViewDesktop() async {
+    if (await linuxWebviewBlockedGlitch(context, widget.url) || !mounted) { _popWebviewRoute(); return; } // GLITCH
     final ua = webviewUserAgentGlitch(); // GLITCH
     if (Platform.isLinux) {
       // Like Windows, the controls live in this screen rather than in the

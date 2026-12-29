@@ -87,6 +87,12 @@ fn bucket_key(host: &str, reach: Reach) -> String {
     format!("{mark}{host}")
 }
 
+fn cookie_attributes(line: &str) -> impl Iterator<Item = (&str, &str)> {
+    line.split(';')
+        .skip(1)
+        .filter_map(|part| part.trim().split_once('='))
+}
+
 fn expired<'a>(attributes: impl Iterator<Item = (&'a str, &'a str)>) -> bool {
     let (mut age, mut date) = (None, None);
     for (key, value) in attributes {
@@ -974,10 +980,8 @@ impl PublicWeb<'_> {
         if self.jellyfin || self.authorize(url).ok() != Some(Zone::Site) {
             return;
         }
-        let mut parts = header.split(';');
-        let pair = parts.next().unwrap_or_default();
-        let attributes = || parts.clone().filter_map(|part| part.trim().split_once('='));
-        let domain = attributes()
+        let pair = header.split(';').next().unwrap_or_default();
+        let domain = cookie_attributes(header)
             .find(|(key, _)| key.eq_ignore_ascii_case("domain"))
             .map(|(_, value)| value.trim().trim_start_matches('.').to_ascii_lowercase());
         let (host, reach) = match &domain {
@@ -990,7 +994,7 @@ impl PublicWeb<'_> {
             }
             None => (host, Reach::Host),
         };
-        if expired(attributes()) {
+        if expired(cookie_attributes(header)) {
             let name = pair.split_once('=').map_or(pair, |(name, _)| name).trim();
             self.forget(host, reach, name, true)
         } else {
@@ -1319,12 +1323,10 @@ impl Host for PublicWeb<'_> {
         }
         Some(header(&self.matching(url.domain()?))).filter(|text| !text.is_empty())
     }
-    fn save_cookie(&self, url: &url::Url, pair: &str) {
-        if !self.jellyfin && self.authorize(url).ok() == Some(Zone::Site) {
-            if let Some(host) = url.domain() {
-                self.store(host, Reach::Host, pair)
-            }
-        }
+    fn save_cookie(&self, url: &url::Url, line: &str) {
+        // Only a deletion keeps its attributes: a cookie the extension sets stays on this host.
+        let pair = line.split(';').next().unwrap_or_default().trim();
+        self.receive(url, if expired(cookie_attributes(line)) { line } else { pair })
     }
 
     fn get(&self, url: &url::Url, headers: &Headers, cancel: &AtomicBool) -> Result<Response> {
@@ -1363,6 +1365,72 @@ impl Host for PublicWeb<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cookie_removed_by_the_extension_is_never_stored() {
+        let req = json!({"baseUrl":"https://example.org",
+            "cookies":[["=example.org","a=1; b=2; c=3; login=kept"]]});
+        let web = PublicWeb::for_request(&req);
+        let site = link("https://example.org/");
+        for line in ["a=; Max-Age=-1", "b=x; Path=/; Max-Age=0",
+            "c=x; Expires=Thu, 01 Jan 1970 00:00:00 GMT", "new=x; Max-Age=0"] {
+            web.save_cookie(&site, line);
+        }
+        web.save_cookie(&site, "d=4; Path=/; Max-Age=60; Secure");
+        assert_eq!(web.cookies(&site).as_deref(), Some("login=kept; d=4"));
+        assert_eq!(web.bucket("=example.org"), "login=kept; d=4");
+    }
+
+    #[test]
+    fn a_response_cached_before_login_is_not_served_after_it() -> Result<()> {
+        struct Site<'a>(PublicWeb<'a>, &'a std::cell::Cell<usize>);
+        impl Host for Site<'_> {
+            fn cookies(&self, url: &url::Url) -> Option<String> {
+                self.0.cookies(url)
+            }
+            fn get(&self, _: &url::Url, _: &Headers, _: &AtomicBool) -> Result<Response> {
+                self.1.set(self.1.get() + 1);
+                Ok(Response {
+                    status: 200,
+                    headers: Headers::from([("cache-control".into(), "max-age=600".into())]),
+                    body: format!("reply {}", self.1.get()).into_bytes(),
+                })
+            }
+        }
+        let apk = include_bytes!("../../test/glitch/eval/mihon/fixtures/cookies/cached.apk");
+        let cancel = AtomicBool::new(false);
+        let mut session = Session::open(apk, &cancel)?;
+        let id = session.sources()[0]["id"].clone();
+        let served = std::cell::Cell::new(0);
+        let mut ask = |cookies: Value| -> Result<String> {
+            let req = json!({"method":"headersManga","sourceId":id,"preferences":[],
+                "baseUrl":"https://example.org","cookies":cookies});
+            let host = Site(PublicWeb::for_request(&req), &served);
+            Ok(session.request_with_host(&req, &cancel, Some(&host))?.to_string())
+        };
+        let before = ask(json!([]))?;
+        assert!(before.contains("reply 1"), "{before}");
+        assert_eq!(ask(json!([]))?, before);
+        let login = json!([["=example.org", "session=1"]]);
+        assert!(ask(login.clone())?.contains("reply 2"));
+        assert!(ask(login)?.contains("reply 2"));
+        Ok(())
+    }
+
+    #[test]
+    fn missing_isolated_webview_fails_without_using_the_shared_cookie_store() {
+        let req = json!({"baseUrl":"https://example.org", "cookies":[["example.org","session=kept"]]});
+        let web = PublicWeb::for_request(&req);
+        let url = url::Url::parse("https://example.org").unwrap();
+        let before = web.cookies(&url);
+        let error = match web.open_browser() {
+            Ok(_) => panic!("no isolated app provider is installed"),
+            Err(error) => error,
+        };
+        assert!(format!("{error:#}").contains("isolated WebView host unavailable"));
+        assert_eq!(web.cookies(&url), before);
+        assert!(web.changed.borrow().is_empty());
+    }
 
     #[test]
     fn a_picture_waits_for_its_call_and_goes_with_it() {
@@ -1608,7 +1676,7 @@ mod tests {
         web.receive(&link("https://www.example.org"), "x=7; Domain=org");
         web.receive(&link("https://www.example.org"), "y=7; Domain=other.net");
         web.save_cookie(&link("https://example.org"), "a=9");
-        web.save_cookie(&link("https://example.org"), "bad=1;x");
+        web.store("example.org", Reach::Host, "bad=1;x");
         assert_eq!(
             sent("https://www.example.org").as_deref(),
             Some("old=3; w=stale; h=5; s=6")

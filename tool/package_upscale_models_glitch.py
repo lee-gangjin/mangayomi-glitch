@@ -36,15 +36,19 @@ def build(output):
                             if source.is_file():
                                 files['neural/' + source.relative_to(base).as_posix()] = source
             filename = f'{platform}-{mode}.zip'
+            entries = {}
             with zipfile.ZipFile(output / filename, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
                 for path, source in sorted(files.items()):
                     info = zipfile.ZipInfo(path, (2026, 1, 1, 0, 0, 0))
                     info.compress_type = zipfile.ZIP_DEFLATED
-                    archive.writestr(info, source.read_bytes())
+                    data = source.read_bytes()
+                    archive.writestr(info, data)
+                    entries[path] = {'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+                    del data
             data = (output / filename).read_bytes()
             catalog[f'{platform}-{mode}'] = {
                 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
-                'files': {path: {'size': source.stat().st_size, 'sha256': hashlib.sha256(source.read_bytes()).hexdigest()} for path, source in sorted(files.items())},
+                'files': entries,
             }
     return catalog
 

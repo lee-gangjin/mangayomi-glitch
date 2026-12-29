@@ -39,6 +39,12 @@ class MihonFailureGlitch implements Exception {
     if (method != null && text.isNotEmpty && !_stage.hasMatch(text)) {
       text = '$method: $text';
     }
+    if (text.contains('isolated WebView host unavailable')) {
+      return const MihonFailureGlitch(
+        MihonFailureKindGlitch.unsupported,
+        'WebView',
+      );
+    }
     final http = RegExp(r'(?:^|: )HTTP ([45]\d\d)$').firstMatch(text);
     if (http != null) return MihonFailureGlitch.http(int.parse(http[1]!));
     if (text.contains('mixed Mihon DNS')) {

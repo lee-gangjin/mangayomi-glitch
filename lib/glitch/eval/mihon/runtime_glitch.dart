@@ -14,6 +14,7 @@ import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/glitch/utils/rust_library_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
@@ -26,15 +27,7 @@ import 'source_glitch.dart';
 typedef _Request = Pointer<Utf8> Function(Uint64, Pointer<Utf8>, Pointer<Utf8>);
 typedef _Invoke = Pointer<Utf8> Function(int, Pointer<Utf8>, Pointer<Utf8>);
 
-DynamicLibrary _library() {
-  if (Platform.isWindows) return DynamicLibrary.open('rust_lib_mangayomi.dll');
-  if (Platform.isAndroid || Platform.isLinux) {
-    return DynamicLibrary.open('librust_lib_mangayomi.so');
-  }
-  return DynamicLibrary.process();
-}
-
-final _lib = _library();
+final _lib = openRustLibraryGlitch();
 final _begin = _lib.lookupFunction<Uint64 Function(), int Function()>(
   'glitch_mihon_begin',
 );

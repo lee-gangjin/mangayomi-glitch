@@ -210,18 +210,23 @@ bool sameShaderListGlitch(String a, String b) {
 }
 
 class DecoderOverrideGlitch {
-  DecoderOverrideGlitch(this.chosen, {this.active = false});
+  DecoderOverrideGlitch(
+    this.chosen, {
+    this.active = false,
+    this.override = planarHwdecGlitch,
+  });
   final String Function() chosen;
+  final String override;
   bool active;
 
   Future<void> set(NativePlayer native, {required bool copy}) async {
     if (!copy && !active) return;
     final before = await native.getProperty('hwdec');
-    if (copy ? before == 'no' : before != planarHwdecGlitch) {
+    if (copy ? before == 'no' : before != override) {
       active = false;
       return;
     }
-    final desired = copy ? planarHwdecGlitch : chosen();
+    final desired = copy ? override : chosen();
     if (copy && before != desired) active = true;
     if (before != desired) {
       await native.setProperty('hwdec', desired);
@@ -307,9 +312,16 @@ class VideoEnhanceRuntimeGlitch {
     int? sourceId,
     required String Function() hwdec,
     bool copyDecoder = false,
+    this.cpuDeband = false,
     VideoPlatformGlitch? platform,
   }) : _platform = platform ?? VideoPlatformGlitch.current,
-       _decoder = DecoderOverrideGlitch(hwdec, active: copyDecoder) {
+       _decoder = DecoderOverrideGlitch(
+         hwdec,
+         active: copyDecoder,
+         override: (platform ?? VideoPlatformGlitch.current) == .linux
+             ? memoryHwdecGlitch
+             : planarHwdecGlitch,
+       ) {
     for (final option in VideoEnhanceGlitch.values) {
       _subs.add(
         ref.listenManual(videoEnhanceProviderGlitch(option), (_, next) {
@@ -364,6 +376,7 @@ class VideoEnhanceRuntimeGlitch {
   final Player player;
 
   final VideoController? controller;
+  final bool cpuDeband;
   final _subs = <ProviderSubscription<AsyncValue<bool>>>[];
   ProviderSubscription<AsyncValue<VideoInterpolationModeGlitch>>?
   _interpolationSub;
@@ -600,7 +613,8 @@ class VideoEnhanceRuntimeGlitch {
     final platform = await controller?.platform.future;
     final output = platform?.configuration;
     if (_closed || _mode != mode) return;
-    final hardware = output?.enableHardwareAcceleration ?? false;
+    final fallback = platform?.softwareFallbackGlitch ?? false;
+    final hardware = !fallback && (output?.enableHardwareAcceleration ?? false);
     final params = player.state.videoParams;
     final android = _onAndroid;
     if (android && on && _sourceSize(params) == null) return;
@@ -641,7 +655,7 @@ class VideoEnhanceRuntimeGlitch {
               : 'Upscaling is unavailable at this resolution.',
           second: 5,
         );
-      } else if (mode.native.isNotEmpty) {
+      } else if (mode.native.isNotEmpty || fallback) {
         _unavailable(mode.title(_ko));
       } else if (!hardware) {
         botToast(
@@ -776,10 +790,12 @@ class VideoEnhanceRuntimeGlitch {
       } catch (_) {}
       _doublerAdded = false;
     }
+    if (!_mpvInterpolation) await _directDecoder();
     if (!wanted || _doublerAdded) return;
     await (controller?.waitUntilFirstFrameRendered ?? Future.value());
     if (_closed || mode != _interpolation || !_mpvInterpolation) return;
     try {
+      await _memoryDecoder();
       await _native.command(['vf', 'add', spec], waitForInitialization: false);
       _doublerAdded = true;
       _doublerSpec = spec;
@@ -791,7 +807,32 @@ class VideoEnhanceRuntimeGlitch {
     } catch (_) {
       if (_doublerRefused != mode) _unavailable(mode.title(_ko));
       _doublerRefused = mode;
+      await _directDecoder();
     }
+  }
+
+  Future<void> _memoryDecoder() async {
+    if (_platform != VideoPlatformGlitch.linux) return;
+    final output = await controller?.platform.future;
+    if (_closed ||
+        !(output?.configuration.enableHardwareAcceleration ?? false) ||
+        _decoder.chosen().endsWith('-copy')) {
+      return;
+    }
+    await _decoder.set(_native, copy: true);
+  }
+
+  Future<void> _directDecoder() async {
+    if (_platform != VideoPlatformGlitch.linux ||
+        cpuDeband ||
+        !_decoder.active) {
+      return;
+    }
+    await (controller?.waitUntilFirstFrameRendered ?? Future.value());
+    if (_closed) return;
+    try {
+      await _decoder.set(_native, copy: false);
+    } catch (_) {}
   }
 
   Timer? _doublerWatch;

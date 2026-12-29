@@ -16,7 +16,6 @@ const glitchBackupFilesGlitch = [
   'glitch_upscale_prefetch',
   'glitch_translate_prefetch',
   'glitch_upscale_limit.json',
-  'glitch_fit_resize',
   'glitch_back_dead_zone',
   'glitch_page_curl',
   'glitch_skip_chapter_page',
@@ -107,10 +106,12 @@ Future<Map<String, String>> backupGlitchSettingsGlitch([
   final result = <String, String>{};
   Future<void> read(String name) async {
     final file = File('${root.path}/$name');
-    if (!await file.exists() || await file.length() > _maxFileBytes(name)) {
-      return;
-    }
     try {
+      final stat = await file.stat();
+      if (stat.type != FileSystemEntityType.file ||
+          stat.size > _maxFileBytes(name)) {
+        return;
+      }
       result[name] = await file.readAsString();
       // ignore: empty_catches
     } on FileSystemException {}

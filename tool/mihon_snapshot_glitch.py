@@ -21,7 +21,7 @@ def check(source=None, revision=None):
             sys.exit("Use a full commit ID")
         names = ["Cargo.toml", "LICENSE"]
         for name in git("ls-tree", "-r", "--name-only", commit, "--", "src").decode().splitlines():
-            if not re.fullmatch("src/([a-z0-9_]+/)?[a-z0-9_]+[.]rs", name):
+            if not re.fullmatch("src/([a-z0-9_]+/)?[a-z0-9_]+[.]rs", name) and name != "src/http/jsoup/live.rs":
                 sys.exit("Review new source paths before importing " + name)
             names.append(name)
         data = {name: git("show", f"{commit}:{name}") for name in names}

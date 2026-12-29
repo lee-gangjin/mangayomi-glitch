@@ -77,6 +77,7 @@ impl Vm<'_> {
             ("Ljava/util/concurrent/CountDownLatch;", "await" | "getCount", [r, ..]) => {
                 if &*m.name == "await" && self.field(r, "count", "latch")?.num()? > 0 {
                     self.dispatch_messages()?;
+                    self.poll_webviews()?;
                 }
                 let left = self.field(r, "count", "latch")?.num()?;
                 if &*m.name == "getCount" {
@@ -346,11 +347,21 @@ impl Vm<'_> {
             (
                 "Lkotlinx/coroutines/BuildersKt;",
                 "runBlockingK$default" | "runBlocking$default",
-                [N(0), lambda, _, _],
+                [context, lambda, _, _],
+            )
+            | (
+                "Lkotlinx/coroutines/BuildersKt;",
+                "runBlocking",
+                [context, lambda],
             ) => {
-                let scope = self.alloc("Lkotlinx/coroutines/CoroutineScope;")?;
-                let (unit, method) = self.method(lambda, "invoke", "missing coroutine body")?;
                 ensure!(self.pending.is_none() && depth < 16, "nested runBlocking");
+                let context = if matches!(args, [_, _, N(mask), _] if mask & 1 != 0) || *context == N(0) {
+                    self.alloc("Lkotlin/coroutines/EmptyCoroutineContext;")?
+                } else {
+                    context.clone()
+                };
+                let scope = self.object("Lkotlinx/coroutines/CoroutineScope;", "context", context)?;
+                let (unit, method) = self.method(lambda, "invoke", "missing coroutine body")?;
                 let result =
                     self.execute(unit, method, &[lambda.clone(), scope, N(0)], depth + 1)?;
                 return self.complete(result);
@@ -489,6 +500,7 @@ impl Vm<'_> {
             ("Lkotlinx/coroutines/CompletableDeferred;", name @ ("await" | "join"), [d, _]) => {
                 if self.get(d)?.fields.is_empty() {
                     self.dispatch_messages()?;
+                    self.poll_webviews()?;
                 }
                 let fields = &self.get(d)?.fields;
                 ensure!(

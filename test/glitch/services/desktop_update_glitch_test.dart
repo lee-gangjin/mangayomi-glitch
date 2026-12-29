@@ -20,7 +20,7 @@ void main() {
         },
       },
     };
-    expect(DesktopPackageGlitch(feed(), '0.9.9-glitch.36', true).size, 100);
+    expect(DesktopPackageGlitch(feed(), '0.9.9-glitch.36', 'macos').size, 100);
     expect(
       DesktopPackageGlitch(
         feed(
@@ -28,7 +28,7 @@ void main() {
               'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/v0.9.9-glitch.36/mangayomi-glitch-v0.9.9-glitch.36-macos.zip',
         ),
         '0.9.9-glitch.36',
-        true,
+        'macos',
       ).size,
       100,
     );
@@ -47,17 +47,21 @@ void main() {
         final data = feed();
         (data['packages']['macos'] as Map)[field.key] = bad;
         expect(
-          () => DesktopPackageGlitch(data, '0.9.9-glitch.36', true),
+          () => DesktopPackageGlitch(data, '0.9.9-glitch.36', 'macos'),
           throwsA(isA<DesktopUpdateErrorGlitch>()),
         );
       }
     }
     expect(
-      () => DesktopPackageGlitch(feed(), '0.9.9-glitch.35', true),
+      () => DesktopPackageGlitch(feed(), '0.9.9-glitch.35', 'macos'),
       throwsA(isA<DesktopUpdateErrorGlitch>()),
     );
     expect(
-      () => DesktopPackageGlitch({'version': 'old', 'assets': []}, 'old', true),
+      () => DesktopPackageGlitch(
+        {'version': 'old', 'assets': []},
+        'old',
+        'macos',
+      ),
       throwsA(anything),
     );
   });

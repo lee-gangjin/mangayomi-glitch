@@ -1,9 +1,9 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:mangayomi/glitch/utils/rust_library_glitch.dart';
 
 final class _StatusNative extends Struct {
   @Int64()
@@ -74,14 +74,6 @@ class WireguardExceptionGlitch implements Exception {
   String toString() => message;
 }
 
-DynamicLibrary _openLibrary() {
-  if (Platform.isWindows) return DynamicLibrary.open('rust_lib_mangayomi.dll');
-  if (Platform.isAndroid || Platform.isLinux) {
-    return DynamicLibrary.open('librust_lib_mangayomi.so');
-  }
-  return DynamicLibrary.process();
-}
-
 class WireguardNativeGlitch {
   WireguardNativeGlitch(DynamicLibrary library)
     : _start = library.lookupFunction<_StartNative, _Start>(
@@ -113,7 +105,7 @@ class WireguardNativeGlitch {
       ),
       _check = library.lookupFunction<_Check, _Check>('glitch_wireguard_check');
 
-  static final instance = WireguardNativeGlitch(_openLibrary());
+  static final instance = WireguardNativeGlitch(openRustLibraryGlitch());
 
   final _Start _start;
   final _Stop _stop;

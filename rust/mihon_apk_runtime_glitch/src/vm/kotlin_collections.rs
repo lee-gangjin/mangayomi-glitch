@@ -3,6 +3,8 @@ use super::*;
 const EMPTY: GuestException =
     GuestException::Raised("Ljava/util/NoSuchElementException;", "empty collection");
 
+pub(super) const SET_BUILDER: &str = "Lkotlin/collections/builders/SetBuilder;";
+
 impl Vm<'_> {
     pub(super) fn kotlin_collections(&mut self, m: &Member, args: &[V], depth: usize) -> Result<V> {
         let class = &*m.class;
@@ -10,6 +12,24 @@ impl Vm<'_> {
             while self.grow(r)? {}
         }
         match (class, &*m.name, args) {
+            ("Lkotlin/collections/SetsKt;", "createSetBuilder", [] | [N(0..)]) => {
+                return self.alloc(SET_BUILDER);
+            }
+            ("Lkotlin/collections/SetsKt;", "createSetBuilder", [N(_)]) => {
+                bail!(GuestException::Raised(
+                    "Ljava/lang/IllegalArgumentException;",
+                    "negative capacity"
+                ));
+            }
+            ("Lkotlin/collections/SetsKt;" | SET_BUILDER, "build", [r]) => {
+                ensure!(&*self.get(r)?.class == SET_BUILDER, "not a set builder");
+                self.check_set_mutable(r)?;
+                self.set(r, "built", N(1))?;
+                return Ok(r.clone());
+            }
+            (SET_BUILDER, _, _) => {
+                return self.host(&m.under("Ljava/util/Set;"), args, depth);
+            }
             ("Lkotlin/collections/SetsKt;", "emptySet", []) => {
                 return self.alloc("Ljava/util/Set;")
             }
@@ -34,6 +54,14 @@ impl Vm<'_> {
                 return Ok(N(self.get(r)?.items.len() as i64 - 1))
             }
             ("Lkotlin/collections/CollectionsKt;", op @ ("removeAll" | "retainAll"), [r, pred]) => {
+                if self.dex.derives(&self.get(r)?.class, "Ljava/util/Set;")
+                    && self
+                        .dex
+                        .derives(&self.get(pred)?.class, "Ljava/util/Collection;")
+                {
+                    return self.collections(&m.under("Ljava/util/Set;"), args, depth);
+                }
+                self.check_set_mutable(r)?;
                 let items = self.copy_items(r)?;
                 let n = items.len();
                 let mut keep = vec![];

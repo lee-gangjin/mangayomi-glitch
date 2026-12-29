@@ -3,7 +3,13 @@ set -eu
 directory=$1
 base=${2%/}
 name=$3
-obtainium=$4
+obtainium=$(jq -nr --arg base "$base" '
+  {id: "com.kodjodevf.mangayomi.glitch", url: ($base + "/latest.json"), author: "", name: "Mangayomi Glitch", preferredApkIndex: 0,
+   additionalSettings: ({customLinkFilterRegex: "-android-[^/]*\\.apk$",
+                         versionSource: "regex", installedVersionMatch: "name",
+                         versionExtractionRegEx: "-v([^/]+)-android-[^/]*\\.apk$", matchGroupToUse: "$1"} | tojson),
+   overrideSource: "HTML"}
+  | "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/" + (tojson | @uri)')
 host=${base#https://}; host=${host#http://}
 altstore_source="$base/altstore.json"
 published=$(date -u +%Y-%m-%d)

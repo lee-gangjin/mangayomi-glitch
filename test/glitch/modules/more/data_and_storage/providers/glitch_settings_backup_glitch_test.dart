@@ -34,6 +34,8 @@ void main() {
         .writeAsStringSync('null');
     File('${source.path}/glitch_live_sync_mode.json').writeAsStringSync('{}');
     File('${source.path}/glitch_shaders').createSync();
+    Directory('${source.path}/glitch_seek_hide').createSync();
+    File('${source.path}/glitch_grid_extent').writeAsStringSync('a' * 65537);
 
     final section = await backupGlitchSettingsGlitch(() async => source);
     expect(section.keys.toSet(), {
@@ -57,7 +59,7 @@ void main() {
         '../escape': 'no',
         'glitch_page_translate_overrides/../x': 'no',
         'glitch_manga_upscale_overrides/../x': 'no',
-        'glitch_fit_resize': 7,
+        'glitch_seek_hide': 7,
       },
     }, () async => target);
     expect(written.toSet(), section.keys.toSet());
@@ -81,7 +83,7 @@ void main() {
       File('${target.path}/glitch_live_sync_mode.json').existsSync(),
       false,
     );
-    expect(File('${target.path}/glitch_fit_resize').existsSync(), false);
+    expect(File('${target.path}/glitch_seek_hide').existsSync(), false);
     expect(
       File('${target.path}/glitch_translate_prefetch').readAsStringSync(),
       '5',

@@ -1,7 +1,7 @@
-use super::*;
-use crate::vm::Places;
+use super::{streams::encoding_for, *};
 use html5ever::tendril::TendrilSink;
 use scraper::{Html, Selector};
+pub(crate) mod live;
 
 /// What a script or style holds is data to jsoup, never text.
 fn data_holder(node: ego_tree::NodeRef<'_, scraper::Node>) -> bool {
@@ -194,6 +194,32 @@ fn inner_source(element: scraper::ElementRef<'_>) -> String {
     }
 }
 
+/// Jsoup reads a text test with its backslashes taken off, but hands a pattern over as written.
+fn unescaped(text: &str) -> String {
+    let mut escaped = false;
+    text.chars()
+        .filter(|&c| {
+            escaped = c == '\\' && !escaped;
+            !escaped
+        })
+        .collect()
+}
+
+/// Where the bracket opened just before this text closes; an escaped bracket does not count.
+fn closing(text: &str) -> Option<usize> {
+    let (mut depth, mut escaped) = (1, false);
+    text.find(|c| {
+        depth += match c {
+            _ if escaped => 0,
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        escaped = c == '\\' && !escaped;
+        depth == 0
+    })
+}
+
 fn top_level(query: &str) -> impl Iterator<Item = (usize, char)> + '_ {
     let (mut depth, mut quote) = (0, None);
     query.char_indices().filter(move |&(_, c)| {
@@ -219,8 +245,24 @@ fn branches(query: &str) -> Vec<&str> {
     parts
 }
 
-fn stands_alone(branch: &str) -> bool {
-    !top_level(branch).any(|(_, c)| matches!(c, ' ' | '\t' | '\n' | '>' | '+' | '~'))
+fn scoped_query(query: &str) -> String {
+    branches(query)
+        .into_iter()
+        .map(|branch| {
+            if branch.starts_with(['>', '+', '~']) {
+                return format!(":scope {branch}");
+            }
+            let split = top_level(branch)
+                .find(|(_, c)| c.is_whitespace() || matches!(c, '>' | '+' | '~'))
+                .map_or(branch.len(), |(at, _)| at);
+            format!(
+                ":scope {branch}, :scope:is({}){}",
+                &branch[..split],
+                &branch[split..]
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 static TEXT_TEST: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
@@ -270,153 +312,28 @@ fn mark_elements(page: &mut Html, hits: Vec<ego_tree::NodeId>, mark: &str) -> Re
         if let scraper::Node::Element(element) = node.value() {
             let name = html5ever::QualName::new(None, html5ever::ns!(), mark.into());
             element.attrs.push((name, "".into()));
+            element.attrs.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         }
     }
     Ok(())
 }
-
-type Itself = (std::rc::Rc<Html>, Option<ego_tree::NodeId>, Selector);
-
-const PAGES: usize = 8;
-const PAGE_BYTES: usize = 4 << 20;
 
 fn element_at(page: &Html, at: Option<ego_tree::NodeId>) -> Option<scraper::ElementRef<'_>> {
     page.tree.get(at?).and_then(scraper::ElementRef::wrap)
 }
 
 impl Vm<'_> {
-    fn page(&mut self, source: &V) -> Result<std::rc::Rc<Html>> {
-        let S(text) = source else { bail!("document") };
-        if let Some(at) = self
-            .pages
-            .iter()
-            .position(|(known, ..)| std::sync::Arc::ptr_eq(known, text))
-        {
-            let hit = self.pages.remove(at);
-            self.pages.push(hit);
-        } else {
-            let html = std::rc::Rc::new(parse_html(text));
-            self.pages.push((text.clone(), html, Default::default()));
-            while self.pages.len() > PAGES
-                || self.pages.len() > 1
-                    && self
-                        .pages
-                        .iter()
-                        .map(|(text, ..)| text.len())
-                        .sum::<usize>()
-                        > PAGE_BYTES
-            {
-                self.pages.remove(0);
-            }
-        }
-        Ok(self.pages.last().context("document")?.1.clone())
-    }
-    /// The elements a selector finds, in order. A page is walked, and charged, once for each selector.
-    fn places(&mut self, source: &V, selector: &str) -> Result<(std::rc::Rc<Html>, Places)> {
-        let html = self.page(source)?;
-        let known = &self.pages.last().context("document")?.2;
-        if let Some(found) = known.get(selector) {
-            return Ok((html, found.clone()));
-        }
-        self.spend(source.text()?.len(), "parse limit")?;
-        let wanted = Selector::parse(selector).map_err(|_| anyhow::anyhow!("invalid selector"))?;
-        let found: Places = html.select(&wanted).map(|e| e.id()).collect();
-        let known = &mut self.pages.last_mut().context("document")?.2;
-        known.insert(selector.into(), found.clone());
-        Ok((html, found))
-    }
-    /// The page a found element is on, and where.
-    fn located(&mut self, node: &V) -> Result<(std::rc::Rc<Html>, Option<ego_tree::NodeId>)> {
-        let fields = &self.get(node)?.fields;
-        let S(selector) = fields.get("selector").context("selector")?.clone() else {
-            bail!("selector")
-        };
-        let at = fields.get("position").context("element index")?.num()? as usize;
-        let source = fields.get("page").context("element page")?.clone();
-        let (html, found) = self.places(&source, &selector)?;
-        Ok((html, found.get(at).copied()))
-    }
-    /// Every element of a page in order. Looking through them costs steps, as other long lists do.
-    fn everything(&mut self, source: &V) -> Result<Places> {
-        let (_, all) = self.places(source, "*")?;
-        self.tick(all.len() / 64, "selector limit")?;
-        Ok(all)
-    }
-    /// An element keeps the page it was found on, so taking others out of the document does not move it.
-    fn place(&mut self, item: &V, document: V, selector: V, index: usize) -> Result<()> {
-        let page = self.field(&document, "source", "document")?.clone();
-        self.set(item, "page", page)?;
-        self.set(item, "document", document)?;
-        self.set(item, "selector", selector)?;
-        self.set(item, "position", N(index as i64))
-    }
-    fn jsoup_element(&mut self, element: scraper::ElementRef<'_>, base: Option<&Url>) -> Result<V> {
-        let item = self.object(
-            "Lorg/jsoup/nodes/Element;",
-            "tagName",
-            S(element.value().name().into()),
-        )?;
-        let contents = text_of(element);
-        self.spend(contents.len(), "text limit")?;
-        self.set(&item, "text", S(contents.into()))?;
-        if element.has_children() {
-            let own = own_text(element);
-            self.spend(own.len(), "text limit")?;
-            self.set(&item, "ownText", S(own.into()))?;
-            let source = inner_source(element);
-            self.spend(source.len(), "element budget")?;
-            self.set(&item, "source", S(source.into()))?;
-        } else {
-            self.set(&item, "source", S("".into()))?;
-        }
-        if let Some(url) = base {
-            self.set(&item, "base", S(url.as_str().into()))?;
-        }
-        for (k, v) in element.value().attrs() {
-            self.spend(v.len(), "attribute limit")?;
-            self.set(&item, &format!("@{k}"), S(v.into()))?;
-        }
-        Ok(item)
-    }
-
-    /// Where the searched element is, and the branches it could answer itself. Jsoup counts it, but not after a combinator.
-    fn itself(&mut self, node: &V, query: &str) -> Result<Option<Itself>> {
-        static START: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            regex::Regex::new(r"^(?:\*|([a-zA-Z][\w-]*))?(?:\.([\w-]+))?").unwrap()
-        });
-        let fields = &self.get(node)?.fields;
-        let (Some(tag), Some(_)) = (fields.get("tagName"), fields.get("document")) else {
-            return Ok(None);
-        };
-        let tag = tag.text()?;
-        let class = fields.get("@class").map_or(Ok(""), V::text)?;
-        // Looking the element up walks the page, so rule out other tags and classes first.
-        let alone: Vec<_> = branches(query)
-            .into_iter()
-            .filter(|branch| {
-                stands_alone(branch)
-                    && START.captures(branch).is_some_and(|c| {
-                        c.get(1)
-                            .is_none_or(|t| t.as_str().eq_ignore_ascii_case(tag))
-                            && c.get(2)
-                                .is_none_or(|k| class.split_whitespace().any(|w| w == k.as_str()))
-                    })
-            })
-            .collect();
-        if alone.is_empty() {
-            return Ok(None);
-        }
-        let wanted = Selector::parse(&alone.join(", "))
-            .map_err(|_| anyhow::anyhow!("unsupported selector {query}"))?;
-        let (page, at) = self.located(node)?;
-        Ok(Some((page, at, wanted)))
-    }
-
     /// An attribute as written, or as a full address when the key starts with "abs:".
     fn attribute(&mut self, node: &V, key: &str) -> Result<Option<V>> {
         if let Some(key) = key.strip_prefix("abs:") {
             let url = self.absolute(node, key)?;
             return Ok(Some(url).filter(|u| *u != S("".into())));
+        }
+        if let Some(live) = self.live_node(node)? {
+            let html = live.document.lock().unwrap();
+            return Ok(element_at(&html, Some(live.id))
+                .and_then(|e| e.attr(key))
+                .map(|v| S(v.into())));
         }
         Ok(self
             .get(node)?
@@ -425,12 +342,16 @@ impl Vm<'_> {
             .cloned())
     }
     fn absolute(&mut self, node: &V, key: &str) -> Result<V> {
-        let fields = &self.get(node)?.fields;
-        let Some(link) = fields.get(format!("@{key}").as_str()) else {
+        let Some(link) = self.attribute(node, key)? else {
             return Ok(S("".into()));
         };
         let link = link.text()?;
-        let base = fields.get("base").map(V::text).transpose()?;
+        let base = self
+            .get(node)?
+            .fields
+            .get("base")
+            .map(V::text)
+            .transpose()?;
         let url = base
             .and_then(|b| Url::parse(b).ok()?.join(link).ok())
             .or_else(|| Url::parse(link).ok());
@@ -438,6 +359,12 @@ impl Vm<'_> {
     }
 
     pub(super) fn jsoup(&mut self, m: &Member, args: &[V]) -> Result<Option<V>> {
+        if let Some(value) = self.live_mutate(m, args)? {
+            return Ok(Some(value));
+        }
+        if let Some(value) = self.live_jsoup(m, args)? {
+            return Ok(Some(value));
+        }
         match (&*m.name, args, self.jsoup_call(m, args)) {
             ("select" | "selectFirst", [doc, S(query)], Err(error))
                 if (TEXT_TEST.is_match(query) || ATTR_PATTERN.is_match(query))
@@ -458,9 +385,11 @@ impl Vm<'_> {
     /// Any mix of text and attribute tests: each one marks the elements it accepts on a copy of the page, and the marks stand in for it in the selector.
     fn select_marked(&mut self, doc: &V, query: &str) -> Result<V> {
         ensure!(query.len() <= 512, "selector limit");
-        let source = self.field(doc, "source", "document")?.clone();
-        self.spend(source.text()?.len(), "parse limit")?;
-        let mut page = (*self.page(&source)?).clone();
+        let live = self.live_node(doc)?.context("DOM document")?;
+        for node in live.document.lock().unwrap().tree.nodes() {
+            self.dom_charge_node(node.value())?;
+        }
+        let mut page = live.document.lock().unwrap().html.clone();
         let mut query = query.to_owned();
         for test in 0..8 {
             let mark = format!("data-text-test-{test}");
@@ -486,17 +415,8 @@ impl Vm<'_> {
                 break;
             };
             let (name, open) = (at.as_str().to_owned(), at.end());
-            let mut depth = 1;
-            let close = query[open..].find(|c| {
-                depth += match c {
-                    '(' => 1,
-                    ')' => -1,
-                    _ => 0,
-                };
-                depth == 0
-            });
-            let close = open + close.context("unterminated text test")?;
-            let wanted = query[open..close].trim().to_lowercase();
+            let close = open + closing(&query[open..]).context("unterminated text test")?;
+            let wanted = unescaped(query[open..close].trim()).to_lowercase();
             let pattern = if name.contains("matches") {
                 Some(
                     regex::RegexBuilder::new(&crate::vm::java_syntax(&query[open..close]))
@@ -533,102 +453,44 @@ impl Vm<'_> {
             mark_elements(&mut page, hits, &mark)?;
             query.replace_range(at.start()..=close, &format!("[{mark}]"));
         }
+        let scope = element_at(&page, Some(live.id));
+        let query = if scope.is_some() {
+            scoped_query(&query)
+        } else {
+            query
+        };
         let query = css(&query, &page);
         let wanted =
             Selector::parse(&query).map_err(|_| anyhow::anyhow!("unsupported selector {query}"))?;
-        let all = self.everything(&source)?;
-        let mut places = all.iter().enumerate();
-        let base = self.nullable(doc, "base")?;
-        let base = base.text().ok().and_then(|base| Url::parse(base).ok());
-        let html = self.page(&source)?;
         let out = self.alloc("Lorg/jsoup/select/Elements;")?;
-        for found in page.select(&wanted) {
-            let (index, id) = places
-                .find(|(_, id)| **id == found.id())
-                .context("element index")?;
+        for found in page
+            .tree
+            .get(live.id)
+            .context("DOM root")?
+            .descendants()
+            .filter_map(scraper::ElementRef::wrap)
+            .filter(|e| wanted.matches_with_scope(e, scope))
+        {
             ensure!(
                 self.get(&out)?.items.len() < self.room(4096),
                 "selection limit"
             );
-            let element = element_at(&html, Some(*id)).context("element")?;
-            let item = self.jsoup_element(element, base.as_ref())?;
-            self.place(&item, doc.clone(), S("*".into()), index)?;
+            let item = self.live_wrap(doc, &live, found.id())?;
             self.edit(&out)?.items.push(item);
         }
         Ok(out)
     }
 
-    /// Takes elements out of the document or element they were searched in.
-    // shortcut: the element's own outerHtml, parent and childNodes still
-    // show them; keep one live tree if an extension reads those afterwards.
-    fn remove_elements(&mut self, items: Vec<V>) -> Result<()> {
-        let mut groups: Vec<(V, Vec<V>)> = vec![];
-        for item in items {
-            let Some(doc) = self.get(&item)?.fields.get("document").cloned() else {
-                continue;
-            };
-            match groups.iter_mut().find(|(known, _)| *known == doc) {
-                Some((_, group)) => group.push(item),
-                None => groups.push((doc, vec![item])),
-            }
-        }
-        for (doc, group) in groups {
-            let source = self.field(&doc, "source", "document")?.clone();
-            let whole = self.nullable(&doc, "whole")?;
-            let page = self.field(&group[0], "page", "element page")?.clone();
-            // Elements found before an earlier removal are on the page as it was then.
-            let gone = if page != source && page == whole {
-                self.field(&doc, "removed", "removed elements")?.clone()
-            } else {
-                ensure!(page == source, "element of a changed document");
-                self.alloc("Ljava/util/ArrayList;")?
-            };
-            for item in &group {
-                ensure!(
-                    self.field(item, "page", "element page")? == &page,
-                    "elements of several pages"
-                );
-            }
-            self.edit(&gone)?.items.extend(group);
-            let mut html = (*self.page(&page)?).clone();
-            self.spend(page.text()?.len() * 2, "parse limit")?;
-            for item in self.copy_items(&gone)? {
-                let at = self.located(&item)?.1.context("missing element")?;
-                html.tree.get_mut(at).context("element")?.detach();
-            }
-            let root = html.root_element();
-            let source = if self.get(&doc)?.fields.contains_key("tagName") {
-                let parts = root
-                    .child_elements()
-                    .filter(|e| matches!(e.value().name(), "head" | "body"));
-                let parts = parts.map(|e| e.inner_html()).collect::<String>();
-                self.set(&doc, "text", S(text_of(root).into()))?;
-                if parts.is_empty() {
-                    root.inner_html()
-                } else {
-                    parts
-                }
-            } else {
-                html.html()
-            };
-            self.set(&doc, "whole", page)?;
-            self.set(&doc, "removed", gone)?;
-            self.set(&doc, "source", S(source.into()))?;
-        }
-        Ok(())
-    }
-
     fn jsoup_call(&mut self, m: &Member, args: &[V]) -> Result<Option<V>> {
         let out = match (&*m.class, &*m.name, args) {
-            ("Lorg/jsoup/nodes/Element;" | "Lorg/jsoup/nodes/Node;", "remove", [node]) => {
-                self.remove_elements(vec![node.clone()])?;
-                N(0)
-            }
-            ("Lorg/jsoup/select/Elements;", "remove", [nodes]) => {
-                let items = self.copy_items(nodes)?;
-                self.remove_elements(items)?;
-                nodes.clone()
-            }
+            ("Lorg/jsoup/nodes/Document;", "createShell", [base @ S(_)]) => self.http_builtin(
+                "Lorg/jsoup/Jsoup;",
+                "parse",
+                &[
+                    S("<html><head></head><body></body></html>".into()),
+                    base.clone(),
+                ],
+            )?,
             ("Lorg/jsoup/select/Evaluator$Tag;", "<init>", [r, S(name)]) => {
                 self.set(r, "query", S(name.clone()))?;
                 N(0)
@@ -686,12 +548,6 @@ impl Vm<'_> {
                 self.spend(source.len() + contents.len(), "text limit")?;
                 S(contents.into())
             }
-            ("Lorg/jsoup/nodes/Document;", "wholeText", [doc]) => {
-                let source = self.field(doc, "source", "document")?.clone();
-                let text = whole_text(self.page(&source)?.root_element());
-                self.spend(source.text()?.len() + text.len(), "text limit")?;
-                S(text.into())
-            }
             ("Lorg/jsoup/nodes/Element;", "<init>", [r, S(tag)]) => {
                 self.set(r, "tagName", S(tag.to_ascii_lowercase().into()))?;
                 self.set(r, "source", S("".into()))?;
@@ -704,8 +560,9 @@ impl Vm<'_> {
                     .map_err(|_| anyhow::anyhow!("unsupported selector {query}"))?;
                 let out = self.alloc("Lorg/jsoup/select/Elements;")?;
                 for node in self.copy_items(nodes)? {
-                    let (html, at) = self.located(&node)?;
-                    let element = element_at(&html, at).context("missing element")?;
+                    let live = self.live_node(&node)?.context("DOM node")?;
+                    let html = live.document.lock().unwrap();
+                    let element = element_at(&html, Some(live.id)).context("missing element")?;
                     if !omit.matches(&element) {
                         self.edit(&out)?.items.push(node);
                     }
@@ -734,16 +591,6 @@ impl Vm<'_> {
                 "html",
                 std::slice::from_ref(doc),
             )?,
-            // An element holds what it was when found, so a copy only needs its own record of what was taken out.
-            ("Lorg/jsoup/nodes/Element;" | "Lorg/jsoup/nodes/Document;", "clone", [r]) => {
-                let copy = self.with_fields(&m.class, r)?;
-                if let Some(gone @ R(_)) = self.get(r)?.fields.get("removed").cloned() {
-                    let items = self.copy_items(&gone)?;
-                    let gone = self.collection("Ljava/util/ArrayList;", items)?;
-                    self.set(&copy, "removed", gone)?;
-                }
-                copy
-            }
             ("Lorg/jsoup/nodes/Element;" | "Lorg/jsoup/nodes/Node;", "ownerDocument", [r]) => {
                 let mut at = r.clone();
                 loop {
@@ -803,7 +650,7 @@ impl Vm<'_> {
                 let known = self.copy_items(nodes)?;
                 let one = Member::host("Lorg/jsoup/nodes/Element;", "hasClass");
                 for node in known {
-                    if self.jsoup_call(&one, &[node, S(name.clone())])? == Some(N(1)) {
+                    if self.jsoup(&one, &[node, S(name.clone())])? == Some(N(1)) {
                         return Ok(Some(N(1)));
                     }
                 }
@@ -900,7 +747,7 @@ impl Vm<'_> {
                 if title == N(0) {
                     S("".into())
                 } else {
-                    self.field(&title, "text", "title")?.clone()
+                    self.http_builtin("Lorg/jsoup/nodes/Element;", "text", &[title])?
                 }
             }
             ("Lorg/jsoup/select/Elements;", "selectFirst", [items, query]) => {
@@ -929,7 +776,11 @@ impl Vm<'_> {
                         results.len() + self.get(&out)?.items.len() <= self.room(4096),
                         "selection limit"
                     );
-                    self.edit(&out)?.items.extend(results);
+                    for result in results {
+                        if !self.get(&out)?.items.contains(&result) {
+                            self.edit(&out)?.items.push(result);
+                        }
+                    }
                 }
                 out
             }
@@ -1003,13 +854,15 @@ impl Vm<'_> {
                 [doc, S(query)],
             ) => {
                 ensure!(query.len() <= 256, "selector limit");
-                let source = self.field(doc, "source", "document")?.clone();
-                self.spend(source.text()?.len(), "parse limit")?;
-                let html = self.page(&source)?;
+                let live = self.live_node(doc)?.context("DOM document")?;
+                let html = live.document.lock().unwrap();
+                self.tick(html.tree.nodes().count() / 64 + 1, "selector limit")?;
+                // More tests after the first are left to select_marked.
                 let (query, contains_data) = if let Some((selector, data)) = query
-                    .strip_suffix(')')
-                    .and_then(|s| s.split_once(":containsData("))
+                    .split_once(":containsData(")
+                    .filter(|(_, data)| closing(data).is_some_and(|at| at + 1 == data.len()))
                 {
+                    let data = unescaped(&data[..data.len() - 1]);
                     (selector, Some(data.to_lowercase()))
                 } else {
                     (&**query, None)
@@ -1041,6 +894,7 @@ impl Vm<'_> {
                 let query = if let Some((prefix, remaining)) = query.split_once(token) {
                     let (needle, tail) =
                         remaining.split_once(')').context("unterminated contains")?;
+                    ensure!(!needle.contains('\\'), "escaped contains");
                     let (branches, left) = prefix
                         .rsplit_once(',')
                         .map_or(("", prefix), |(branches, left)| (branches, left.trim()));
@@ -1170,32 +1024,23 @@ impl Vm<'_> {
                 } else {
                     query
                 };
+                let query = if element_at(&html, Some(live.id)).is_some() {
+                    scoped_query(&query)
+                } else {
+                    query
+                };
                 let query = css(&query, &html);
                 let selector = Selector::parse(&query)
                     .map_err(|_| anyhow::anyhow!("unsupported selector {query}"))?;
                 let elements = self.alloc("Lorg/jsoup/select/Elements;")?;
-                let base = self
-                    .get(doc)?
-                    .fields
-                    .get("base")
-                    .and_then(|b| Url::parse(b.text().ok()?).ok());
-                let itself = if contains
-                    .as_ref()
-                    .is_some_and(|(before, ..)| before.is_some())
-                {
-                    None
-                } else {
-                    self.itself(doc, &query)?
-                };
-                let origin = itself.as_ref().and_then(|(page, at, wanted)| {
-                    element_at(page, *at).filter(|e| wanted.matches(e))
-                });
-                let selector_text = S(query.into());
-                let inside = html.select(&selector).enumerate();
-                let top = origin.map(|element| (None, element));
-                for (index, element) in top
-                    .into_iter()
-                    .chain(inside.map(|(index, element)| (Some(index), element)))
+                let mut selected = vec![];
+                for element in html
+                    .tree
+                    .get(live.id)
+                    .context("DOM root")?
+                    .descendants()
+                    .filter_map(scraper::ElementRef::wrap)
+                    .filter(|e| selector.matches_with_scope(e, element_at(&html, Some(live.id))))
                 {
                     if let Some((key, re, negate)) = &attr_regex {
                         let attr = element.attr(key).unwrap_or_default();
@@ -1278,23 +1123,22 @@ impl Vm<'_> {
                         }
                     }
                     ensure!(
-                        self.get(&elements)?.items.len() < self.room(4096),
+                        selected.len() < self.room(4096),
                         "selection limit"
                     );
-                    let item = if let Some(index) = index {
-                        let item = self.jsoup_element(element, base.as_ref())?;
-                        self.place(&item, doc.clone(), selector_text.clone(), index)?;
-                        item
-                    } else {
-                        doc.clone()
-                    };
+                    self.spend(std::mem::size_of::<ego_tree::NodeId>(), "selection limit")?;
+                    selected.push(element.id());
                     if &*m.name == "selectFirst" {
-                        return Ok(Some(item));
+                        break;
                     }
+                }
+                drop(html);
+                for id in selected {
+                    let item = self.live_wrap(doc, &live, id)?;
                     self.edit(&elements)?.items.push(item);
                 }
                 if &*m.name == "selectFirst" {
-                    N(0)
+                    self.get(&elements)?.items.first().cloned().unwrap_or(N(0))
                 } else {
                     elements
                 }
@@ -1334,153 +1178,20 @@ impl Vm<'_> {
             ("Lorg/jsoup/nodes/TextNode;", "getWholeText", [r]) => {
                 self.field(r, "text", "text node").cloned()?
             }
-            ("Lorg/jsoup/nodes/Element;", "closest", [r, S(_)])
-            | (
-                "Lorg/jsoup/nodes/Element;" | "Lorg/jsoup/nodes/Node;",
-                "parent"
-                | "childNodes"
-                | "wholeText"
-                | "outerHtml"
-                | "documentPosition"
-                | "nextElementSibling"
-                | "previousElementSibling",
-                [r],
-            ) => {
-                let fields = &self.get(r)?.fields;
-                if &*m.name == "parent" {
-                    if let Some(p) = fields.get("parent") {
-                        return Ok(Some(p.clone()));
-                    }
-                }
-                let Some(doc) = fields.get("document") else {
-                    return Ok(Some(N(0)));
-                };
-                let doc = doc.clone();
-                let source = self.field(r, "page", "element page")?.clone();
-                let base = self
-                    .get(&doc)?
-                    .fields
-                    .get("base")
-                    .and_then(|b| Url::parse(b.text().ok()?).ok());
-                let (html, at) = self.located(r)?;
-                let origin = element_at(&html, at).context("missing element")?;
-                if &*m.name == "documentPosition" {
-                    let all = self.everything(&source)?;
-                    let at = all.iter().position(|id| *id == origin.id());
-                    return Ok(Some(N(at.context("element index")? as i64)));
-                }
-                if &*m.name == "outerHtml" {
-                    let html = origin.html();
-                    self.spend(html.len(), "HTML size")?;
-                    return Ok(Some(S(html.into())));
-                }
-                if &*m.name == "wholeText" {
-                    let text = whole_text(origin);
-                    self.spend(text.len(), "text limit")?;
-                    return Ok(Some(S(text.into())));
-                }
-                if &*m.name == "childNodes" {
-                    let list = self.alloc("Ljava/util/ArrayList;")?;
-                    let all = self.everything(&source)?;
-                    let mut positions = all.iter().enumerate();
-                    for node in origin.children() {
-                        ensure!(
-                            self.get(&list)?.items.len() < self.room(4096),
-                            "child node limit"
-                        );
-                        let child = if let Some(element) = scraper::ElementRef::wrap(node) {
-                            let (index, _) = positions
-                                .find(|(_, id)| **id == element.id())
-                                .context("child index")?;
-                            let out = self.jsoup_element(element, base.as_ref())?;
-                            self.place(&out, doc.clone(), S("*".into()), index)?;
-                            self.set(&out, "page", source.clone())?;
-                            out
-                        } else {
-                            let (kind, v): (&str, &str) = if let Some(text) = node.value().as_text()
-                            {
-                                ("Lorg/jsoup/nodes/TextNode;", text.as_ref())
-                            } else if let Some(comment) = node.value().as_comment() {
-                                ("Lorg/jsoup/nodes/Comment;", comment.as_ref())
-                            } else {
-                                bail!("unknown child node")
-                            };
-                            let item = self.alloc(kind)?;
-                            self.spend(v.len(), "node limit")?;
-                            self.set(&item, "text", S(v.into()))?;
-                            item
-                        };
-                        self.set(&child, "parent", r.clone())?;
-                        self.set(&child, "siblings", list.clone())?;
-                        self.set(
-                            &child,
-                            "sibling",
-                            N(self.get(&list)?.items.len() as i64 + 1),
-                        )?;
-                        self.edit(&list)?.items.push(child);
-                    }
-                    return Ok(Some(list));
-                }
-                let parent = if let [_, S(query)] = args {
-                    ensure!(
-                        query.len() <= 256 && !query.contains(['(', ')']),
-                        "invalid ancestor selector"
-                    );
-                    let selector = Selector::parse(query)
-                        .map_err(|_| anyhow::anyhow!("invalid ancestor selector"))?;
-                    std::iter::once(origin)
-                        .chain(origin.ancestors().filter_map(scraper::ElementRef::wrap))
-                        .find(|e| selector.matches(e))
-                } else if &*m.name == "nextElementSibling" {
-                    origin.next_siblings().find_map(scraper::ElementRef::wrap)
-                } else if &*m.name == "previousElementSibling" {
-                    origin.prev_siblings().find_map(scraper::ElementRef::wrap)
-                } else {
-                    origin.parent().and_then(scraper::ElementRef::wrap)
-                };
-                let Some(parent) = parent else {
-                    return Ok(Some(N(0)));
-                };
-                let out = self.jsoup_element(parent, base.as_ref())?;
-                let index = self
-                    .everything(&source)?
-                    .iter()
-                    .position(|id| *id == parent.id())
-                    .context("ancestor index")?;
-                self.place(&out, doc, S("*".into()), index)?;
-                self.set(&out, "page", source)?;
-                out
-            }
             (
                 "Lorg/jsoup/nodes/Element;"
-                | "Lorg/jsoup/nodes/TextNode;"
-                | "Lorg/jsoup/nodes/Node;",
-                "nextSibling",
+                | "Lorg/jsoup/nodes/Node;"
+                | "Lorg/jsoup/nodes/TextNode;",
+                "parent",
                 [r],
-            ) => {
-                // A node listed by its parent knows its place; a selected element is found in that list by document position.
-                let mut node = r.clone();
-                if !self.get(r)?.fields.contains_key("siblings") {
-                    const NODE: &str = "Lorg/jsoup/nodes/Element;";
-                    let at = self.http_builtin(NODE, "documentPosition", args)?;
-                    let parent = self.http_builtin(NODE, "parent", args)?;
-                    if parent == N(0) {
-                        return Ok(Some(N(0)));
-                    }
-                    let nodes = self.http_builtin(NODE, "childNodes", &[parent])?;
-                    node = N(0);
-                    for child in self.copy_items(&nodes)? {
-                        if self.get(&child)?.fields.get("position") == Some(&at) {
-                            node = child;
-                        }
-                    }
-                    ensure!(node != N(0), "unsupported sibling lookup");
-                }
-                let fields = &self.get(&node)?.fields;
-                let next = fields.get("sibling").context("sibling")?.num()? as usize;
-                let nodes = fields.get("siblings").context("siblings")?;
-                self.get(nodes)?.items.get(next).cloned().unwrap_or(N(0))
-            }
+            ) => self.nullable(r, "parent")?,
+            (
+                "Lorg/jsoup/nodes/Element;"
+                | "Lorg/jsoup/nodes/Node;"
+                | "Lorg/jsoup/nodes/TextNode;",
+                "nextSibling",
+                [_],
+            ) => N(0),
             ("Lorg/jsoup/nodes/Element;", "className", [r]) => self
                 .get(r)?
                 .fields
@@ -1600,13 +1311,12 @@ impl Vm<'_> {
 }
 
 /// The text of a page read as bytes, as jsoup finds it: the charset it was told, else a byte order mark, else what the page's own `meta` says, else UTF-8.
-fn page_text(bytes: &[u8], charset: Option<&str>) -> String {
-    let label = |name: &[u8]| encoding_rs::Encoding::for_label(name);
-    let told = charset.and_then(|name| label(name.as_bytes()));
+pub fn page_text(bytes: &[u8], charset: Option<&str>) -> String {
+    let told = charset.and_then(|name| encoding_for(name.as_bytes()));
     let written = || {
         let head = &bytes[..bytes.len().min(5120)];
         let meta = regex::bytes::Regex::new(r#"(?i)<meta[^>]+charset\s*=\s*["']?([\w-]+)"#).ok()?;
-        label(meta.captures(head)?.get(1)?.as_bytes())
+        encoding_for(meta.captures(head)?.get(1)?.as_bytes())
     };
     let marked = encoding_rs::Encoding::for_bom(bytes).is_some();
     let codec = told.or_else(|| (!marked).then(written).flatten());

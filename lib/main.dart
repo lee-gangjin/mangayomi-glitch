@@ -10,6 +10,7 @@ import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLI
 import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/main_view/duo_chrome_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/app_exit_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/extension_reading_glitch.dart'; // GLITCH
@@ -324,6 +325,7 @@ class _MyAppState extends ConsumerState<MyApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (!isMobile) windowManager.addListener(this);
+    unawaited(AppExitGlitch.hold()); // GLITCH
     initializeDateFormatting();
     ref.listenManual(
       secureScreenOnProvider,
@@ -598,7 +600,7 @@ class _MyAppState extends ConsumerState<MyApp>
     // Awaited: on Linux the exit below would otherwise come first.
     await WindowGeometryStore.save();
     // Workaround for libepoxy error when closing app; caused by media-kit
-    if (Platform.isLinux) exit(0);
+    if (Platform.isLinux) await AppExitGlitch.close(user: true); // GLITCH
   }
 
   Future<void> _initDeepLinks() async {

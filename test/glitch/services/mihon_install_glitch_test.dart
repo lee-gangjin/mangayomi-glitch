@@ -1,9 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ffi';
 
 import 'package:crypto/crypto.dart';
-import 'package:ffi/ffi.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +20,8 @@ import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart';
+
+import '../eval/mihon/native_library_glitch.dart';
 
 void main() {
   test(
@@ -58,16 +58,7 @@ void main() {
         HttpOverrides.global = saved;
       });
       final dylib = Platform.environment['MIHON_TEST_LIBRARY'];
-      if (dylib != null) {
-        final ptr = dylib.toNativeUtf8();
-        final load = DynamicLibrary.process()
-            .lookupFunction<
-              Pointer<Void> Function(Pointer<Utf8>, Int32),
-              Pointer<Void> Function(Pointer<Utf8>, int)
-            >('dlopen');
-        expect(load(ptr, 10), isNot(nullptr));
-        malloc.free(ptr);
-      }
+      if (dylib != null) loadNativeLibraryGlitch(dylib);
       final server = 'http://127.0.0.1:${site.port}';
       const id = '9223372036854775807';
       final listing = Source(
@@ -141,7 +132,7 @@ void main() {
           isA<MihonFailureGlitch>().having(
             (e) => e.kind,
             'kind',
-            MihonFailureKindGlitch.extension,
+            MihonFailureKindGlitch.thrown,
           ),
         ),
       );

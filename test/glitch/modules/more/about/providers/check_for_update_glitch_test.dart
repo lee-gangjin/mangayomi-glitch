@@ -201,6 +201,31 @@ void main() {
     http.Client feed(Map<String, dynamic> json, {int status = 200}) =>
         MockClient((_) async => http.Response(jsonEncode(json), status));
 
+    test('Linux selects the AppImage and its size from a newer release', () async {
+      const url =
+          'https://mangayomi-99c143.espr.page/mangayomi-glitch-v0.9.674-linux-x86_64.AppImage';
+      final info = await glitchUpdateFromFeed(
+        feed({
+          'version': '0.9.674',
+          'assets': [url, 'https://example.com/app-macos.zip'],
+          'packages': {
+            'linux': {'url': url, 'size': 200000000},
+          },
+        }),
+        '0.9.673',
+        assetFits: (url) => glitchAssetFitsPlatform(
+          url,
+          linux: true,
+          android: false,
+          ios: false,
+          macos: false,
+          windows: false,
+        ),
+      );
+      expect(info!.assets.single.url, url);
+      expect(info.assets.single.size, 200000000);
+    });
+
     final latest = {
       'version': '0.9.9-glitch.2',
       'buildNumber': 12702,

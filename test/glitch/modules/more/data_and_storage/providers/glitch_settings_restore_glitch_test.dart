@@ -13,7 +13,6 @@ import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
 import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
-import 'package:mangayomi/glitch/providers/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 import 'package:mangayomi/glitch/providers/player_input_glitch.dart';
 import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
@@ -54,7 +53,6 @@ void main() {
         CastAssistantGlitch.store,
         DownloadAssistantGlitch.store,
         OcrPreloadSettingGlitch.store,
-        FitResizeGlitch.store,
         SeekHideGlitch.store,
         NeuralEngineGlitch.store,
         DownloadTranslateSettingGlitch.store,
@@ -71,7 +69,6 @@ void main() {
     });
 
     await Future.wait([
-      FitResizeGlitch.load(),
       SeekHideGlitch.load(),
       NeuralEngineGlitch.store.load(),
       DownloadTranslateSettingGlitch.load(),
@@ -124,12 +121,14 @@ void main() {
     File('${source.path}/glitch_ai_api.json')
         .writeAsStringSync('{"manga_instructions":"restored"}');
     final section = await backupGlitchSettingsGlitch(() async => source);
-    expect(section, hasLength(15));
+    expect(section, hasLength(14));
+    expect(section, isNot(contains('glitch_fit_resize')));
 
     await restoreGlitchSettingsGlitch(container.read(_ref), {
-      'glitch': section,
+      'glitch': {...section, 'glitch_fit_resize': 'true'},
     });
 
+    expect(File('${target.path}/glitch_fit_resize').existsSync(), isFalse);
     expect(exitNodesFileGlitch.current.single.name, 'home');
     expect(SourceExitGlitch.current, {42: 'node:home'});
     expect(await container.read(sourceExitGlitchProvider.future), {
@@ -155,7 +154,6 @@ void main() {
     expect(aiApiSettingGlitch.current.mangaInstructions, 'restored');
     expect(CastAssistantGlitch.current, isTrue);
     expect(DownloadAssistantGlitch.current, isTrue);
-    expect(FitResizeGlitch.current, isTrue);
     expect(SeekHideGlitch.current, isTrue);
     expect(NeuralEngineGlitch.current, isTrue);
     expect(DownloadTranslateSettingGlitch.current, isTrue);

@@ -63,6 +63,82 @@ fn real(data: &Value) -> Result<f64> {
 }
 
 impl Vm<'_> {
+    fn json_input<'a>(&mut self, text: &'a str, config: &V) -> Result<std::borrow::Cow<'a, str>> {
+        use std::borrow::Cow;
+        if !matches!(config, R(_)) {
+            return Ok(Cow::Borrowed(text));
+        }
+        let fields = &self.get(config)?.fields;
+        let trailing = fields.get("setAllowTrailingComma") == Some(&N(1));
+        let comments = fields.get("setAllowComments") == Some(&N(1));
+        if !trailing && !comments {
+            return Ok(Cow::Borrowed(text));
+        }
+        let mut changed: Option<Vec<u8>> = None;
+        let mut skip = 0;
+        let (mut quoted, mut escaped, mut previous, mut comma) = (false, false, 0, None);
+        for (i, byte) in text.bytes().enumerate() {
+            if i < skip {
+                continue;
+            }
+            if quoted {
+                if escaped {
+                    escaped = false;
+                } else if byte == b'\\' {
+                    escaped = true;
+                } else if byte == b'"' {
+                    quoted = false;
+                    previous = byte;
+                }
+                continue;
+            }
+            if comments && byte == b'/' {
+                let end = match text.as_bytes().get(i + 1) {
+                    Some(b'/') => Some(text[i..].find('\n').map_or(text.len(), |at| i + at)),
+                    Some(b'*') => Some(
+                        i + 4
+                            + text[i + 2..]
+                                .find("*/")
+                                .context(GuestException::bad_json("unfinished JSON comment"))?,
+                    ),
+                    _ => None,
+                };
+                if let Some(end) = end {
+                    if changed.is_none() {
+                        self.spend(text.len(), "JSON size")?;
+                        changed = Some(text.as_bytes().to_vec());
+                    }
+                    for byte in &mut changed.as_mut().unwrap()[i..end] {
+                        if !matches!(*byte, b'\r' | b'\n') {
+                            *byte = b' ';
+                        }
+                    }
+                    skip = end;
+                    continue;
+                }
+            }
+            if byte.is_ascii_whitespace() {
+                continue;
+            }
+            if trailing && matches!(byte, b']' | b'}') {
+                if let Some(at) = comma {
+                    if changed.is_none() {
+                        self.spend(text.len(), "JSON size")?;
+                        changed = Some(text.as_bytes().to_vec());
+                    }
+                    changed.as_mut().unwrap()[at] = b' ';
+                }
+            }
+            comma =
+                (byte == b',' && !matches!(previous, 0 | b'[' | b'{' | b',' | b':')).then_some(i);
+            quoted = byte == b'"';
+            previous = byte;
+        }
+        Ok(match changed {
+            Some(bytes) => Cow::Owned(String::from_utf8(bytes)?),
+            None => Cow::Borrowed(text),
+        })
+    }
     /// Only a lenient decoder reads a number or a truth value as text.
     fn json_text(&self, data: Value, config: &V) -> Result<V> {
         let lenient = matches!(data, Value::Number(_) | Value::Bool(_))
@@ -125,6 +201,8 @@ impl Vm<'_> {
     }
     /// One element at a time: only the text and the finished rows are in memory, never a tree of the whole answer.
     fn decode_text(&mut self, codec: &V, text: &str, depth: usize, config: &V) -> Result<V> {
+        let input = self.json_input(text, config)?;
+        let text: &str = input.as_ref();
         let ty = self.get(codec)?.class.clone();
         let rows = text.trim_ascii_start().strip_prefix('[');
         let (Some(mut rest), ARRAY | OBJECT_ARRAY) = (rows, &*ty) else {
@@ -876,6 +954,8 @@ impl Vm<'_> {
             (
                 "Lkotlinx/serialization/json/JsonBuilder;",
                 "setLenient"
+                | "setAllowTrailingComma"
+                | "setAllowComments"
                 | "setIgnoreUnknownKeys"
                 | "setAllowSpecialFloatingPointValues"
                 | "setCoerceInputValues"
@@ -1019,10 +1099,11 @@ impl Vm<'_> {
             (
                 JSON | "Lkotlinx/serialization/json/Json$Default;",
                 "parseToJsonElement",
-                [_, S(text)],
+                [config, S(text)],
             ) => {
                 ensure!(text.len() <= self.bytes, "JSON input budget");
-                self.json_element(Self::parse_json(text)?)?
+                let text = self.json_input(text, config)?;
+                self.json_element(Self::parse_json(&text)?)?
             }
             (JSON, "decodeFromJsonElement", [json, codec, element]) => {
                 let data = self

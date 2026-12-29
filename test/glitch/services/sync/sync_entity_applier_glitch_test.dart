@@ -19,7 +19,6 @@ import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/services/sync/sync_entity_applier.dart';
-import 'package:mangayomi/glitch/services/sync/sync_entity_applier_glitch.dart';
 import 'package:mangayomi/glitch/services/sync/sync_chapters_glitch.dart';
 
 void main() {
@@ -191,7 +190,7 @@ void main() {
     );
   }
 
-  test('applies a page with every entity and wires the links', () async {
+  Future<void> appliesPage(String? cut) async {
     final response = <String, dynamic>{
       'categories': [
         {
@@ -258,8 +257,23 @@ void main() {
       ],
     };
 
-    final changed = await const SyncEntityApplierGlitch().apply(response);
+    if (cut != null) {
+      await expectLater(
+        const SyncEntityApplier(rowsPerTransaction: 1).apply({
+          ...response,
+          cut: [...(response[cut] as List).take(1), <String, dynamic>{}],
+        }),
+        throwsA(anything),
+      );
+    }
+    final changed = await const SyncEntityApplier().apply(response);
     expect(changed, isFalse);
+    expect(db.categorys.countSync(), 1);
+    expect(db.mangas.countSync(), 1);
+    expect(db.chapters.countSync(), 2);
+    expect(db.tracks.countSync(), 1);
+    expect(db.historys.countSync(), 1);
+    expect(db.updates.countSync(), 1);
 
     final manga = db.mangas.where().clientIdEqualTo(100).findFirstSync()!;
     expect(manga.name, 'Series');
@@ -288,7 +302,22 @@ void main() {
     final update = db.updates.where().clientIdEqualTo(500).findFirstSync()!;
     expect(update.mangaId, manga.id);
     expect(update.chapterName, 'Chapter 2');
-  });
+  }
+
+  for (final cut in [
+    null,
+    'manga',
+    'chapters',
+    'tracks',
+    'histories',
+    'updates',
+  ]) {
+    test(
+      'applies a page with every entity and wires the links'
+      '${cut == null ? '' : ' when an earlier apply was cut in $cut'}',
+      () => appliesPage(cut),
+    );
+  }
 
   test(
     'newest-wins: an older incoming row leaves the local row alone',
@@ -296,14 +325,14 @@ void main() {
       db.writeTxnSync(
         () => db.mangas.putSync(localManga(clientId: 100, updatedAt: 50)),
       );
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'manga': [mangaWire(clientId: 100, updatedAt: 40, name: 'Remote')],
       });
       final manga = db.mangas.where().clientIdEqualTo(100).findFirstSync()!;
       expect(manga.name, 'Local name');
       expect(manga.updatedAt, 50);
 
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'manga': [mangaWire(clientId: 100, updatedAt: 60, name: 'Remote')],
       });
       final after = db.mangas.where().clientIdEqualTo(100).findFirstSync()!;
@@ -323,7 +352,7 @@ void main() {
       chapter.manga.saveSync();
     });
 
-    await const SyncEntityApplierGlitch().apply({
+    await const SyncEntityApplier().apply({
       'manga': [mangaWire(clientId: 100, updatedAt: 10, link: '/m/9')],
       'chapters': [
         chapterWire(
@@ -350,7 +379,7 @@ void main() {
     () async {
       final local = localManga();
       db.writeTxnSync(() => db.mangas.putSync(local));
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'chapters': [
           chapterWire(clientId: 200, mangaClientId: local.id!, updatedAt: 10),
         ],
@@ -362,7 +391,7 @@ void main() {
 
   test('remaps a manga clientId before applying the page', () async {
     db.writeTxnSync(() => db.mangas.putSync(localManga(clientId: 100)));
-    await const SyncEntityApplierGlitch().apply({
+    await const SyncEntityApplier().apply({
       'mangaClientIdRemap': {'100': 777},
       'chapters': [
         chapterWire(clientId: 200, mangaClientId: 777, updatedAt: 10),
@@ -376,7 +405,7 @@ void main() {
 
   test('tombstones delete local rows', () async {
     db.writeTxnSync(() => db.mangas.putSync(localManga(clientId: 100)));
-    await const SyncEntityApplierGlitch().apply({
+    await const SyncEntityApplier().apply({
       'tombstones': {
         'manga': [100],
       },
@@ -387,15 +416,17 @@ void main() {
   test(
     'applies settings only when newer and keeps device-local fields',
     () async {
+      final local = Repo(jsonUrl: 'https://example.org/local.json?key=local');
+      final shared = Repo(jsonUrl: 'https://example.org/shared.json');
       db.writeTxnSync(
         () => db.settings.putSync(
-          Settings()
+          Settings(mangaExtensionsRepo: [local])
             ..id = 227
             ..updatedAt = 10
             ..jrePath = '/local/jre',
         ),
       );
-      final stale = await const SyncEntityApplierGlitch().apply({
+      final stale = await const SyncEntityApplier().apply({
         'settings': {
           'updatedAt': 5,
           'data': (Settings()..jrePath = '/remote/jre').toJson(),
@@ -403,15 +434,18 @@ void main() {
       });
       expect(stale, isFalse);
 
-      final fresh = await const SyncEntityApplierGlitch().apply({
+      final fresh = await const SyncEntityApplier().apply({
         'settings': {
           'updatedAt': 20,
-          'data': (Settings()..jrePath = '/remote/jre').toJson(),
+          'data': (Settings(
+            mangaExtensionsRepo: [shared],
+          )..jrePath = '/remote/jre').toJson(),
         },
       });
       expect(fresh, isTrue);
       final settings = db.settings.getSync(227)!;
       expect(settings.updatedAt, 20);
+      expect(settings.mangaExtensionsRepo, [local, shared]);
       expect(settings.jrePath, '/local/jre', reason: 'device-local, preserved');
     },
   );
@@ -431,8 +465,7 @@ void main() {
           ),
       ],
     };
-    await const SyncEntityApplierGlitch(rowsPerTransaction: 400)
-        .apply(response);
+    await const SyncEntityApplier(rowsPerTransaction: 400).apply(response);
     expect(db.chapters.countSync(), rows);
     final manga = db.mangas.where().clientIdEqualTo(100).findFirstSync()!;
     expect(
@@ -470,7 +503,7 @@ void main() {
         url: '/board.php?bo_table=toons&wr_id=1828815&is=36427',
       )..['scanlator'] = '';
       for (var i = 0; i < 3; i++) {
-        await const SyncEntityApplierGlitch(rowsPerTransaction: 1).apply({
+        await const SyncEntityApplier(rowsPerTransaction: 1).apply({
           'chapters': [remote],
         });
         expect(db.chapters.countSync(), 1);
@@ -481,17 +514,17 @@ void main() {
         expect(kept.lastPageRead, '8');
         expect(kept.url, original.url);
       }
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'chapterClientIdRemap': {'200': 500},
       });
       expect(syncChapterByClientIdGlitch(900)?.clientId, 500);
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'chapterClientIdRemap': {'900': 901},
       });
       expect(syncChapterByClientIdGlitch(901)?.clientId, 500);
       expect(syncChapterByClientIdGlitch(500)?.id, original.id);
 
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'histories': [
           {
             'clientId': 800,
@@ -505,7 +538,7 @@ void main() {
         ],
       });
       expect(db.historys.where().findFirstSync()!.chapterId, original.id);
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'chapters': [
           {...remote, 'updatedAt': 60, 'isRead': false},
         ],
@@ -515,7 +548,7 @@ void main() {
         false,
         reason: 'an explicit newer unread change still syncs',
       );
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'tombstones': {
           'chapters': [900],
         },
@@ -525,7 +558,7 @@ void main() {
         1,
         reason: 'deleting an alias keeps the chapter',
       );
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'tombstones': {
           'chapters': [500],
         },
@@ -622,7 +655,7 @@ void main() {
         keep.id,
       );
       expect(syncChapterByClientIdGlitch(900)?.id, keep.id);
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'chapters': [
           chapterWire(
             clientId: 900,
@@ -649,7 +682,7 @@ void main() {
       ('Special', 'g'),
       ('Special', 'g'),
     ];
-    await const SyncEntityApplierGlitch(rowsPerTransaction: 1).apply({
+    await const SyncEntityApplier(rowsPerTransaction: 1).apply({
       'manga': [mangaWire(clientId: 100, updatedAt: 1)],
       'chapters': [
         for (var i = 0; i < chapters.length; i++)
@@ -701,7 +734,7 @@ void main() {
         db.downloads.putSync(download);
         download.chapter.saveSync();
       });
-      await const SyncEntityApplierGlitch().apply({
+      await const SyncEntityApplier().apply({
         'chapterClientIdRemap': {'200': 900},
       });
       expect(db.chapters.countSync(), 1);
@@ -716,16 +749,4 @@ void main() {
       expect(syncChapterByClientIdGlitch(200)?.id, kept.id);
     },
   );
-
-  test('upstream SyncEntityApplier routes through the override', () async {
-    await const SyncEntityApplier().apply({
-      'manga': [mangaWire(clientId: 100, updatedAt: 10)],
-      'chapters': [
-        chapterWire(clientId: 200, mangaClientId: 100, updatedAt: 10),
-      ],
-    });
-    final manga = db.mangas.where().clientIdEqualTo(100).findFirstSync()!;
-    final chapter = db.chapters.where().clientIdEqualTo(200).findFirstSync()!;
-    expect(chapter.mangaId, manga.id);
-  });
 }

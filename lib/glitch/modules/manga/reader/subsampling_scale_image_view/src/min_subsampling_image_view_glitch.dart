@@ -44,7 +44,6 @@ extension _MinSubsamplingImageGlitch on _MinSubsamplingImageState {
       final provider = capWebtoonProviderGlitch(
         context,
         widget.data.getImageProvider(ref, true),
-        fitHeight: widget.isHorizontal,
         sourceRect: widget.data.srcRect,
       );
       _imageStream = provider.resolve(ImageConfiguration.empty);
@@ -170,7 +169,6 @@ extension _MinSubsamplingImageGlitch on _MinSubsamplingImageState {
         croppedWidth,
         croppedHeight,
       );
-      final dpr = MediaQuery.devicePixelRatioOf(context);
 
       final result = await ffiImageDecoder.decodeRegionAsync(
         DecodeParams(
@@ -202,22 +200,7 @@ extension _MinSubsamplingImageGlitch on _MinSubsamplingImageState {
       late final ui.Image img;
       try {
         if (!mounted || widget.data != data) return;
-        final fit = !FitResizeGlitch.current
-            ? null
-            : fitDecodeSizeGlitch(
-                decodedWidth: decodedWidth,
-                decodedHeight: decodedHeight,
-                drawnLogicalWidth: targetWidth,
-                drawnLogicalHeight: targetHeight,
-                devicePixelRatio: dpr,
-              );
-        img = await rgbaImageGlitch(
-          bytes,
-          decodedWidth,
-          decodedHeight,
-          targetWidth: fit?.width,
-          targetHeight: fit?.height,
-        );
+        img = await rgbaImageGlitch(bytes, decodedWidth, decodedHeight);
       } finally {
         calloc.free(pointer);
       }

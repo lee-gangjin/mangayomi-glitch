@@ -87,22 +87,18 @@ class _MigrationScreenScreenState extends ConsumerState<MigrationScreen> {
             onPressed: () {
               Navigator.pop(context);
             },
-            onFieldSubmitted: (value) async {
-              if (!(_query == _textEditingController.text)) {
-                setState(() {
-                  _query = "";
-                });
-                // Yield a frame so the empty state is rendered before re-querying
-                await WidgetsBinding.instance.endOfFrame;
-                setState(() {
-                  _query = value;
-                });
-              }
+            onFieldSubmitted: (value) { // GLITCH
+              if (_query == value) return;
+              setState(() {
+                _query = value;
+                _autofocusClaimed = false;
+              });
             },
             onSuffixPressed: () {
               _textEditingController.clear();
               setState(() {
                 _query = "";
+                _autofocusClaimed = false; // GLITCH
               });
             },
             controller: _textEditingController,
@@ -193,14 +189,12 @@ class _MigrationSourceSearchScreenState
   bool _autofocusFirst = false;
   MPages? pages;
   Future<void> _init() async {
-    await widget.fetchGate.acquire();
+    final gate = widget.fetchGate; // GLITCH
+    await gate.acquire();
     // A new query replaces every row, and the ones still queued for the old
     // one have nothing left to show.
-    if (!mounted) {
-      widget.fetchGate.release();
-      return;
-    }
     try {
+      if (!mounted) return;
       _errorMessage = "";
       pages = await ref.read(
         searchProvider(
@@ -236,7 +230,7 @@ class _MigrationSourceSearchScreenState
         });
       }
     } finally {
-      widget.fetchGate.release();
+      gate.release(); // GLITCH
     }
   }
 

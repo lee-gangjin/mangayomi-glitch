@@ -124,7 +124,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.currentVersion == null && (Platform.isMacOS || Platform.isWindows)) return DesktopUpdateDialogGlitch(version: widget.updateAvailable.version); // GLITCH
+    if (widget.currentVersion == null && (Platform.isMacOS || Platform.isWindows || Platform.isLinux)) return DesktopUpdateDialogGlitch(version: widget.updateAvailable.version); // GLITCH
     final l10n = l10nLocalizations(context)!;
     final update = widget.updateAvailable;
     final notes = _notes(context, update.notes);

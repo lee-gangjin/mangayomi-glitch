@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/response_text_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 
@@ -119,7 +120,8 @@ Future<String> _toHttpResponse(Client client, String method, List args) async {
       reasonPhrase: response.reasonPhrase,
     );
     Map<String, dynamic> resMap = res.toJson();
-    resMap["body"] = await response.stream.bytesToString();
+    final bytes = await response.stream.toBytes(); // GLITCH
+    resMap["body"] = foreignTextGlitch(bytes, response.headers) ?? utf8.decode(bytes); // GLITCH
     return jsonEncode(resMap);
   }
   String? formData;

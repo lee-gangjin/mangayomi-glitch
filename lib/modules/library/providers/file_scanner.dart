@@ -421,12 +421,15 @@ Future<void> _scanDirectory(
     // Fetch all existing mangas in library that are in /local (or \local)
     final savedMangas = await mangaRepository.getAllLocal();
     // Save all retrieved Manga objects (now with id) matching the processedMangas list
+    // GLITCH
+    final processedPaths = {
+      for (final manga in processedMangas)
+        localVirtualPathFromStoredPath(manga.link, localFolders),
+    };
     newAddedMangas = savedMangas
         .where(
-          (m) => processedMangas.any(
-            (newManga) =>
-                localVirtualPathFromStoredPath(newManga.link, localFolders) ==
-                localVirtualPathFromStoredPath(m.link, localFolders),
+          (m) => processedPaths.contains(
+            localVirtualPathFromStoredPath(m.link, localFolders),
           ),
         )
         .toList();

@@ -328,23 +328,29 @@ pub(crate) fn link(linker: &mut Linker<HostState>) -> anyhow::Result<()> {
         "net",
         "html",
         |mut caller: Caller<'_, HostState>, desc: i32| -> i32 {
-            let (bytes, base_url) = match caller.data().store.get(desc) {
+            let (text, base_url) = match caller.data().store.get(desc) {
                 Some(StoredValue::NetRequest(req)) => (
-                    req.response.as_ref().map(|r| r.body.clone()),
+                    req.response.as_ref().map(page_text_glitch), // GLITCH
                     req.url.clone(),
                 ),
                 _ => (None, None),
             };
-            let bytes = match bytes {
-                Some(b) => b,
+            let text = match text {
+                Some(t) => t,
                 None => return -5,
             };
-            let text = String::from_utf8_lossy(&bytes).to_string();
             super::host_html::store_document(&mut caller, &text, base_url)
         },
     )?;
 
     Ok(())
+}
+
+// GLITCH
+fn page_text_glitch(response: &NetResponseData) -> String {
+    let kind = response.headers.get("content-type");
+    let charset = kind.and_then(|kind| mihon_apk_runtime::declared_charset(kind));
+    mihon_apk_runtime::page_text(&response.body, charset)
 }
 
 fn send_one(caller: &mut Caller<'_, HostState>, desc: i32) -> i32 {

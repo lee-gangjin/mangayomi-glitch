@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 import 'loading.dart';
@@ -51,7 +51,7 @@ class ShioriReaderBoundary extends StatelessWidget {
                 if (onRetry != null)
                   TextButton(onPressed: onRetry, child: Text(retryLabel!)),
               ],
-              if (child != null) child!,
+              ?child,
             ],
           ),
         ),

@@ -2,6 +2,9 @@ use super::*;
 
 impl Vm<'_> {
     pub(super) fn android(&mut self, m: &Member, args: &[V], depth: usize) -> Result<V> {
+        if let Some(value) = self.webview(m, args, depth)? {
+            return Ok(value);
+        }
         let class = &*m.class;
         match (class, &*m.name, args) {
             (c, "getKey" | "getTitle" | "getSummary" | "getEntries" | "getEntryValues", [r])

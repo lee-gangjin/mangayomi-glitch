@@ -471,8 +471,9 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
       eventHandler: handleMpvEvents,
     ),
   );
+  late final cpuDebandGlitch = debandingType == DebandingType.cpu && !useYUV420P; // GLITCH
   late final requestedHwdecGlitch = ref.read(hwdecModeStateProvider()); // GLITCH
-  late final hwdecMode = playbackHwdecGlitch(requestedHwdecGlitch, enableHardwareAccel, planarHwdecWantedGlitch(ref.read, widget.episode.manga.value?.sourceId)); // GLITCH
+  late final hwdecMode = playbackHwdecGlitch(requestedHwdecGlitch, enableHardwareAccel, planarHwdecWantedGlitch(ref.read, widget.episode.manga.value?.sourceId) ?? filterHwdecGlitch(ref.read, requestedHwdecGlitch, cpuDebandGlitch)); // GLITCH
   late final enableHardwareAccel = ref.read(enableHardwareAccelStateProvider) || shaderUpscaleWantedGlitch(ref.read, widget.episode.manga.value?.sourceId); // GLITCH
   late final softwareVideoOutput = isSoftwareVideoOutput(
     isAndroid: Platform.isAndroid,
@@ -721,7 +722,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
             : "libmpv",
       ),
     );
-    _videoEnhanceGlitch = VideoEnhanceRuntimeGlitch(ref, _player, controller: _controller, sourceId: widget.episode.manga.value?.sourceId, copyDecoder: hwdecMode != requestedHwdecGlitch, hwdec: () => ref.read(hwdecModeStateProvider())); // GLITCH
+    _videoEnhanceGlitch = VideoEnhanceRuntimeGlitch(ref, _player, controller: _controller, sourceId: widget.episode.manga.value?.sourceId, copyDecoder: hwdecMode != requestedHwdecGlitch, cpuDeband: cpuDebandGlitch, hwdec: () => ref.read(hwdecModeStateProvider())); // GLITCH
     _displayGlitch = ExternalDisplayGlitch(_controller, _castControllerGlitch, useLibass, () => loadAndroidFont(externalGlitch: true), () => setState(() {}), widget.episode.id); // GLITCH
     _mediaRemoteGlitch = MediaRemoteGlitch.player(_player, title: widget.episode.name ?? '', series: widget.episode.manga.value?.name ?? ''); // GLITCH
     if (!widget.isTorrent) downloadAheadGlitch(context, widget.episode.id); // GLITCH

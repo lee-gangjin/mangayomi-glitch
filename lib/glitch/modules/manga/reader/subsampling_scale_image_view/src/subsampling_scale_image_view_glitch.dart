@@ -49,14 +49,6 @@ extension _SubsamplingScaleImageViewGlitch on _SubsamplingScaleImageViewState {
         identical(engine, _tilingEngine) &&
         (engine.tileMap[tile.sampleSize]?.contains(tile) ?? false);
 
-    final transformer = CoordinateTransformer(
-      scale: _scale,
-      vTranslate: _vTranslate,
-      rotation: widget.rotation,
-      sWidth: _sWidth,
-      sHeight: _sHeight,
-    );
-
     var fileRect = tile.sRect;
     if (widget.srcRect != null) {
       fileRect = fileRect.translate(widget.srcRect!.left, widget.srcRect!.top);
@@ -71,14 +63,6 @@ extension _SubsamplingScaleImageViewGlitch on _SubsamplingScaleImageViewState {
       sampleSize: tile.sampleSize,
       cropBorders: widget.cropBorders,
     );
-    final fitScale = FitResizeGlitch.current && _isBaseTileGlitch(tile)
-        ? _calcMinScaleForType(
-                transformer.effectiveSWidth.toDouble(),
-                transformer.effectiveSHeight.toDouble(),
-              ) *
-              widget.parentScale
-        : null;
-    final dpr = _devicePixelRatioGlitch;
     ffiImageDecoder.decodeRegionAsync(params, cancelToken: tile).then((
       result,
     ) async {
@@ -100,23 +84,8 @@ extension _SubsamplingScaleImageViewGlitch on _SubsamplingScaleImageViewState {
           return;
         }
 
-        final fit = fitScale == null
-            ? null
-            : fitDecodeSizeGlitch(
-                decodedWidth: destWidth,
-                decodedHeight: destHeight,
-                drawnLogicalWidth: tile.sRect.width * fitScale,
-                drawnLogicalHeight: tile.sRect.height * fitScale,
-                devicePixelRatio: dpr,
-              );
         try {
-          final img = await rgbaImageGlitch(
-            bytes,
-            destWidth,
-            destHeight,
-            targetWidth: fit?.width,
-            targetHeight: fit?.height,
-          );
+          final img = await rgbaImageGlitch(bytes, destWidth, destHeight);
           if (!current()) {
             img.dispose();
             return;

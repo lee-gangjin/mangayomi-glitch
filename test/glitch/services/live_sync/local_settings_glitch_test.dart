@@ -269,8 +269,7 @@ void main() {
         for (final file in glitchBackupFilesGlitch)
           if (file.contains('upscale') ||
               file.contains('interpolation') ||
-              file.contains('neural_engine') ||
-              file.contains('fit_resize'))
+              file.contains('neural_engine'))
             file: 'local non-default value',
         '$glitchBackupOverridesDirGlitch/42': 'realcugan',
       };

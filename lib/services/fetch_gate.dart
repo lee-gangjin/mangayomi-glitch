@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection'; // GLITCH
 
 /// Caps how many source rows fetch at once.
 ///
@@ -11,21 +12,23 @@ class FetchGate {
   FetchGate(this._maxConcurrent);
   final int _maxConcurrent;
   int _active = 0;
-  final _waiting = <Completer<void>>[];
+  final _waiting = Queue<Completer<void>>(); // GLITCH
 
-  Future<void> acquire() async {
+  Future<void> acquire() {
     if (_active < _maxConcurrent) {
       _active++;
-      return;
+      return Future.value();
     }
     final completer = Completer<void>();
     _waiting.add(completer);
-    await completer.future;
-    _active++;
+    return completer.future;
   }
 
   void release() {
-    _active--;
-    if (_waiting.isNotEmpty) _waiting.removeAt(0).complete();
+    if (_waiting.isEmpty) {
+      _active--;
+    } else {
+      _waiting.removeFirst().complete();
+    }
   }
 }

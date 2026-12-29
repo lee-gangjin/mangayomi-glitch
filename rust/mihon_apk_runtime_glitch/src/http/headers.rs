@@ -49,7 +49,7 @@ impl Vm<'_> {
             }
             ("Landroid/webkit/CookieManager;", "setCookie", [_, S(url), S(value), ..]) => {
                 if let (Some(host), Ok(url)) = (self.host, Url::parse(url)) {
-                    host.save_cookie(&url, value.split(';').next().unwrap_or_default().trim());
+                    host.save_cookie(&url, value);
                 }
                 N(0)
             }

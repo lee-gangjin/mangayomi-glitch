@@ -4,6 +4,7 @@
 // changes to upload lives in ChangedRows (services/sync/*) - this class only
 // sequences those three pieces and turns their results into UI-facing state
 // (toasts, progress, invalidated providers).
+import 'package:mangayomi/glitch/services/app_exit_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/sync_server_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/sync/sync_worker_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart'; // GLITCH
@@ -179,6 +180,22 @@ class SyncServer extends _$SyncServer {
   // ------------------------------------------------------------------
 
   Future<bool> startSync(
+    AppLocalizations? l10n,
+    bool silent, {
+    bool upload = false,
+    bool download = false,
+    bool bypassRestoreGuard = false,
+  }) => AppExitGlitch.sync( // GLITCH
+    () => _startSyncGlitch(
+      l10n,
+      silent,
+      upload: upload,
+      download: download,
+      bypassRestoreGuard: bypassRestoreGuard,
+    ),
+  );
+
+  Future<bool> _startSyncGlitch( // GLITCH
     AppLocalizations? l10n,
     bool silent, {
     bool upload = false,

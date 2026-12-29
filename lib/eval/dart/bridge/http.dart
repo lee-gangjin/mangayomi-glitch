@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/response_text_glitch.dart'; // GLITCH
 import 'dart:convert';
 
 import 'package:d4rt/d4rt.dart';
@@ -62,7 +63,7 @@ class HttpBridge {
             encoding: namedArgs.get<Encoding?>('encoding'),
           ),
       'read': (visitor, target, positionalArgs, namedArgs) =>
-          (target as Client).read(
+          (target as Client).readTextGlitch( // GLITCH
             positionalArgs[0] as Uri,
             headers: namedArgs.get<Map?>('headers')?.cast(),
           ),
@@ -110,7 +111,7 @@ class HttpBridge {
     },
     getters: {
       'statusCode': (visitor, target) => (target as Response).statusCode,
-      'body': (visitor, target) => (target as Response).body,
+      'body': (visitor, target) => (target as Response).textGlitch, // GLITCH
       'headers': (visitor, target) => (target as Response).headers,
       'isRedirect': (visitor, target) => (target as Response).isRedirect,
       'reasonPhrase': (visitor, target) => (target as Response).reasonPhrase,

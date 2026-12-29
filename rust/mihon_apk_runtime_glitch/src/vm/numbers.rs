@@ -395,7 +395,8 @@ impl Vm<'_> {
                 let f = text.trim().parse::<f64>();
                 return Ok(N(f.map_err(|_| GuestException::BadNumber)?.to_bits() as i64));
             }
-            ("Ljava/lang/Double;", "valueOf", [value @ N(_), _]) => {
+            ("Ljava/lang/Double;", "valueOf", [value @ N(_), _])
+            | ("Lkotlin/coroutines/jvm/internal/Boxing;", "boxDouble", [value @ N(_), _]) => {
                 return self.object("Ljava/lang/Double;", "value", value.clone());
             }
             ("Ljava/lang/Number;" | "Ljava/lang/Double;", "doubleValue", [r]) => {

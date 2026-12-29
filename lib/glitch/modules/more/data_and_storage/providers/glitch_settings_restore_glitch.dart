@@ -18,7 +18,6 @@ import 'package:mangayomi/glitch/services/extension_reading_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
 import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_ahead_glitch.dart';
@@ -76,7 +75,6 @@ Future<void> restoreGlitchSettingsGlitch(
     aiApiSettingGlitch,
     CastAssistantGlitch.store,
     DownloadAssistantGlitch.store,
-    FitResizeGlitch.store,
     BackDeadZoneGlitch.store,
     PageCurlSettingGlitch.store,
     SkipChapterPageGlitch.store,
@@ -116,7 +114,6 @@ Future<void> restoreGlitchSettingsGlitch(
     upscalePrefetchAmountProviderGlitch,
     translatePrefetchAmountProviderGlitch,
     upscaleLimitGlitchProvider,
-    fitResizeProviderGlitch,
     backDeadZoneProviderGlitch,
     pageCurlProviderGlitch,
     skipChapterPageProviderGlitch,

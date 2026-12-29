@@ -1,3 +1,4 @@
+import 'package:mangayomi/modules/browse/global_search/global_search_screen.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
@@ -311,6 +312,67 @@ void main() {
     }
   });
 
+  testWidgets('replacing a search releases queued and running rows', (
+    tester,
+  ) async {
+    final first = Completer<MPages>();
+    final second = Completer<MPages>();
+    final queries = <String>[];
+    isar.writeTxnSync(() {
+      for (var i = 1; i <= 5; i++) {
+        isar.sources.putSync(
+          Source(id: i, name: 'Source $i', lang: 'en', isAdded: true),
+        );
+      }
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          getPopularProvider.overrideWith(
+            (ref, args) => fail('Unrequested Popular'),
+          ),
+          searchProvider.overrideWith((ref, args) {
+            queries.add(args.query);
+            return args.query == 'first' ? first.future : second.future;
+          }),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const GlobalSearchScreen(
+            search: 'first',
+            itemType: ItemType.manga,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(queries, List.filled(3, 'first'));
+    Future<void> search(String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await search('second');
+    first.complete(MPages(list: []));
+    await tester.pump();
+    expect(queries, [...List.filled(3, 'first'), ...List.filled(3, 'second')]);
+    second.complete(MPages(list: []));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExpansionTile), findsOneWidget);
+    await search('third');
+    expect(find.byType(ExpansionTile), findsNothing);
+    await tester.pumpAndSettle();
+    expect(queries, [
+      ...List.filled(3, 'first'),
+      ...List.filled(5, 'second'),
+      ...List.filled(5, 'third'),
+    ]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('author tap searches only the same source with its author filter', (
     tester,
   ) async {
@@ -440,6 +502,7 @@ void main() {
           ..filterList =
               '{"filters":[{"type_name":"TextFilter","name":"Query","state":"default"}]}';
         final more = Completer<MPages>();
+        var emptyLastPage = true;
         GlitchRequestCancellation? previous;
         MPages pages(String name, bool hasNext) => MPages(
           list: [
@@ -465,7 +528,11 @@ void main() {
                     : more.future;
               }),
               searchProvider.overrideWith(
-                (ref, args) async => pages('New result', false),
+                (ref, args) async => args.page == 1
+                    ? pages('New result', true)
+                    : emptyLastPage
+                    ? MPages(list: [])
+                    : pages('Final result', false),
               ),
             ],
             child: MaterialApp(
@@ -494,6 +561,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Obsolete result'), findsNothing);
         expect(find.text('New result'), findsOneWidget);
+        await tester.tap(find.text('Load more'));
+        await tester.pumpAndSettle();
+        expect(find.text('Load more'), findsNothing);
+        expect(find.text('New result'), findsOneWidget);
+        emptyLastPage = false;
+        final refresh = tester
+            .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+            .onRefresh();
+        await tester.pump();
+        await refresh;
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Load more'));
+        await tester.pumpAndSettle();
+        expect(find.text('Final result'), findsOneWidget);
+        expect(find.text('Load more'), findsNothing);
         expect(tester.takeException(), isNull);
         await Future<void>.delayed(const Duration(milliseconds: 50));
         await tester.pump();

@@ -41,6 +41,7 @@ mod collections;
 mod common;
 mod coroutines;
 mod crypto;
+pub(crate) use crypto::hmac_sha256;
 mod dates;
 mod extension;
 mod json;
@@ -51,10 +52,12 @@ mod maps;
 mod numbers;
 mod patterns;
 pub(crate) use patterns::java_syntax;
+mod sockets;
 mod source_filters;
 mod source_models;
 mod strings;
 mod web;
+mod webview;
 impl V {
     pub fn num(&self) -> Result<i64> {
         match self {
@@ -78,19 +81,13 @@ impl V {
 
 #[derive(Clone, Default)]
 pub struct Object {
+    pub(crate) browser: Option<crate::browser::BrowserHandle>,
+    pub(crate) dom: Option<crate::http::jsoup::live::Node>,
     pub class: Arc<str>,
     pub fields: Fields,
     pub items: Vec<V>,
     pub(crate) buffer: Text,
 }
-/// Elements of one page, in document order.
-pub(crate) type Places = std::rc::Rc<[ego_tree::NodeId]>;
-/// A parsed page, and where the elements of each selector are once one of them was looked up.
-type Page = (
-    Arc<str>,
-    std::rc::Rc<scraper::Html>,
-    HashMap<Arc<str>, Places>,
-);
 pub struct Vm<'a> {
     pub utf16: Option<(Arc<str>, Vec<u16>)>,
     pub(crate) graphics: Option<crate::graphics::Drawing>,
@@ -106,7 +103,6 @@ pub struct Vm<'a> {
     pub store: crate::store::Store,
     pub(crate) files: crate::store::Files,
     pub cache: HashMap<String, V>,
-    pub(crate) pages: Vec<Page>,
     pub(crate) patterns: Vec<(String, [bool; 3], std::rc::Rc<fancy_regex::Regex>)>,
     pub class_tokens: HashMap<Arc<str>, V>,
     pub serial: Serial,
@@ -397,6 +393,23 @@ impl Vm<'_> {
     }
     /// The one object a platform class keeps under a static name.
     pub(crate) fn constant(&mut self, class: &str, name: &str) -> Result<V> {
+        if class == "Lokhttp3/MultipartBody;"
+            && matches!(
+                name,
+                "FORM" | "MIXED" | "ALTERNATIVE" | "DIGEST" | "PARALLEL"
+            )
+        {
+            let kind = if name == "FORM" {
+                "form-data".to_owned()
+            } else {
+                name.to_ascii_lowercase()
+            };
+            return self.object(
+                "Lokhttp3/MediaType;",
+                "value",
+                S(format!("multipart/{kind}").into()),
+            );
+        }
         let key = format!("{class}:{name}");
         if let Some(existing) = self.class_tokens.get(key.as_str()) {
             return Ok(existing.clone());
@@ -409,6 +422,10 @@ impl Vm<'_> {
         self.class_tokens.insert(key.into(), value.clone());
         self.set(&value, "name", S(name.into()))?;
         let (field, held) = match (class, name) {
+            ("Ljava/time/DayOfWeek;", name) => {
+                let ordinal = crate::time::DAYS.iter().position(|n| *n == name).context("invalid day of week")?;
+                ("ordinal", N(ordinal as i64))
+            }
             ("Ljava/time/format/DateTimeFormatter;", _) => {
                 let pattern = match name {
                     "ISO_LOCAL_DATE" => "%Y-%m-%d",
@@ -1228,6 +1245,7 @@ impl Vm<'_> {
                                     | "Lkotlin/Result;"
                                     | "Leu/kanade/tachiyomi/animesource/model/Hoster;"
                                     | "Lokhttp3/RequestBody;"
+                                    | "Lokhttp3/MultipartBody$Part;"
                                     | "Lokhttp3/ResponseBody;"
                                     | "Lokhttp3/MediaType;"
                                     | "Lokhttp3/HttpUrl;"
@@ -1241,6 +1259,11 @@ impl Vm<'_> {
                             || (&*f.class == "Ljava/math/RoundingMode;" && &*f.name == "HALF_UP")
                             || (&*f.class == "Ljava/math/BigInteger;" && &*f.name == "ZERO")
                             || (&*f.class == "Lokio/ByteString;" && &*f.name == "EMPTY")
+                            || (&*f.class == "Lokhttp3/MultipartBody;"
+                                && matches!(
+                                    &*f.name,
+                                    "FORM" | "MIXED" | "ALTERNATIVE" | "DIGEST" | "PARALLEL"
+                                ))
                             || (f
                                 .class
                                 .strip_prefix("Lkotlinx/serialization/descriptors/")
@@ -1303,6 +1326,7 @@ impl Vm<'_> {
                                     | "Lkotlin/time/TimeSource$Monotonic;"
                                     | "Ljava/util/logging/Level;"
                                     | "Ljava/time/temporal/ChronoUnit;"
+                                    | "Ljava/time/DayOfWeek;"
                                     | "Ljava/time/temporal/ChronoField;"
                                     | "Ljava/time/temporal/WeekFields;"
                                     | "Ljava/time/format/DateTimeFormatter;"
@@ -1700,6 +1724,7 @@ impl Vm<'_> {
         })
     }
     pub(crate) fn add_set(&mut self, set: &V, value: &V) -> Result<bool> {
+        self.check_set_mutable(set)?;
         self.tick(self.get(set)?.items.len().div_ceil(32), "set budget")?;
         let items = &self.get(set)?.items;
         if self.place_of(items.iter(), value).is_some() {
@@ -1709,6 +1734,19 @@ impl Vm<'_> {
         self.spend(std::mem::size_of::<V>(), "set budget")?;
         self.edit(set)?.items.push(value.clone());
         Ok(true)
+    }
+
+    fn check_set_mutable(&self, set: &V) -> Result<()> {
+        let obj = self.get(set)?;
+        ensure!(
+            &*obj.class != kotlin_collections::SET_BUILDER
+                || obj.fields.get("built") != Some(&N(1)),
+            GuestException::Raised(
+                "Ljava/lang/UnsupportedOperationException;",
+                "set builder is read-only"
+            )
+        );
+        Ok(())
     }
 
     fn host(&mut self, m: &Member, args: &[V], depth: usize) -> Result<V> {
@@ -1729,6 +1767,13 @@ impl Vm<'_> {
                     | "Lkotlin/time/Clock$System;"
             )
         {
+            if class == "Ljava/time/format/DateTimeFormatterBuilder;"
+                && &*m.name == "appendValueReduced"
+                && m.shorty.as_deref() == Some("LLIIL")
+                && args.last() == Some(&N(0))
+            {
+                bail!(GuestException::Null("baseDate"));
+            }
             return self.java_time(class, &m.name, args);
         }
         if class.starts_with("Lkotlinx/serialization/") {

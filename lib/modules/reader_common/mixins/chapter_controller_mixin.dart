@@ -1,4 +1,5 @@
 import 'package:mangayomi/glitch/modules/reader_common/history_manga_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/app_exit_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -100,7 +101,10 @@ mixin ChapterControllerMixin {
   ///
   /// [elapsedSeconds] accumulates watch/reading time; pass 0 to skip that
   /// field (the caller is responsible for tracking wall-clock deltas).
-  Future<void> setHistoryUpdate({int elapsedSeconds = 0}) async {
+  Future<void> setHistoryUpdate({int elapsedSeconds = 0}) =>
+      AppExitGlitch.track(_setHistoryUpdateGlitch(elapsedSeconds)); // GLITCH
+
+  Future<void> _setHistoryUpdateGlitch(int elapsedSeconds) async { // GLITCH
     if (incognitoMode) return;
     // Final history saving may outlive provider disposal.
     final release = chapterRepository.retainForReading(chapter);

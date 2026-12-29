@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/services/app_exit_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 bool pageCurlOnGlitch(
@@ -134,7 +135,11 @@ class PageCurlGlitch {
   ({double tilt, double p, double y})? _released;
 
   (int, double)? get pair {
-    if (!on || controller.positions.length != 1) return null;
+    if (AppExitGlitch.clearing.value ||
+        !on ||
+        controller.positions.length != 1) {
+      return null;
+    }
     final position = controller.position;
     if (!position.hasPixels ||
         !position.hasViewportDimension ||
@@ -178,9 +183,15 @@ class PageCurlGlitch {
     _pointer = null;
   }
 
+  void _release() {
+    shader?.dispose();
+    shader = null;
+  }
+
   void rest(int index) {
     images.remove(index);
     if (pair != null) return;
+    _release();
     if (controller.positions.length == 1 &&
         controller.position.hasContentDimensions) {
       final position = controller.position;
@@ -280,12 +291,14 @@ class _PageCurlItemGlitchState extends State<PageCurlItemGlitch> {
     _take();
     widget.controller.addListener(_sync);
     _curl.moved.addListener(_sync);
+    AppExitGlitch.clearing.addListener(_sync);
     _sync();
   }
 
   void _detach(PageController controller, int index) {
     controller.removeListener(_sync);
     _curl.moved.removeListener(_sync);
+    AppExitGlitch.clearing.removeListener(_sync);
     _leave(index);
   }
 
@@ -300,6 +313,7 @@ class _PageCurlItemGlitchState extends State<PageCurlItemGlitch> {
     if (!identical(_curl._items[index], this)) return;
     _curl._items.remove(index);
     _curl.images.remove(index);
+    if (_curl._items.isEmpty) _curl._release();
   }
 
   void _sync() {

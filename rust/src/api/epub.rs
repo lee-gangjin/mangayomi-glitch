@@ -44,13 +44,11 @@ pub fn parse_epub_from_path(epub_path: String, full_data: bool) -> Result<EpubNo
 }
 
 pub fn parse_epub_from_bytes(epub_bytes: Vec<u8>, full_data: bool) -> Result<EpubNovel, String> {
-    let shared: std::sync::Arc<[u8]> = epub_bytes.into();
-
-    let cursor = Cursor::new(std::sync::Arc::clone(&shared));
+    let cursor = Cursor::new(epub_bytes.as_slice()); // GLITCH
     let mut doc =
         EpubDoc::from_reader(cursor).map_err(|e| format!("Failed to parse EPUB: {}", e))?;
 
-    parse_epub_with_doc(&mut doc, None, Some(shared), full_data)
+    parse_epub_with_doc(&mut doc, None, Some(&epub_bytes), full_data) // GLITCH
 }
 
 /// Internal function to parse EPUB from EpubDoc
@@ -58,7 +56,7 @@ pub fn parse_epub_from_bytes(epub_bytes: Vec<u8>, full_data: bool) -> Result<Epu
 fn parse_epub_with_doc<R: Read + Seek>(
     doc: &mut EpubDoc<R>,
     epub_path: Option<&str>,
-    epub_bytes: Option<std::sync::Arc<[u8]>>,
+    epub_bytes: Option<&[u8]>, // GLITCH
     full_data: bool,
 ) -> Result<EpubNovel, String> {
     // Extract metadata
@@ -75,10 +73,11 @@ fn parse_epub_with_doc<R: Read + Seek>(
     // Only extract chapters, cover, and resources if full_data is true
     let (chapters, images, stylesheets) = if full_data {
         // Extract chapters from spine with real names from TOC
-        let spine = doc.spine.clone();
-        let toc = doc.toc.clone();
+        // GLITCH
+        let spine = std::mem::take(&mut doc.spine);
+        let toc = std::mem::take(&mut doc.toc);
         let chapters: Vec<EpubChapter> = spine
-            .iter()
+            .into_iter()
             .enumerate()
             .map(|(idx, item)| {
                 let content = doc
@@ -93,7 +92,7 @@ fn parse_epub_with_doc<R: Read + Seek>(
                 EpubChapter {
                     name: chapter_name,
                     content,
-                    path: item.idref.clone(),
+                    path: item.idref, // GLITCH
                 }
             })
             .collect();
@@ -101,9 +100,9 @@ fn parse_epub_with_doc<R: Read + Seek>(
         // Extract resources with content only if we have a file path
         let (stylesheets, images) = if let Some(path) = epub_path {
             extract_resources_with_content(path).unwrap_or_else(|_| (vec![], vec![]))
-        } else if let Some(bytes_arc) = epub_bytes {
-            extract_resources_with_content_from_bytes(&bytes_arc)
-                .unwrap_or_else(|_| (vec![], vec![]))
+        } else if let Some(bytes) = epub_bytes {
+            // GLITCH
+            extract_resources_with_content_from_bytes(bytes).unwrap_or_default()
         } else {
             (vec![], vec![])
         };
@@ -189,7 +188,8 @@ fn find_chapter_name_from_toc(toc: &[epub::doc::NavPoint], resource_id: &str) ->
         let path_str = nav_point.content.to_string_lossy();
 
         // Check if this TOC entry matches the resource ID
-        if path_str.contains(resource_id) || path_str.ends_with(&format!("{}.xhtml", resource_id)) {
+        if path_str.contains(resource_id) {
+            // GLITCH
             return Some(nav_point.label.clone());
         }
 

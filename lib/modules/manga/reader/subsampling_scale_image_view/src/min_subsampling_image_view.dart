@@ -4,7 +4,6 @@ import 'package:mangayomi/glitch/modules/manga/reader/decoded_page_cache_glitch.
 import 'package:mangayomi/modules/widgets/custom_extended_image_provider.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/source_rect_image_glitch.dart'; // GLITCH
 import '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/webtoon_decode_cap_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/fit_resize_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:ui' as ui;
@@ -144,7 +143,7 @@ class _MinSubsamplingImageState extends ConsumerState<MinSubsamplingImage> {
       _uiImage?.dispose();
       _uiImage = null;
       try {
-        final provider = capWebtoonProviderGlitch(context, widget.data.getImageProvider(ref, true), fitHeight: widget.isHorizontal, sourceRect: widget.data.srcRect); // GLITCH
+        final provider = capWebtoonProviderGlitch(context, widget.data.getImageProvider(ref, true), sourceRect: widget.data.srcRect); // GLITCH
         await provider.evict();
       } catch (_) {}
     } else if (refresh) {

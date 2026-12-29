@@ -1,4 +1,3 @@
-import '../glitch/repositories/chapter_query_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
@@ -71,7 +70,12 @@ class ChapterRepository {
 
   List<Chapter> getAllByMangaId(int? mangaId) => mangaId == null
       ? const []
-      : loadChaptersForMangaGlitch(isar, mangaId);
+      : _orderChapters(
+          isar.chapters.where().mangaIdEqualToAnyIsRead(mangaId).findAllSync(),
+        );
+
+  static List<Chapter> _orderChapters(List<Chapter> chapters) =>
+      chapters..sort((a, b) => a.id!.compareTo(b.id!));
 
   Chapter? findLatestByMangaId(int? mangaId) => isar.chapters
       .filter()
@@ -111,7 +115,11 @@ class ChapterRepository {
   List<Chapter> getAllByMangaIdIndex(int? mangaId) =>
       isar.chapters.where().mangaIdEqualToAnyIsRead(mangaId).findAllSync();
 
-  Stream<List<Chapter>> watchByMangaId(int mangaId) => watchChaptersForMangaGlitch(isar, mangaId);
+  Stream<List<Chapter>> watchByMangaId(int mangaId) => isar.chapters
+      .where()
+      .mangaIdEqualToAnyIsRead(mangaId)
+      .watch(fireImmediately: true)
+      .map(_orderChapters);
 
   // Stamps updatedAt for callers that just want to persist a mutated Chapter
   // they already hold, without setting the timestamp themselves.

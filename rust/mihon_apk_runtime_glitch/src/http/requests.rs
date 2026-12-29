@@ -1,5 +1,12 @@
 use super::*;
 
+fn quoted_part(value: &str) -> String {
+    value
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+        .replace('"', "%22")
+}
+
 const FORM: &str = "application/x-www-form-urlencoded";
 
 impl Vm<'_> {
@@ -19,6 +26,9 @@ impl Vm<'_> {
             };
             return Ok((kind, self.read_all(&sink, depth)?));
         }
+        self.stored_body(body)
+    }
+    fn stored_body(&self, body: &V) -> Result<(String, Vec<u8>)> {
         let held = self.get(body)?;
         let declared = held.fields.get("media");
         let declared = declared.and_then(|media| self.get(media).ok()?.fields.get("value"));
@@ -62,8 +72,135 @@ impl Vm<'_> {
         }
         Ok(body)
     }
+    fn multipart_part(&mut self, builder: &V, headers: &V, body: &V, depth: usize) -> Result<V> {
+        ensure!(self.get(builder)?.items.len() < 128, "multipart part limit");
+        let (kind, bytes) = self.posted(body, depth)?;
+        ensure!(bytes.len() <= 65536 && !kind.contains(['\r', '\n']), "multipart part limit");
+        let mut part = Vec::new();
+        if *headers != N(0) {
+            for (name, value) in self.get(headers)?.fields.iter() {
+                ensure!(!name.eq_ignore_ascii_case("content-type") && !name.eq_ignore_ascii_case("content-length"), "unexpected multipart header");
+                let value = value.text()?;
+                ensure!(!name.contains(['\r','\n']) && !value.contains(['\r','\n']), "multipart header");
+                part.extend_from_slice(format!("{name}: {value}\r\n").as_bytes());
+            }
+        }
+        if !kind.is_empty() { part.extend_from_slice(format!("Content-Type: {kind}\r\n").as_bytes()); }
+        part.extend_from_slice(format!("Content-Length: {}\r\n\r\n", bytes.len()).as_bytes());
+        part.extend_from_slice(&bytes);
+        part.extend_from_slice(b"\r\n");
+        ensure!(part.len() <= 65536, "multipart part limit");
+        self.spend(part.len(), "multipart budget")?;
+        self.edit(builder)?.items.push(B(std::sync::Arc::new(part)));
+        Ok(builder.clone())
+    }
     pub(super) fn requests(&mut self, m: &Member, args: &[V], depth: usize) -> Result<Option<V>> {
         let out = match (&*m.class, &*m.name, args) {
+            ("Lokhttp3/RequestBody;" | "Lokhttp3/FormBody;", "writeTo", [body, sink]) => {
+                ensure!(self.is_stream(sink), "unsupported request body sink");
+                let (_, bytes) = self.stored_body(body)?;
+                self.append(sink, &bytes)?;
+                N(0)
+            }
+            ("Lokhttp3/MultipartBody$Builder;", "<init>", [r] | [r, N(0), N(1), N(0)]) => {
+                let mut random = [0u8; 16];
+                getrandom::fill(&mut random).map_err(|_| anyhow::anyhow!("multipart boundary"))?;
+                let boundary = random
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>();
+                self.set(r, "boundary", S(boundary.into()))?;
+                self.set(r, "kind", S("multipart/mixed".into()))?;
+                N(0)
+            }
+            ("Lokhttp3/MultipartBody$Builder;", "<init>", [r, S(boundary)]) => {
+                ensure!(
+                    !boundary.is_empty()
+                        && boundary.len() <= 70
+                        && boundary
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c)),
+                    "multipart boundary"
+                );
+                self.set(r, "boundary", S(boundary.clone()))?;
+                self.set(r, "kind", S("multipart/mixed".into()))?;
+                N(0)
+            }
+            ("Lokhttp3/MultipartBody$Builder;", "setType", [r, media]) => {
+                let kind = self.field(media, "value", "media type")?.text()?.to_owned();
+                ensure!(
+                    kind.starts_with("multipart/") && !kind.contains(['\r', '\n']),
+                    "multipart type"
+                );
+                self.set(r, "kind", S(kind.into()))?;
+                r.clone()
+            }
+            ("Lokhttp3/MultipartBody$Builder;", "addFormDataPart", [r, S(name), S(value)]) => {
+                ensure!(name.len() + value.len() <= 65536, "multipart part limit");
+                ensure!(self.get(r)?.items.len() < 128, "multipart part limit");
+                let part = format!("Content-Disposition: form-data; name=\"{}\"\r\nContent-Length: {}\r\n\r\n{}\r\n", quoted_part(name), value.len(), value);
+                self.spend(part.len(), "multipart budget")?;
+                self.edit(r)?.items.push(S(part.into()));
+                r.clone()
+            }
+            ("Lokhttp3/MultipartBody$Builder;", "addFormDataPart", [r, S(name), filename, body]) => {
+                ensure!(name.len() <= 8192, "multipart name limit");
+                let mut disposition = format!("form-data; name=\"{}\"", quoted_part(name));
+                if let S(filename) = filename {
+                    ensure!(filename.len() <= 8192, "multipart filename limit");
+                    disposition.push_str(&format!("; filename=\"{}\"", quoted_part(filename)));
+                } else { ensure!(*filename == N(0), "multipart filename"); }
+                let headers = self.alloc("Lokhttp3/Headers;")?;
+                self.set_header(&headers, "Content-Disposition", &disposition)?;
+                self.multipart_part(r, &headers, body, depth)?
+            }
+            ("Lokhttp3/MultipartBody$Builder;", "addPart", [r, headers, body]) => self.multipart_part(r, headers, body, depth)?,
+            ("Lokhttp3/MultipartBody$Builder;", "addPart", [r, part]) => {
+                if &*self.get(part)?.class == "Lokhttp3/MultipartBody$Part;" {
+                    let headers = self.field(part, "headers", "part headers")?.clone();
+                    let body = self.field(part, "body", "part body")?.clone();
+                    self.multipart_part(r, &headers, &body, depth)?
+                } else { self.multipart_part(r, &N(0), part, depth)? }
+            }
+            ("Lokhttp3/MultipartBody$Part;", "create", [body])
+            | ("Lokhttp3/MultipartBody$Part$Companion;", "create", [_, body]) => {
+                let part = self.object("Lokhttp3/MultipartBody$Part;", "headers", N(0))?;
+                self.set(&part, "body", body.clone())?;
+                part
+            }
+            ("Lokhttp3/MultipartBody$Part;", "create", [headers, body])
+            | ("Lokhttp3/MultipartBody$Part$Companion;", "create", [_, headers, body]) => {
+                let part = self.object("Lokhttp3/MultipartBody$Part;", "headers", headers.clone())?;
+                self.set(&part, "body", body.clone())?;
+                part
+            }
+            ("Lokhttp3/MultipartBody$Builder;", "build", [r]) => {
+                let held = self.get(r)?;
+                ensure!(!held.items.is_empty(), "multipart requires a part");
+                let boundary = self.field(r, "boundary", "multipart boundary")?.text()?;
+                let kind = self.field(r, "kind", "multipart type")?.text()?;
+                let size: usize = held
+                    .items
+                    .iter()
+                    .map(|v| match v { B(b) => Ok(b.len()), _ => v.text().map(str::len) })
+                    .collect::<Result<Vec<_>>>()?
+                    .iter()
+                    .sum();
+                ensure!(
+                    size + (boundary.len() + 6) * (held.items.len() + 1) <= 65536,
+                    "multipart body limit"
+                );
+                let mut bytes = Vec::new();
+                for part in &held.items {
+                    bytes.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+                    bytes.extend_from_slice(match part { B(b) => b.as_slice(), _ => part.text()?.as_bytes() });
+                }
+                bytes.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+                let kind = format!("{kind}; boundary={boundary}");
+                self.spend(bytes.len(), "multipart budget")?;
+                let media = self.object("Lokhttp3/MediaType;", "value", S(kind.into()))?;
+                self.request_body(bytes, Some(&media))?
+            }
             ("Lokhttp3/CacheControl;", "maxAgeSeconds", [r]) => self
                 .get(r)?
                 .fields

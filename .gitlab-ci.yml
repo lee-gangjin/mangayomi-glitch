@@ -78,12 +78,15 @@ test:
   script:
     - dart run tool/prepare_test_database_glitch.dart "$CI_PROJECT_DIR/build/test-native/libisar.so"
     - clang++ -std=c++17 -shared -fPIC -DHAVE_LIBPNG lib/ffi/image_decoder.cpp -ldl -o build/test-native/libsubsampling_scale_image_view.so
+    - clang++ -std=c++17 -pthread -DHAVE_LIBPNG tool/test_linux_image_decoder_glitch.cpp -ldl -o build/test-native/decoder-test && build/test-native/decoder-test test/glitch/modules/manga/reader/fixtures/janai_span_reference_glitch.png
     - export LD_LIBRARY_PATH="$CI_PROJECT_DIR/build/test-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     - flutter test --no-pub --concurrency=4 $(dart run tool/test_bundles_glitch.dart)
     - cd packages/shiori && flutter pub get && flutter test --no-pub && cd ../..
     - python3 tool/test_source_archive_glitch.py
     - python3 tool/test_feather_source_glitch.py
     - python3 tool/test_build_dependency_glitch.py
+    - python3 tool/test_linux_update_glitch.py
+    - python3 tool/test_linux_host_launch_glitch.py
     - python3 tool/test_testflight_upload_glitch.py
 
 cast-receiver-check:
@@ -202,13 +205,7 @@ pages:
         > public/latest.json
       sh tool/altstore_source_glitch.sh public "$BASE" "$NAME" "$BUILD" > public/altstore.json
       sh tool/feather_source_glitch.sh public/altstore.json > public/feather.json # GLITCH
-      OBTAINIUM=$(jq -nr --arg base "$BASE" '
-        {id: "com.kodjodevf.mangayomi.glitch", url: ($base + "/latest.json"), author: "", name: "Mangayomi Glitch", preferredApkIndex: 0,
-         additionalSettings: ({intermediateLink: [{customLinkFilterRegex: "-android-[^/]*\\.apk$", autoLinkFilterByArch: false}],
-                               directAPKLink: true, versionExtractionRegEx: "-v([^/]+)-android-[^/]*\\.apk$", matchGroupToUse: "$1"} | tojson),
-         overrideSource: "HTML"}
-        | "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/" + (tojson | @uri)')
-      sh tool/pages_index_glitch.sh public "$BASE" "$NAME" "$OBTAINIUM"
+      sh tool/pages_index_glitch.sh public "$BASE" "$NAME"
       cat public/latest.json
   artifacts:
     paths:

@@ -18,10 +18,16 @@ class DesktopUpdateCheck(unittest.TestCase):
             path = Path(directory)
             for platform in ('macos', 'windows-x64'):
                 (path / f'mangayomi-glitch-test-{platform}.zip').write_bytes(b'package')
+            linux = path / 'mangayomi-glitch-test-linux-x86_64.AppImage'
+            linux.write_bytes(b'linux package')
             command = ['sh', str(ROOT / 'tool/desktop_update_feed_glitch.sh'), directory, 'https://example.com']
             data = json.loads(subprocess.check_output(command))
             self.assertEqual(data['macos']['sha256'], hashlib.sha256(b'package').hexdigest())
             self.assertEqual(data['windows']['size'], 7)
+            self.assertEqual(data['linux']['sha256'], hashlib.sha256(b'linux package').hexdigest())
+            linux.unlink()
+            self.assertNotEqual(subprocess.run(command, stdout=subprocess.DEVNULL).returncode, 0)
+            linux.write_bytes(b'linux package')
             (path / 'mangayomi-glitch-test-windows-x64.zip').unlink()
             self.assertNotEqual(subprocess.run(command, stdout=subprocess.DEVNULL).returncode, 0)
 

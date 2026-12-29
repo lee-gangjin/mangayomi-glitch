@@ -164,7 +164,7 @@ const architectureImportsGlitch = <(String, String)>{
     'package:mangayomi/repositories/db.dart',
   ),
   (
-    'lib/glitch/services/sync/sync_entity_applier_glitch.dart',
+    'lib/services/sync/sync_entity_applier.dart',
     'package:mangayomi/repositories/db.dart',
   ),
   (

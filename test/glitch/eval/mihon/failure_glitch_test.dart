@@ -3,6 +3,19 @@ import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart';
 import 'package:mangayomi/glitch/eval/mihon/failure_glitch.dart';
 
 void main() {
+  test('an unavailable isolated engine stays explicitly unsupported', () {
+    final failure = MihonFailureGlitch.fromRuntime(
+      'exception: isolated WebView host unavailable https://private.invalid/?secret=abc',
+      'getVideoList',
+    ) as MihonFailureGlitch;
+    expect(failure.kind, MihonFailureKindGlitch.unsupported);
+    expect(failure.detail, 'WebView');
+    expect(
+      failure.message(false),
+      'This extension operation is not supported. (WebView)',
+    );
+    expect(failure.message(true), '이 확장에서 지원하지 않는 기능입니다. (WebView)');
+  });
   test('network causes survive the isolate without request data', () {
     for (final entry in {
       'error sending request: client error (Connect): Connection reset by peer (os error 54)':

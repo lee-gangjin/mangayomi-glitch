@@ -147,7 +147,7 @@ class CustomExtendedNetworkImageProvider
         if (headerPart.contains(';base64')) {
           return base64Decode(dataPart.replaceAll(RegExp(r'\s+'), ''));
         } else {
-          return Uint8List.fromList(utf8.encode(Uri.decodeComponent(dataPart)));
+          return utf8.encode(Uri.decodeComponent(dataPart)); // GLITCH
         }
       }
     } catch (_) {}

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
-import 'package:mangayomi/glitch/providers/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
 
@@ -22,12 +21,6 @@ void main() {
       DownloadTranslateSettingGlitch.save,
       DownloadTranslateSettingGlitch.read,
       () => DownloadTranslateSettingGlitch.current,
-    ),
-    (
-      'glitch_fit_resize',
-      FitResizeGlitch.save,
-      FitResizeGlitch.read,
-      () => FitResizeGlitch.current,
     ),
     (
       'glitch_seek_hide',

@@ -15,9 +15,36 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlEngine* engine_glitch;  // GLITCH
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// GLITCH
+static gboolean quit_on_close_glitch(GtkWidget*, GdkEvent*, gpointer application) {
+  g_application_quit(G_APPLICATION(application));
+  return TRUE;
+}
+
+// GLITCH
+static void my_application_shutdown(GApplication* application) {
+  MyApplication* self = MY_APPLICATION(application);
+  const auto drain = [] {
+    const gint64 end = g_get_monotonic_time() + G_USEC_PER_SEC;
+    while (g_get_monotonic_time() < end && g_main_context_iteration(nullptr, FALSE)) {}
+  };
+  G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
+  drain();
+  while (GList* windows = gtk_application_get_windows(GTK_APPLICATION(application))) {
+    gtk_widget_destroy(GTK_WIDGET(windows->data));
+  }
+  if (self->engine_glitch != nullptr) {
+    fl_binary_messenger_set_message_handler_on_channel(
+        fl_engine_get_binary_messenger(self->engine_glitch), "window_manager", nullptr, nullptr, nullptr);
+  }
+  drain();
+  g_clear_object(&self->engine_glitch);
+}
 
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
@@ -28,6 +55,7 @@ static void my_application_activate(GApplication* application) {
     gtk_window_present(GTK_WINDOW(windows->data));
     return;
   }
+  if (self->engine_glitch != nullptr) return;  // GLITCH
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
@@ -66,10 +94,12 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  self->engine_glitch = FL_ENGINE(g_object_ref(fl_view_get_engine(view)));  // GLITCH
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  g_signal_connect(window, "delete-event", G_CALLBACK(quit_on_close_glitch), application); // GLITCH
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -102,6 +132,7 @@ static void my_application_dispose(GObject* object) {
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown; // GLITCH
   G_APPLICATION_CLASS(klass)->local_command_line = my_application_local_command_line;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }

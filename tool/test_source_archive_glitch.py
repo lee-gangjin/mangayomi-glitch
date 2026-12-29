@@ -59,8 +59,7 @@ class SourceArchiveTest(unittest.TestCase):
                                      for item in files if not item.endswith('/')))
             (output / 'mangayomi-glitch-v1.2.3-linux-x86_64.AppImage').write_bytes(b'x')
             subprocess.run(['sh', str(ROOT / 'tool/pages_index_glitch.sh'),
-                            str(output), 'https://example.invalid', '1.2.3',
-                            'https://example.invalid/install'], check=True)
+                            str(output), 'https://example.invalid', '1.2.3'], check=True)
             page = (output / 'index.html').read_text()
             self.assertNotIn(name, page)
             self.assertIn('<b>Linux · AppImage</b><small>mangayomi-glitch-v1.2.3-linux-x86_64.AppImage</small>', page)

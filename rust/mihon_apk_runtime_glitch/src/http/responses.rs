@@ -124,6 +124,23 @@ impl Vm<'_> {
                 };
                 self.string(text)?
             }
+            ("Lokio/ByteString;", "hmacSha256", [r, key]) => {
+                let key = self.bytes_of(key)?;
+                let data = self.bytes_of(r)?;
+                let sum = crate::vm::hmac_sha256(&key, &data);
+                self.give("readByteString", sum.to_vec())?
+            }
+            ("Lokio/ByteString;", "hex", [r]) => {
+                const HEX: &[u8] = b"0123456789abcdef";
+                let items = &self.get(r)?.items;
+                let mut text = String::with_capacity(items.len() * 2);
+                for byte in items {
+                    let byte = byte.num()? as u8;
+                    text.push(HEX[(byte >> 4) as usize] as char);
+                    text.push(HEX[(byte & 15) as usize] as char);
+                }
+                self.string(text)?
+            }
             ("Lokio/ByteString;", "utf8", [r]) => {
                 let bytes = self.get(r)?.items.iter().map(|b| b.num().map(|n| n as u8));
                 let text =

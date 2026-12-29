@@ -133,6 +133,13 @@ void main() {
       await tester.pumpWidget(_host(const ShioriSkeleton.line(width: 80)));
 
       expect(tester.hasRunningAnimations, isTrue);
+      final size = find.descendant(
+        of: find.byType(ShioriSkeleton),
+        matching: find.byType(SizedBox),
+      );
+      final child = tester.widget(size);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget(size), same(child));
     });
 
     testWidgets('holds still for reduced motion', (tester) async {

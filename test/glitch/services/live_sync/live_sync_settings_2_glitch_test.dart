@@ -90,7 +90,6 @@ void main() {
 
   test('glitch option bundles validate their wire shape', () {
     const upscale = {
-      'fit_resize': true,
       'prefetch': 3,
       'max_pixels': 2000000,
       'label': true,
@@ -98,6 +97,13 @@ void main() {
       'queue': false,
     };
     expect(validLiveSyncSettingGlitch('upscale_options', upscale), true);
+    expect(
+      validLiveSyncSettingGlitch('upscale_options', {
+        ...upscale,
+        'fit_resize': true,
+      }),
+      true,
+    );
     expect(
       validLiveSyncSettingGlitch('upscale_options', {
         ...upscale,

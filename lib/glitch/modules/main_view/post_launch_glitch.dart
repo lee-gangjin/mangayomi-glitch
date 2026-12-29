@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:mangayomi/glitch/modules/main_view/duo_system_bar_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_limit_glitch.dart';
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
@@ -26,7 +25,6 @@ void postLaunchGlitch() {
     unawaited(webviewAgentGlitch.load());
     unawaited(PageTurnGlitch.load());
     unawaited(UpscaleLimitGlitch.load());
-    unawaited(FitResizeGlitch.load());
     unawaited(SkipChapterPageGlitch.load());
     unawaited(BackDeadZoneGlitch.load());
     unawaited(SeekHideGlitch.load());

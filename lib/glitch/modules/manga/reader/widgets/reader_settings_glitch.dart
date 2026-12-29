@@ -9,7 +9,6 @@ import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart';
 import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_prefetch_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
@@ -63,17 +62,17 @@ class MangaReaderSettingsGlitch extends StatelessWidget {
                 const TranslatePrefetchAmountTileGlitch(),
               ],
             ),
-            ShioriSettingsGroup(
-              title: ko ? '표시·입력' : 'Display & input',
-              children: [
-                const FitResizeTileGlitch(),
-                if (DuoGlitch.current)
-                  const ChromeOptionTileGlitch(
-                    ChromeOptionGlitch.duoReaderRail,
-                  ),
-                if (Platform.isAndroid) const ReaderKeysTilesGlitch(),
-              ],
-            ),
+            if (DuoGlitch.current || Platform.isAndroid)
+              ShioriSettingsGroup(
+                title: ko ? '표시·입력' : 'Display & input',
+                children: [
+                  if (DuoGlitch.current)
+                    const ChromeOptionTileGlitch(
+                      ChromeOptionGlitch.duoReaderRail,
+                    ),
+                  if (Platform.isAndroid) const ReaderKeysTilesGlitch(),
+                ],
+              ),
           ],
         ),
       ),

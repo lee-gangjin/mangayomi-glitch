@@ -2,7 +2,7 @@ name: mangayomi
 description: Free and open source manga reader and anime streaming
   cross-plateform app inspired by Tachiyomi and Aniyomi.
 publish_to: "none"
-version: 0.9.677+13429 # GLITCH
+version: 0.9.678+13430 # GLITCH
 
 environment:
   sdk: ^3.14.0
@@ -56,17 +56,17 @@ dependencies:
   media_kit:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 25579fcd14eb88cfe086f10c381bb1637493003b # GLITCH
+      ref: d7ac023fce028901891c3699c7b906defcee5d74 # GLITCH
       path: media_kit
   media_kit_video: # GLITCH
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 25579fcd14eb88cfe086f10c381bb1637493003b
+      ref: d7ac023fce028901891c3699c7b906defcee5d74
       path: media_kit_video
   media_kit_libs_video:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 25579fcd14eb88cfe086f10c381bb1637493003b # GLITCH
+      ref: d7ac023fce028901891c3699c7b906defcee5d74 # GLITCH
       path: libs/universal/media_kit_libs_video
   crypto: ^3.0.7
   cryptography: ^2.9.0 # GLITCH
@@ -131,7 +131,7 @@ dependency_overrides:
   media_kit:
     git:
       url: https://codeflation.com/april/media-kit.git # GLITCH
-      ref: 25579fcd14eb88cfe086f10c381bb1637493003b
+      ref: d7ac023fce028901891c3699c7b906defcee5d74
       path: media_kit
   protobuf: ^5.0.0
   ffi: ^2.1.3
@@ -170,6 +170,8 @@ flutter:
       platforms: [macos]
     - path: assets/desktop_update_glitch/desktop_update_glitch.ps1
       platforms: [windows]
+    - path: assets/desktop_update_glitch/linux_update_glitch.sh
+      platforms: [linux]
     - path: assets/fonts/
       platforms: [android]
     - path: assets/ocr_check_glitch/

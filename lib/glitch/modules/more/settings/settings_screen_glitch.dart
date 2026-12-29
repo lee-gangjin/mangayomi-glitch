@@ -13,7 +13,6 @@ import 'chapter_number_notice_glitch.dart';
 import 'package:mangayomi/glitch/modules/browse/sources/source_layout_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/page_translate_overlay_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/page_curl_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/reader_common/back_dead_zone_glitch.dart';
@@ -139,7 +138,6 @@ class GlitchSectionGlitch {
       '',
       Symbols.chrome_reader_mode_rounded,
       () => [
-        const FitResizeTileGlitch(),
         const UnfoldedMarginTileGlitch(),
         const SkipChapterPageTileGlitch(),
         const PageCurlTileGlitch(),

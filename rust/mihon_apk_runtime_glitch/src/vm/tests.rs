@@ -9,7 +9,6 @@ fn fixture<'a>(dex: &'a Program, cancel: &'a AtomicBool) -> Vm<'a> {
         picture: None,
         held: false,
         cache: Default::default(),
-        pages: Default::default(),
         patterns: Default::default(),
         store: Default::default(),
         files: Default::default(),
@@ -41,6 +40,1066 @@ fn blank() -> Vm<'static> {
 }
 fn invoke(vm: &mut Vm<'_>, class: &str, method: &str, args: &[V]) -> Result<V> {
     vm.host(&Member::host(class, method), args, 0)
+}
+
+#[test]
+fn date_builder_literals_and_fixed_width() -> Result<()> {
+    let mut vm = blank();
+    (vm.steps, vm.bytes) = (5000, 65536);
+    let class = "Ljava/time/format/DateTimeFormatterBuilder;";
+    let b = vm.alloc(class)?;
+    invoke(&mut vm, class, "<init>", &[b.clone()])?;
+    for s in ["", "a", "'", "b"] { invoke(&mut vm, class, "appendLiteral", &[b.clone(), S(s.into())])?; }
+    let year = vm.constant("Ljava/time/temporal/ChronoField;", "YEAR")?;
+    invoke(&mut vm, class, "appendValue", &[b.clone(), year, N(4)])?;
+    invoke(&mut vm, class, "appendPattern", &[b.clone(), S("-MM-dd".into())])?;
+    let fmt = invoke(&mut vm, class, "toFormatter", &[b])?;
+    let date = invoke(&mut vm, "Ljava/time/LocalDate;", "parse", &[S("a'b2026-12-28".into()), fmt.clone()])?;
+    assert_eq!(invoke(&mut vm, "Ljava/time/LocalDate;", "format", &[date,fmt.clone()])?, S("a'b2026-12-28".into()));
+    assert!(invoke(&mut vm, "Ljava/time/LocalDate;", "parse", &[S("a'b26-12-28".into()), fmt]).is_err());
+    Ok(())
+}
+
+#[test]
+fn week_day_values_keep_enum_order_and_identity() -> Result<()> {
+    let mut vm = blank();
+    (vm.steps, vm.bytes) = (5000, 65536);
+    let class = "Ljava/time/DayOfWeek;";
+    let first = invoke(&mut vm,class,"values",&[])?;
+    let second = invoke(&mut vm,class,"values",&[])?;
+    assert_ne!(first,second);
+    let values = vm.get(&first)?.items.clone();
+    assert_eq!(values.len(),7);
+    assert_eq!(values,vm.get(&second)?.items);
+    assert_eq!(values[0],vm.constant(class,"MONDAY")?);
+    for (i,value) in values.iter().enumerate() {
+        assert_eq!(invoke(&mut vm,class,"ordinal",&[value.clone()])?,N(i as i64));
+        assert_eq!(invoke(&mut vm,class,"getValue",&[value.clone()])?,N(i as i64+1));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires MIHON_DC_CANDIDATE APK"]
+fn candidate_goodtoon_dates() -> Result<()> {
+    use sha2::{Digest, Sha256};
+    let apk = std::fs::read(std::env::var("MIHON_DC_CANDIDATE")?)?;
+    assert_eq!(format!("{:x}", Sha256::digest(&apk)), "8caea537ba54845fc80dc72435ee04752ace6109704f0000f4ed0d9343da94cd");
+    let cancel = AtomicBool::new(false);
+    let mut session = crate::Session::open(&apk, &cancel)?;
+    println!("sources: {:?}", session.sources());
+    let req = serde_json::json!({"sourceId":"760550510744678728","method":"getPopularManga","page":1});
+    let error = session.request(&req, &cancel).unwrap_err();
+    assert!(format!("{error:#}").contains("HTTP host required"));
+    println!("follow-up: {error:#}");
+    let mut vm = fixture(&session.dex, &cancel);
+    vm.heap = session.heap;
+    vm.statics = session.statics;
+    vm.steps = 500000;
+    vm.bytes = 8 << 20;
+    let source = R(vm.heap.iter().position(|x| &*x.class == "Leu/kanade/tachiyomi/extension/ko/goodtoonwebtoontest/d;").context("Goodtoon delegate")?);
+    for (text, expected) in [("00.01.01",946652400000), ("26.12.28",1798383600000), ("99.12.31",4102326000000), ("24.02.29",1709132400000), ("25.02.29",1740668400000), ("25.13.01",0), ("bad",0)] {
+        let value = vm.call(&source, "q", &[S(text.into())])?;
+        assert_eq!(value, N(expected));
+        println!("date {text}: {value:?}");
+    }
+    Ok(())
+}
+
+fn reduced_date_case(
+    field: &str,
+    kind: &str,
+    base: i64,
+    width: i64,
+    max: i64,
+    text: &str,
+) -> Result<String> {
+    let mut vm = blank();
+    (vm.steps, vm.bytes) = (5000, 65536);
+    let builder = "Ljava/time/format/DateTimeFormatterBuilder;";
+    let date = "Ljava/time/LocalDate;";
+    let b = vm.alloc(builder)?;
+    invoke(&mut vm, builder, "<init>", &[b.clone()])?;
+    let field = vm.constant("Ljava/time/temporal/ChronoField;", field)?;
+    let base = if kind == "date" {
+        invoke(&mut vm, date, "of", &[N(base), N(1), N(1)])?
+    } else {
+        N(base)
+    };
+    let result = invoke(
+        &mut vm,
+        builder,
+        "appendValueReduced",
+        &[b.clone(), field, N(width), N(max), base],
+    )?;
+    assert_eq!(result, b);
+    invoke(
+        &mut vm,
+        builder,
+        "appendPattern",
+        &[b.clone(), S("-MM-dd".into())],
+    )?;
+    let fmt = invoke(&mut vm, builder, "toFormatter", &[b])?;
+    let value = invoke(&mut vm, date, "parse", &[S(text.into()), fmt.clone()])?;
+    let iso = invoke(&mut vm, date, "toString", &[value.clone()])?;
+    let formatted = invoke(&mut vm, date, "format", &[value, fmt])?;
+    Ok(format!("{}|{}", iso.text()?, formatted.text()?))
+}
+
+#[test]
+fn reduced_date_pivots_widths_and_errors() -> Result<()> {
+    for kind in ["int", "date"] {
+        for (base, width, max, text, expected) in [
+            (1950, 2, 2, "49-01-02", "2049-01-02|49-01-02"),
+            (1950, 2, 2, "50-01-02", "1950-01-02|50-01-02"),
+            (2000, 2, 2, "99-12-31", "2099-12-31|99-12-31"),
+            (1950, 2, 4, "1949-01-02", "1949-01-02|1949-01-02"),
+            (1950, 2, 4, "049-01-02", "0049-01-02|49-01-02"),
+            (1950, 2, 4, "49-02-29", "2049-02-28|49-02-28"),
+            (-50, 2, 2, "49-01-02", "-0049-01-02|49-01-02"),
+            (0, 2, 2, "49-01-02", "0051-01-02|51-01-02"),
+        ] {
+            assert_eq!(
+                reduced_date_case("YEAR", kind, base, width, max, text)?,
+                expected
+            );
+        }
+    }
+    for (width, max, base, text, class) in [
+        (
+            0,
+            2,
+            1950,
+            "49-01-02",
+            "Ljava/lang/IllegalArgumentException;",
+        ),
+        (
+            3,
+            2,
+            1950,
+            "49-01-02",
+            "Ljava/lang/IllegalArgumentException;",
+        ),
+        (
+            2,
+            11,
+            1950,
+            "49-01-02",
+            "Ljava/lang/IllegalArgumentException;",
+        ),
+        (2, 10, 1950, "49-01-02", "Ljava/time/DateTimeException;"),
+        (
+            2,
+            2,
+            1950,
+            "+49-01-02",
+            "Ljava/time/format/DateTimeParseException;",
+        ),
+        (
+            2,
+            2,
+            1950,
+            "4-01-02",
+            "Ljava/time/format/DateTimeParseException;",
+        ),
+        (
+            2,
+            2,
+            1950,
+            "49-02-32",
+            "Ljava/time/format/DateTimeParseException;",
+        ),
+    ] {
+        let e = reduced_date_case("YEAR", "int", base, width, max, text).unwrap_err();
+        assert_eq!(e.downcast_ref::<GuestException>().unwrap().class(), class);
+    }
+    let mut vm = blank();
+    let mut member = Member::host(
+        "Ljava/time/format/DateTimeFormatterBuilder;",
+        "appendValueReduced",
+    );
+    member.shorty = Some("LLIIL".into());
+    let e = vm
+        .host(&member, &[N(0), N(0), N(2), N(2), N(0)], 0)
+        .unwrap_err();
+    assert_eq!(
+        e.downcast_ref::<GuestException>().unwrap().class(),
+        "Ljava/lang/NullPointerException;"
+    );
+    Ok(())
+}
+
+#[test]
+fn reduced_date_composes_with_patterns_and_defaults() -> Result<()> {
+    for (prefix, suffix, text) in [("", "MMdd", "490102"), ("'year='", "'-'MM'-'dd", "year=49-01-02"), ("MM-dd-", "", "01-02-49")] {
+        let mut vm = blank();
+        (vm.steps, vm.bytes) = (5000, 65536);
+        let builder = "Ljava/time/format/DateTimeFormatterBuilder;";
+        let b = vm.alloc(builder)?;
+        invoke(&mut vm, builder, "<init>", &[b.clone()])?;
+        invoke(&mut vm, builder, "appendPattern", &[b.clone(), S(prefix.into())])?;
+        let field = vm.constant("Ljava/time/temporal/ChronoField;", "YEAR")?;
+        invoke(&mut vm, builder, "appendValueReduced", &[b.clone(), field, N(2), N(4), N(1950)])?;
+        invoke(&mut vm, builder, "appendPattern", &[b.clone(), S(suffix.into())])?;
+        for name in ["HOUR_OF_DAY", "MINUTE_OF_HOUR", "SECOND_OF_MINUTE"] {
+            let field = vm.constant("Ljava/time/temporal/ChronoField;", name)?;
+            invoke(&mut vm, builder, "parseDefaulting", &[b.clone(), field, N(0), N(0)])?;
+        }
+        let fmt = invoke(&mut vm, builder, "toFormatter", &[b.clone()])?;
+        invoke(&mut vm, builder, "appendPattern", &[b, S("'changed'".into())])?;
+        let date = invoke(&mut vm, "Ljava/time/LocalDateTime;", "parse", &[S(text.into()), fmt.clone()])?;
+        assert_eq!(invoke(&mut vm, "Ljava/time/LocalDateTime;", "getYear", &[date.clone()])?, N(2049));
+        assert_eq!(invoke(&mut vm, "Ljava/time/LocalDateTime;", "format", &[date, fmt])?, S(text.into()));
+    }
+    Ok(())
+}
+
+#[test]
+fn reduced_date_adjacent_fields_reserve_digits() -> Result<()> {
+    let mut vm = blank();
+    (vm.steps, vm.bytes) = (5000, 65536);
+    let builder = "Ljava/time/format/DateTimeFormatterBuilder;";
+    let b = vm.alloc(builder)?;
+    invoke(&mut vm, builder, "<init>", &[b.clone()])?;
+    for (name, width, max, base) in [("YEAR", 2, 4, 1950), ("MONTH_OF_YEAR", 2, 2, 1)] {
+        let field = vm.constant("Ljava/time/temporal/ChronoField;", name)?;
+        invoke(&mut vm, builder, "appendValueReduced", &[b.clone(), field, N(width), N(max), N(base)])?;
+    }
+    invoke(&mut vm, builder, "appendPattern", &[b.clone(), S("dd".into())])?;
+    let fmt = invoke(&mut vm, builder, "toFormatter", &[b])?;
+    let date = invoke(&mut vm, "Ljava/time/LocalDate;", "parse", &[S("490102".into()), fmt])?;
+    assert_eq!(invoke(&mut vm, "Ljava/time/LocalDate;", "toString", &[date])?, S("2049-01-02".into()));
+    Ok(())
+}
+
+#[test]
+fn reduced_date_time_field_errors_are_deferred_and_catchable() -> Result<()> {
+    let mut vm = blank();
+    (vm.steps, vm.bytes) = (5000, 65536);
+    let builder = "Ljava/time/format/DateTimeFormatterBuilder;";
+    let b = vm.alloc(builder)?;
+    invoke(&mut vm, builder, "<init>", &[b.clone()])?;
+    let field = vm.constant("Ljava/time/temporal/ChronoField;", "HOUR_OF_DAY")?;
+    let date = invoke(&mut vm, "Ljava/time/LocalDate;", "of", &[N(1950), N(1), N(1)])?;
+    invoke(&mut vm, builder, "appendValueReduced", &[b.clone(), field, N(2), N(2), date.clone()])?;
+    let fmt = invoke(&mut vm, builder, "toFormatter", &[b])?;
+    let e = invoke(&mut vm, "Ljava/time/LocalDate;", "parse", &[S("12".into()), fmt.clone()]).unwrap_err();
+    assert_eq!(e.downcast_ref::<GuestException>().unwrap().class(), "Ljava/time/format/DateTimeParseException;");
+    let e = invoke(&mut vm, "Ljava/time/LocalDate;", "format", &[date, fmt]).unwrap_err();
+    let class = e.downcast_ref::<GuestException>().unwrap().class();
+    assert_eq!(class, "Ljava/time/temporal/UnsupportedTemporalTypeException;");
+    assert!(vm.dex.derives(class, "Ljava/time/DateTimeException;"));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires MIHON_REDUCED_JVM output from tests/fixture/ReducedReference.java"]
+fn reduced_date_matches_jvm() -> Result<()> {
+    let data = std::fs::read_to_string(std::env::var("MIHON_REDUCED_JVM")?)?;
+    let mut checked = 0;
+    let mut outside_range = 0;
+    for row in data.lines() {
+        let p: Vec<_> = row.split('\t').collect();
+        let base: i64 = p[2].parse()?;
+        if (p[1] == "date" && base == 999_999_999) || p[6].starts_with("+999999999-") {
+            outside_range += 1;
+            continue;
+        }
+        let actual = reduced_date_case(p[0], p[1], base, p[3].parse()?, p[4].parse()?, p[5]);
+        let actual = actual.unwrap_or_else(|e| {
+            e.downcast_ref::<GuestException>().map_or_else(
+                || format!("{e:#}"),
+                |e| {
+                    e.class()
+                        .rsplit('/')
+                        .next()
+                        .unwrap()
+                        .trim_end_matches(';')
+                        .to_string()
+                },
+            )
+        });
+        assert_eq!(actual, p[6], "{row}");
+        checked += 1;
+    }
+    assert!(checked > 1000);
+    println!("JVM differential cases: {checked}; outside existing chrono date range: {outside_range}");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires MIHON_REDUCED_APK built from tests/fixture/reduced"]
+fn reduced_date_dex_initialization_and_follow_up() -> Result<()> {
+    let apk = std::fs::read(std::env::var("MIHON_REDUCED_APK")?)?;
+    let cancel = AtomicBool::new(false);
+    let mut session = crate::Session::open(&apk, &cancel)?;
+    assert_eq!(session.sources()[0]["supportsLatest"], false);
+    let req = serde_json::json!({"sourceId":"991","method":"supportLatestManga"});
+    assert_eq!(session.request(&req, &cancel)?, false);
+    let mut vm = fixture(&session.dex, &cancel);
+    vm.heap = session.heap;
+    vm.statics = session.statics;
+    vm.steps = 50000;
+    vm.bytes = 1 << 20;
+    let source = &session.sources[0].1;
+    assert_eq!(vm.call(source, "getHeaders", &[])?, S("2049-01-02".into()));
+    let e = vm.call(source, "getFilterList", &[]).unwrap_err();
+    assert!(format!("{e:#}").contains("synthetic follow-up"));
+    println!("Synthetic DEX: supportsLatest=false; date=2049-01-02; follow-up exception preserved");
+    Ok(())
+}
+
+#[test]
+fn set_builders_preserve_order_and_freeze_all_aliases() -> Result<()> {
+    const K: &str = "Lkotlin/collections/SetsKt;";
+    const C: &str = "Ljava/util/Collection;";
+    const S: &str = "Ljava/util/Set;";
+    const B: &str = kotlin_collections::SET_BUILDER;
+    const I: &str = "Ljava/util/Iterator;";
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    for capacity in [vec![], vec![N(0)], vec![N(12)]] {
+        let set = invoke(&mut vm, K, "createSetBuilder", &capacity)?;
+        assert!(vm.dex.derives(&vm.get(&set)?.class, S));
+        assert!(vm.dex.derives(&vm.get(&set)?.class, C));
+        let a = V::S("a".into());
+        let b = V::S("b".into());
+        assert_eq!(invoke(&mut vm, C, "add", &[set.clone(), a.clone()])?, N(1));
+        assert_eq!(invoke(&mut vm, S, "add", &[set.clone(), a.clone()])?, N(0));
+        let values = vm.collection(
+            "Ljava/util/ArrayList;",
+            vec![b.clone(), a.clone(), N(0), N(0)],
+        )?;
+        assert_eq!(
+            invoke(
+                &mut vm,
+                "Lkotlin/collections/CollectionsKt;",
+                "addAll",
+                &[set.clone(), values.clone()]
+            )?,
+            N(1)
+        );
+        assert_eq!(
+            invoke(&mut vm, B, "addAll", &[set.clone(), values.clone()])?,
+            N(0)
+        );
+        assert_eq!(vm.get(&set)?.items, vec![a.clone(), b.clone(), N(0)]);
+        assert_eq!(
+            invoke(&mut vm, C, "remove", &[set.clone(), a.clone()])?,
+            N(1)
+        );
+        let iter = invoke(&mut vm, B, "iterator", &[set.clone()])?;
+        assert_eq!(invoke(&mut vm, I, "next", &[iter.clone()])?, b.clone());
+        assert_eq!(invoke(&mut vm, K, "build", &[set.clone()])?, set);
+        for owner in [B, S, C, "Lkotlin/collections/CollectionsKt;"] {
+            for (op, args) in [
+                ("add", vec![set.clone(), b.clone()]),
+                ("addAll", vec![set.clone(), values.clone()]),
+                ("remove", vec![set.clone(), a.clone()]),
+                ("removeAll", vec![set.clone(), values.clone()]),
+                ("retainAll", vec![set.clone(), values.clone()]),
+                ("clear", vec![set.clone()]),
+            ] {
+                let err = invoke(&mut vm, owner, op, &args).unwrap_err();
+                assert!(
+                    matches!(
+                        err.downcast_ref::<GuestException>(),
+                        Some(GuestException::Raised(
+                            "Ljava/lang/UnsupportedOperationException;",
+                            _
+                        ))
+                    ),
+                    "{owner}.{op}: {err:#}"
+                );
+            }
+        }
+        assert!(invoke(&mut vm, I, "remove", &[iter]).is_err());
+        assert!(invoke(&mut vm, B, "build", &[set.clone()]).is_err());
+        assert_eq!(vm.get(&set)?.items, vec![b, N(0)]);
+    }
+    let negative = invoke(&mut vm, K, "createSetBuilder", &[N(-1)]).unwrap_err();
+    assert!(matches!(
+        negative.downcast_ref::<GuestException>(),
+        Some(GuestException::Raised(
+            "Ljava/lang/IllegalArgumentException;",
+            _
+        ))
+    ));
+    let empty = invoke(&mut vm, K, "createSetBuilder", &[])?;
+    invoke(&mut vm, B, "build", &[empty.clone()])?;
+    assert!(invoke(&mut vm, S, "clear", &[empty.clone()]).is_err());
+    assert!(invoke(&mut vm, S, "addAll", &[empty.clone(), empty]).is_err());
+    let direct = vm.alloc(B)?;
+    invoke(&mut vm, B, "<init>", &[direct.clone(), N(4)])?;
+    invoke(&mut vm, B, "add", &[direct.clone(), V::S("x".into())])?;
+    let keep = vm.collection("Ljava/util/List;", vec![V::S("x".into())])?;
+    assert_eq!(
+        invoke(&mut vm, S, "retainAll", &[direct.clone(), keep.clone()])?,
+        N(0)
+    );
+    assert_eq!(
+        invoke(&mut vm, S, "removeAll", &[direct.clone(), keep])?,
+        N(1)
+    );
+    assert_eq!(invoke(&mut vm, B, "getSize", &[direct])?, N(0));
+    let set = invoke(&mut vm, K, "createSetBuilder", &[])?;
+    let bits = N(2.5f64.to_bits() as i64);
+    let boxed = invoke(
+        &mut vm,
+        "Lkotlin/coroutines/jvm/internal/Boxing;",
+        "boxDouble",
+        &[bits.clone(), N(0)],
+    )?;
+    let same = invoke(
+        &mut vm,
+        "Ljava/lang/Double;",
+        "valueOf",
+        &[bits.clone(), N(0)],
+    )?;
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Ljava/lang/Number;",
+            "doubleValue",
+            &[boxed.clone()]
+        )?,
+        bits
+    );
+    invoke(&mut vm, S, "add", &[set.clone(), boxed])?;
+    assert_eq!(invoke(&mut vm, S, "add", &[set.clone(), same])?, N(0));
+    Ok(())
+}
+
+#[test]
+fn live_dom_identity_and_lifetime() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    const E: &str = "Lorg/jsoup/nodes/Element;";
+    const D: &str = "Lorg/jsoup/nodes/Document;";
+    let doc = invoke(
+        &mut vm,
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S("<div><p>x</p><p>x<b>y</b></p></div>".into())],
+    )?;
+    let parent = invoke(&mut vm, D, "selectFirst", &[doc.clone(), S("div".into())])?;
+    let direct = invoke(
+        &mut vm,
+        D,
+        "selectFirst",
+        &[doc.clone(), S("p:nth-child(2)".into())],
+    )?;
+    let nested = invoke(
+        &mut vm,
+        E,
+        "selectFirst",
+        &[parent.clone(), S("p:nth-child(2)".into())],
+    )?;
+    let children = invoke(&mut vm, E, "children", &[parent.clone()])?;
+    let child = vm.get(&children)?.items[1].clone();
+    let a = vm.get(&direct)?.dom.clone().unwrap();
+    for other in [&nested, &child] {
+        let b = vm.get(other)?.dom.as_ref().unwrap();
+        assert!(std::sync::Arc::ptr_eq(&a.document, &b.document));
+        assert_eq!(a.id, b.id);
+        assert_eq!(
+            invoke(&mut vm, E, "text", &[other.clone()])?,
+            S("xy".into())
+        );
+    }
+    let back = invoke(&mut vm, E, "parent", &[nested])?;
+    assert_eq!(
+        vm.get(&back)?.dom.as_ref().unwrap().id,
+        vm.get(&parent)?.dom.as_ref().unwrap().id
+    );
+    let weak = std::sync::Arc::downgrade(&a.document);
+    drop(a);
+    vm.heap.clear();
+    assert!(weak.upgrade().is_none());
+
+    let mut weak = None;
+    let kept = vm.scoped(|vm| {
+        let doc = invoke(vm, "Lorg/jsoup/Jsoup;", "parse", &[S("<p>kept</p>".into())])?;
+        let child = invoke(vm, D, "selectFirst", &[doc, S("p".into())])?;
+        weak = Some(std::sync::Arc::downgrade(
+            &vm.get(&child)?.dom.as_ref().unwrap().document,
+        ));
+        Ok(child)
+    })?;
+    assert_eq!(invoke(&mut vm, E, "text", &[kept])?, S("kept".into()));
+    vm.heap.clear();
+    assert!(weak.unwrap().upgrade().is_none());
+    Ok(())
+}
+
+#[test]
+fn live_dom_mutations_preserve_aliases_and_clone_independence() -> Result<()> {
+    const E: &str = "Lorg/jsoup/nodes/Element;";
+    const D: &str = "Lorg/jsoup/nodes/Document;";
+    let mut vm = blank();
+    vm.bytes = 1 << 22;
+    vm.steps = 100000;
+    let doc = invoke(
+        &mut vm,
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S(
+            "<main><div class='old'><b>x</b></div><div class='old'><b>x</b></div></main>".into(),
+        )],
+    )?;
+    let parent = invoke(&mut vm, D, "selectFirst", &[doc.clone(), S("main".into())])?;
+    let first = invoke(&mut vm, D, "selectFirst", &[doc.clone(), S("div".into())])?;
+    let second = invoke(&mut vm, E, "nextElementSibling", &[first.clone()])?;
+    let nested = invoke(
+        &mut vm,
+        E,
+        "selectFirst",
+        &[parent.clone(), S("div:nth-child(2)".into())],
+    )?;
+    assert_eq!(nested, second);
+    assert_eq!(
+        invoke(&mut vm, D, "selectFirst", &[doc.clone(), S(".new".into())])?,
+        N(0)
+    );
+    invoke(
+        &mut vm,
+        E,
+        "addClass",
+        &[second.clone(), S("new old".into())],
+    )?;
+    assert_eq!(
+        invoke(&mut vm, E, "className", &[nested.clone()])?,
+        S("old new".into())
+    );
+    assert_eq!(
+        invoke(&mut vm, D, "selectFirst", &[doc.clone(), S(".new".into())])?,
+        second
+    );
+    assert_eq!(
+        invoke(&mut vm, E, "hasClass", &[first.clone(), S("new".into())])?,
+        N(0)
+    );
+    invoke(
+        &mut vm,
+        E,
+        "before",
+        &[second.clone(), S("<i>a</i><i>b</i>".into())],
+    )?;
+    assert_eq!(
+        invoke(&mut vm, E, "text", &[parent.clone()])?,
+        S("x ab x".into())
+    );
+    assert_eq!(invoke(&mut vm, E, "parent", &[second.clone()])?, parent);
+    assert_eq!(
+        invoke(
+            &mut vm,
+            D,
+            "selectFirst",
+            &[doc.clone(), S("div:nth-child(4)".into())]
+        )?,
+        second
+    );
+    let added = invoke(
+        &mut vm,
+        E,
+        "appendElement",
+        &[second.clone(), S("em".into())],
+    )?;
+    assert_eq!(
+        invoke(
+            &mut vm,
+            D,
+            "selectFirst",
+            &[doc.clone(), S("#added".into())]
+        )?,
+        N(0)
+    );
+    invoke(
+        &mut vm,
+        E,
+        "attr",
+        &[added.clone(), S("id".into()), S("added".into())],
+    )?;
+    assert_eq!(
+        invoke(
+            &mut vm,
+            D,
+            "selectFirst",
+            &[doc.clone(), S("#added".into())]
+        )?,
+        added
+    );
+    assert_eq!(invoke(&mut vm, E, "parent", &[added.clone()])?, second);
+    let copy = invoke(&mut vm, E, "clone", &[second.clone()])?;
+    assert_eq!(invoke(&mut vm, E, "parent", &[copy.clone()])?, N(0));
+    assert_eq!(invoke(&mut vm, E, "ownerDocument", &[copy.clone()])?, N(0));
+    let copy_child = invoke(&mut vm, E, "selectFirst", &[copy.clone(), S("em".into())])?;
+    assert_ne!(copy_child, added);
+    invoke(
+        &mut vm,
+        E,
+        "addClass",
+        &[copy_child.clone(), S("copy".into())],
+    )?;
+    assert_eq!(
+        invoke(&mut vm, E, "hasClass", &[added.clone(), S("copy".into())])?,
+        N(0)
+    );
+    invoke(&mut vm, E, "remove", &[second.clone()])?;
+    assert_eq!(invoke(&mut vm, E, "parent", &[second.clone()])?, N(0));
+    assert_eq!(invoke(&mut vm, E, "parent", &[added])?, second);
+    assert_eq!(
+        invoke(&mut vm, D, "selectFirst", &[doc.clone(), S(".new".into())])?,
+        N(0)
+    );
+    assert_eq!(invoke(&mut vm, E, "text", &[nested])?, S("x".into()));
+    let copy_doc = invoke(&mut vm, D, "clone", &[doc.clone()])?;
+    let p = invoke(
+        &mut vm,
+        D,
+        "selectFirst",
+        &[copy_doc.clone(), S("div".into())],
+    )?;
+    invoke(&mut vm, E, "remove", &[p])?;
+    assert_ne!(
+        invoke(&mut vm, D, "text", &[copy_doc])?,
+        invoke(&mut vm, D, "text", &[doc])?
+    );
+    Ok(())
+}
+
+#[test]
+fn live_dom_mutations_are_atomic_at_limits_and_during_cancellation() -> Result<()> {
+    const E: &str = "Lorg/jsoup/nodes/Element;";
+    for (method, args) in [
+        ("addClass", vec![S("changed".into())]),
+        ("before", vec![S("<i>a</i><i>b</i><i>c</i>".into())]),
+        ("appendElement", vec![S("strong".into())]),
+        ("remove", vec![]),
+        ("clone", vec![]),
+        ("text", vec![S("replacement".into())]),
+    ] {
+        for limit in [0, 1, 2, 8, 32, 128, 512, 2048] {
+            for steps in [false, true] {
+                let mut vm = blank();
+                vm.bytes = 1 << 20;
+                vm.steps = 10000;
+                let doc = invoke(
+                    &mut vm,
+                    "Lorg/jsoup/Jsoup;",
+                    "parse",
+                    &[S("<div><p class='old'>x</p><p>x</p></div>".into())],
+                )?;
+                let node = invoke(
+                    &mut vm,
+                    "Lorg/jsoup/nodes/Document;",
+                    "selectFirst",
+                    &[doc.clone(), S("p".into())],
+                )?;
+                let dom = vm.get(&node)?.dom.clone().unwrap();
+                let before = dom.document.lock().unwrap().html();
+                let heap = vm.heap.len();
+                if steps {
+                    vm.steps = limit;
+                } else {
+                    vm.bytes = limit;
+                }
+                let mut call = vec![node.clone()];
+                call.extend(args.clone());
+                if invoke(&mut vm, E, method, &call).is_err() {
+                    assert_eq!(
+                        dom.document.lock().unwrap().html(),
+                        before,
+                        "{method} {limit} steps={steps}"
+                    );
+                    assert_eq!(vm.heap.len(), heap);
+                }
+            }
+        }
+        let mut vm = blank();
+        vm.bytes = 1 << 20;
+        vm.steps = 10000;
+        let doc = invoke(
+            &mut vm,
+            "Lorg/jsoup/Jsoup;",
+            "parse",
+            &[S("<p class='old'>x<b>y</b></p>".into())],
+        )?;
+        let node = invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Document;",
+            "selectFirst",
+            &[doc, S("p".into())],
+        )?;
+        let dom = vm.get(&node)?.dom.clone().unwrap();
+        let before = dom.document.lock().unwrap().html();
+        let mut call = vec![node];
+        call.extend(args);
+        crate::http::jsoup::live::CANCEL_AFTER.with(|n| {
+            n.set(Some(if matches!(method, "before" | "clone") {
+                2
+            } else {
+                1
+            }))
+        });
+        assert!(invoke(&mut vm, E, method, &call)
+            .unwrap_err()
+            .to_string()
+            .contains("cancelled"));
+        assert_eq!(dom.document.lock().unwrap().html(), before, "{method}");
+    }
+    Ok(())
+}
+
+#[test]
+fn live_dom_moves_nodes_and_keeps_text_references() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 22;
+    vm.steps = 100000;
+    const E: &str = "Lorg/jsoup/nodes/Element;";
+    const D: &str = "Lorg/jsoup/nodes/Document;";
+    let doc = invoke(
+        &mut vm,
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S(
+            "<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>end</p>".into(),
+        )],
+    )?;
+    let target = invoke(
+        &mut vm,
+        D,
+        "selectFirst",
+        &[doc.clone(), S("td:nth-child(2)".into())],
+    )?;
+    invoke(
+        &mut vm,
+        E,
+        "before",
+        &[target.clone(), S("<td>middle</td>".into())],
+    )?;
+    assert_eq!(
+        invoke(
+            &mut vm,
+            D,
+            "selectFirst",
+            &[doc.clone(), S("td:nth-child(3)".into())]
+        )?,
+        target
+    );
+    let source_doc = invoke(
+        &mut vm,
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S("<section><b>moved</b></section>".into())],
+    )?;
+    let source = invoke(
+        &mut vm,
+        D,
+        "selectFirst",
+        &[source_doc.clone(), S("section".into())],
+    )?;
+    let child = invoke(&mut vm, E, "selectFirst", &[source.clone(), S("b".into())])?;
+    let end = invoke(&mut vm, D, "selectFirst", &[doc.clone(), S("p".into())])?;
+    invoke(&mut vm, E, "before", &[end.clone(), source.clone()])?;
+    assert_eq!(invoke(&mut vm, E, "ownerDocument", &[child.clone()])?, doc);
+    assert_eq!(invoke(&mut vm, E, "parent", &[child.clone()])?, source);
+    assert_eq!(
+        invoke(
+            &mut vm,
+            D,
+            "selectFirst",
+            &[source_doc, S("section".into())]
+        )?,
+        N(0)
+    );
+    invoke(
+        &mut vm,
+        E,
+        "text",
+        &[source.clone(), S("new <text>".into())],
+    )?;
+    assert_eq!(invoke(&mut vm, E, "parent", &[child.clone()])?, N(0));
+    assert_eq!(invoke(&mut vm, E, "text", &[child])?, S("moved".into()));
+    assert_eq!(
+        invoke(&mut vm, E, "html", &[source])?,
+        S("new &lt;text&gt;".into())
+    );
+    let text = vm.alloc("Lorg/jsoup/nodes/TextNode;")?;
+    invoke(
+        &mut vm,
+        "Lorg/jsoup/nodes/TextNode;",
+        "<init>",
+        &[text.clone(), S("inserted".into())],
+    )?;
+    invoke(&mut vm, E, "before", &[end.clone(), text.clone()])?;
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Node;",
+            "nextSibling",
+            &[text.clone()]
+        )?,
+        end
+    );
+    assert_eq!(
+        invoke(&mut vm, "Lorg/jsoup/nodes/TextNode;", "text", &[text])?,
+        S("inserted".into())
+    );
+    let made = vm.alloc(E)?;
+    invoke(&mut vm, E, "<init>", &[made.clone(), S("div".into())])?;
+    invoke(&mut vm, E, "addClass", &[made.clone(), S("new".into())])?;
+    let appended = invoke(&mut vm, E, "appendElement", &[made.clone(), S("a".into())])?;
+    invoke(&mut vm, E, "text", &[appended, S("link".into())])?;
+    assert_eq!(
+        invoke(&mut vm, E, "outerHtml", &[made.clone()])?,
+        S("<div class=\"new\"><a>link</a></div>".into())
+    );
+    let shell = invoke(
+        &mut vm,
+        D,
+        "createShell",
+        &[S("https://example.test/".into())],
+    )?;
+    let body = invoke(&mut vm, D, "body", &[shell.clone()])?;
+    invoke(&mut vm, E, "appendChild", &[body.clone(), made.clone()])?;
+    assert_eq!(invoke(&mut vm, E, "parent", &[made.clone()])?, body);
+    assert_eq!(invoke(&mut vm, E, "ownerDocument", &[made.clone()])?, shell);
+    assert!(invoke(&mut vm, E, "appendChild", &[made, body]).is_err());
+    Ok(())
+}
+
+#[test]
+fn live_dom_cross_document_move_is_atomic() -> Result<()> {
+    for limit in [0, 1, 4, 64, 256, 1024] {
+        let mut vm = blank();
+        vm.bytes = 1 << 20;
+        vm.steps = 10000;
+        let mut docs = vec![];
+        let mut nodes = vec![];
+        for text in ["<div><b>a</b><b>b</b></div>", "<div>target</div>"] {
+            let doc = invoke(&mut vm, "Lorg/jsoup/Jsoup;", "parse", &[S(text.into())])?;
+            nodes.push(invoke(
+                &mut vm,
+                "Lorg/jsoup/nodes/Document;",
+                "selectFirst",
+                &[doc.clone(), S("div".into())],
+            )?);
+            docs.push(vm.get(&doc)?.dom.clone().unwrap());
+        }
+        let before: Vec<_> = docs
+            .iter()
+            .map(|d| d.document.lock().unwrap().html())
+            .collect();
+        vm.bytes = limit;
+        if invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Element;",
+            "appendChild",
+            &[nodes[1].clone(), nodes[0].clone()],
+        )
+        .is_err()
+        {
+            assert_eq!(
+                docs.iter()
+                    .map(|d| d.document.lock().unwrap().html())
+                    .collect::<Vec<_>>(),
+                before
+            );
+            assert!(std::sync::Arc::ptr_eq(
+                &vm.get(&nodes[0])?.dom.as_ref().unwrap().document,
+                &docs[0].document
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn live_dom_request_forks_keep_initial_documents_independent() -> Result<()> {
+    let mut original = blank();
+    original.bytes = 1 << 20;
+    original.steps = 10000;
+    let doc = invoke(
+        &mut original,
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S("<p>initial</p>".into())],
+    )?;
+    let p = invoke(
+        &mut original,
+        "Lorg/jsoup/nodes/Document;",
+        "selectFirst",
+        &[doc.clone(), S("p".into())],
+    )?;
+    let mut request = blank();
+    request.bytes = 1 << 20;
+    request.steps = 10000;
+    request.heap = original.heap.clone();
+    request.isolate_dom()?;
+    invoke(
+        &mut request,
+        "Lorg/jsoup/nodes/Element;",
+        "text",
+        &[p.clone(), S("request".into())],
+    )?;
+    assert_eq!(
+        invoke(
+            &mut original,
+            "Lorg/jsoup/nodes/Element;",
+            "text",
+            &[p.clone()]
+        )?,
+        S("initial".into())
+    );
+    assert_eq!(
+        invoke(
+            &mut request,
+            "Lorg/jsoup/nodes/Document;",
+            "selectFirst",
+            &[doc, S("p".into())]
+        )?,
+        p
+    );
+    let weak = std::sync::Arc::downgrade(&request.get(&p)?.dom.as_ref().unwrap().document);
+    drop(request);
+    assert!(weak.upgrade().is_none());
+    Ok(())
+}
+
+#[test]
+fn live_dom_collection_mutation_is_atomic_and_requery_deduplicates() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    const D: &str = "Lorg/jsoup/nodes/Document;";
+    const ES: &str = "Lorg/jsoup/select/Elements;";
+    let doc = invoke(
+        &mut vm,
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S("<div><p>a</p><p>b</p></div>".into())],
+    )?;
+    let ps = invoke(&mut vm, D, "select", &[doc.clone(), S("p".into())])?;
+    let dom = vm.get(&doc)?.dom.clone().unwrap();
+    let before = dom.document.lock().unwrap().html();
+    crate::http::jsoup::live::CANCEL_AFTER.with(|n| n.set(Some(2)));
+    assert!(invoke(&mut vm, ES, "addClass", &[ps.clone(), S("new".into())]).is_err());
+    vm.cancel.store(false, Ordering::Relaxed);
+    assert_eq!(dom.document.lock().unwrap().html(), before);
+    invoke(&mut vm, ES, "addClass", &[ps.clone(), S("new".into())])?;
+    let all = invoke(&mut vm, D, "select", &[doc.clone(), S("div,p".into())])?;
+    let nested = invoke(&mut vm, ES, "select", &[all, S(".new".into())])?;
+    assert_eq!(vm.get(&nested)?.items.len(), 2);
+    invoke(&mut vm, ES, "remove", &[ps.clone()])?;
+    assert_eq!(invoke(&mut vm, ES, "text", &[ps])?, S("a b".into()));
+    assert_eq!(invoke(&mut vm, D, "text", &[doc])?, S("".into()));
+    Ok(())
+}
+
+#[test]
+fn request_body_writes_repeatable_text_and_binary_to_existing_sink() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 65536;
+    for (class, field, value, expected) in [
+        (
+            "Lokhttp3/RequestBody;",
+            "text",
+            S("한".into()),
+            "한".as_bytes().to_vec(),
+        ),
+        (
+            "Lokhttp3/RequestBody;",
+            "bytes",
+            B(Arc::new(vec![0, 255])),
+            vec![0, 255],
+        ),
+        (
+            "Lokhttp3/FormBody;",
+            "text",
+            S("q=a%2Bb".into()),
+            b"q=a%2Bb".to_vec(),
+        ),
+    ] {
+        let body = vm.object(class, field, value)?;
+        let sink = vm.stream("Lokio/Buffer;", b"prefix".to_vec())?;
+        for _ in 0..2 {
+            invoke(&mut vm, class, "writeTo", &[body.clone(), sink.clone()])?;
+        }
+        assert_eq!(
+            vm.unread(&sink)?,
+            [b"prefix".as_slice(), &expected, &expected].concat()
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn json_comments_and_trailing_commas_are_opt_in_and_preserve_strings() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let json = vm.alloc("Lkotlinx/serialization/json/Json;")?;
+    let text = S(r#"{"한":[1,"escaped\\\" ,]",],}"#.into());
+    let parse = |vm: &mut Vm, text: V| {
+        invoke(
+            vm,
+            "Lkotlinx/serialization/json/Json;",
+            "parseToJsonElement",
+            &[json.clone(), text],
+        )
+    };
+    assert!(parse(&mut vm, text.clone()).is_err());
+    invoke(
+        &mut vm,
+        "Lkotlinx/serialization/json/JsonBuilder;",
+        "setAllowTrailingComma",
+        &[json.clone(), N(1)],
+    )?;
+    let result = parse(&mut vm, text)?;
+    assert_eq!(
+        vm.copy_json(&result)?,
+        serde_json::json!({"한": [1, "escaped\\\" ,]"]})
+    );
+    for invalid in ["[,]", "{,}", "[1,,]", "{\"a\":,}", "[1,]junk"] {
+        assert!(parse(&mut vm, S(invalid.into())).is_err(), "{invalid}");
+    }
+    let codec = vm.alloc("Lkotlinx/serialization/internal/ArrayListSerializer;")?;
+    let int = vm.alloc("Lkotlinx/serialization/internal/IntSerializer;")?;
+    vm.edit(&codec)?.items.push(int);
+    let out = invoke(
+        &mut vm,
+        "Lkotlinx/serialization/json/Json;",
+        "decodeFromString",
+        &[json.clone(), codec, S("[1, 2,]".into())],
+    )?;
+    assert_eq!(vm.get(&out)?.items.len(), 2);
+    let comments = S("/*한*/[1, // two\n2,/*end*/]".into());
+    assert!(parse(&mut vm, comments.clone()).is_err());
+    invoke(
+        &mut vm,
+        "Lkotlinx/serialization/json/JsonBuilder;",
+        "setAllowComments",
+        &[json.clone(), N(1)],
+    )?;
+    let out = parse(&mut vm, comments)?;
+    assert_eq!(vm.copy_json(&out)?, serde_json::json!([1, 2]));
+    let out = parse(&mut vm, S(r#"["https://a/", "/*literal*/"]"#.into()))?;
+    assert_eq!(
+        vm.copy_json(&out)?,
+        serde_json::json!(["https://a/", "/*literal*/"])
+    );
+    assert!(parse(&mut vm, S("[1]/*unfinished".into())).is_err());
+    invoke(
+        &mut vm,
+        "Lkotlinx/serialization/json/JsonBuilder;",
+        "setAllowTrailingComma",
+        &[json.clone(), N(0)],
+    )?;
+    assert!(parse(&mut vm, S("[1,/*end*/]".into())).is_err());
+    Ok(())
 }
 
 #[test]
@@ -550,9 +1609,27 @@ fn mixed_nodes_and_ancestor_selection() -> Result<()> {
     assert!(next == children[2]);
     let picked = invoke(&mut vm, elem, "selectFirst", &[p.clone(), S("i".into())])?;
     let next = invoke(&mut vm, elem, "nextSibling", &[picked])?;
-    assert_eq!(vm.get(&next)?.fields["tagName"].text()?, "br");
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Element;",
+            "tagName",
+            &[next.clone()]
+        )?
+        .text()?,
+        "br"
+    );
     let next = invoke(&mut vm, NODE, "nextSibling", &[next])?;
-    assert_eq!(vm.get(&next)?.fields["text"].text()?, " b ");
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/TextNode;",
+            "getWholeText",
+            &[next.clone()]
+        )?
+        .text()?,
+        " b "
+    );
     assert!(invoke(&mut vm, NODE, "nextSibling", &[next])? == N(0));
     let outer = invoke(&mut vm, elem, "parent", &[p])?;
     let matches = invoke(&mut vm, elem, "select", &[outer, S("> p > i".into())])?;
@@ -1526,7 +2603,16 @@ fn html_predicates_and_own_text_match_their_subject() -> Result<()> {
         "selectFirst",
         &[nodes.clone(), S("a".into())],
     )?;
-    assert_eq!(vm.get(&first)?.fields["text"].text()?, "B");
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Element;",
+            "text",
+            &[first.clone()]
+        )?
+        .text()?,
+        "B"
+    );
     assert_eq!(
         invoke(
             &mut vm,
@@ -1807,6 +2893,7 @@ fn guest(registers: u8, words: &[u16]) -> (Dex, Member) {
         public_fields: Default::default(),
         default_statics: Default::default(),
         bridges: Default::default(),
+        javascript: Default::default(),
         bodies: Default::default(),
         methods: vec![],
     };
@@ -2401,56 +3488,24 @@ fn answers_are_reused_as_long_as_both_sides_allow() -> Result<()> {
 }
 
 #[test]
-fn a_parsed_document_is_reused_only_for_the_same_text_and_charged_every_time() -> Result<()> {
+fn a_live_document_is_parsed_once_and_queries_charge_traversal() -> Result<()> {
     let mut vm = blank();
-    vm.steps = 100_000;
     vm.bytes = 1 << 20;
-    const DOC: &str = "Lorg/jsoup/nodes/Document;";
-    let parse =
-        |vm: &mut Vm<'_>, html: &str| invoke(vm, "Lorg/jsoup/Jsoup;", "parse", &[S(html.into())]);
-    let first = |vm: &mut Vm<'_>, doc: &V| -> Result<String> {
-        let found = invoke(vm, DOC, "selectFirst", &[doc.clone(), S("p".into())])?;
-        Ok(vm.get(&found)?.fields["text"].text()?.to_owned())
-    };
-    let one = parse(&mut vm, "<div><p>one</p></div>")?;
-    let before = vm.bytes;
-    assert_eq!(first(&mut vm, &one)?, "one");
-    let cost = before - vm.bytes;
-    let before = vm.bytes;
-    assert_eq!(first(&mut vm, &one)?, "one");
-    assert_eq!(before - vm.bytes, cost);
-    assert_eq!(vm.pages.len(), 1);
-
-    let two = parse(&mut vm, "<div><p>two</p></div>")?;
-    assert_eq!(first(&mut vm, &two)?, "two");
-    let changed = S("<div><p>changed</p></div>".into());
-    vm.set(&one, "source", changed)?;
-    assert_eq!(first(&mut vm, &one)?, "changed");
-
-    let found = invoke(&mut vm, DOC, "selectFirst", &[one.clone(), S("p".into())])?;
-    let parent = invoke(
+    vm.steps = 10000;
+    const D: &str = "Lorg/jsoup/nodes/Document;";
+    let doc = invoke(
         &mut vm,
-        "Lorg/jsoup/nodes/Element;",
-        "parent",
-        &[found.clone()],
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S("<div><p>one</p></div>".into())],
     )?;
-    assert_eq!(vm.get(&parent)?.fields["tagName"].text()?, "div");
-    let room = vm.bytes;
-    vm.bytes = 8;
-    vm.pages.clear();
-    let denied = invoke(&mut vm, "Lorg/jsoup/nodes/Element;", "parent", &[found]);
-    assert_eq!(denied.err().context("limit")?.to_string(), "parse limit");
-    vm.bytes = room;
-
-    for n in 0..20 {
-        let doc = parse(&mut vm, &format!("<p>{n}</p>"))?;
-        assert_eq!(first(&mut vm, &doc)?, n.to_string());
-    }
-    assert!(vm.pages.len() <= 8);
-    let large = parse(&mut vm, &format!("<p>{}</p>", "x".repeat(5 << 20)));
-    vm.bytes = 64 << 20;
-    assert_eq!(first(&mut vm, &large?)?.len(), 5 << 20);
-    assert_eq!(vm.pages.len(), 1);
+    let one = invoke(&mut vm, D, "selectFirst", &[doc.clone(), S("p".into())])?;
+    let bytes = vm.bytes;
+    let two = invoke(&mut vm, D, "selectFirst", &[doc.clone(), S("p".into())])?;
+    assert_eq!(one, two);
+    assert_eq!(bytes - std::mem::size_of::<ego_tree::NodeId>(), vm.bytes);
+    vm.steps = 0;
+    assert!(invoke(&mut vm, D, "selectFirst", &[doc, S("p".into())]).is_err());
     Ok(())
 }
 
@@ -2604,9 +3659,27 @@ fn elements_give_raw_data_full_addresses_and_neighbours() -> Result<()> {
         assert_eq!(url.text()?, "https://site.test/one");
     }
     let next = invoke(&mut vm, element, "nextElementSibling", &[first.clone()])?;
-    assert_eq!(vm.field(&next, "@class", "class")?.text()?, "b");
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Element;",
+            "className",
+            &[next.clone()]
+        )?
+        .text()?,
+        "b"
+    );
     let back = invoke(&mut vm, element, "previousElementSibling", &[second])?;
-    assert_eq!(vm.field(&back, "@class", "class")?.text()?, "a");
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Element;",
+            "className",
+            &[back.clone()]
+        )?
+        .text()?,
+        "a"
+    );
     let none = invoke(&mut vm, element, "previousElementSibling", &[first])?;
     assert_eq!(none, N(0));
     let all = invoke(&mut vm, page, "select", &[doc.clone(), S("p".into())])?;
@@ -2641,7 +3714,7 @@ fn text_leaves_out_what_scripts_and_styles_hold() -> Result<()> {
     let mut vm = blank();
     vm.bytes = 262144;
     vm.steps = 4096;
-    let html = "<div id=x>1<p class=a>2</p><script>var a = 1;</script><style>p{}</style><p>z<script>k</script></p></div>";
+    let html = "<div id=x>1<p class=a>2</p><script>var a = 1;</script><style>p{}</style><p>it's (z)<script>f(k) \\d</script></p></div>";
     let args = [S(html.into()), S("https://site.test/".into())];
     let page = "Lorg/jsoup/nodes/Document;";
     let element = "Lorg/jsoup/nodes/Element;";
@@ -2652,7 +3725,7 @@ fn text_leaves_out_what_scripts_and_styles_hold() -> Result<()> {
     let block = vm.get(&found)?.items[0].clone();
     assert_eq!(
         invoke(&mut vm, element, "text", &[block.clone()])?.text()?,
-        "1 2 z"
+        "1 2 it's (z)"
     );
     assert_eq!(invoke(&mut vm, element, "ownText", &[block])?.text()?, "1");
     let found = pick(&mut vm, "script")?;
@@ -2672,7 +3745,17 @@ fn text_leaves_out_what_scripts_and_styles_hold() -> Result<()> {
     for (query, count) in [
         ("p:contains(k)", 0),
         ("script:containsData(k)", 1),
+        ("script:containsData(f\\(k)", 1),
+        ("script:containsData(f\\(k\\))", 1),
+        ("script:containsData(f(k))", 1),
+        ("script:containsData(\\\\d)", 1),
+        ("script:containsData(var), script:containsData(f\\()", 2),
+        ("script:containsData(var):containsData(= 1)", 1),
+        ("script:containsData(var):containsData(k)", 0),
         ("p:contains(z)", 1),
+        ("p:contains(it\\'s \\(z)", 1),
+        ("p:containsOwn(\\(z\\))", 1),
+        ("p:matches(\\(z)", 1),
     ] {
         let found = pick(&mut vm, query)?;
         assert_eq!(vm.get(&found)?.items.len(), count, "{query}");
@@ -2911,7 +3994,16 @@ fn rows_keep_their_cells_and_text_branches_stay_apart() -> Result<()> {
     let both = invoke(&mut vm, page, "select", &[doc.clone(), query.clone()])?;
     assert_eq!(vm.get(&both)?.items.len(), 2);
     let first = invoke(&mut vm, page, "selectFirst", &[doc, query])?;
-    assert_eq!(vm.field(&first, "text", "text")?.text()?, "story");
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Element;",
+            "text",
+            &[first.clone()]
+        )?
+        .text()?,
+        "story"
+    );
     Ok(())
 }
 
@@ -2936,6 +4028,8 @@ fn select_counts_its_own_element_and_script_text_stays_as_written() -> Result<()
         ("div:contains(A)", 2, true),
         ("div:contains(B)", 0, false),
         ("main > div", 0, false),
+        ("main a", 0, false),
+        ("div a", 1, false),
         ("> div", 1, false),
         ("a", 1, false),
     ] {
@@ -3003,11 +4097,9 @@ fn an_element_is_found_again_without_paying_for_the_page_each_time() -> Result<(
         let same = invoke(&mut vm, ELEMENT, "documentPosition", &pair[1..])?;
         assert_eq!(next, same);
     }
-    vm.pages.clear();
     vm.bytes = 100_000;
     let args = [links[0].clone(), S("a.k".into())];
-    let denied = invoke(&mut vm, ELEMENT, "selectFirst", &args).unwrap_err();
-    assert_eq!(denied.to_string(), "parse limit");
+    assert_eq!(invoke(&mut vm, ELEMENT, "selectFirst", &args)?, links[0]);
     Ok(())
 }
 
@@ -3714,7 +4806,20 @@ fn hmac_sha256_and_url_safe_base64() -> Result<()> {
     )?;
     invoke(&mut vm, "Ljavax/crypto/Mac;", "init", &[mac.clone(), spec])?;
     let data = bytes(&mut vm, b"what do ya want for nothing?")?;
-    let sum = invoke(&mut vm, "Ljavax/crypto/Mac;", "doFinal", &[mac, data])?;
+    let sum = invoke(
+        &mut vm,
+        "Ljavax/crypto/Mac;",
+        "doFinal",
+        &[mac, data.clone()],
+    )?;
+    let data_items = vm.copy_items(&data)?;
+    let data = vm.collection("Lokio/ByteString;", data_items)?;
+    let key = vm.collection(
+        "Lokio/ByteString;",
+        b"Jefe".iter().map(|b| N(*b as i64)).collect(),
+    )?;
+    let okio = invoke(&mut vm, "Lokio/ByteString;", "hmacSha256", &[data, key])?;
+    assert_eq!(vm.bytes_of(&sum)?, vm.bytes_of(&okio)?);
     let hex: String = vm
         .copy_items(&sum)?
         .iter()
@@ -4270,6 +5375,7 @@ fn an_answer_stays_bytes_until_it_is_read_as_text() -> Result<()> {
         ) -> Result<crate::Response> {
             let (kind, body): (&str, &[u8]) = match url.path() {
                 "/named" => ("text/html; Charset=euc-kr", &[0xc7, 0xd1, 0xb1, 0xdb]),
+                "/cp949" => ("text/html; charset=CP949", &[0x8c, 0x63]),
                 "/marked" => ("application/json", b"\xef\xbb\xbf[1]"),
                 "/wide" => ("text/plain", &[0xff, 0xfe, b'a', 0]),
                 "/broken" => ("text/html", &[0xc7, b'a']),
@@ -4317,6 +5423,7 @@ fn an_answer_stays_bytes_until_it_is_read_as_text() -> Result<()> {
     };
     for (path, text) in [
         ("named", "한글"),
+        ("cp949", "똠"),
         ("marked", "[1]"),
         ("wide", "a"),
         ("broken", "\u{fffd}a"),
@@ -4411,6 +5518,15 @@ fn bytes_are_read_and_written_as_okio_and_java_streams_do() -> Result<()> {
     };
     const BUFFER: &str = "Lokio/Buffer;";
     const SOURCE: &str = "Lokio/BufferedSource;";
+    let hashed = vm.stream(BUFFER, b"xabc".to_vec())?;
+    vm.advance(&hashed, 1)?;
+    let digest = invoke(&mut vm, BUFFER, "sha256", &[hashed.clone()])?;
+    let actual = invoke(&mut vm, "Lokio/ByteString;", "hex", &[digest])?;
+    assert_eq!(
+        actual.text()?,
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(vm.unread(&hashed)?, b"abc");
     let buffer = made(&mut vm, BUFFER, &[])?;
     invoke(&mut vm, BUFFER, "writeByte", &[buffer.clone(), N(0x1ff)])?;
     invoke(&mut vm, BUFFER, "writeIntLe", &[buffer.clone(), N(-2)])?;
@@ -4729,5 +5845,1054 @@ fn a_setting_row_answers_under_the_plain_row_class() -> Result<()> {
         &[plain.clone(), N(0)],
     )?;
     assert!(invoke(&mut vm, ROW, "setIcon", &[plain.clone(), N(0)]).is_err());
+    Ok(())
+}
+
+#[test]
+fn multipart_form_fields_have_bounded_repeatable_wire_encoding() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let class = "Lokhttp3/MultipartBody$Builder;";
+    let defaults = vm.alloc(class)?;
+    invoke(
+        &mut vm,
+        class,
+        "<init>",
+        &[defaults.clone(), N(0), N(1), N(0)],
+    )?;
+    assert_eq!(
+        vm.field(&defaults, "boundary", "boundary")?.text()?.len(),
+        32
+    );
+    let b = vm.alloc(class)?;
+    invoke(
+        &mut vm,
+        class,
+        "<init>",
+        &[b.clone(), S("test-boundary".into())],
+    )?;
+    assert!(invoke(&mut vm, class, "build", &[b.clone()]).is_err());
+    let media = vm.constant("Lokhttp3/MultipartBody;", "FORM")?;
+    invoke(&mut vm, class, "setType", &[b.clone(), media])?;
+    invoke(
+        &mut vm,
+        class,
+        "addFormDataPart",
+        &[b.clone(), S("a\"\r\n".into()), S("hello".into())],
+    )?;
+    let body = invoke(&mut vm, class, "build", &[b.clone()])?;
+    let sink = vm.stream("Lokio/Buffer;", vec![])?;
+    invoke(
+        &mut vm,
+        "Lokhttp3/RequestBody;",
+        "writeTo",
+        &[body.clone(), sink.clone()],
+    )?;
+    let expected = b"--test-boundary\r\nContent-Disposition: form-data; name=\"a%22%0D%0A\"\r\nContent-Length: 5\r\n\r\nhello\r\n--test-boundary--\r\n";
+    assert_eq!(vm.unread(&sink)?, expected);
+    let media = vm.field(&body, "media", "media")?.clone();
+    assert_eq!(
+        vm.field(&media, "value", "kind")?.text()?,
+        "multipart/form-data; boundary=test-boundary"
+    );
+    assert!(invoke(&mut vm, class, "<init>", &[b, S("bad\r\nboundary".into())]).is_err());
+    Ok(())
+}
+
+#[test]
+fn multipart_binary_parts_keep_bytes_and_reject_reserved_headers() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let c = "Lokhttp3/MultipartBody$Builder;";
+    let b = vm.alloc(c)?;
+    invoke(&mut vm, c, "<init>", &[b.clone(), S("boundary".into())])?;
+    let bytes = vm.object(
+        "Lokhttp3/RequestBody;",
+        "bytes",
+        B(Arc::new(vec![0, 255, 13, 10])),
+    )?;
+    invoke(
+        &mut vm,
+        c,
+        "addFormDataPart",
+        &[
+            b.clone(),
+            S("file".into()),
+            S("a\".bin".into()),
+            bytes.clone(),
+        ],
+    )?;
+    let headers = vm.alloc("Lokhttp3/Headers;")?;
+    vm.set_header(&headers, "X-Test", "yes")?;
+    let part = invoke(
+        &mut vm,
+        "Lokhttp3/MultipartBody$Part;",
+        "create",
+        &[headers.clone(), bytes.clone()],
+    )?;
+    invoke(&mut vm, c, "addPart", &[b.clone(), part])?;
+    vm.set_header(&headers, "Content-Length", "0")?;
+    assert!(invoke(&mut vm, c, "addPart", &[b.clone(), headers, bytes]).is_err());
+    let body = invoke(&mut vm, c, "build", &[b])?;
+    let sink = vm.stream("Lokio/Buffer;", vec![])?;
+    invoke(
+        &mut vm,
+        "Lokhttp3/RequestBody;",
+        "writeTo",
+        &[body, sink.clone()],
+    )?;
+    let data = vm.unread(&sink)?;
+    assert_eq!(
+        data.windows(4).filter(|p| *p == [0, 255, 13, 10]).count(),
+        2
+    );
+    let text = String::from_utf8_lossy(&data);
+    assert!(text.contains("filename=\"a%22.bin\""));
+    assert!(text.to_lowercase().contains("x-test: yes\r\n"));
+    Ok(())
+}
+
+#[test]
+fn random_multipart_boundaries_do_not_change_part_semantics() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let mut encoded = vec![];
+    for _ in 0..2 {
+        let c = "Lokhttp3/MultipartBody$Builder;";
+        let b = vm.alloc(c)?;
+        invoke(&mut vm, c, "<init>", &[b.clone()])?;
+        let boundary = vm.field(&b, "boundary", "boundary")?.text()?.to_owned();
+        invoke(
+            &mut vm,
+            c,
+            "addFormDataPart",
+            &[b.clone(), S("name".into()), S("value".into())],
+        )?;
+        let body = invoke(&mut vm, c, "build", &[b])?;
+        let sink = vm.stream("Lokio/Buffer;", vec![])?;
+        invoke(
+            &mut vm,
+            "Lokhttp3/RequestBody;",
+            "writeTo",
+            &[body, sink.clone()],
+        )?;
+        let wire = String::from_utf8(vm.unread(&sink)?.to_vec())?;
+        assert!(wire.starts_with(&format!("--{boundary}\r\n")));
+        assert!(wire.ends_with(&format!("--{boundary}--\r\n")));
+        encoded.push(wire.replace(&format!("--{boundary}"), "--BOUNDARY"));
+    }
+    assert_eq!(encoded[0], encoded[1]);
+    Ok(())
+}
+
+#[test]
+fn virtual_sockets_exchange_binary_and_close_without_host_ports() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let server = vm.alloc("Ljava/net/ServerSocket;")?;
+    invoke(
+        &mut vm,
+        "Ljava/net/ServerSocket;",
+        "<init>",
+        &[server.clone(), N(0)],
+    )?;
+    let port = invoke(
+        &mut vm,
+        "Ljava/net/ServerSocket;",
+        "getLocalPort",
+        &[server.clone()],
+    )?;
+    assert!(invoke(
+        &mut vm,
+        "Ljava/net/ServerSocket;",
+        "accept",
+        &[server.clone()]
+    )
+    .unwrap_err()
+    .to_string()
+    .contains("would block"));
+    let socket = vm.alloc("Ljava/net/Socket;")?;
+    assert!(invoke(
+        &mut vm,
+        "Ljava/net/Socket;",
+        "<init>",
+        &[socket.clone(), S("example.org".into()), port.clone()]
+    )
+    .is_err());
+    invoke(
+        &mut vm,
+        "Ljava/net/Socket;",
+        "<init>",
+        &[socket.clone(), S("localhost".into()), port],
+    )?;
+    let peer = invoke(
+        &mut vm,
+        "Ljava/net/ServerSocket;",
+        "accept",
+        &[server.clone()],
+    )?;
+    let output = invoke(
+        &mut vm,
+        "Ljava/net/Socket;",
+        "getOutputStream",
+        &[socket.clone()],
+    )?;
+    let input = invoke(
+        &mut vm,
+        "Ljava/net/Socket;",
+        "getInputStream",
+        &[peer.clone()],
+    )?;
+    assert!(invoke(&mut vm, "Ljava/io/InputStream;", "read", &[input.clone()]).is_err());
+    assert!(vm.read_all(&input, 0).is_err());
+    let empty = vm.byte_array("[B", &[])?;
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Ljava/io/InputStream;",
+            "read",
+            &[input.clone(), empty]
+        )?,
+        N(0)
+    );
+    let bytes = vm.byte_array("[B", &[0, 255, 128])?;
+    invoke(
+        &mut vm,
+        "Ljava/io/OutputStream;",
+        "write",
+        &[output.clone(), bytes],
+    )?;
+    for byte in [0, 255, 128] {
+        assert_eq!(
+            invoke(&mut vm, "Ljava/io/InputStream;", "read", &[input.clone()])?,
+            N(byte)
+        );
+    }
+    invoke(
+        &mut vm,
+        "Ljava/io/OutputStream;",
+        "close",
+        &[output.clone()],
+    )?;
+    assert_eq!(
+        invoke(&mut vm, "Ljava/io/InputStream;", "read", &[input])?,
+        N(-1)
+    );
+    assert!(invoke(&mut vm, "Ljava/io/OutputStream;", "write", &[output, N(1)]).is_err());
+    invoke(&mut vm, "Ljava/net/ServerSocket;", "close", &[server])?;
+    assert!(!vm.cache.keys().any(|k| k.starts_with(":socket:")));
+    Ok(())
+}
+
+#[test]
+fn virtual_socket_limits_and_cancellation_leave_buffers_unchanged() -> Result<()> {
+    let cancel = AtomicBool::new(false);
+    let dex = Program::default();
+    let mut vm = fixture(&dex, &cancel);
+    vm.bytes = 8 << 20;
+    vm.steps = 10000;
+    let server = vm.alloc("Ljava/net/ServerSocket;")?;
+    invoke(
+        &mut vm,
+        "Ljava/net/ServerSocket;",
+        "<init>",
+        &[server.clone(), N(1234)],
+    )?;
+    let socket = vm.alloc("Ljava/net/Socket;")?;
+    invoke(
+        &mut vm,
+        "Ljava/net/Socket;",
+        "<init>",
+        &[socket.clone(), S("127.0.0.1".into()), N(1234)],
+    )?;
+    let output = invoke(&mut vm, "Ljava/net/Socket;", "getOutputStream", &[socket])?;
+    let bytes = vm.byte_array("[B", &vec![42; 65536])?;
+    invoke(
+        &mut vm,
+        "Ljava/io/OutputStream;",
+        "write",
+        &[output.clone(), bytes],
+    )?;
+    assert!(invoke(
+        &mut vm,
+        "Ljava/io/OutputStream;",
+        "write",
+        &[output.clone(), N(1)]
+    )
+    .is_err());
+    let pipe = vm.field(&output, ":pipe", "pipe")?.clone();
+    assert_eq!(vm.unread(&pipe)?.len(), 65536);
+    cancel.store(true, Ordering::Relaxed);
+    assert!(invoke(&mut vm, "Ljava/io/OutputStream;", "write", &[output, N(1)]).is_err());
+    assert_eq!(vm.unread(&pipe)?.len(), 65536);
+    invoke(
+        &mut vm,
+        "Ljava/net/ServerSocket;",
+        "close",
+        &[server.clone()],
+    )?;
+    assert!(vm.get(&server)?.items.is_empty());
+    assert!(!vm.cache.keys().any(|k| k.starts_with(":socket:")));
+    Ok(())
+}
+
+#[test]
+fn cached_dom_and_browser_handles_move_and_release_on_the_next_thread() -> Result<()> {
+    let cancel = AtomicBool::new(false);
+    let program = Program::default();
+    let mut vm = fixture(&program, &cancel);
+    let doc = invoke(
+        &mut vm,
+        "Lorg/jsoup/Jsoup;",
+        "parse",
+        &[S("<p>first</p><p>second</p>".into())],
+    )?;
+    let node = invoke(
+        &mut vm,
+        "Lorg/jsoup/nodes/Document;",
+        "selectFirst",
+        &[doc.clone(), S("p + p".into())],
+    )?;
+    let weak = std::sync::Arc::downgrade(&vm.get(&node)?.dom.as_ref().unwrap().document);
+    let (_, closed) = browser_fixture(&mut vm, vec![])?;
+    let heap = std::mem::take(&mut vm.heap);
+    std::thread::spawn(move || -> Result<()> {
+        let cancel = AtomicBool::new(false);
+        let program = Program::default();
+        let mut vm = fixture(&program, &cancel);
+        vm.heap = heap;
+        invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Element;",
+            "addClass",
+            &[node.clone(), S("moved".into())],
+        )?;
+        let found = invoke(
+            &mut vm,
+            "Lorg/jsoup/nodes/Document;",
+            "selectFirst",
+            &[doc, S(".moved".into())],
+        )?;
+        assert_eq!(found, node);
+        assert_eq!(
+            invoke(&mut vm, "Lorg/jsoup/nodes/Element;", "text", &[found])?,
+            S("second".into())
+        );
+        Ok(())
+    })
+    .join()
+    .unwrap()?;
+    assert!(weak.upgrade().is_none());
+    assert_eq!(closed.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+struct TestBrowser {
+    events: std::collections::VecDeque<crate::BrowserEvent>,
+    closed: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+impl crate::Browser for TestBrowser {
+    fn exchange(
+        &mut self,
+        _: crate::BrowserCommand,
+        _: &AtomicBool,
+        _: std::time::Instant,
+    ) -> Result<crate::BrowserEvent> {
+        Ok(self.events.pop_front().unwrap_or(crate::BrowserEvent::Idle))
+    }
+    fn close(&mut self) {
+        self.closed.fetch_add(1, Ordering::Relaxed);
+    }
+}
+fn browser_fixture(
+    vm: &mut Vm<'_>,
+    events: Vec<crate::BrowserEvent>,
+) -> Result<(V, std::sync::Arc<std::sync::atomic::AtomicUsize>)> {
+    let view = vm.alloc("Landroid/webkit/WebView;")?;
+    let settings = vm.alloc("Landroid/webkit/WebSettings;")?;
+    vm.set(&view, ":settings", settings)?;
+    let closed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    vm.edit(&view)?.browser = Some(std::sync::Arc::new(std::sync::Mutex::new(
+        crate::browser::BrowserSession {
+            driver: Some(Box::new(TestBrowser {
+                events: events.into(),
+                closed: closed.clone(),
+            })),
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+        },
+    )));
+    Ok((view, closed))
+}
+
+#[test]
+fn webview_calls_guest_value_callback_and_releases_driver_once() -> Result<()> {
+    let (mut unit, mut callback) = guest(2, &[0x015b, 0, 0x000e]);
+    unit.data[2] = 2;
+    callback.name = "onReceiveValue".into();
+    let mut field = Member::host("LTest;", "value");
+    field.key = "value".into();
+    unit.fields.push(field);
+    unit.methods.push(callback);
+    unit.bodies
+        .insert("LTest;".into(), [("onReceiveValue".into(), vec![0])].into());
+    let mut program = Program::default();
+    program.units.push(unit);
+    program.test_class("LTest;", "Ljava/lang/Object;", 0);
+    let cancel = AtomicBool::new(false);
+    let mut vm = fixture(&program, &cancel);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let callback = vm.alloc("LTest;")?;
+    let (view, closed) = browser_fixture(
+        &mut vm,
+        vec![crate::BrowserEvent::Evaluation {
+            id: 1,
+            json: "\"value\"".into(),
+        }],
+    )?;
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "evaluateJavascript",
+        &[view.clone(), S("anything()".into()), callback.clone()],
+    )?;
+    assert_eq!(
+        vm.field(&callback, "value", "callback result")?,
+        &S("\"value\"".into())
+    );
+    assert!(!vm.get(&view)?.fields.contains_key(":evaluation:1"));
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "destroy",
+        &[view.clone()],
+    )?;
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "destroy",
+        &[view.clone()],
+    )?;
+    assert_eq!(closed.load(Ordering::Relaxed), 1);
+    assert!(invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "evaluateJavascript",
+        &[view, S("1".into()), N(0)]
+    )
+    .is_err());
+    drop(vm);
+    assert_eq!(closed.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+#[test]
+fn webview_rejects_file_requests_and_closes_on_cancel_deadline_or_bad_result() -> Result<()> {
+    for case in 0..4 {
+        let cancel = AtomicBool::new(false);
+        let program = Program::default();
+        let mut vm = fixture(&program, &cancel);
+        vm.bytes = 1 << 20;
+        vm.steps = 10000;
+        let event = if case == 0 {
+            crate::BrowserEvent::Request {
+                id: 1,
+                url: "file:///etc/passwd".into(),
+                method: "GET".into(),
+                headers: Default::default(),
+                body: vec![],
+                main_frame: true,
+            }
+        } else {
+            crate::BrowserEvent::Evaluation {
+                id: 1,
+                json: "not JSON".into(),
+            }
+        };
+        let (view, closed) = browser_fixture(&mut vm, vec![event])?;
+        if case == 1 {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        if case == 2 {
+            vm.get(&view)?
+                .browser
+                .as_ref()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .deadline = std::time::Instant::now();
+        }
+        assert!(invoke(
+            &mut vm,
+            "Landroid/webkit/WebView;",
+            "evaluateJavascript",
+            &[view.clone(), S("1".into()), N(0)]
+        )
+        .is_err());
+        assert!(vm.get(&view)?.browser.is_none());
+        assert_eq!(closed.load(Ordering::Relaxed), 1);
+    }
+    let mut vm = blank();
+    let (_, closed) = browser_fixture(&mut vm, vec![])?;
+    drop(vm);
+    assert_eq!(closed.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+#[test]
+fn browser_post_preserves_bytes_media_and_engine_cookies() -> Result<()> {
+    struct Web;
+    impl crate::Host for Web {
+        fn cookies(&self, _: &url::Url) -> Option<String> {
+            panic!("browser requests must not read application cookies")
+        }
+        fn get(&self, _: &url::Url, _: &crate::Headers, _: &AtomicBool) -> Result<crate::Response> {
+            bail!("unexpected GET")
+        }
+        fn browser_request(
+            &self,
+            verb: &str,
+            _: &url::Url,
+            headers: &crate::Headers,
+            body: &[u8],
+            _: &AtomicBool,
+        ) -> Result<crate::Response> {
+            assert_eq!(verb, "POST");
+            assert_eq!(
+                headers.get("content-type").map(String::as_str),
+                Some("application/octet-stream")
+            );
+            assert_eq!(body, [0, 255]);
+            assert_eq!(
+                headers.get("Cookie").map(String::as_str),
+                Some("session=browser")
+            );
+            Ok(crate::Response {
+                status: 201,
+                headers: Default::default(),
+                body: b"saved".to_vec(),
+            })
+        }
+    }
+    let mut vm = blank();
+    vm.host = Some(&Web);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let response = vm.browser_fetch(
+        "https://example.org/",
+        "POST",
+        [
+            ("content-type".into(), "application/octet-stream".into()),
+            ("Cookie".into(), "session=browser".into()),
+        ]
+        .into(),
+        vec![0, 255],
+        0,
+    )?;
+    assert_eq!(response.status, 201);
+    assert_eq!(response.body, b"saved");
+    assert!(vm
+        .browser_fetch("http://127.0.0.1/", "GET", Default::default(), vec![], 0)
+        .is_err());
+    Ok(())
+}
+
+#[test]
+fn browser_http_requires_an_explicit_isolated_host() -> Result<()> {
+    struct Legacy;
+    impl crate::Host for Legacy {
+        fn get(&self, _: &url::Url, _: &crate::Headers, _: &AtomicBool) -> Result<crate::Response> {
+            panic!("WebView must not fall back to the application HTTP client")
+        }
+    }
+    let mut vm = blank();
+    vm.host = Some(&Legacy);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    for verb in ["GET", "HEAD", "POST"] {
+        let error = vm
+            .browser_fetch("https://example.org/", verb, Default::default(), vec![], 0)
+            .err()
+            .expect("isolated HTTP must be unavailable")
+            .to_string();
+        assert!(
+            error.contains("isolated WebView HTTP host unavailable"),
+            "{verb}: {error}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn search_super_dispatch_does_not_reenter_override() -> Result<()> {
+    let (mut unit, mut method) = guest(5, &[0x7012, 0x000f]);
+    unit.data[2] = 5;
+    method.name = "getSearchAnime".into();
+    unit.methods.push(method);
+    unit.bodies
+        .insert("LTest;".into(), [("getSearchAnime".into(), vec![0])].into());
+    let mut program = Program::default();
+    program.units.push(unit);
+    program.test_class("LTest;", crate::dex::ANIME, 0);
+    let cancel = AtomicBool::new(false);
+    let mut vm = fixture(&program, &cancel);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let source = vm.alloc("LTest;")?;
+    let args = [N(1), S("query".into()), N(0), N(0)];
+    assert_eq!(vm.source_entry(&source, "getSearchAnime", &args)?, N(7));
+    let mut input = vec![source];
+    input.extend(args);
+    let error = invoke(&mut vm, crate::dex::ANIME, "getSearchAnime", &input)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("searchAnimeRequest"), "{error}");
+    Ok(())
+}
+
+#[test]
+fn webview_request_uri_and_virtual_viewport_reach_android_dispatch() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    for (text, path) in [
+        ("https://example.org/a%20b?q=1", "/a b"),
+        ("a/../b", "a/../b"),
+        ("//host/path", "/path"),
+    ] {
+        let uri = invoke(&mut vm, "Landroid/net/Uri;", "parse", &[S(text.into())])?;
+        assert_eq!(
+            invoke(&mut vm, "Landroid/net/Uri;", "getPath", &[uri])?,
+            S(path.into())
+        );
+    }
+    let request = vm.object(
+        "Landroid/webkit/WebResourceRequest;",
+        "url",
+        S("https://example.org/path".into()),
+    )?;
+    let uri = invoke(
+        &mut vm,
+        "Landroid/webkit/WebResourceRequest;",
+        "getUrl",
+        &[request],
+    )?;
+    assert_eq!(
+        invoke(&mut vm, "Landroid/net/Uri;", "toString", &[uri])?,
+        S("https://example.org/path".into())
+    );
+    let context = vm.alloc("Landroid/content/Context;")?;
+    let resources = invoke(
+        &mut vm,
+        "Landroid/content/Context;",
+        "getResources",
+        &[context.clone()],
+    )?;
+    let metrics = invoke(
+        &mut vm,
+        "Landroid/content/res/Resources;",
+        "getDisplayMetrics",
+        &[resources],
+    )?;
+    assert_eq!(
+        vm.field(
+            &metrics,
+            "Landroid/util/DisplayMetrics;:widthPixels",
+            "width"
+        )?,
+        &N(800)
+    );
+    let (view, _) = browser_fixture(&mut vm, vec![])?;
+    vm.set(&view, ":context", context.clone())?;
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Landroid/view/View;",
+            "getContext",
+            &[view.clone()]
+        )?,
+        context
+    );
+    invoke(
+        &mut vm,
+        "Landroid/view/View;",
+        "layout",
+        &[view.clone(), N(0), N(0), N(800), N(600)],
+    )?;
+    assert!(invoke(
+        &mut vm,
+        "Landroid/view/View;",
+        "layout",
+        &[view.clone(), N(0), N(0), N(4097), N(600)]
+    )
+    .is_err());
+    assert_eq!(vm.field(&view, ":width", "width")?, &N(800));
+    Ok(())
+}
+
+#[test]
+fn webview_interception_returns_guest_bytes_without_network() -> Result<()> {
+    struct Driver(std::sync::Arc<std::sync::Mutex<Vec<crate::Response>>>);
+    impl crate::Browser for Driver {
+        fn exchange(
+            &mut self,
+            command: crate::BrowserCommand,
+            _: &AtomicBool,
+            _: std::time::Instant,
+        ) -> Result<crate::BrowserEvent> {
+            Ok(match command {
+                crate::BrowserCommand::Navigate { url, .. } => crate::BrowserEvent::Request {
+                    id: 1,
+                    url,
+                    method: "GET".into(),
+                    headers: Default::default(),
+                    body: vec![],
+                    main_frame: true,
+                },
+                crate::BrowserCommand::Respond { response, .. } => {
+                    self.0.lock().unwrap().push(response);
+                    crate::BrowserEvent::Idle
+                }
+                _ => crate::BrowserEvent::Idle,
+            })
+        }
+        fn close(&mut self) {}
+    }
+    let (mut unit, mut method) = guest(3, &[0x0054, 0, 0x0011]);
+    unit.data[2] = 3;
+    method.name = "shouldInterceptRequest".into();
+    let mut field = Member::host("LTest;", "response");
+    field.key = "response".into();
+    unit.fields.push(field);
+    unit.methods.push(method);
+    unit.bodies.insert(
+        "LTest;".into(),
+        [("shouldInterceptRequest".into(), vec![0])].into(),
+    );
+    let mut program = Program::default();
+    program.units.push(unit);
+    program.test_class("LTest;", "Landroid/webkit/WebViewClient;", 0);
+    let cancel = AtomicBool::new(false);
+    let mut vm = fixture(&program, &cancel);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let client = vm.alloc("LTest;")?;
+    let bytes = vm.stream("Ljava/io/ByteArrayInputStream;", vec![0, 255, 128])?;
+    let response = vm.alloc("Landroid/webkit/WebResourceResponse;")?;
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebResourceResponse;",
+        "<init>",
+        &[
+            response.clone(),
+            S("application/octet-stream".into()),
+            N(0),
+            bytes,
+        ],
+    )?;
+    vm.set(&client, "response", response)?;
+    let (view, _) = browser_fixture(&mut vm, vec![])?;
+    let delivered = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    vm.get(&view)?
+        .browser
+        .as_ref()
+        .unwrap()
+        .lock()
+        .unwrap()
+        .driver = Some(Box::new(Driver(delivered.clone())));
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "setWebViewClient",
+        &[view.clone(), client],
+    )?;
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "loadUrl",
+        &[view, S("https://fixture.test/data".into())],
+    )?;
+    let delivered = delivered.lock().unwrap();
+    assert_eq!(delivered.len(), 1);
+    assert_eq!(delivered[0].body, [0, 255, 128]);
+    assert_eq!(delivered[0].status, 200);
+    Ok(())
+}
+
+#[test]
+fn webview_navigation_error_reaches_guest_client() -> Result<()> {
+    let (mut unit, mut method) = guest(4, &[0x035b, 0, 0x000e]);
+    unit.data[2] = 4;
+    method.name = "onReceivedError".into();
+    let mut field = Member::host("LTest;", "error");
+    field.key = "error".into();
+    unit.fields.push(field);
+    unit.methods.push(method);
+    unit.bodies.insert(
+        "LTest;".into(),
+        [("onReceivedError".into(), vec![0])].into(),
+    );
+    let mut program = Program::default();
+    program.units.push(unit);
+    program.test_class("LTest;", "Landroid/webkit/WebViewClient;", 0);
+    let cancel = AtomicBool::new(false);
+    let mut vm = fixture(&program, &cancel);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let client = vm.alloc("LTest;")?;
+    let (view, _) = browser_fixture(
+        &mut vm,
+        vec![crate::BrowserEvent::NavigationError {
+            url: "https://fixture.test/".into(),
+            method: "GET".into(),
+            code: -2,
+            description: "failed".into(),
+            main_frame: true,
+        }],
+    )?;
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "setWebViewClient",
+        &[view.clone(), client.clone()],
+    )?;
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "loadUrl",
+        &[view, S("https://fixture.test/".into())],
+    )?;
+    let error = vm.field(&client, "error", "callback")?.clone();
+    assert_eq!(
+        invoke(
+            &mut vm,
+            "Landroid/webkit/WebResourceError;",
+            "getErrorCode",
+            &[error]
+        )?,
+        N(-2)
+    );
+    Ok(())
+}
+
+#[test]
+fn stopping_webview_does_not_discard_queued_evaluations() -> Result<()> {
+    let mut vm = blank();
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let (view, closed) = browser_fixture(
+        &mut vm,
+        vec![crate::BrowserEvent::Evaluation {
+            id: 1,
+            json: "null".into(),
+        }],
+    )?;
+    vm.set(&view, ":evaluation:1", N(0))?;
+    invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "stopLoading",
+        &[view.clone()],
+    )?;
+    assert!(!vm.get(&view)?.fields.contains_key(":evaluation:1"));
+    assert_eq!(closed.load(Ordering::Relaxed), 0);
+    drop(vm);
+    assert_eq!(closed.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+#[test]
+fn webview_capability_count_and_cancel_are_checked_before_opening() -> Result<()> {
+    struct Unavailable;
+    impl crate::Host for Unavailable {
+        fn get(&self, _: &url::Url, _: &crate::Headers, _: &AtomicBool) -> Result<crate::Response> {
+            bail!("unexpected network")
+        }
+    }
+    struct Web(
+        std::cell::Cell<usize>,
+        std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    );
+    impl crate::Host for Web {
+        fn open_browser(&self) -> Result<Box<dyn crate::Browser>> {
+            self.0.set(self.0.get() + 1);
+            Ok(Box::new(TestBrowser {
+                events: Default::default(),
+                closed: self.1.clone(),
+            }))
+        }
+        fn get(&self, _: &url::Url, _: &crate::Headers, _: &AtomicBool) -> Result<crate::Response> {
+            bail!("unexpected network")
+        }
+    }
+    let closed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let host = Web(std::cell::Cell::new(0), closed.clone());
+    let cancel = AtomicBool::new(false);
+    let program = Program::default();
+    let mut vm = fixture(&program, &cancel);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let context = vm.alloc("Landroid/content/Context;")?;
+    let view = vm.alloc("Landroid/webkit/WebView;")?;
+    for host in [None, Some(&Unavailable as &dyn crate::Host)] {
+        vm.host = host;
+        let error = invoke(
+            &mut vm,
+            "Landroid/webkit/WebView;",
+            "<init>",
+            &[view.clone(), context.clone()],
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error.downcast_ref(),
+            Some(GuestException::Raised(
+                "Landroid/util/AndroidRuntimeException;",
+                _
+            ))
+        ));
+    }
+    vm.host = Some(&host);
+    cancel.store(true, Ordering::Relaxed);
+    assert!(invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "<init>",
+        &[view, context.clone()]
+    )
+    .is_err());
+    assert_eq!(host.0.get(), 0);
+    cancel.store(false, Ordering::Relaxed);
+    for _ in 0..4 {
+        let view = vm.alloc("Landroid/webkit/WebView;")?;
+        invoke(
+            &mut vm,
+            "Landroid/webkit/WebView;",
+            "<init>",
+            &[view, context.clone()],
+        )?;
+    }
+    let view = vm.alloc("Landroid/webkit/WebView;")?;
+    assert!(invoke(
+        &mut vm,
+        "Landroid/webkit/WebView;",
+        "<init>",
+        &[view, context]
+    )
+    .is_err());
+    assert_eq!(host.0.get(), 4);
+    drop(vm);
+    assert_eq!(closed.load(Ordering::Relaxed), 4);
+    Ok(())
+}
+
+#[test]
+fn annotated_media_callback_executes_guest_code_and_rejects_unexposed_calls() -> Result<()> {
+    let (mut unit, mut method) = guest(2, &[0x015b, 0, 0x000e]);
+    unit.data[2] = 2;
+    unit.data.resize(160, 0);
+    unit.data[76..80].copy_from_slice(&128u32.to_le_bytes());
+    unit.data[92..96].copy_from_slice(&112u32.to_le_bytes());
+    unit.data[136..140].copy_from_slice(&144u32.to_le_bytes());
+    unit.data[144..148].copy_from_slice(&1u32.to_le_bytes());
+    unit.data[148..150].copy_from_slice(&1u16.to_le_bytes());
+    unit.types = vec!["V".into(), "Ljava/lang/String;".into()];
+    method.name = "mediaFound".into();
+    method.shorty = Some("VL".into());
+    let mut field = Member::host("LTest;", "value");
+    field.key = "value".into();
+    unit.fields.push(field);
+    unit.methods.push(method);
+    unit.javascript.insert(0);
+    unit.bodies
+        .insert("LTest;".into(), [("mediaFound".into(), vec![0])].into());
+    let mut program = Program::default();
+    program.units.push(unit);
+    program.test_class("LTest;", "Ljava/lang/Object;", 0);
+    program.test_class("LChild;", "LTest;", 0);
+    let cancel = AtomicBool::new(false);
+    let mut vm = fixture(&program, &cancel);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let receiver = vm.alloc("LChild;")?;
+    for method in ["mediaFound", "notExposed"] {
+        vm.set(&receiver, "value", N(0))?;
+        let events = vec![
+            crate::BrowserEvent::Idle,
+            crate::BrowserEvent::JavascriptCall {
+                name: "media".into(),
+                method: method.into(),
+                arguments: vec!["https://fixture.invalid/video.m3u8".into()],
+            },
+        ];
+        let (view, closed) = browser_fixture(&mut vm, events)?;
+        invoke(
+            &mut vm,
+            "Landroid/webkit/WebView;",
+            "addJavascriptInterface",
+            &[view.clone(), receiver.clone(), S("media".into())],
+        )?;
+        let result = invoke(
+            &mut vm,
+            "Landroid/webkit/WebView;",
+            "loadUrl",
+            &[view.clone(), S("https://fixture.invalid/".into())],
+        );
+        if method == "mediaFound" {
+            result?;
+            assert_eq!(
+                vm.field(&receiver, "value", "guest result")?.text()?,
+                "https://fixture.invalid/video.m3u8"
+            );
+            invoke(&mut vm, "Landroid/webkit/WebView;", "destroy", &[view])?;
+        } else {
+            assert!(result.err().unwrap().to_string().contains("unexposed"));
+            assert_eq!(vm.field(&receiver, "value", "guest result")?, &N(0));
+        }
+        assert_eq!(closed.load(std::sync::atomic::Ordering::Relaxed), 1);
+    }
+    drop(vm);
+    let parent = &program.units[0].methods[0];
+    let mut override_method = parent.under("LChild;");
+    override_method.code = parent.code;
+    program.units[0].methods.push(override_method);
+    program.units[0].bodies.insert("LChild;".into(), [("mediaFound".into(), vec![1])].into());
+    let mut vm = fixture(&program, &cancel);
+    vm.bytes = 1 << 20;
+    vm.steps = 10000;
+    let receiver = vm.alloc("LChild;")?;
+    let (view, closed) = browser_fixture(&mut vm, vec![crate::BrowserEvent::Idle, crate::BrowserEvent::JavascriptCall {
+        name: "media".into(), method: "mediaFound".into(), arguments: vec!["https://fixture.invalid/video.m3u8".into()],
+    }])?;
+    invoke(&mut vm, "Landroid/webkit/WebView;", "addJavascriptInterface", &[view.clone(), receiver.clone(), S("media".into())])?;
+    assert!(invoke(&mut vm, "Landroid/webkit/WebView;", "loadUrl", &[view, S("https://fixture.invalid/".into())]).unwrap_err().to_string().contains("unexposed"));
+    assert_eq!(closed.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+#[test]
+fn an_empty_guest_jar_keeps_opaque_host_cookies_but_no_cookies_is_explicit() -> Result<()> {
+    struct Web(std::cell::RefCell<Vec<Option<String>>>);
+    impl crate::Host for Web {
+        fn get(&self, _: &url::Url, headers: &crate::Headers, _: &AtomicBool) -> Result<crate::Response> {
+            self.0.borrow_mut().push(headers.iter().find(|(k,_)| k.eq_ignore_ascii_case("cookie")).map(|(_,v)| v.clone()));
+            Ok(crate::Response { status: 200, headers: Default::default(), body: vec![] })
+        }
+    }
+    let web = Web(Default::default());
+    let mut vm = blank();
+    vm.host = Some(&web);
+    let call = vm.alloc("Lokhttp3/Call;")?;
+    let request = vm.object("Lokhttp3/Request;", "url", S("https://example.org/".into()))?;
+    let jar = vm.alloc("Lokhttp3/CookieJar;")?;
+    vm.set(&call, "request", request)?;
+    vm.set(&call, "cookieJar", jar.clone())?;
+    vm.exchange(&call, true)?;
+    vm.set(&jar, "name", S("NO_COOKIES".into()))?;
+    vm.exchange(&call, true)?;
+    assert_eq!(*web.0.borrow(), vec![None, Some(String::new())]);
     Ok(())
 }

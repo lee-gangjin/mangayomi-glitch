@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:isolate';
 
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import 'desktop_update_launch_glitch.dart';
+import 'linux_update_glitch.dart';
 
 const desktopUpdateFeedGlitch =
     'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/toonviewer-feed/latest.json';
@@ -30,16 +32,25 @@ class DesktopPackageGlitch {
   final String hash;
   final int build;
 
-  DesktopPackageGlitch(Map<String, dynamic> feed, String version, bool mac)
-    : url = Uri.parse(
-        '${(feed['packages'] as Map?)?[mac ? 'macos' : 'windows']?['url']}',
-      ),
-      size =
-          ((feed['packages'] as Map?)?[mac ? 'macos' : 'windows']?['size']
-              as int?) ??
-          0,
-      hash =
-          '${(feed['packages'] as Map?)?[mac ? 'macos' : 'windows']?['sha256']}',
+  DesktopPackageGlitch(
+    Map<String, dynamic> feed,
+    String version,
+    String platform,
+  ) : this._(
+        feed,
+        version,
+        platform,
+        (feed['packages'] as Map?)?[platform] as Map?,
+      );
+
+  DesktopPackageGlitch._(
+    Map<String, dynamic> feed,
+    String version,
+    String platform,
+    Map? package,
+  ) : url = Uri.parse('${package?['url']}'),
+      size = (package?['size'] as int?) ?? 0,
+      hash = '${package?['sha256']}',
       build = (feed['buildNumber'] as int?) ?? 0 {
     final origin = Uri.parse(desktopUpdateFeedGlitch);
     final isReleasePath =
@@ -57,10 +68,14 @@ class DesktopPackageGlitch {
         url.hasQuery ||
         url.hasFragment ||
         !isReleasePath ||
-        !RegExp(
-          r'^(mangayomi-glitch|ToonViewer)-[a-zA-Z0-9.\-]+-(macos|windows-x64)\.zip$',
-        ).hasMatch(url.pathSegments.last) ||
-        !url.path.endsWith(mac ? '-macos.zip' : '-windows-x64.zip') ||
+        !RegExp(switch (platform) {
+          'linux' =>
+            '^(mangayomi-glitch|ToonViewer)-v${RegExp.escape(version)}-linux-x86_64\\.AppImage\$',
+          'macos' =>
+            r'^(mangayomi-glitch|ToonViewer)-[a-zA-Z0-9.\-]+-macos\.zip$',
+          _ =>
+            r'^(mangayomi-glitch|ToonViewer)-[a-zA-Z0-9.\-]+-windows-x64\.zip$',
+        }).hasMatch(url.pathSegments.last) ||
         size <= 0 ||
         size > 1 << 30 ||
         build <= 0 ||
@@ -217,6 +232,21 @@ Future<void> verifyDesktopArchiveGlitch(
   }
 }
 
+Future<int> startUpdateHelperGlitch(
+  String work,
+  Future<int> Function() start,
+) async {
+  final ready = File(p.join(work, 'helper-ready'));
+  if (await ready.exists()) await ready.delete();
+  final helper = await start();
+  for (var i = 0; i < 100; i++) {
+    if (await ready.exists()) return helper;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  Process.killPid(helper);
+  throw const DesktopUpdateErrorGlitch('install');
+}
+
 class DesktopUpdaterGlitch {
   final _client = HttpClient()..badCertificateCallback = (_, _, _) => false;
   Directory? _work;
@@ -225,6 +255,9 @@ class DesktopUpdaterGlitch {
   bool handedOff = false;
   int? _helperPid;
   String? _target;
+  LinuxUpdateGlitch? _linux;
+  bool get canInstall => !Platform.isLinux || _linux?.canInstall == true;
+  Future<String> saveLinux(String directory) => _linux!.save(directory);
 
   Future<HttpClientResponse> _get(Uri uri) async {
     var current = uri;
@@ -264,6 +297,9 @@ class DesktopUpdaterGlitch {
   Future<void> prepare(String version, void Function(int, int) progress) async {
     _running = true;
     try {
+      if (Platform.isLinux && Abi.current() != Abi.linuxX64) {
+        throw const DesktopUpdateErrorGlitch('architecture');
+      }
       final response = await _get(Uri.parse(desktopUpdateFeedGlitch));
       final bytes = <int>[];
       await for (final chunk in response.timeout(const Duration(seconds: 20))) {
@@ -275,16 +311,24 @@ class DesktopUpdaterGlitch {
       final package = DesktopPackageGlitch(
         jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
         version,
-        Platform.isMacOS,
+        Platform.operatingSystem,
       );
-      _target = desktopInstallTargetGlitch(
-        await File(Platform.resolvedExecutable).resolveSymbolicLinks(),
-        Platform.isMacOS,
-      );
-      try {
-        _work = await createDesktopUpdateWorkGlitch(_target!, Platform.isMacOS);
-      } on FileSystemException {
-        throw const DesktopUpdateErrorGlitch('location');
+      if (Platform.isLinux) {
+        _linux = LinuxUpdateGlitch(package);
+        _work = await Directory.systemTemp.createTemp('.mangayomi-update-');
+      } else {
+        _target = desktopInstallTargetGlitch(
+          await File(Platform.resolvedExecutable).resolveSymbolicLinks(),
+          Platform.isMacOS,
+        );
+        try {
+          _work = await createDesktopUpdateWorkGlitch(
+            _target!,
+            Platform.isMacOS,
+          );
+        } on FileSystemException {
+          throw const DesktopUpdateErrorGlitch('location');
+        }
       }
       final work = _work!.path;
       final path = p.join(work, 'package.zip');
@@ -314,6 +358,15 @@ class DesktopUpdaterGlitch {
         throw const DesktopUpdateErrorGlitch('integrity');
       }
       progress(0, 0);
+      if (Platform.isLinux) {
+        await _linux!.prepare(_work!, path);
+        if (_linux!.canInstall) {
+          await _work!.delete(recursive: true);
+          _work = null;
+        }
+        _checkCancelled();
+        return;
+      }
       await Isolate.run(
         () => verifyDesktopArchiveGlitch(path, package.hash, Platform.isMacOS),
       );
@@ -380,32 +433,27 @@ class DesktopUpdaterGlitch {
 
   Future<void> install() async {
     _checkCancelled();
-    final work = _work!.path;
-    final ready = File(p.join(work, 'helper-ready'));
-    if (await ready.exists()) await ready.delete();
-    final helperPid = Platform.isMacOS
-        ? (await Process.start('/bin/sh', [
-            p.join(work, 'desktop_update_glitch.sh'),
-            work,
-            _target!,
-            '$pid',
-          ], mode: ProcessStartMode.detached)).pid
-        : await launchDesktopUpdateWindowsGlitch(
-            _powershell,
-            p.join(work, 'desktop_update_glitch.ps1'),
-            work,
-          );
-    _helperPid = helperPid;
-    for (var i = 0; i < 100; i++) {
-      if (await File(p.join(work, 'helper-ready')).exists()) {
-        handedOff = true;
-        return;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (Platform.isLinux) {
+      _helperPid = await _linux!.install();
+    } else {
+      final work = _work!.path;
+      _helperPid = await startUpdateHelperGlitch(
+        work,
+        () async => Platform.isMacOS
+            ? (await Process.start('/bin/sh', [
+                p.join(work, 'desktop_update_glitch.sh'),
+                work,
+                _target!,
+                '$pid',
+              ], mode: ProcessStartMode.detached)).pid
+            : await launchDesktopUpdateWindowsGlitch(
+                _powershell,
+                p.join(work, 'desktop_update_glitch.ps1'),
+                work,
+              ),
+      );
     }
-    Process.killPid(helperPid);
-    _helperPid = null;
-    throw const DesktopUpdateErrorGlitch('install');
+    handedOff = true;
   }
 
   void abortInstall() {
@@ -424,6 +472,7 @@ class DesktopUpdaterGlitch {
 
   Future<void> _clean() async {
     try {
+      await _linux?.clean();
       await _work?.delete(recursive: true);
     } on FileSystemException {
       _work = null;
@@ -448,6 +497,10 @@ Future<ProcessResult> _run(String executable, List<String> args) async {
 }
 
 Future<void> acknowledgeDesktopUpdateGlitch() async {
+  if (Platform.isLinux) {
+    await acknowledgeLinuxUpdateGlitch();
+    return;
+  }
   if (!Platform.isMacOS && !Platform.isWindows) return;
   final work = Platform.environment['MANGAYOMI_UPDATE_WORK'];
   if (work == null) return;

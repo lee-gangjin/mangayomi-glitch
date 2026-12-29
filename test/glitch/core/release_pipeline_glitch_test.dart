@@ -25,9 +25,10 @@ void main() {
       ['pages'],
     );
     expect(ci['testflight'], isNull);
-    expect((ci['test']['script'] as YamlList).take(4), [
+    expect((ci['test']['script'] as YamlList).take(5), [
       r'dart run tool/prepare_test_database_glitch.dart "$CI_PROJECT_DIR/build/test-native/libisar.so"',
       'clang++ -std=c++17 -shared -fPIC -DHAVE_LIBPNG lib/ffi/image_decoder.cpp -ldl -o build/test-native/libsubsampling_scale_image_view.so',
+      'clang++ -std=c++17 -pthread -DHAVE_LIBPNG tool/test_linux_image_decoder_glitch.cpp -ldl -o build/test-native/decoder-test && build/test-native/decoder-test test/glitch/modules/manga/reader/fixtures/janai_span_reference_glitch.png',
       r'export LD_LIBRARY_PATH="$CI_PROJECT_DIR/build/test-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
       r'flutter test --no-pub --concurrency=4 $(dart run tool/test_bundles_glitch.dart)',
     ]);
@@ -261,11 +262,19 @@ void main() {
         );
       Process.runSync('chmod', ['+x', '$root/usr/bin/mangayomi-glitch']);
       Directory('$root/run').createSync();
+      Directory('$root/usr/fallback/libgtk-3.so.0').createSync(recursive: true);
+      final ldconfig = File('$root/host/ldconfig')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('#!/bin/sh\n');
+      Process.runSync('chmod', ['+x', ldconfig.path]);
       Future<String> launch(Map<String, String> environment) async {
         final result = await Process.run(
           'sh',
           [run.path],
-          environment: {'PATH': Platform.environment['PATH']!, ...environment},
+          environment: {
+            'PATH': '$root/host:${Platform.environment['PATH']}',
+            ...environment,
+          },
           includeParentEnvironment: false,
         );
         return (result.stdout as String).trim();
@@ -310,6 +319,17 @@ void main() {
         'ibus|/own',
       );
       expect(await launch({'GTK_IM_MODULE': 'ibus'}), 'ibus|');
+      ldconfig.writeAsStringSync(
+        '#!/bin/sh\necho "libgtk-3.so.0 (libc6,x86-64) => /lib64/libgtk-3.so.0"\n',
+      );
+      expect(
+        await launch({
+          'XDG_RUNTIME_DIR': '$root/run',
+          'WAYLAND_DISPLAY': 'w',
+          'GTK_IM_MODULE': 'fcitx',
+        }),
+        'fcitx|',
+      );
     } finally {
       await directory.delete(recursive: true);
     }

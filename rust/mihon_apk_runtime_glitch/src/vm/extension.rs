@@ -4,6 +4,15 @@ impl Vm<'_> {
     pub(super) fn extension(&mut self, m: &Member, args: &[V], depth: usize) -> Result<V> {
         let class = &*m.class;
         match (class, &*m.name, args) {
+            (HTTP | ANIME | PARSED | PARSED_ANIME, name @ ("fetchPopularManga" | "fetchPopularAnime" | "fetchLatestUpdates"), [source, page]) => {
+                let entry = match name {
+                    "fetchPopularManga" => "getPopularManga",
+                    "fetchPopularAnime" => "getPopularAnime",
+                    _ => "getLatestUpdates",
+                };
+                let value = self.source_default(source, entry, &[page.clone(), N(0)])?;
+                return self.collection("Lrx/Observable;", vec![value]);
+            }
             (class, key @ ("isIncluded" | "isExcluded" | "isIgnored"), [r])
                 if class.ends_with("Filter$TriState;") =>
             {

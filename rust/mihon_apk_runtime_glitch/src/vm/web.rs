@@ -2,6 +2,15 @@ use super::*;
 
 impl Vm<'_> {
     pub(super) fn web(&mut self, m: &Member, args: &[V], depth: usize) -> Result<V> {
+        if let Some(value) = self.sockets(m, args)? {
+            return Ok(value);
+        }
+        if let Some(value) = self.webview(m, args, depth)? {
+            return Ok(value);
+        }
+        if let Some(value) = self.live_jsoup(m, args)? {
+            return Ok(value);
+        }
         let class = &*m.class;
         match (class, &*m.name, args) {
             ("Lokhttp3/HttpUrl;", "port", [r]) => {

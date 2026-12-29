@@ -41,6 +41,7 @@ void main() {
   for (final path in files) {
     final text = File(path).readAsStringSync();
     if (_alone.contains(path) ||
+        text.contains('RustLib.init(') ||
         text.contains(RegExp('^@', multiLine: true)) ||
         !text.contains(
           RegExp(r'^void main\(\) (async )?\{', multiLine: true),

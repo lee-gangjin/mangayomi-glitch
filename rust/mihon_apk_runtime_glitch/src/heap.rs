@@ -397,6 +397,11 @@ impl<'a> Vm<'a> {
             }
         }
         *result = R(moved[top]);
+        for (index, object) in self.heap.iter().enumerate().skip(mark) {
+            if let Some(node) = &object.dom {
+                node.register(index);
+            }
+        }
         self.gc.clean = end;
     }
     fn shorten(&mut self, end: usize) {

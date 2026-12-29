@@ -44,7 +44,7 @@ class GlobalSearchScreen extends ConsumerStatefulWidget {
 }
 
 class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
-  String _query = "";
+  late String _query = widget.search ?? ""; // GLITCH
   final _textEditingController = TextEditingController();
   late final bool _showNSFW = ref.read(showNSFWStateProvider);
   final _fetchGate = FetchGate(3);
@@ -75,21 +75,30 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   @override
   void initState() {
     super.initState();
-    _textEditingController.text = widget.search ?? "";
+    _textEditingController.text = _query; // GLITCH
+  }
+
+  void _search(String value) {
+    if (_query == value) return;
+    setState(() {
+      _query = value;
+      _nothingToShow.clear();
+    });
   }
 
   void _reportNothingToShow(Source source, String reason) {
     final id = source.id;
     if (id == null || _nothingToShow[id] == reason) return;
+    final query = _query; // GLITCH
     // Reported from the child's build, so defer the parent rebuild a frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _nothingToShow[id] = reason);
+      if (mounted && _query == query) setState(() => _nothingToShow[id] = reason); // GLITCH
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final query = _query.isNotEmpty ? _query : widget.search ?? "";
+    final query = _query; // GLITCH
 
     return Scaffold(
       appBar: AppBar(
@@ -100,23 +109,10 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
             onPressed: () {
               Navigator.pop(context);
             },
-            onFieldSubmitted: (value) async {
-              if (!(_query == _textEditingController.text)) {
-                setState(() {
-                  _query = "";
-                });
-                // Yield a frame so the empty state is rendered before re-querying
-                await WidgetsBinding.instance.endOfFrame;
-                setState(() {
-                  _query = value;
-                });
-              }
-            },
+            onFieldSubmitted: _search, // GLITCH
             onSuffixPressed: () {
               _textEditingController.clear();
-              setState(() {
-                _query = "";
-              });
+              _search('');
             },
             controller: _textEditingController,
           ),
@@ -229,7 +225,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               ListTile(
                 dense: true,
                 onTap: () {
-                  final q = _query.isNotEmpty ? _query : widget.search ?? "";
+                  final q = _query; // GLITCH
                   Navigator.push(
                     context,
                     createRoute(
@@ -306,14 +302,12 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   Future<void> _init() async {
     // Throttled: with many sources installed, letting every row fire its
     // isolate call the moment it's built is what made this screen laggy.
-    await widget.fetchGate.acquire();
+    final gate = widget.fetchGate; // GLITCH
+    await gate.acquire();
     // A new query replaces every row, and the ones still queued for the old
     // one have nothing left to show.
-    if (!mounted) {
-      widget.fetchGate.release();
-      return;
-    }
     try {
+      if (!mounted) return;
       _errorMessage = "";
       // No query: same "Popular" request the source's own tab makes, so an
       // empty global search reads as a discovery feed rather than a blank
@@ -344,7 +338,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
         });
       }
     } finally {
-      widget.fetchGate.release();
+      gate.release(); // GLITCH
     }
   }
 

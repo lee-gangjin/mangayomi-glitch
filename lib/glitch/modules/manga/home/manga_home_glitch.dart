@@ -21,13 +21,17 @@ mixin _BrowseMetadataStateGlitch on ConsumerState<MangaHomeScreen> {
     listingCancellationGlitch.cancel();
     listingCancellationGlitch = GlitchRequestCancellation();
     _listingKey = key;
+    _stateGlitch
+      .._mangaList.clear()
+      .._page = 1
+      .._hasNextPage = true
+      .._isLoading = false;
   }
 
   @override
   void initState() {
     super.initState();
     final state = _stateGlitch;
-    state.filters = [];
     state._isFiltering =
         widget.genre != null || widget.initialFiltersGlitch != null;
     if (widget.isSearch || state._isFiltering) state._selectedIndex = 2;
@@ -113,12 +117,6 @@ mixin _BrowseMetadataStateGlitch on ConsumerState<MangaHomeScreen> {
     }
   }
 
-  VoidCallback? resetFiltersCallbackGlitch(
-    BuildContext context,
-    StateSetter update,
-  ) =>
-      () => resetFiltersGlitch(context, update);
-
   Future<void> resetFiltersGlitch(
     BuildContext context,
     StateSetter update,
@@ -188,16 +186,6 @@ extension _BrowsePagingGlitch on _MangaHomeScreenState {
     openingGenreGlitch = false;
   }
 
-  bool Function(MPages?) listingGuardGlitch() {
-    final key = listingKeyGlitch;
-    final cancellation = listingCancellationGlitch;
-    return (pages) =>
-        pages == null ||
-        !mounted ||
-        key != listingKeyGlitch ||
-        !identical(cancellation, listingCancellationGlitch);
-  }
-
   Widget? prepareBuildGlitch(BuildContext context) {
     if (!metadataReadyGlitch && needsMetadataGlitch) {
       return metadataLoadingGlitch(context);
@@ -210,77 +198,18 @@ extension _BrowsePagingGlitch on _MangaHomeScreenState {
     final previousMetadata = _metadataKey;
     await prepareMetadataGlitch();
     if (mounted && previousMetadata != _metadataKey) {
-      update(() {
-        _mangaList.clear();
-        _page = 1;
-        _hasNextPage = true;
-        _isLoading = false;
-      });
+      update(() => prepareListingGlitch(listingKeyGlitch, force: true));
     }
-  }
-
-  Future<MPages?> _reloadListingGlitch() {
-    if (usesFiltersGlitch) {
-      final provider = searchProvider(
-        cancellation: listingCancellationGlitch,
-        source: source,
-        query: _query,
-        page: 1,
-        filterList: filters,
-      );
-      return ref.read(provider.future);
-    }
-    if (_selectedIndex == 1) {
-      final provider = getLatestUpdatesProvider(
-        source: source,
-        cancellation: listingCancellationGlitch,
-        page: 1,
-      );
-      return ref.read(provider.future);
-    }
-    final provider = getPopularProvider(
-      source: source,
-      cancellation: listingCancellationGlitch,
-      page: 1,
-    );
-    return ref.read(provider.future);
   }
 
   Future<void> refreshListingGlitch(StateSetter update) async {
-    _mangaList.clear();
-    update(() {
-      _page = 1;
-      _hasNextPage = true;
-      _isLoading = false;
-    });
-    prepareListingGlitch(listingKeyGlitch, force: true);
+    update(() => prepareListingGlitch(listingKeyGlitch, force: true));
     // The widget subscribes to the new cancellation key before its auto-disposed future is read, even when a cached result completes at once.
     final request = listingCancellationGlitch;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !identical(request, listingCancellationGlitch)) return;
     try {
-      await _reloadListingGlitch();
+      await ref.read(_listing(1).future);
     } catch (_) {}
-  }
-
-  Future<void> loadMoreGlitch(StateSetter update, BuildContext context) async {
-    final key = listingKeyGlitch;
-    final cancellation = listingCancellationGlitch;
-    bool current() =>
-        mounted &&
-        key == listingKeyGlitch &&
-        identical(cancellation, listingCancellationGlitch);
-    try {
-      final value = await _loadMore();
-      if (current() && value != null) {
-        update(() => _mangaList.addAll(value.list));
-      }
-    } catch (error) {
-      if (context.mounted && current() && error is! GlitchRequestCancelled) {
-        toastError(error, source: 'browse list');
-      }
-    } finally {
-      if (current()) update(() => _isLoading = false);
-    }
   }
 }

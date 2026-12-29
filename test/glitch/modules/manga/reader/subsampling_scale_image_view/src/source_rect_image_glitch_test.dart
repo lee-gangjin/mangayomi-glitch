@@ -40,7 +40,10 @@ void main() {
         ),
       );
       expect(split, same(provider));
-      expect(whole, isA<ResizeImage>());
+      final capped = whole as ResizeImage;
+      expect(capped.width, tester.view.physicalSize.width * 2);
+      expect(capped.height, isNull);
+      expect(capped.allowUpscaling, isFalse);
     },
   );
 

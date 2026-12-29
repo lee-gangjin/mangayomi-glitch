@@ -18,12 +18,24 @@ impl Vm<'_> {
                     | "Ljava/util/HashSet;"
                     | "Ljava/util/LinkedHashSet;"
                     | "Ljava/util/concurrent/ConcurrentHashMap$KeySetView;"
-            ) || class == "Ljava/util/Collection;"
-                && self.dex.derives(&self.get(set)?.class, "Ljava/util/Set;")
+            ) || matches!(
+                class,
+                "Ljava/util/Collection;" | "Lkotlin/collections/CollectionsKt;"
+            ) && self.dex.derives(&self.get(set)?.class, "Ljava/util/Set;")
             {
+                if matches!(
+                    &*m.name,
+                    "addAll" | "remove" | "removeAll" | "retainAll" | "clear"
+                ) {
+                    self.check_set_mutable(set)?;
+                }
                 match (&*m.name, rest) {
                     ("<init>", []) => return Ok(N(0)),
                     ("<init>", [N(n)]) if *n >= 0 => return Ok(N(0)),
+                    ("<init>", [N(_)]) => bail!(GuestException::Raised(
+                        "Ljava/lang/IllegalArgumentException;",
+                        "negative capacity"
+                    )),
                     ("<init>", [N(n), N(f)]) if *n >= 0 && f32::from_bits(*f as u32) > 0.0 => {
                         return Ok(N(0))
                     }
@@ -47,7 +59,18 @@ impl Vm<'_> {
                         }
                         return Ok(N(found.is_some() as i64));
                     }
-                    ("size", []) => return Ok(N(self.get(set)?.items.len() as i64)),
+                    (op @ ("removeAll" | "retainAll"), [other]) => {
+                        let values = self.copy_items(other)?;
+                        let mut items = self.copy_items(set)?;
+                        self.tick(items.len() * values.len(), "set budget")?;
+                        let before = items.len();
+                        items.retain(|v| {
+                            self.place_of(values.iter(), v).is_some() == (op == "retainAll")
+                        });
+                        self.edit(set)?.items = items;
+                        return Ok(N((self.get(set)?.items.len() != before) as i64));
+                    }
+                    ("size" | "getSize", []) => return Ok(N(self.get(set)?.items.len() as i64)),
                     ("isEmpty", []) => return Ok(N(self.get(set)?.items.is_empty() as i64)),
                     ("clear", []) => {
                         self.edit(set)?.items.clear();
@@ -58,6 +81,11 @@ impl Vm<'_> {
             }
         }
         match (class, &*m.name, args) {
+            ("Ljava/util/Iterator;", "remove", [r]) => {
+                let source = self.field(r, "source", "bad iterator")?.clone();
+                self.check_set_mutable(&source)?;
+                return self.common(m, args, depth);
+            }
             ("Ljava/util/List;" | "Ljava/util/Collection;", "stream" | "parallelStream", [r]) => {
                 let items = self.copy_items(r)?;
                 return self.collection("Ljava/util/stream/Stream;", items);

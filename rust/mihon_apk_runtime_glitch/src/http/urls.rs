@@ -17,6 +17,28 @@ impl Vm<'_> {
             ("Landroid/net/Uri;", "parse", [S(value)]) => {
                 self.object("Landroid/net/Uri;", "url", S(value.clone()))?
             }
+            ("Landroid/net/Uri;", "getPath", [r]) => {
+                let text = self.field(r, "url", "URI")?.text()?;
+                let path = text.split(['?', '#']).next().unwrap_or_default();
+                let path = match path.split_once(':') {
+                    Some((scheme, rest)) if !scheme.contains('/') => {
+                        if !rest.starts_with('/') {
+                            return Ok(Some(N(0)));
+                        }
+                        rest
+                    }
+                    _ => path,
+                };
+                let path = if let Some(authority) = path.strip_prefix("//") {
+                    authority.find('/').map_or("", |at| &authority[at..])
+                } else {
+                    path
+                };
+                S(percent_encoding::percent_decode_str(path)
+                    .decode_utf8_lossy()
+                    .into_owned()
+                    .into())
+            }
             ("Landroid/net/Uri;", "buildUpon", [r]) => {
                 let builder = self.alloc("Landroid/net/Uri$Builder;")?;
                 self.set(&builder, "url", self.field(r, "url", "URI")?.clone())?;

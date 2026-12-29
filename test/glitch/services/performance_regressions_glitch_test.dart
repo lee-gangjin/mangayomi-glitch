@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/repositories/chapter_query_glitch.dart';
+import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/glitch/modules/history/providers/history_data_glitch.dart';
 import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
@@ -148,7 +148,7 @@ void main() {
       final linked = timer.elapsedMicroseconds;
       timer.reset();
       for (var i = 0; i < 10; i++) {
-        expect(loadChaptersForMangaGlitch(db, i + 1).length, 200);
+        expect(chapterRepository.getAllByMangaId(i + 1).length, 200);
       }
       debugPrint(
         'PERF_LINK pass=$pass linked_us=$linked indexed_us=${timer.elapsedMicroseconds}',
@@ -222,10 +222,10 @@ void main() {
         Chapter(id: 11, mangaId: null, name: 'orphan'),
       ];
       db.writeTxnSync(() => db.chapters.putAllSync(rows));
-      expect(loadChaptersForMangaGlitch(db, 1).map((c) => c.id), [9, 10]);
-      expect(loadChaptersForMangaGlitch(db, null).single.id, 11);
+      expect(chapterRepository.getAllByMangaId(1).map((c) => c.id), [9, 10]);
+      expect(chapterRepository.getAllByMangaId(null), isEmpty);
       expect(
-        (await watchChaptersForMangaGlitch(db, 1).first).map((c) => c.id),
+        (await chapterRepository.watchByMangaId(1).first).map((c) => c.id),
         [9, 10],
       );
     },

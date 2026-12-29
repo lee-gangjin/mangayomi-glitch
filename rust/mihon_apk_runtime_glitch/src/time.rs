@@ -1,6 +1,8 @@
 use crate::vm::{GuestException, Vm, V, V::*};
 use anyhow::{bail, ensure, Context, Result};
-use chrono::{format::StrftimeItems, DateTime, Datelike, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{
+    format::StrftimeItems, DateTime, Datelike, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc,
+};
 use chrono_tz::Tz;
 
 pub(crate) fn chrono_pattern(
@@ -13,7 +15,25 @@ pub(crate) fn chrono_pattern(
     let mut out = String::new();
     let mut quoted = false;
     while let Some(c) = chars.next() {
-        if c == '\'' {
+        if c == '\u{3}' && !quoted {
+            for c in chars.by_ref() {
+                if c == '\u{4}' {
+                    break;
+                }
+                if c == '%' {
+                    out.push(c);
+                }
+                out.push(c);
+            }
+        } else if c == '\u{1}' && !quoted {
+            out.push(c);
+            for c in chars.by_ref() {
+                out.push(c);
+                if c == '\u{2}' {
+                    break;
+                }
+            }
+        } else if c == '\'' {
             if (strict || !quoted) && chars.next_if_eq(&c).is_some() {
                 out.push(c)
             } else {
@@ -67,6 +87,198 @@ fn pattern(src: &str) -> Result<String> {
     })
 }
 
+fn reduced_range(field: &str) -> Result<(i64, i64)> {
+    Ok(match field {
+        "YEAR" => (-999_999_999, 999_999_999),
+        "YEAR_OF_ERA" => (1, 1_000_000_000),
+        "MONTH_OF_YEAR" => (1, 12),
+        "DAY_OF_MONTH" => (1, 31),
+        "DAY_OF_YEAR" => (1, 366),
+        "HOUR_OF_DAY" => (0, 23),
+        "MINUTE_OF_HOUR" | "SECOND_OF_MINUTE" => (0, 59),
+        _ => bail!("unsupported reduced date field {field}"),
+    })
+}
+
+fn reduced_value(at: NaiveDateTime, field: &str) -> Result<i64> {
+    Ok(match field {
+        "YEAR" => at.year().into(),
+        "YEAR_OF_ERA" => at.year_ce().1.into(),
+        "MONTH_OF_YEAR" => at.month().into(),
+        "DAY_OF_MONTH" => at.day().into(),
+        "DAY_OF_YEAR" => at.ordinal().into(),
+        "HOUR_OF_DAY" => at.hour().into(),
+        "MINUTE_OF_HOUR" => at.minute().into(),
+        "SECOND_OF_MINUTE" => at.second().into(),
+        _ => bail!("unsupported reduced date field {field}"),
+    })
+}
+
+/// Characters the builder uses to mark its own parts of a pattern.
+fn unreserved(text: &str) -> Result<()> {
+    ensure!(
+        !text.contains(['\u{1}', '\u{2}', '\u{3}', '\u{4}']),
+        "reserved date token"
+    );
+    Ok(())
+}
+
+struct Reduced<'a> {
+    field: &'a str,
+    width: usize,
+    max: usize,
+    base: i64,
+    date_only: bool,
+    absolute: bool,
+}
+
+impl<'a> Reduced<'a> {
+    fn decode(text: &'a str) -> Result<(Self, &'a str)> {
+        let (spec, tail) = text.split_once('\u{2}').context("reduced date token")?;
+        let mut parts = spec.split(',');
+        let field = parts.next().context("reduced field")?;
+        let width = parts.next().context("reduced width")?.parse()?;
+        let max = parts.next().context("reduced max width")?.parse()?;
+        let base = parts.next().context("reduced base")?.parse()?;
+        let mode = parts.next();
+        let date_only = mode == Some("date");
+        let absolute = mode == Some("absolute");
+        Ok((
+            Self {
+                field,
+                width,
+                max,
+                base,
+                date_only,
+                absolute,
+            },
+            tail,
+        ))
+    }
+
+    fn read<'b>(
+        &self,
+        text: &'b str,
+        parsed: &mut chrono::format::Parsed,
+        reserve: usize,
+    ) -> Result<&'b str> {
+        ensure!(!self.date_only, "date has no time field");
+        let count = text
+            .bytes()
+            .take_while(u8::is_ascii_digit)
+            .count()
+            .saturating_sub(reserve)
+            .min(self.max);
+        ensure!(count >= self.width, "reduced date width");
+        let mut value: i64 = text[..count].parse()?;
+        if count == self.width && !self.absolute {
+            let range = 10_i64.pow(self.width as u32);
+            let base = self.base - self.base % range;
+            value = if self.base > 0 {
+                base + value
+            } else {
+                base - value
+            };
+            if value < self.base {
+                value += range;
+            }
+        }
+        match self.field {
+            "YEAR" | "YEAR_OF_ERA" => {
+                ensure!(
+                    self.field != "YEAR_OF_ERA" || value > 0,
+                    "invalid year of era"
+                );
+                parsed.set_year(value)
+            }
+            "MONTH_OF_YEAR" => parsed.set_month(value),
+            "DAY_OF_MONTH" => parsed.set_day(value),
+            "DAY_OF_YEAR" => parsed.set_ordinal(value),
+            "HOUR_OF_DAY" => parsed.set_hour(value),
+            "MINUTE_OF_HOUR" => parsed.set_minute(value),
+            "SECOND_OF_MINUTE" => parsed.set_second(value),
+            _ => bail!("unsupported reduced date field"),
+        }?;
+        Ok(&text[count..])
+    }
+
+    fn print(&self, at: NaiveDateTime) -> Result<String> {
+        ensure!(
+            !self.date_only,
+            GuestException::Raised(
+                "Ljava/time/temporal/UnsupportedTemporalTypeException;",
+                "date has no time field"
+            )
+        );
+        let value = reduced_value(at, self.field)?;
+        if self.absolute {
+            ensure!(
+                value >= 0 && value.to_string().len() <= self.width,
+                GuestException::Raised("Ljava/time/DateTimeException;", "date value exceeds width")
+            );
+            return Ok(format!("{value:0width$}", width = self.width));
+        }
+        let width = if (self.base..self.base + 10_i64.pow(self.width as u32)).contains(&value) {
+            self.width
+        } else {
+            self.max
+        };
+        Ok(format!(
+            "{:0min$}",
+            value.abs() % 10_i64.pow(width as u32),
+            min = self.width
+        ))
+    }
+}
+
+fn parse_reduced(parsed: &mut chrono::format::Parsed, mut text: &str, mut fmt: &str) -> Result<()> {
+    while let Some((prefix, tail)) = fmt.split_once('\u{1}') {
+        text = chrono::format::parse_and_remainder(parsed, text, StrftimeItems::new(prefix))?;
+        let (reduced, tail) = Reduced::decode(tail)?;
+        let mut adjacent = tail;
+        let mut reserve = 0;
+        if reduced.width != reduced.max {
+            loop {
+                if let Some(tail) = adjacent.strip_prefix('\u{1}') {
+                    let (next, tail) = Reduced::decode(tail)?;
+                    if next.width != next.max {
+                        break;
+                    }
+                    reserve += next.width;
+                    adjacent = tail;
+                    continue;
+                }
+                if !adjacent.starts_with('%') {
+                    break;
+                }
+                let width = match adjacent.as_bytes().get(1) {
+                    Some(b'm' | b'd' | b'H' | b'I' | b'M' | b'S' | b'y') => 2,
+                    Some(b'Y') => 4,
+                    _ => break,
+                };
+                reserve += width;
+                adjacent = &adjacent[2..];
+            }
+        }
+        text = reduced.read(text, parsed, reserve)?;
+        fmt = tail;
+    }
+    chrono::format::parse(parsed, text, StrftimeItems::new(fmt))?;
+    Ok(())
+}
+
+fn format_reduced(mut fmt: &str, at: NaiveDateTime) -> Result<String> {
+    let mut out = String::new();
+    while let Some((prefix, tail)) = fmt.split_once('\u{1}') {
+        out.push_str(prefix);
+        let (reduced, tail) = Reduced::decode(tail)?;
+        out.push_str(&reduced.print(at)?);
+        fmt = tail;
+    }
+    out.push_str(fmt);
+    Ok(out)
+}
+
 /// Fields the text leaves out are filled from `defaults`, as `parseDefaulting` does.
 /// The offset in seconds comes along when the text states one.
 fn parse_local(
@@ -88,7 +300,7 @@ fn parse_local(
         }
         let read = || -> Option<(NaiveDateTime, Option<i32>)> {
             let mut parsed = chrono::format::Parsed::new();
-            chrono::format::parse(&mut parsed, text, StrftimeItems::new(&template)).ok()?;
+            parse_reduced(&mut parsed, text, &template).ok()?;
             for (field, value) in defaults {
                 // A field the text already has refuses another value and keeps its own.
                 let _ = match *field {
@@ -107,6 +319,14 @@ fn parse_local(
             if template.contains("%Y") && parsed.year().is_some_and(|year| year < 1000) {
                 return None;
             }
+            if template.contains('\u{1}') {
+                if let (Some(year), Some(month), Some(day)) =
+                    (parsed.year(), parsed.month(), parsed.day())
+                {
+                    let first = NaiveDate::from_ymd_opt(year, month, 1)?;
+                    parsed.day = Some(day.min(first.num_days_in_month().into()));
+                }
+            }
             let at = if date {
                 parsed.to_naive_date().ok()?.and_hms_opt(0, 0, 0)?
             } else {
@@ -121,7 +341,7 @@ fn parse_local(
     bail!("invalid local date")
 }
 
-const DAYS: [&str; 7] = [
+pub(crate) const DAYS: [&str; 7] = [
     "MONDAY",
     "TUESDAY",
     "WEDNESDAY",
@@ -159,6 +379,12 @@ pub(crate) fn zone_shift(zone: &str, ms: i64) -> Result<i64> {
 }
 
 impl Vm<'_> {
+    fn append_pattern(&mut self, builder: &V, part: &str) -> Result<V> {
+        let next = format!("{}{part}", self.field(builder, "pattern", "bad date")?.text()?);
+        ensure!(next.len() <= 128, "date pattern length");
+        self.set(builder, "pattern", S(next.into()))?;
+        Ok(builder.clone())
+    }
     fn zoned(&mut self, instant: i64, zone: &V) -> Result<V> {
         let tz = self.field(zone, "name", "time zone")?.text()?;
         let tz = tz.parse::<Tz>().context("unknown time zone")?;
@@ -199,10 +425,89 @@ impl Vm<'_> {
                 return Ok(r.clone())
             }
             ("Ljava/time/format/DateTimeFormatterBuilder;", "appendPattern", [r, S(p)]) => {
-                let old = field(r, "pattern")?.text()?;
-                ensure!(old.len() + p.len() <= 128, "date pattern length");
-                self.set(r, "pattern", S(format!("{old}{p}").into()))?;
-                return Ok(r.clone());
+                unreserved(p)?;
+                return self.append_pattern(r, p);
+            }
+            ("Ljava/time/format/DateTimeFormatterBuilder;", "appendLiteral", [r, literal]) => {
+                let text = match literal {
+                    S(s) => s.to_string(),
+                    N(n) => char::from_u32(*n as u32)
+                        .context("invalid date literal")?
+                        .to_string(),
+                    _ => bail!("invalid date literal"),
+                };
+                unreserved(&text)?;
+                return self.append_pattern(r, &format!("\u{3}{text}\u{4}"));
+            }
+            ("Ljava/time/format/DateTimeFormatterBuilder;", "appendValue", [r, of, N(width)]) => {
+                if *of == N(0) {
+                    bail!(GuestException::Null("field"));
+                }
+                ensure!(
+                    (1..=19).contains(width),
+                    GuestException::Raised(
+                        "Ljava/lang/IllegalArgumentException;",
+                        "invalid date width"
+                    )
+                );
+                let name = field(of, "name")?.text()?;
+                reduced_range(name)?;
+                let part = format!("\u{1}{name},{width},{width},0,absolute\u{2}");
+                return self.append_pattern(r, &part);
+            }
+            (
+                "Ljava/time/format/DateTimeFormatterBuilder;",
+                "appendValueReduced",
+                [r, of, N(width), N(max), base],
+            ) => {
+                if *of == N(0) {
+                    bail!(GuestException::Null("field"));
+                }
+                let name = field(of, "name")?.text()?;
+                ensure!(
+                    (1..=10).contains(width) && (*width..=10).contains(max),
+                    GuestException::Raised(
+                        "Ljava/lang/IllegalArgumentException;",
+                        "invalid reduced width"
+                    )
+                );
+                let (low, high) = reduced_range(name)?;
+                let date_only = matches!(base, R(_))
+                    && matches!(name, "HOUR_OF_DAY" | "MINUTE_OF_HOUR" | "SECOND_OF_MINUTE");
+                let base = match base {
+                    N(value) => {
+                        ensure!(
+                            (low..=high).contains(value),
+                            GuestException::Raised(
+                                "Ljava/lang/IllegalArgumentException;",
+                                "invalid reduced base"
+                            )
+                        );
+                        ensure!(
+                            *value + 10_i64.pow(*max as u32) <= i32::MAX as i64,
+                            GuestException::Raised(
+                                "Ljava/time/DateTimeException;",
+                                "reduced range exceeds int"
+                            )
+                        );
+                        *value
+                    }
+                    R(_) => {
+                        ensure!(
+                            &*self.get(base)?.class == "Ljava/time/LocalDate;",
+                            "unsupported reduced chronology"
+                        );
+                        if date_only {
+                            0
+                        } else {
+                            reduced_value(local(base)?, name)?
+                        }
+                    }
+                    _ => bail!("unsupported reduced base"),
+                };
+                let date_only = if date_only { ",date" } else { "" };
+                let part = format!("\u{1}{name},{width},{max},{base}{date_only}\u{2}");
+                return self.append_pattern(r, &part);
             }
             (
                 "Ljava/time/format/DateTimeFormatterBuilder;",
@@ -216,7 +521,9 @@ impl Vm<'_> {
             ("Ljava/time/format/DateTimeFormatterBuilder;", "toFormatter", [r, ..])
             | ("Ljava/time/format/DateTimeFormatter;", "ofPattern", [r, ..]) => {
                 let p = if matches!(r, S(_)) {
-                    r.text()?
+                    let p = r.text()?;
+                    unreserved(p)?;
+                    p
                 } else {
                     field(r, "pattern")?.text()?
                 };
@@ -282,6 +589,23 @@ impl Vm<'_> {
                         .timestamp_millis(),
                 )
             }
+            ("Ljava/time/LocalDate;", "of", [N(year), N(month), N(day)]) => {
+                let at = i32::try_from(*year)
+                    .ok()
+                    .and_then(|y| {
+                        NaiveDate::from_ymd_opt(
+                            y,
+                            u32::try_from(*month).ok()?,
+                            u32::try_from(*day).ok()?,
+                        )
+                    })
+                    .and_then(|d| d.and_hms_opt(0, 0, 0))
+                    .ok_or(GuestException::Raised(
+                        "Ljava/time/DateTimeException;",
+                        "invalid date",
+                    ))?;
+                (class, at.and_utc().timestamp_millis())
+            }
             ("Ljava/time/LocalDate;", "atStartOfDay", [r]) => {
                 ("Ljava/time/LocalDateTime;", millis(r)?)
             }
@@ -335,6 +659,15 @@ impl Vm<'_> {
             }
             ("Ljava/time/DayOfWeek;", "getValue", [r]) => {
                 return Ok(N(field(r, "ordinal")?.num()? + 1))
+            }
+            ("Ljava/time/DayOfWeek;", "ordinal", [r]) => return Ok(field(r, "ordinal")?.clone()),
+            ("Ljava/time/DayOfWeek;", "values", []) => {
+                let mut values = Vec::new();
+                for name in DAYS {
+                    let value = self.constant(class, name)?;
+                    values.push(value);
+                }
+                return self.collection("[Ljava/time/DayOfWeek;", values);
             }
             ("Ljava/time/DayOfWeek;", "getDisplayName", [r, style, locale]) => {
                 let name = field(r, "name")?.text()?;
@@ -468,9 +801,15 @@ impl Vm<'_> {
                     Some(own) => {
                         let at = fields.get("instant").map_or(millis(r), V::num)?;
                         let at = DateTime::from_timestamp_millis(at).context("date range")?;
-                        write!(&mut text, "{}", at.with_timezone(&zone(own)?).format(&fmt))
+                        let at = at.with_timezone(&zone(own)?);
+                        let fmt = format_reduced(&fmt, at.naive_local())?;
+                        write!(&mut text, "{}", at.format(&fmt))
                     }
-                    None => write!(&mut text, "{}", local(r)?.format(&fmt)),
+                    None => {
+                        let at = local(r)?;
+                        let fmt = format_reduced(&fmt, at)?;
+                        write!(&mut text, "{}", at.format(&fmt))
+                    }
                 }
                 .context("invalid date output")?;
                 self.spend(text.len(), "date output limit")?;

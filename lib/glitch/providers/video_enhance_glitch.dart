@@ -255,6 +255,22 @@ String? planarHwdecWantedGlitch(
     ? planarHwdecGlitch
     : null;
 
+const memoryHwdecGlitch = 'auto-copy';
+
+String? filterHwdecGlitch(
+  T Function<T>(ProviderListenable<T>) read,
+  String requested,
+  bool cpuDeband, [
+  VideoPlatformGlitch? platform,
+]) =>
+    (platform ?? VideoPlatformGlitch.current) == VideoPlatformGlitch.linux &&
+        !requested.endsWith('-copy') &&
+        (cpuDeband ||
+            read(videoInterpolationModeProviderGlitch).asData?.value.filter !=
+                null)
+    ? memoryHwdecGlitch
+    : null;
+
 Future<File> _settingFileGlitch(String name) async =>
     File('${(await getApplicationSupportDirectory()).path}/$name');
 

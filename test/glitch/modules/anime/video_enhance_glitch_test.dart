@@ -47,6 +47,8 @@ class _Android extends Fake implements AndroidVideoController {
   @override
   final configuration = const VideoControllerConfiguration(vo: 'gpu-next');
   @override
+  bool softwareFallbackGlitch = false;
+  @override
   StreamSubscription<VideoParams>? videoParamsSubscription;
   Future<void> close() async {
     await videoParamsSubscription?.cancel();
@@ -172,6 +174,90 @@ class _Controller extends Fake implements VideoController {
   late final platform = Completer<PlatformVideoController>()..complete(android);
   @override
   ValueNotifier<Rect?> get rect => android.rect;
+}
+
+class _LinuxMpv extends _Mpv {
+  _LinuxMpv(String hwdec) {
+    values['hwdec'] = hwdec;
+  }
+  final filters = <String>[];
+  final decoders = <String>[];
+  Future<void> Function(String)? fps;
+  bool refuse = false;
+
+  bool get _inMemory =>
+      values['hwdec'] == 'no' || values['hwdec']!.endsWith('-copy');
+
+  @override
+  Future<void> setProperty(
+    String property,
+    String value, {
+    bool waitForInitialization = true,
+  }) async {
+    if (property == 'hwdec') {
+      decoders.add(value);
+      if (!value.endsWith('-copy') && value != 'no' && filters.isNotEmpty) {
+        fail('direct decoding came back while a filter still ran');
+      }
+    }
+    await super.setProperty(property, value);
+  }
+
+  @override
+  Future<void> observeProperty(
+    String property,
+    Future<void> Function(String) listener, {
+    bool waitForInitialization = true,
+  }) async {
+    if (property != 'container-fps') return;
+    fps = listener;
+    await listener('24.000000');
+  }
+
+  @override
+  Future<void> command(
+    List<String> command, {
+    bool waitForInitialization = true,
+  }) async {
+    if (command[1] == 'remove') return filters.clear();
+    if (refuse) throw StateError('refused');
+    expect(_inMemory, isTrue, reason: 'mpv disables this filter on GPU frames');
+    filters.add(command[2]);
+  }
+}
+
+class _LinuxPlayer extends Fake implements Player {
+  _LinuxPlayer(String hwdec) : platform = _LinuxMpv(hwdec);
+  @override
+  final _Streams stream = _Streams();
+  @override
+  final _LinuxMpv platform;
+  @override
+  PlayerState state = const PlayerState();
+}
+
+class _LinuxOutput extends Fake implements PlatformVideoController {
+  _LinuxOutput(bool hardware)
+    : configuration = VideoControllerConfiguration(
+        enableHardwareAcceleration: hardware,
+      );
+  @override
+  final VideoControllerConfiguration configuration;
+  @override
+  bool softwareFallbackGlitch = false;
+}
+
+class _LinuxController extends Fake implements VideoController {
+  _LinuxController(bool hardware)
+    : platform = Completer()..complete(_LinuxOutput(hardware));
+  @override
+  final Completer<PlatformVideoController> platform;
+  @override
+  final rect = ValueNotifier<Rect?>(null);
+  @override
+  Future<void> get waitUntilFirstFrameRendered async {}
+  @override
+  Future<void> setSize({int? width, int? height}) async {}
 }
 
 void main() {
@@ -646,6 +732,122 @@ void main() {
         await settles('/mine.glsl', '1920x1080', 'mediacodec', within: 9);
         runtime.close();
         await player.stream.close();
+      });
+      BotToast.cleanAll();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Linux decodes into memory only while a CPU filter needs the frames',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('video_filter_glitch');
+      final oldPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Paths(dir.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = oldPaths;
+        dir.deleteSync(recursive: true);
+      });
+      late WidgetRef ref;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            builder: BotToastInit(),
+            home: Consumer(
+              builder: (_, value, _) {
+                ref = value;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        const off = VideoInterpolationModeGlitch.off;
+        const on = VideoInterpolationModeGlitch.framerate;
+        await ref.read(videoInterpolationModeProviderGlitch.future);
+        Future<void> pick(VideoInterpolationModeGlitch mode) async {
+          await ref
+              .read(videoInterpolationModeProviderGlitch.notifier)
+              .set(mode);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+
+        Future<_LinuxMpv> open(
+          String chosen, {
+          bool hardware = true,
+          bool deband = false,
+          VideoPlatformGlitch platform = VideoPlatformGlitch.linux,
+        }) async {
+          final started = playbackHwdecGlitch(
+            chosen,
+            hardware,
+            filterHwdecGlitch(ref.read, chosen, deband, platform),
+          );
+          final player = _LinuxPlayer(started);
+          final controller = _LinuxController(hardware);
+          final runtime = VideoEnhanceRuntimeGlitch(
+            ref,
+            player,
+            controller: controller,
+            hwdec: () => chosen,
+            copyDecoder: started != chosen,
+            cpuDeband: deband,
+            platform: platform,
+          );
+          addTearDown(() async {
+            runtime.close();
+            controller.rect.dispose();
+            await player.stream.close();
+          });
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          return player.platform;
+        }
+
+        final live = await open('auto');
+        expect(live.decoders, isEmpty);
+        await pick(on);
+        expect(live.filters, ['@glitchfi:framerate=fps=48.000']);
+        expect(live.values['hwdec'], 'auto-copy');
+        await live.fps!('30.000000');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(live.filters, ['@glitchfi:framerate=fps=60.000']);
+        expect(live.decoders, ['auto-copy']);
+        await pick(off);
+        expect(live.filters, isEmpty);
+        expect(live.decoders, ['auto-copy', 'auto']);
+
+        await pick(on);
+        final next = await open('nvdec');
+        expect(next.filters, hasLength(1));
+        expect(next.decoders, isEmpty);
+        expect(next.values['hwdec'], 'auto-copy');
+        final disabled = await open('no');
+        final copied = await open('nvdec-copy');
+        final both = await open('auto', deband: true);
+        await pick(off);
+        expect(next.values['hwdec'], 'nvdec');
+        expect(disabled.values['hwdec'], 'no');
+        expect(disabled.decoders, isEmpty);
+        expect(copied.decoders, isEmpty);
+        expect(both.filters, isEmpty);
+        expect(both.values['hwdec'], 'auto-copy');
+        expect(both.decoders, isEmpty);
+
+        final refused = await open('auto')
+          ..refuse = true;
+        await pick(on);
+        expect(refused.values['hwdec'], 'auto');
+        await pick(off);
+        final software = await open('auto', hardware: false, deband: true);
+        expect(software.decoders, isEmpty);
+        expect(software.values['hwdec'], 'auto');
+        final windows = await open(
+          'auto',
+          deband: true,
+          platform: VideoPlatformGlitch.windows,
+        );
+        expect(windows.values['hwdec'], 'auto');
       });
       BotToast.cleanAll();
       await tester.pumpAndSettle();

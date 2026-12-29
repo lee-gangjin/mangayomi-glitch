@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ffi';
 
 import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
@@ -7,7 +6,6 @@ import 'package:mangayomi/repositories/source_preference_repository.dart';
 import 'package:mangayomi/services/extension_preferences_service.dart';
 
 import 'package:crypto/crypto.dart';
-import 'package:ffi/ffi.dart';
 import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/installed_extensions_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/extension_preferences_glitch.dart';
@@ -46,6 +44,8 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/http/m_client.dart';
+
+import '../../eval/mihon/native_library_glitch.dart';
 
 const _settingsEntity = '{"kind":"settings","url":"glitch"}';
 const _compatKey = 'client.e2ee.ai_api_key.openai_compatible';
@@ -447,14 +447,7 @@ void main() {
           sha256.convert(File(apk).readAsBytesSync()).toString(),
           '5f2a425b6ed0801758fa3ad0117e9bee5c4604093d333b0802a1630df4678082',
         );
-        final ptr = Platform.environment['MIHON_TEST_LIBRARY']!.toNativeUtf8();
-        final load = DynamicLibrary.process()
-            .lookupFunction<
-              Pointer<Void> Function(Pointer<Utf8>, Int32),
-              Pointer<Void> Function(Pointer<Utf8>, int)
-            >('dlopen');
-        expect(load(ptr, 10), isNot(nullptr));
-        malloc.free(ptr);
+        loadNativeLibraryGlitch(Platform.environment['MIHON_TEST_LIBRARY']!);
       }
       int downloads = 0;
       int catalogs = 0;

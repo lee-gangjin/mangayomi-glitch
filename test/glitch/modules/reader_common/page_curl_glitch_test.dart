@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
 import 'package:mangayomi/glitch/modules/reader_common/page_physics_glitch.dart';
+import 'package:mangayomi/glitch/services/app_exit_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 const _size = Size(800, 600);
@@ -847,6 +848,67 @@ void main() {
     expect(curl.pair, isNull);
     expect(curl.images, isEmpty);
     expect(curl.composited, isNull);
+    expect(curl.shader, isNull);
+  });
+
+  testWidgets('a turn stopped under the finger lets go of its page images', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(_size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.runAsync(PageCurlGlitch.load);
+    final controller = PageController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_reader(controller));
+    final curl = PageCurlGlitch.of(controller);
+    final gesture = await tester.startGesture(const Offset(780, 560));
+    await gesture.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-500, -60));
+    await tester.pump();
+    await tester.pump();
+    expect(curl.shader, isNotNull);
+
+    AppExitGlitch.clearing.value = true;
+    addTearDown(() => AppExitGlitch.clearing.value = false);
+    await tester.pumpWidget(_reader(controller));
+    expect(curl.shader, isNull);
+    await gesture.moveBy(const Offset(-50, 0));
+    await tester.pump();
+    expect(curl.shader, isNull);
+    expect(curl.images, isEmpty);
+
+    AppExitGlitch.clearing.value = false;
+    await gesture.moveBy(const Offset(-50, 0));
+    await tester.pump();
+    await tester.pump();
+    expect(curl.shader, isNotNull);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(controller.page, 1);
+  });
+
+  testWidgets('a reader closed during a turn lets go of its page images', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(_size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.runAsync(PageCurlGlitch.load);
+    final controller = PageController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_reader(controller));
+    final curl = PageCurlGlitch.of(controller);
+    PageCurlGlitch.turn(controller, 1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    final shader = curl.shader!;
+    expect(shader.debugDisposed, false);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+    expect(curl.shader, isNull);
+    expect(shader.debugDisposed, true);
   });
 
   testWidgets('a page that takes the place of another still turns', (

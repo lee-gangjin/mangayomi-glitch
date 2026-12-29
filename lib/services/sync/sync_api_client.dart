@@ -7,7 +7,8 @@
 // Deliberately knows nothing about Isar or Riverpod - it only turns
 // (server, token, body) into a decoded JSON response or a refusal, so it can be
 // exercised without a database or a widget tree.
-import 'package:mangayomi/glitch/services/sync/sync_api_client_glitch.dart'; // GLITCH
+import 'dart:isolate'; // GLITCH
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -46,20 +47,31 @@ class SyncApiClient {
     Map<String, dynamic> body,
   ) async {
     // GLITCH
-    return glitchPostSync(_http, server, accessToken, body);
-    // ignore: dead_code
+    final rows = body.values.whereType<List>().fold<int>(
+      0,
+      (count, list) => count + list.length,
+    );
+    Uint8List encode() => utf8.encode(jsonEncode(body));
+    final encoded = rows < 200 ? encode() : await Isolate.run(encode);
     final response = await _http.post(
       Uri.parse('$server/api/sync/v1'),
       headers: {
         'Content-Type': 'application/json',
         'Cookie': 'id=$accessToken',
       },
-      body: jsonEncode(body),
+      body: encoded, // GLITCH
     );
     if (response.statusCode != 200) {
       throw SyncRefused.fromBody(response.statusCode, response.bodyBytes);
     }
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    // GLITCH
+    return _decode(response.bodyBytes);
+  }
+
+  static Future<Map<String, dynamic>> _decode(Uint8List bytes) async {
+    Map<String, dynamic> decode() =>
+        jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    return bytes.length < 32 * 1024 ? decode() : Isolate.run(decode);
   }
 
   Map<String, String?>? decodeCursors(Object? raw) {

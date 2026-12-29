@@ -49,6 +49,7 @@ pub struct Dex {
     pub public_fields: HashMap<Text, Vec<Text>>,
     pub methods: Vec<Member>,
     pub bridges: std::collections::HashSet<usize>,
+    pub(crate) javascript: std::collections::HashSet<usize>,
     pub(crate) bodies: HashMap<Text, HashMap<Text, Vec<usize>>>,
 }
 fn uleb(b: &[u8], p: &mut usize) -> Result<usize> {
@@ -73,6 +74,35 @@ fn table(b: &[u8], p: usize, size: usize) -> Result<impl Iterator<Item = usize>>
     );
     Ok((0..count).map(move |i| start + size * i))
 }
+fn javascript_methods(b: &[u8], directory: usize, types: &[Text], budget: &mut usize) -> Result<std::collections::HashSet<usize>> {
+    let mut found = std::collections::HashSet::new();
+    if directory == 0 { return Ok(found); }
+    let fields = u32at(b, directory + 4)?;
+    let methods = u32at(b, directory + 8)?;
+    ensure!(fields <= 65536 && methods <= 65536, "annotation directory limit");
+    *budget = budget.checked_sub(methods).context("annotation budget")?;
+    let start = directory + 16 + fields * 8;
+    for n in 0..methods {
+        let method = u32at(b, start + n * 8)?;
+        let set = u32at(b, start + n * 8 + 4)?;
+        if set == 0 { continue; }
+        let count = u32at(b, set)?;
+        ensure!(count <= 256, "annotation set limit");
+        *budget = budget.checked_sub(count).context("annotation budget")?;
+        for a in 0..count {
+            let annotation = u32at(b, set + 4 + a * 4)?;
+            let visibility = *b.get(annotation).context("annotation visibility")?;
+            let mut p = annotation + 1;
+            let ty = types.get(uleb(b, &mut p)?).context("annotation type")?;
+            if visibility == 1 && &**ty == "Landroid/webkit/JavascriptInterface;" {
+                ensure!(uleb(b, &mut p)? == 0, "JavascriptInterface annotation elements");
+                found.insert(method);
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// The `encoded_array` a class starts its static fields with.
 fn static_values(b: &[u8], mut p: usize, strings: &[Text]) -> Result<Vec<Option<V>>> {
     let mut out = vec![];
@@ -232,9 +262,12 @@ impl Dex {
         let mut public_fields: HashMap<Text, Vec<Text>> = HashMap::new();
         let mut methods = members(88)?;
         let mut bridges = std::collections::HashSet::new();
+        let mut javascript = std::collections::HashSet::new();
+        let mut annotation_budget = 262144usize;
         let mut remaining = 262144usize;
         for i in table(b, 96, 32)? {
             let owner = types.get(u32at(b, i)?).context("bad class")?;
+            let annotated = javascript_methods(b, u32at(b, i + 20)?, &types, &mut annotation_budget)?;
             let mut p = u32at(b, i + 24)?;
             if p == 0 {
                 continue;
@@ -283,6 +316,9 @@ impl Dex {
                         "bad method definition"
                     );
                     ensure!(access & 0x100 == 0, "unsupported native method");
+                    if access & 1 != 0 && access & 8 == 0 && code != 0 && annotated.contains(&idx) {
+                        javascript.insert(idx);
+                    }
                     if access & 0x40 != 0 {
                         bridges.insert(idx);
                     }
@@ -307,10 +343,11 @@ impl Dex {
             default_statics,
             methods,
             bridges,
+            javascript,
         })
     }
     // Shorties collapse arrays and objects to L, so full descriptors are compared, across DEX units too.
-    fn prototype(&self, method: usize) -> Result<Vec<&str>> {
+    pub(crate) fn prototype(&self, method: usize) -> Result<Vec<&str>> {
         let b = &self.data;
         let id = u16at(b, u32at(b, 92)? + method * 8 + 2)?;
         let proto = u32at(b, 76)? + id * 12;
@@ -386,6 +423,17 @@ pub struct Program {
     classes: HashMap<Text, Class>,
 }
 impl Program {
+    #[cfg(test)]
+    pub(crate) fn test_class(&mut self, class: &str, parent: &str, unit: usize) {
+        self.classes.insert(
+            class.into(),
+            Class {
+                unit,
+                parent: parent.into(),
+                interfaces: vec![],
+            },
+        );
+    }
     pub fn load(files: Vec<Vec<u8>>) -> Result<Self> {
         let mut p = Self::default();
         for data in files {
@@ -522,7 +570,10 @@ impl Program {
             }
             if matches!(
                 class,
-                "Ljava/util/Set;" | "Ljava/util/HashSet;" | "Ljava/util/LinkedHashSet;"
+                "Ljava/util/Set;"
+                    | "Ljava/util/HashSet;"
+                    | "Ljava/util/LinkedHashSet;"
+                    | "Lkotlin/collections/builders/SetBuilder;"
             ) && matches!(
                 base,
                 "Ljava/util/Set;" | "Ljava/util/Collection;" | "Ljava/lang/Iterable;"
@@ -801,6 +852,7 @@ impl Program {
             public_fields: Default::default(),
             methods: vec![],
             bridges: Default::default(),
+            javascript: Default::default(),
             bodies: Default::default(),
         };
         let mut program = Self::default();
@@ -864,6 +916,26 @@ impl Program {
 mod tests {
     use super::*;
     #[test]
+    fn javascript_annotations_require_runtime_visibility_and_a_bounded_set() -> Result<()> {
+        let mut bytes = vec![0; 96];
+        bytes[24..28].copy_from_slice(&1u32.to_le_bytes());
+        bytes[32..36].copy_from_slice(&7u32.to_le_bytes());
+        bytes[36..40].copy_from_slice(&64u32.to_le_bytes());
+        bytes[64..68].copy_from_slice(&1u32.to_le_bytes());
+        bytes[68..72].copy_from_slice(&80u32.to_le_bytes());
+        bytes[80] = 1;
+        let types = vec!["Landroid/webkit/JavascriptInterface;".into()];
+        assert_eq!(javascript_methods(&bytes, 16, &types, &mut 2)?, [7].into());
+        assert!(javascript_methods(&bytes, 16, &types, &mut 1).is_err());
+        bytes[80] = 0;
+        assert!(javascript_methods(&bytes, 16, &types, &mut 2)?.is_empty());
+        bytes[80] = 1;
+        bytes[82] = 1;
+        assert!(javascript_methods(&bytes, 16, &types, &mut 2).is_err());
+        assert!(javascript_methods(&bytes[..70], 16, &types, &mut 2).is_err());
+        Ok(())
+    }
+    #[test]
     fn static_values_keep_their_sign_and_order() -> Result<()> {
         // int -2, long 300, true, null, string 0, then an array nothing here reads.
         let bytes = [
@@ -915,7 +987,8 @@ fn throwable_parent(class: &str) -> Option<&'static str> {
         "Lkotlinx/serialization/MissingFieldException;"
         | "Lkotlinx/serialization/json/internal/JsonDecodingException;"
         | "Lkotlinx/serialization/UnknownFieldException;" => SERIAL,
-        "Ljava/time/format/DateTimeParseException;" => "Ljava/time/DateTimeException;",
+        "Ljava/time/format/DateTimeParseException;"
+        | "Ljava/time/temporal/UnsupportedTemporalTypeException;" => "Ljava/time/DateTimeException;",
         "Ljava/io/IOException;" => "Ljava/lang/Exception;",
         c if c.ends_with("Exception;")
             && (c.starts_with("Ljava/io/") || c.starts_with("Ljava/net/")) =>
