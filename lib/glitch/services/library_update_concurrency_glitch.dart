@@ -33,8 +33,8 @@ class LibraryUpdateConfigGlitch {
     this.perSource = libraryUpdatePerSourceDefaultGlitch,
     this.hideToast = false,
     this.refreshOnOpen = false,
-    this.smartUpdate = true,
-    this.smartSkipFinished = true,
+    this.smartUpdate = false,
+    this.smartSkipFinished = false,
   });
 
   final int concurrency;
@@ -71,8 +71,8 @@ class LibraryUpdateConfigGlitch {
         ),
         hideToast: json['hide_toast'] == true,
         refreshOnOpen: json['refresh_on_open'] == true,
-        smartUpdate: json['smart_update'] != false,
-        smartSkipFinished: json['smart_skip_finished'] != false,
+        smartUpdate: json['smart_update'] == true,
+        smartSkipFinished: json['smart_skip_finished'] == true,
       );
 
   Map<String, dynamic> toJson() => {

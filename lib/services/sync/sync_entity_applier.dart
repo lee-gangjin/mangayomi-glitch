@@ -372,7 +372,10 @@ class SyncEntityApplier {
       ..chapterName = wire['chapterName'] as String?
       ..date = (wire['date'] as int?)?.toString() ?? ''
       ..updatedAt = incoming;
-    final chapterLocal = _chapterByUrlAndMangaId('', mangaLocal.id!);
+    final chapterName = wire['chapterName'] as String?;
+    final chapterLocal = (chapterName == null || chapterName.isEmpty)
+        ? null
+        : _chapterByNameAndMangaId(chapterName, mangaLocal.id!);
     if (chapterLocal == null) {
       isar.updates.putSync(update);
     } else {
@@ -457,12 +460,12 @@ class SyncEntityApplier {
       .linkEqualTo(link)
       .findFirstSync();
 
-  static Chapter? _chapterByUrlAndMangaId(String url, int mangaId) => isar
+  static Chapter? _chapterByNameAndMangaId(String name, int mangaId) => isar
       .chapters
       .where()
       .mangaIdEqualToAnyIsRead(mangaId)
       .filter()
-      .urlEqualTo(url)
+      .nameEqualTo(name)
       .findFirstSync();
 
   static Track? _trackByClientId(int clientId) =>

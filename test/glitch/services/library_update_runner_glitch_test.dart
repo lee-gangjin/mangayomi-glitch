@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
 import 'package:mangayomi/glitch/services/library_update_runner_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -155,5 +156,19 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('smart update flags default to false for full updates', () {
+    expect(LibraryUpdateConfigGlitch.defaults.smartUpdate, isFalse);
+    expect(LibraryUpdateConfigGlitch.defaults.smartSkipFinished, isFalse);
+    final decoded = LibraryUpdateConfigGlitch.fromJson(const {});
+    expect(decoded.smartUpdate, isFalse);
+    expect(decoded.smartSkipFinished, isFalse);
+    final enabled = LibraryUpdateConfigGlitch.fromJson(const {
+      'smart_update': true,
+      'smart_skip_finished': true,
+    });
+    expect(enabled.smartUpdate, isTrue);
+    expect(enabled.smartSkipFinished, isTrue);
   });
 }

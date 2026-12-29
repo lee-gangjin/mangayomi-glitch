@@ -58,5 +58,6 @@ final _updateRevisionGlitchProvider = StreamProvider.autoDispose<int>(
   (ref) => collectionRevisionsGlitch(ref, [
     app.isar.updates.watchLazy(),
     app.isar.mangas.watchLazy(),
+    app.isar.chapters.watchLazy(),
   ]),
 );

@@ -96,13 +96,15 @@ Future<LibraryUpdateResult?> runLibraryUpdateWithDownloadsGlitch({
   required String itemtype,
   required bool Function() cancelled,
   required Future<int> Function(Manga, Set<int?>) queueNewChapters,
+  bool bypassSmartSkip = false,
   void Function(int, int, int)? onProgress,
 }) async {
   await ref.read(libraryUpdateConfigGlitchProvider.notifier).ready;
   final config = ref.read(libraryUpdateConfigGlitchProvider);
   final settings = settingsRepository.current;
   final nowMs = DateTime.now().millisecondsSinceEpoch;
-  final targets = (config.smartUpdate || config.smartSkipFinished)
+  final targets =
+      !bypassSmartSkip && (config.smartUpdate || config.smartSkipFinished)
       ? [
           for (final manga in mangaList)
             if (!shouldSmartSkipMangaGlitch(

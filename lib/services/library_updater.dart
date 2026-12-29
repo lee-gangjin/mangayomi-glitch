@@ -67,6 +67,7 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
     required List<Manga> mangaList,
     required String itemtype,
     bool wholeLibrary = false,
+    bool bypassSmartSkip = false,
     void Function(int done, int failed, int total)? onProgress,
   }) async {
     final glitchResult = await runLibraryUpdateWithDownloadsGlitch( // GLITCH
@@ -75,6 +76,7 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
       itemtype: itemtype,
       cancelled: () => state.cancelRequested,
       queueNewChapters: _queueNewChapters,
+      bypassSmartSkip: bypassSmartSkip,
       onProgress: onProgress,
     );
     if (glitchResult != null) return glitchResult; // GLITCH

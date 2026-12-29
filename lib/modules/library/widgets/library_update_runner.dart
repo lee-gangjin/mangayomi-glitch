@@ -39,6 +39,7 @@ Future<void> updateLibrary({
         mangaList: mangaList,
         itemtype: itemtype,
         wholeLibrary: wholeLibrary,
+        bypassSmartSkip: true,
         onProgress: (done, failed, total) {
           if (!context.mounted) return;
           ref.libraryUpdateToastGlitch( // GLITCH
