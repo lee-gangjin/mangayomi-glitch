@@ -1,5 +1,13 @@
 const architectureImportsGlitch = <(String, String)>{
   (
+    'lib/glitch/services/source_read_context_glitch.dart',
+    'package:mangayomi/repositories/db.dart',
+  ),
+  (
+    'lib/glitch/services/source_read_progress_glitch.dart',
+    'package:mangayomi/repositories/db.dart',
+  ),
+  (
     'lib/glitch/eval/mihon/jellyfin_origin_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),

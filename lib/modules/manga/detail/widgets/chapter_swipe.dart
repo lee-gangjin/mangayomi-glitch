@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -126,7 +127,7 @@ Future<void> performChapterSwipeAction(
     case ChapterSwipeAction.toggleRead:
       chapter.isRead = !chapter.isRead!;
       if (!chapter.isRead!) chapter.lastPageRead = "1";
-      await chapterRepository.save(chapter);
+      await chapterRepository.putReadGlitch([chapter]); // GLITCH
     case ChapterSwipeAction.download:
       if (_isDownloaded(chapter)) {
         await chapter.deleteDownloadedFiles();

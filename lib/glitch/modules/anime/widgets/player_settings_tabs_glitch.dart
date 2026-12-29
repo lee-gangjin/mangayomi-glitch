@@ -11,10 +11,8 @@ class PlayerSettingsTabsGlitch extends StatefulWidget {
     required this.child,
     this.expanded = false,
     this.tabsFocusNode,
-    this.sourceId,
   });
   final Widget child;
-  final int? sourceId;
   final bool expanded;
   final FocusNode? tabsFocusNode;
 
@@ -73,7 +71,7 @@ class _PlayerSettingsTabsGlitchState extends State<PlayerSettingsTabsGlitch>
             type: MaterialType.transparency,
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(ShioriSpace.s12),
-              child: VideoEnhanceSectionGlitch(sourceId: widget.sourceId),
+              child: const VideoEnhanceSectionGlitch(),
             ),
           );
     Widget bar = TabBar(

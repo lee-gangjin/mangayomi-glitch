@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/models/source_read_progress_glitch.dart';
+
 import 'dart:convert';
 
 import 'package:isar_community/isar.dart';
@@ -758,6 +760,7 @@ class LiveSyncApplyGlitch {
 
   void _put<T>(IsarCollection<T> collection, T object) {
     final old = collection.getSync(collection.schema.getId(object));
+    stampChapterReadGlitch(object, old);
     if (old == null ||
         jsonEncode(LiveSyncJournalGlitch.value(old as Object)) !=
             jsonEncode(LiveSyncJournalGlitch.value(object as Object))) {

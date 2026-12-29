@@ -1,4 +1,9 @@
 class MChapter {
+  // GLITCH
+  bool? isRead;
+  String? lastPageRead;
+  String? readAt;
+
   String? name;
 
   String? url;
@@ -20,6 +25,10 @@ class MChapter {
   String? duration;
 
   MChapter({
+    // GLITCH
+    this.isRead,
+    this.lastPageRead,
+    this.readAt,
     this.name,
     this.url,
     this.dateUpload,
@@ -32,6 +41,10 @@ class MChapter {
   });
   factory MChapter.fromJson(Map<String, dynamic> json) {
     return MChapter(
+      // GLITCH
+      isRead: json['isRead'] is bool ? json['isRead'] : null,
+      lastPageRead: json['lastPageRead'] is String ? json['lastPageRead'] : json['lastPageRead'] == null ? null : '',
+      readAt: json['readAt'] is String ? json['readAt'] : json['readAt'] == null ? null : '',
       name: json['name'],
       url: json['url'],
       dateUpload: json['dateUpload'],
@@ -44,6 +57,10 @@ class MChapter {
     );
   }
   Map<String, dynamic> toJson() => {
+    // GLITCH
+    'isRead': isRead,
+    'lastPageRead': lastPageRead,
+    'readAt': readAt,
     'name': name,
     'url': url,
     'dateUpload': dateUpload,

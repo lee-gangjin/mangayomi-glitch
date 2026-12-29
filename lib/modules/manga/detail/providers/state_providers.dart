@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
@@ -281,7 +282,7 @@ class ChapterSetIsReadState extends _$ChapterSetIsReadState {
       chapter.manga.value = manga;
       allChapters.add(chapter);
     }
-    chapterRepository.putAll(allChapters);
+    chapterRepository.putReadGlitch(allChapters); // GLITCH
     ref.read(isLongPressedStateProvider.notifier).update(false);
     ref.read(chaptersListStateProvider.notifier).clear();
   }

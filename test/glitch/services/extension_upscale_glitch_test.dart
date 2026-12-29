@@ -121,7 +121,7 @@ void main() {
   );
 
   testWidgets(
-    'player can disable this extension while preserving other choices',
+    'player hides extension choices and preserves their saved values',
     (tester) async {
       await tester.runAsync(() async {
         final settings = container.read(
@@ -149,34 +149,18 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('en'),
-            home: const Scaffold(body: VideoUpscaleTilesGlitch(sourceId: 42)),
+            home: const Scaffold(body: VideoUpscaleTilesGlitch(inPlayer: true)),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Anime4K'), findsOneWidget);
-      final row = tester.widget<ShioriValueRow<String>>(
-        find.byType(ShioriValueRow<String>),
-      );
-      expect(row.value, 'anime4k');
-      expect(row.options.first.label, 'Default (Off)');
-      await tester.runAsync(() async {
-        final saved = Completer<void>();
-        container.listen(extensionVideoUpscaleProviderGlitch, (_, next) {
-          if (next.asData?.value[42] == VideoUpscaleModeGlitch.off &&
-              !saved.isCompleted) {
-            saved.complete();
-          }
-        });
-        row.onChanged!('off');
-        await saved.future.timeout(const Duration(seconds: 5));
-        container.invalidate(extensionVideoUpscaleProviderGlitch);
-        await container.read(extensionVideoUpscaleProviderGlitch.future);
-      });
-      await tester.pumpAndSettle();
+      expect(find.text('Upscale'), findsOneWidget);
+      expect(find.text('Default upscale'), findsNothing);
+      expect(find.text('Extension default upscale'), findsNothing);
+      expect(find.byType(ShioriValueRow<String>), findsNothing);
       expect(
         container.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
-        VideoUpscaleModeGlitch.off,
+        VideoUpscaleModeGlitch.anime4k,
       );
       expect(
         container.read(effectiveVideoUpscaleProviderGlitch(43)).requireValue,
@@ -290,6 +274,50 @@ void main() {
       43: MangaUpscaleModeGlitch.off,
     });
   });
+
+  test(
+    'restore mode persists with extension overrides and inheritance',
+    () async {
+      await container.read(videoUpscaleModeProviderGlitch.future);
+      await container.read(extensionVideoUpscaleProviderGlitch.future);
+      await container
+          .read(videoUpscaleModeProviderGlitch.notifier)
+          .set(VideoUpscaleModeGlitch.anime4kRestore);
+      container.invalidate(videoUpscaleModeProviderGlitch);
+      expect(
+        await container.read(videoUpscaleModeProviderGlitch.future),
+        VideoUpscaleModeGlitch.anime4kRestore,
+      );
+      expect(
+        container.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
+        VideoUpscaleModeGlitch.anime4kRestore,
+      );
+      final extensions = container.read(
+        extensionVideoUpscaleProviderGlitch.notifier,
+      );
+      await extensions.setMode(42, VideoUpscaleModeGlitch.off);
+      expect(
+        container.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
+        VideoUpscaleModeGlitch.off,
+      );
+      await extensions.setMode(42, VideoUpscaleModeGlitch.anime4kRestore);
+      container.invalidate(extensionVideoUpscaleProviderGlitch);
+      expect(
+        (await container.read(extensionVideoUpscaleProviderGlitch.future))[42],
+        VideoUpscaleModeGlitch.anime4kRestore,
+      );
+      await container
+          .read(extensionVideoUpscaleProviderGlitch.notifier)
+          .setMode(42, null);
+      await container
+          .read(videoUpscaleModeProviderGlitch.notifier)
+          .set(VideoUpscaleModeGlitch.anime4k);
+      expect(
+        container.read(effectiveVideoUpscaleProviderGlitch(42)).requireValue,
+        VideoUpscaleModeGlitch.anime4k,
+      );
+    },
+  );
 
   test('queued replacement owns its input snapshot', () async {
     final notifier = container.read(
@@ -424,6 +452,7 @@ void main() {
       VideoUpscaleModeGlitch.anime4k,
       VideoUpscaleModeGlitch.fsr,
       VideoUpscaleModeGlitch.artcnn,
+      VideoUpscaleModeGlitch.anime4kRestore,
     ]);
     expect(await applied(), [
       VideoUpscaleModeGlitch.artcnn,
@@ -450,6 +479,7 @@ void main() {
       VideoUpscaleModeGlitch.off,
       VideoUpscaleModeGlitch.anime4k,
       VideoUpscaleModeGlitch.fsr,
+      VideoUpscaleModeGlitch.anime4kRestore,
     ]);
     expect(await applied(), [
       VideoUpscaleModeGlitch.off,

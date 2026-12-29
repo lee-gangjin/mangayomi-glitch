@@ -1,6 +1,26 @@
 part of '../../../eval/javascript/service.dart';
 
 extension JavascriptServiceGlitch on JsExtensionService {
+  bool get supportsReadProgressGlitch {
+    _init();
+    return runtime
+            .evaluate('typeof extention.setReadProgress === "function"')
+            .stringResult ==
+        'true';
+  }
+
+  Future<bool> setReadProgressGlitch(
+    String url,
+    Map<String, dynamic> progress,
+  ) async {
+    if (!supportsReadProgressGlitch) return false;
+    final result = await runtime.evaluateAsync(
+      '(async () => { try { await extention.setReadProgress(${jsonEncode(url)}, ${jsonEncode(progress)}); return true; } catch (_) { return false; } })()',
+    );
+    _throwIfError(result, 'setReadProgress');
+    return result.stringResult == 'true';
+  }
+
   String sourceBaseUrlGlitch() {
     final fallback = source.baseUrl ?? '';
     try {

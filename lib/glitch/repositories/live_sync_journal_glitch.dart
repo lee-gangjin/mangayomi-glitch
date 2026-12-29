@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/models/source_read_progress_glitch.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -523,18 +525,38 @@ class LiveSyncCollectionGlitch<T> {
       LiveSyncJournalGlitch.active[collection.isar];
 
   int putSync(T value) {
+    if (value is Chapter) {
+      stampChapterReadGlitch(
+        value,
+        collection.getSync(collection.schema.getId(value)),
+      );
+    }
     final id = collection.putSync(value);
     journal?.captureSync(value as Object);
     return id;
   }
 
   Future<int> put(T value) async {
+    if (value is Chapter) {
+      stampChapterReadGlitch(
+        value,
+        await collection.get(collection.schema.getId(value)),
+      );
+    }
     final id = await collection.put(value);
     await journal?.capture(value as Object);
     return id;
   }
 
   List<int> putAllSync(List<T> values) {
+    if (values is List<Chapter>) {
+      final before = collection.getAllSync(
+        values.map(collection.schema.getId).toList(),
+      );
+      for (var i = 0; i < values.length; i++) {
+        stampChapterReadGlitch(values[i], before[i]);
+      }
+    }
     final ids = collection.putAllSync(values);
     final active = journal;
     if (active != null) {
@@ -544,6 +566,14 @@ class LiveSyncCollectionGlitch<T> {
   }
 
   Future<List<int>> putAll(List<T> values) async {
+    if (values is List<Chapter>) {
+      final before = await collection.getAll(
+        values.map(collection.schema.getId).toList(),
+      );
+      for (var i = 0; i < values.length; i++) {
+        stampChapterReadGlitch(values[i], before[i]);
+      }
+    }
     final ids = await collection.putAll(values);
     final active = journal;
     if (active != null) {

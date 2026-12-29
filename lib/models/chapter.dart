@@ -46,6 +46,8 @@ class Chapter {
 
   int? updatedAt;
 
+  int? readUpdatedAtGlitch; // GLITCH
+
   final manga = IsarLink<Manga>();
 
   Chapter({
@@ -66,6 +68,7 @@ class Chapter {
     this.downloadSize,
     this.duration,
     this.updatedAt = 0,
+    this.readUpdatedAtGlitch, // GLITCH
   });
 
   Chapter.fromJson(Map<String, dynamic> json) {
@@ -86,6 +89,7 @@ class Chapter {
     downloadSize = json['downloadSize'];
     duration = json['duration'];
     updatedAt = json['updatedAt'];
+    readUpdatedAtGlitch = json['readUpdatedAtGlitch']; // GLITCH
   }
 
   Map<String, dynamic> toJson() => {
@@ -106,5 +110,6 @@ class Chapter {
     'downloadSize': downloadSize,
     'duration': duration,
     'updatedAt': updatedAt ?? 0,
+    'readUpdatedAtGlitch': readUpdatedAtGlitch, // GLITCH
   };
 }

@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/reader/manga_resume_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/extension_reading_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -35,10 +36,12 @@ class ReaderController extends _$ReaderController
   KeepAliveLink build({required Chapter chapter}) {
     _sessionChapter = chapterRepository.resolveForReading(chapter);
     ref.onDispose(chapterRepository.retainForReading(this.chapter));
+    ref.onDispose(sourceReadSessionGlitch.close); // GLITCH
     _keepAliveLink = ref.keepAlive();
     return _keepAliveLink!;
   }
 
+  final sourceReadSessionGlitch = SourceReaderSessionGlitch(); // GLITCH
   Chapter? _sessionChapter;
   @override
   Chapter get chapter => _sessionChapter ?? super.chapter;
@@ -108,7 +111,7 @@ class ReaderController extends _$ReaderController
     bool save, [
     List pageUrlsFallback = const [],
   ]) {
-    saveCompletedMangaPageGlitch(chapter, newIndex, save: save, incognito: incognitoMode); // GLITCH
+    saveCompletedMangaPageGlitch(chapter, newIndex, save: save, incognito: incognitoMode, sourceSession: sourceReadSessionGlitch, pages: pageUrlsFallback.length); // GLITCH
     if (chapter.isRead! || incognitoMode) return;
     final pageLength = getCachedPageLength(pageUrlsFallback);
     if (pageLength == 0 || (!save && newIndex == _lastSavedIndex)) return;
@@ -164,18 +167,19 @@ class ReaderController extends _$ReaderController
           }
         }
         final chap = chapter;
-        chapterRepository.writeTransaction(() {
+        final saveGlitch = chapterRepository.writeTransaction(() { // GLITCH
           settingsRepository.putSync(
             getIsarSetting()
               ..chapterPageIndexList = chapterPageIndexs
               ..updatedAt = now,
           );
-          chap.isRead = isRead;
+          chap.isRead = sourceReaderReadStateGlitch(chap, isRead); // GLITCH
           chap.lastPageRead = isRead ? '1' : (newIndex + 1).toString();
           chap.updatedAt = now;
           chapterRepository.putSync(chap);
           if (siblings.isNotEmpty) chapterRepository.putAllSync(siblings);
         });
+        sourceReadSessionGlitch.saved(saveGlitch, chap, newIndex + 1, pageLength, siblings); // GLITCH
         onSettingsMutated();
         if (isRead) {
           chapter.updateTrackChapterRead(ref);

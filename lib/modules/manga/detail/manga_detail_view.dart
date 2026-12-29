@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/chapter_number_notice_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -487,9 +488,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                         }
                       }
                       highestChapter?.updateTrackChapterRead(ref);
-                      chapterRepository.putAllWithManga(
+                      chapterRepository.putReadGlitch( // GLITCH
                         updatedChapters,
-                        widget.manga!,
+                        manga: widget.manga!,
                       );
                       ref
                           .read(isLongPressedStateProvider.notifier)
@@ -520,9 +521,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                             updatedChapters.first.updateTrackChapterRead(ref);
                           }
                         }
-                        chapterRepository.putAllWithManga(
+                        chapterRepository.putReadGlitch( // GLITCH
                           updatedChapters,
-                          widget.manga!,
+                          manga: widget.manga!,
                         );
                         ref
                             .read(isLongPressedStateProvider.notifier)

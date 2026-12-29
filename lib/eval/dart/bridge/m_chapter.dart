@@ -8,6 +8,10 @@ class MChapterBridge {
     constructors: {
       '': (visitor, positionalArgs, namedArgs) {
         return MChapter(
+          // GLITCH
+          isRead: namedArgs.get<bool?>('isRead'),
+          lastPageRead: namedArgs.get<String?>('lastPageRead'),
+          readAt: namedArgs.get<String?>('readAt'),
           name: namedArgs.get<String?>('name'),
           url: namedArgs.get<String?>('url'),
           dateUpload: namedArgs.get<String?>('dateUpload'),
@@ -21,6 +25,10 @@ class MChapterBridge {
       },
     },
     getters: {
+      // GLITCH
+      'isRead': (visitor, target) => (target as MChapter).isRead,
+      'lastPageRead': (visitor, target) => (target as MChapter).lastPageRead,
+      'readAt': (visitor, target) => (target as MChapter).readAt,
       'name': (visitor, target) => (target as MChapter).name,
       'url': (visitor, target) => (target as MChapter).url,
       'dateUpload': (visitor, target) => (target as MChapter).dateUpload,
@@ -32,6 +40,10 @@ class MChapterBridge {
       'duration': (visitor, target) => (target as MChapter).duration,
     },
     setters: {
+      // GLITCH
+      'isRead': (visitor, target, value) => (target as MChapter).isRead = value as bool?,
+      'lastPageRead': (visitor, target, value) => (target as MChapter).lastPageRead = value as String?,
+      'readAt': (visitor, target, value) => (target as MChapter).readAt = value as String?,
       'name': (visitor, target, value) =>
           (target as MChapter).name = value as String?,
       'url': (visitor, target, value) =>

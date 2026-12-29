@@ -88,6 +88,15 @@ extension _ReaderProgressGlitch on _MangaChapterPageGalleryState {
       _currentPageDisplayIndex.value = idx;
       _updateHasCurrentError();
       _readerController.setPageIndex(idx, false, _chapterUrlModel.pageUrls);
+      final controller = _readerController;
+      final urls = _chapterUrlModel.pageUrls;
+      unawaited(
+        controller.sourceReadSessionGlitch.shown(controller.chapter, () {
+          if (mounted && identical(controller, _readerController)) {
+            controller.setPageIndex(idx, true, urls);
+          }
+        }),
+      );
       _remoteProgressGlitch.shown(idx); // GLITCH
     }
   }

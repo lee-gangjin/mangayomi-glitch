@@ -43,6 +43,7 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
     _sequence.dispose();
     _extendedController.dispose();
     _saveCurrentPage(pageViewToActualIndexSync(_currentIndex ?? 0));
+    _readerController.sourceReadSessionGlitch.close();
     unawaited(PendingDownloadDeletions.flush());
     preloadManager.dispose();
     _readerController.keepAliveLink?.close();
@@ -675,6 +676,11 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
       var index = actualIndexOfChapterPage(page.toInt());
       if (index == -1 || !mounted) return;
       if (isDoublePageActive) index = actualToPageViewIndex(index);
+      _readerController.sourceReadSessionGlitch.received(
+        page: page.toInt() + 1,
+        displayedPage:
+            (pages[pageViewToActualIndexSync(index)].index ?? page.toInt()) + 1,
+      );
       _currentIndex = index;
       _currentPageViewIndex.value = index;
       navigationService.jumpToPage(
@@ -687,6 +693,9 @@ extension _ReaderViewGlitch on _MangaChapterPageGalleryState {
       true,
       _chapterUrlModel.pageUrls,
     ),
-    finish: () => _goBack(context),
+    finish: () {
+      _readerController.sourceReadSessionGlitch.received(complete: true);
+      _goBack(context);
+    },
   );
 }

@@ -66,6 +66,9 @@ void main() {
         'fsr|FSR 1|FSR 1||FSR.glsl|FSR.glsl',
         'artcnn|ArtCNN|ArtCNN||ArtCNN_C4F16_v1.1.0.glsl|'
             'ArtCNN_C4F16_v1.1.0.glsl',
+        'anime4kRestore|Anime4K 복원|Anime4K Restore||'
+            '${VideoUpscaleModeGlitch.anime4kRestore.shaders(mobile: true).join(",")}|'
+            '${VideoUpscaleModeGlitch.anime4kRestore.shaders(mobile: false).join(",")}',
       ],
     );
     expect(
@@ -77,10 +80,13 @@ void main() {
     );
     String names(VideoPlatformGlitch p) =>
         VideoUpscaleModeGlitch.choices(p).map((m) => m.name).join(',');
-    expect(names(.apple), 'off,videoToolbox,metalFx,anime4k,fsr,artcnn');
-    expect(names(.windows), 'off,anime4k,fsr,artcnn');
-    expect(names(.linux), 'off,anime4k,fsr,artcnn');
-    expect(names(.android), 'off,anime4k,fsr,artcnn');
+    expect(
+      names(.apple),
+      'off,videoToolbox,metalFx,anime4k,fsr,artcnn,anime4kRestore',
+    );
+    expect(names(.windows), 'off,anime4k,fsr,artcnn,anime4kRestore');
+    expect(names(.linux), 'off,anime4k,fsr,artcnn,anime4kRestore');
+    expect(names(.android), 'off,anime4k,fsr,artcnn,anime4kRestore');
     expect(
       [
         for (final m in MangaUpscaleModeGlitch.values)

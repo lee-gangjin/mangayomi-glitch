@@ -36,11 +36,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('upstream settings'), findsOneWidget);
-      expect(find.text('기본 업스케일'), findsNothing);
+      expect(find.text('업스케일'), findsNothing);
       await tester.tap(find.text('글리치'));
       await tester.pumpAndSettle();
       expect(find.text('upstream settings'), findsNothing);
-      expect(find.text('기본 업스케일'), findsOneWidget);
+      expect(find.text('업스케일'), findsOneWidget);
+      expect(find.text('기본 업스케일'), findsNothing);
+      expect(find.text('확장 기본 업스케일'), findsNothing);
+      expect(find.text('프레임 보간'), findsOneWidget);
+      expect(find.text('오버레이 통계'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byType(Tab).first);
       await tester.pumpAndSettle();
@@ -82,14 +86,14 @@ void main() {
     expect(node.hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(find.text('기본 업스케일'), findsOneWidget);
+    expect(find.text('업스케일'), findsOneWidget);
     expect(node.hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(find.text('upstream settings'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    expect(find.text('기본 업스케일'), findsOneWidget);
+    expect(find.text('업스케일'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

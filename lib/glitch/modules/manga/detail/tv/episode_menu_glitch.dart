@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,7 +90,7 @@ Future<void> showTvEpisodeMenuGlitch(
     episode.updatedAt = now;
     episode.manga.value = manga;
     if (!read) episode.updateTrackChapterRead(ref);
-    await chapterRepository.putAllWithManga([episode], manga);
+    await chapterRepository.putReadGlitch([episode], manga: manga);
     return;
   }
   if (below && picked == 1) {
@@ -105,7 +106,7 @@ Future<void> showTvEpisodeMenuGlitch(
     if (updated.isNotEmpty) {
       updated.first.updateTrackChapterRead(ref);
     }
-    await chapterRepository.putAllWithManga(updated, manga);
+    await chapterRepository.putReadGlitch(updated, manga: manga);
     return;
   }
   episode.isBookmarked = !bookmarked;

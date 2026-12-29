@@ -311,7 +311,6 @@ mixin AnimePlayerSettingsMixin<T extends riv.ConsumerStatefulWidget>
         context,
         title: context.l10n.settings,
         entries: entries,
-        sourceId: settingsEpisode.manga.value?.sourceId, // GLITCH
         initialIndex: initialIndex,
       );
       if (mounted) setState(() {});
@@ -324,7 +323,6 @@ mixin AnimePlayerSettingsMixin<T extends riv.ConsumerStatefulWidget>
       context,
       title: context.l10n.settings,
       entries: entries,
-      sourceId: settingsEpisode.manga.value?.sourceId, // GLITCH
       initialIndex: initialIndex,
     );
     if (!mounted) return;

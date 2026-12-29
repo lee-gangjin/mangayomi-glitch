@@ -14,14 +14,12 @@ class UnifiedSettingsSheet extends StatelessWidget {
   final String title;
   final List<SettingsEntry> entries;
   final int initialIndex;
-  final int? sourceId; // GLITCH
 
   const UnifiedSettingsSheet({
     super.key,
     required this.title,
     required this.entries,
     this.initialIndex = -1,
-    this.sourceId, // GLITCH
   });
 
   @override
@@ -56,7 +54,7 @@ class UnifiedSettingsSheet extends StatelessWidget {
                 entries: entries,
                 initialIndex: initialIndex,
                 onClose: () => Navigator.pop(context),
-              ).wrapGlitch((child) => PlayerSettingsTabsGlitch(sourceId: sourceId, child: child)), // GLITCH
+              ).wrapGlitch((child) => PlayerSettingsTabsGlitch(child: child)), // GLITCH
             ],
           ),
         ),
@@ -80,7 +78,6 @@ Future<T?> showUnifiedPlayerSettings<T>(
   required String title,
   required List<SettingsEntry> entries,
   int initialIndex = -1,
-  int? sourceId, // GLITCH
 }) {
   if (playerSettingsOpenBeside(context)) {
     final size = MediaQuery.sizeOf(context);
@@ -123,7 +120,7 @@ Future<T?> showUnifiedPlayerSettings<T>(
                     ShioriSpace.s48 -
                     ShioriSpace.s16,
                 onClose: () => Navigator.pop(dialogContext),
-              ).wrapGlitch((child) => PlayerSettingsTabsGlitch(sourceId: sourceId, child: child)), // GLITCH
+              ).wrapGlitch((child) => PlayerSettingsTabsGlitch(child: child)), // GLITCH
             ),
           ),
         ),
@@ -138,7 +135,6 @@ Future<T?> showUnifiedPlayerSettings<T>(
       title: title,
       entries: entries,
       initialIndex: initialIndex,
-      sourceId: sourceId, // GLITCH
     ),
   );
 }
@@ -153,7 +149,6 @@ Future<void> showDesktopPlayerSettingsMenu(
   required String title,
   required List<SettingsEntry> entries,
   int initialIndex = -1,
-  int? sourceId, // GLITCH
 }) {
   final navigator = Navigator.of(anchor);
   final overlay = navigator.overlay!.context.findRenderObject() as RenderBox;
@@ -215,7 +210,7 @@ Future<void> showDesktopPlayerSettingsMenu(
                 navigator.pop();
               }
             },
-          ).wrapGlitch((child) => PlayerSettingsTabsGlitch(sourceId: sourceId, child: child)), // GLITCH
+          ).wrapGlitch((child) => PlayerSettingsTabsGlitch(child: child)), // GLITCH
         ),
       ),
     ],

@@ -52,6 +52,7 @@ import 'package:mangayomi/glitch/repositories/browse_identity_glitch.dart';
 class _ProtocolClientGlitch extends http.BaseClient {
   final inner = http.Client();
   bool old = false;
+  bool failRepairPull = false;
   final sentSettingFields = <String>[];
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -69,6 +70,14 @@ class _ProtocolClientGlitch extends http.BaseClient {
       }
     }
     if (old) request.headers.remove('X-Live-Sync-Features');
+    if (failRepairPull && request.url.path.endsWith('/pull')) {
+      failRepairPull = false;
+      return http.StreamedResponse(
+        Stream.value(utf8.encode('{"error":"unavailable"}')),
+        503,
+        headers: {'content-type': 'application/json'},
+      );
+    }
     final response = await inner.send(request);
     if (request.url.path.endsWith('/info') &&
         const int.fromEnvironment('LIVE_SYNC_TEST_PROTOCOL', defaultValue: 3) ==
@@ -1449,6 +1458,7 @@ void main() {
           }),
         );
       });
+      client.failRepairPull = protocol == 3;
       runtime.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await until(
         () =>
@@ -1456,17 +1466,36 @@ void main() {
             repairJournal.records
                 .where()
                 .scopeKindEqualTo(sessions[0].scope, 'outbox')
-                .isEmptySync(),
+                .isEmptySync() &&
+            runtime.conflicts
+                .where(
+                  (row) => jsonDecode(row.data)['reason'] == 'missing_work',
+                )
+                .isEmpty,
       );
+      expect(client.failRepairPull, isFalse);
       await pull(1);
+      final repaired = b.chapters
+          .filter()
+          .urlEqualTo('/chapter/repair')
+          .findFirstSync();
       expect(
-        b.chapters
-            .filter()
-            .urlEqualTo('/chapter/repair')
-            .findFirstSync()
-            ?.lastPageRead,
-        '8',
+        repaired,
+        isNotNull,
+        reason: jsonEncode({
+          'sender': a.chapters.getSync(repairChapter.id!)?.toJson(),
+          'busy': container.read(liveSyncRuntimeProviderGlitch).busy,
+          'error': container.read(liveSyncRuntimeProviderGlitch).error,
+          'conflicts': runtime.conflicts.map((row) => row.data).toList(),
+          'pending': repairJournal.records
+              .where()
+              .scopeKindEqualTo(sessions[0].scope, 'outbox')
+              .findAllSync()
+              .map((row) => row.entity)
+              .toList(),
+        }),
       );
+      expect(repaired!.lastPageRead, '8');
       expect(
         b.mangas.filter().linkEqualTo('0011051').findFirstSync()!.favorite,
         false,

@@ -66,6 +66,10 @@ Future<dynamic> glitchHandleWorkerRequest(Map<String, dynamic> message) async {
     final service = getCachedExtensionService(source);
     try {
       switch (serviceType) {
+        case 'supportsReadProgressGlitch':
+          return glitchSupportsReadProgress(service);
+        case 'setReadProgressGlitch':
+          return await glitchSetReadProgress(service, url!, query!);
         case 'getDetail':
           return await glitchGetDetail(
             service,

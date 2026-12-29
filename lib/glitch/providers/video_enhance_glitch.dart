@@ -112,7 +112,8 @@ enum VideoUpscaleModeGlitch implements UpscaleChoiceGlitch {
     planar: true,
     mobileShaders: ['ArtCNN_C4F16_v1.1.0.glsl'],
     desktopShaders: ['ArtCNN_C4F16_v1.1.0.glsl'],
-  );
+  ),
+  anime4kRestore('Anime4K Restore');
 
   const VideoUpscaleModeGlitch(
     this._title, {
@@ -132,14 +133,25 @@ enum VideoUpscaleModeGlitch implements UpscaleChoiceGlitch {
   static const file = 'glitch_video_upscale_mode';
 
   @override
-  String title(bool ko) => this == off ? upscaleOffTitleGlitch(ko) : _title;
+  String title(bool ko) => switch (this) {
+    off => upscaleOffTitleGlitch(ko),
+    anime4kRestore => ko ? 'Anime4K 복원' : _title,
+    _ => _title,
+  };
 
   static List<VideoUpscaleModeGlitch> choices([
     VideoPlatformGlitch? platform,
   ]) => _onPlatformGlitch(values, (mode) => mode.platforms, platform);
 
-  List<String> shaders({required bool mobile}) =>
-      mobile ? mobileShaders : desktopShaders;
+  List<String> shaders({required bool mobile}) => this == anime4kRestore
+      ? [
+          'Anime4K_Denoise_Bilateral_Mean.glsl',
+          'Anime4K_Restore_CNN_M.glsl',
+          ...anime4k.shaders(mobile: mobile),
+        ]
+      : mobile
+      ? mobileShaders
+      : desktopShaders;
 }
 
 List<T> _onPlatformGlitch<T>(

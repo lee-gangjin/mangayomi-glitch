@@ -167,6 +167,10 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.byType(VideoUpscaleTilesGlitch), findsOneWidget);
+          expect(
+            find.text(language == 'ko' ? '기본 업스케일' : 'Default upscale'),
+            findsOneWidget,
+          );
           expect(find.text('Anime4K'), findsOneWidget);
           expect(find.byType(VideoEnhanceTileGlitch), findsNothing);
           expect(find.text(models), findsNothing);

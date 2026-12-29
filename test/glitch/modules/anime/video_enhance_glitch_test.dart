@@ -519,13 +519,22 @@ void main() {
       VideoUpscaleModeGlitch.anime4k,
       VideoUpscaleModeGlitch.fsr,
       VideoUpscaleModeGlitch.artcnn,
+      VideoUpscaleModeGlitch.anime4kRestore,
     ]);
     expect(VideoUpscaleModeGlitch.choices(VideoPlatformGlitch.android), [
       VideoUpscaleModeGlitch.off,
       VideoUpscaleModeGlitch.anime4k,
       VideoUpscaleModeGlitch.fsr,
       VideoUpscaleModeGlitch.artcnn,
+      VideoUpscaleModeGlitch.anime4kRestore,
     ]);
+    for (final mobile in [true, false]) {
+      expect(VideoUpscaleModeGlitch.anime4kRestore.shaders(mobile: mobile), [
+        'Anime4K_Denoise_Bilateral_Mean.glsl',
+        'Anime4K_Restore_CNN_M.glsl',
+        ...VideoUpscaleModeGlitch.anime4k.shaders(mobile: mobile),
+      ]);
+    }
     expect(VideoUpscaleModeGlitch.metalFx.native, 'metalfx');
     expect(VideoUpscaleModeGlitch.anime4k.native, '');
   });
@@ -716,7 +725,8 @@ void main() {
         await shows(anyOf('적용 실패', 'Failed'));
         await pick(VideoUpscaleModeGlitch.anime4k);
         await settles('Anime4K', '3840x2160', 'mediacodec');
-        await pick(VideoUpscaleModeGlitch.fsr);
+        await pick(VideoUpscaleModeGlitch.anime4kRestore);
+        await settles('Anime4K_Restore_CNN_M', '3840x2160', 'mediacodec');
         await pick(VideoUpscaleModeGlitch.off);
         await settles('/mine.glsl', '1920x1080', 'mediacodec');
         await shows(anyOf('외부 셰이더', 'External shaders'));

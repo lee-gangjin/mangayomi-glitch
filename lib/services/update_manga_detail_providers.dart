@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/models/source_read_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/source_read_context_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/update_manga_detail_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/chapter_recognition.dart';
@@ -46,6 +48,8 @@ Future<dynamic> updateMangaDetail(
       installedOnly: true,
     );
     if (source == null) return;
+    final readContextGlitch = sourceReadContextGlitch(source); // GLITCH
+    final allowReadGlitch = sourceReadAllowedGlitch(); // GLITCH
     final requestedLink = manga.link;
     final requestedSourceId = manga.sourceId;
     final requestedSource = manga.source;
@@ -106,6 +110,7 @@ Future<dynamic> updateMangaDetail(
           current.itemType != requestedItemType) {
         return;
       }
+      final receiveReadGlitch = allowReadGlitch && await sourceReadContextCurrentGlitch(source.id!, readContextGlitch); // GLITCH
       matchedGlitch = true; // GLITCH
       if (getManga is MihonDetailGlitch && getManga.chapterFailure != null) { // GLITCH
         getManga.mergePublicDetails(current);
@@ -261,6 +266,7 @@ Future<dynamic> updateMangaDetail(
             newChapter.lastPageRead = "1";
           }
 
+          if (receiveReadGlitch && manga.itemType == ItemType.manga) applySourceReadProgressGlitch(newChapter, chap, isNew: true); // GLITCH
           existingByUrl[key] = newChapter;
           if (compositeKey != null) {
             existingByComposite[compositeKey] = newChapter;
@@ -276,7 +282,8 @@ Future<dynamic> updateMangaDetail(
           if (!active && existing.url != url) {
             ChapterCache().remove(existing);
           }
-          if (glitchChapterUnchanged(existing, chap, url)) continue; // GLITCH
+          final readChangedGlitch = receiveReadGlitch && manga.itemType == ItemType.manga && applySourceReadProgressGlitch(existing, chap); // GLITCH
+          if (glitchChapterUnchanged(existing, chap, url) && !readChangedGlitch) continue; // GLITCH
           existing
             ..name = stored ? existing.name : chap.name
             ..url = active ? existing.url : url
