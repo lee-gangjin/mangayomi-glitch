@@ -66,4 +66,5 @@ jobs:
             test/services/trackers/mangabaka_test.dart \
             test/glitch/services/translate/geniex_translate_glitch_test.dart \
             test/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch_test.dart \
-            test/glitch/services/desktop_update_glitch_test.dart
+            test/glitch/services/desktop_update_glitch_test.dart \
+            test/glitch/services/korean_tracker_localization_test.dart

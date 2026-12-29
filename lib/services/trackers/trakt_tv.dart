@@ -285,6 +285,7 @@ class TraktTv extends _$TraktTv
     final url = Uri.parse('$_baseApiUrl/search/movie,show').replace(
       queryParameters: {
         'query': query,
+        'fields': 'title,original_title,aliases,translations',
         'extended': 'full,images',
         'clientId': _clientId,
         'limit': '15',
@@ -292,38 +293,94 @@ class TraktTv extends _$TraktTv
     );
     final result = await _makeGetRequest(url, accessToken);
     final data = jsonDecode(utf8.decode(result.bodyBytes)) as List?;
-    return data?.map((e) {
-          final type = e['type'];
-          final typeName = e['type'] == 'movie' ? 'movies' : 'shows';
-          return TrackSearch(
-            mediaId: e[type]?['ids']?['trakt'],
-            summary: e[type]?['overview'] ?? 'No summary available.',
-            totalChapter: e[type]?['aired_episodes'] ?? 1,
-            coverUrl: (e['images']?['fanart'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e['images']?['fanart'][0]}'
-                : (e[type]?['images']?['fanart'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e[type]?['images']?['fanart'][0]}'
-                : (e['images']?['poster'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e['images']?['poster'][0]}'
-                : (e[type]?['images']?['poster'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e[type]?['images']?['poster'][0]}'
-                : '',
-            title: e[type]?['title'] ?? 'Unknown Title',
-            score: double.tryParse(
-              (e["rating"] ?? e[type]?["rating"] as num?)
-                      ?.toDouble()
-                      .toStringAsFixed(2) ??
-                  "",
-            ),
-            startDate: e[type]?["first_aired"] ?? "",
-            publishingType: type,
-            publishingStatus: e[type]?["status"],
-            trackingUrl:
-                "https://trakt.tv/$typeName/${e[type]?['ids']?['slug']}",
-            syncId: syncId,
-          );
-        }).toList() ??
-        [];
+    if (data == null || data.isEmpty) return [];
+
+    final entries = <(TrackSearch, bool)>[];
+    for (final e in data) {
+      final type = e['type'];
+      final typeName = type == 'movie' ? 'movies' : 'shows';
+      final media = e[type];
+      final available = media?['available_translations'];
+      final hasKorean = available is List && available.contains('ko');
+      final item = TrackSearch(
+        mediaId: media?['ids']?['trakt'],
+        summary: media?['overview'] ?? 'No summary available.',
+        totalChapter: media?['aired_episodes'] ?? 1,
+        coverUrl: (e['images']?['fanart'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${e['images']?['fanart'][0]}'
+            : (media?['images']?['fanart'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${media?['images']?['fanart'][0]}'
+            : (e['images']?['poster'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${e['images']?['poster'][0]}'
+            : (media?['images']?['poster'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${media?['images']?['poster'][0]}'
+            : '',
+        title: media?['title'] ?? 'Unknown Title',
+        score: double.tryParse(
+          (e["rating"] ?? media?["rating"] as num?)
+                  ?.toDouble()
+                  .toStringAsFixed(2) ??
+              "",
+        ),
+        startDate: media?["first_aired"] ?? "",
+        publishingType: type,
+        publishingStatus: media?["status"],
+        trackingUrl: "https://trakt.tv/$typeName/${media?['ids']?['slug']}",
+        syncId: syncId,
+      );
+      entries.add((item, hasKorean));
+    }
+
+    // Fetch Korean title/overview only for results that advertise a `ko`
+    // translation (capped at 10 concurrent lookups to avoid rate limits).
+    final toTranslate = entries
+        .where((entry) => entry.$2 && entry.$1.mediaId != null)
+        .take(10)
+        .toList();
+    if (toTranslate.isNotEmpty) {
+      await Future.wait(
+        toTranslate.map((entry) async {
+          final item = entry.$1;
+          final typePath = item.publishingType == 'movie' ? 'movies' : 'shows';
+          try {
+            final tUrl = Uri.parse(
+              '$_baseApiUrl/$typePath/${item.mediaId}/translations/ko',
+            );
+            final tRes = await _makeGetRequest(
+              tUrl,
+              accessToken,
+            ).timeout(const Duration(seconds: 4));
+            if (tRes.statusCode >= 200 && tRes.statusCode < 300) {
+              final decoded = jsonDecode(utf8.decode(tRes.bodyBytes));
+              applyKoreanTranslationPayload(item, decoded);
+            }
+          } catch (_) {
+            // Keep original English title/overview when translation lookup fails.
+          }
+        }),
+      );
+    }
+
+    return [for (final (item, _) in entries) item];
+  }
+
+  /// Applies a Trakt `/translations/ko` JSON response onto [item], replacing
+  /// [TrackSearch.title] and [TrackSearch.summary] when Korean text is present.
+  static void applyKoreanTranslationPayload(
+    TrackSearch item,
+    Object? decoded,
+  ) {
+    if (decoded is! List || decoded.isEmpty) return;
+    final first = decoded.first;
+    if (first is! Map) return;
+    final koTitle = first['title'];
+    if (koTitle is String && koTitle.trim().isNotEmpty) {
+      item.title = koTitle.trim();
+    }
+    final koOverview = first['overview'];
+    if (koOverview is String && koOverview.trim().isNotEmpty) {
+      item.summary = koOverview.trim();
+    }
   }
 
   @override

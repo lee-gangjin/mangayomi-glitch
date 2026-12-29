@@ -692,7 +692,7 @@ class MangaBakaTracker implements BaseTracker {
       mediaId: id,
       syncId: syncId,
       title: _bestTitle(item),
-      summary: item['description']?.toString().trim() ?? '',
+      summary: _bestDescriptionStatic(item),
       coverUrl: coverUrl,
       trackingUrl: _seriesUrl(id, item),
       startDate: published?['start_date']?.toString() ?? '',
@@ -713,6 +713,27 @@ class MangaBakaTracker implements BaseTracker {
   /// Picks the best display title (`ko` primary → `ko` any → default `title`
   /// → prioritised fallback languages → `ID: <id>`).
   static String bestTitleForTest(Map<String, dynamic> item) => _bestTitleStatic(item);
+
+  /// Picks the Korean description if MangaBaka returns a localized
+  /// `descriptions` list; otherwise falls back to `item['description']`.
+  static String bestDescriptionForTest(Map<String, dynamic> item) =>
+      _bestDescriptionStatic(item);
+
+  static String _bestDescriptionStatic(Map<String, dynamic> item) {
+    final descriptions = item['descriptions'];
+    if (descriptions is List) {
+      for (final d in descriptions.whereType<Map<String, dynamic>>()) {
+        if (d['language'] == 'ko') {
+          final text = _nonEmptyStatic(d['description'] ?? d['text']);
+          if (text != null) return text;
+        }
+      }
+    } else if (descriptions is Map) {
+      final ko = _nonEmptyStatic(descriptions['ko']);
+      if (ko != null) return ko;
+    }
+    return _nonEmptyStatic(item['description']) ?? '';
+  }
 
   /// Parses MangaBaka `rating_steps` to a supported step (defaults to 1).
   static int parseRatingStepsForTest(Object? raw) => _parseRatingStepsStatic(raw);

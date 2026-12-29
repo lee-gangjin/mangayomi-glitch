@@ -21,11 +21,37 @@ import 'package:mangayomi/utils/error_toast.dart';
 /// Queries verified against https://graphql.anilist.co (2026-07).
 const String _anilistEndpoint = "https://graphql.anilist.co/";
 
+final RegExp _hangulPattern = RegExp(r'[\uAC00-\uD7A3]');
+
+/// Prefers the Korean native title for Korean-origin (or Hangul-titled) works,
+/// otherwise falls back to [userPreferred], English, Romaji, or native.
+String preferredAniListTitle({
+  String? userPreferred,
+  String? english,
+  String? romaji,
+  String? native,
+  String? countryOfOrigin,
+}) {
+  final trimmedNative = native?.trim();
+  if (trimmedNative != null &&
+      trimmedNative.isNotEmpty &&
+      (countryOfOrigin?.toUpperCase() == 'KR' ||
+          _hangulPattern.hasMatch(trimmedNative))) {
+    return trimmedNative;
+  }
+  for (final candidate in [userPreferred, english, romaji, trimmedNative]) {
+    final trimmed = candidate?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+  }
+  return 'Unknown';
+}
+
 /// Shared media selection set. Keep every media query returning the same fields
 /// so one [DiscoveryMedia.fromJson] handles them all.
 const String _mediaFields = '''
     id
     idMal
+    countryOfOrigin
     title { romaji english native }
     coverImage { large color }
     bannerImage
@@ -50,6 +76,7 @@ const String _mediaFields = '''
 const String _searchFields = '''
     id
     idMal
+    countryOfOrigin
     title { romaji english native }
     coverImage { large color }
     format
@@ -98,7 +125,7 @@ Future<Map<String, dynamic>?> _executeGraphQL(
         )
         .timeout(_anilistTimeout);
 
-    final decoded = _decodeOrNull(res.body);
+    final decoded = _decodeOrNull(utf8.decode(res.bodyBytes));
     final refusal = anilistRefusal(res.statusCode, decoded);
     if (refusal != null) {
       throw ServiceAvailability.markDown(DiscoveryService.anilist, refusal);
@@ -282,6 +309,7 @@ class DiscoveryMedia {
   /// call has to go back to whoever answered the first one.
   final DiscoveryService source;
   final int? idMal;
+  final String? countryOfOrigin;
   final String? romaji;
   final String? english;
   final String? native;
@@ -305,6 +333,7 @@ class DiscoveryMedia {
     required this.id,
     this.source = DiscoveryService.anilist,
     this.idMal,
+    this.countryOfOrigin,
     this.romaji,
     this.english,
     this.native,
@@ -325,8 +354,14 @@ class DiscoveryMedia {
     this.startMonth,
   });
 
-  /// Preferred display title: English, then Romaji, then Native.
-  String get title => english ?? romaji ?? native ?? "Unknown";
+  /// Preferred display title: Korean native for Korean works, otherwise
+  /// English, Romaji, then Native.
+  String get title => preferredAniListTitle(
+    english: english,
+    romaji: romaji,
+    native: native,
+    countryOfOrigin: countryOfOrigin,
+  );
 
   /// AniList type is ANIME or MANGA (novels are MANGA with format NOVEL).
   bool get isAnime => type == "ANIME";
@@ -342,6 +377,7 @@ class DiscoveryMedia {
     return DiscoveryMedia(
       id: json["id"] as int,
       idMal: json["idMal"] as int?,
+      countryOfOrigin: json["countryOfOrigin"] as String?,
       romaji: t?["romaji"] as String?,
       english: t?["english"] as String?,
       native: t?["native"] as String?,

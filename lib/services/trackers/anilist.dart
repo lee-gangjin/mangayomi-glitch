@@ -17,6 +17,8 @@ import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/localized_message.dart';
 import 'package:mangayomi/services/discovery/service_availability.dart';
 
+import 'package:mangayomi/services/anilist_discovery.dart'
+    show preferredAniListTitle;
 import 'base_tracker.dart';
 import 'tracker_account.dart';
 
@@ -144,7 +146,8 @@ class Anilist extends _$Anilist implements BaseTracker {
       Page(perPage: 50) {
         media(search: \$query, type: $type, format_not_in: [NOVEL]) {
           id
-          title { userPreferred }
+          countryOfOrigin
+          title { userPreferred english romaji native }
           coverImage { large }
           format
           status
@@ -191,7 +194,8 @@ class Anilist extends _$Anilist implements BaseTracker {
           completedAt { year month day }
           media {
             id
-            title { userPreferred }
+            countryOfOrigin
+            title { userPreferred english romaji native }
             coverImage { large }
             format
             status
@@ -213,12 +217,20 @@ class Anilist extends _$Anilist implements BaseTracker {
     if (entries.isEmpty) return null;
 
     final jsonRes = entries.first;
+    final media = jsonRes['media'] as Map<String, dynamic>;
+    final titleMap = media['title'] as Map<String, dynamic>?;
     return track
       ..libraryId = jsonRes['id'] as int
       ..syncId = syncId
-      ..mediaId = jsonRes['media']['id'] as int
+      ..mediaId = media['id'] as int
       ..status = _getALTrackStatus(jsonRes['status'], isManga)
-      ..title = jsonRes['media']['title']['userPreferred'] ?? ''
+      ..title = preferredAniListTitle(
+        userPreferred: titleMap?['userPreferred'] as String?,
+        english: titleMap?['english'] as String?,
+        romaji: titleMap?['romaji'] as String?,
+        native: titleMap?['native'] as String?,
+        countryOfOrigin: media['countryOfOrigin'] as String?,
+      )
       ..score = jsonRes['scoreRaw'] as int?
       ..lastChapterRead = jsonRes['progress'] as int? ?? 0
       ..startedReadingDate = parseDate(jsonRes, 'startedAt')
@@ -240,7 +252,8 @@ class Anilist extends _$Anilist implements BaseTracker {
       Page(perPage: 50) {
         media(type: $type, format_not_in: [NOVEL], $rankingType) {
           id
-          title { userPreferred }
+          countryOfOrigin
+          title { userPreferred english romaji native }
           coverImage { large }
           format
           status
@@ -277,7 +290,13 @@ class Anilist extends _$Anilist implements BaseTracker {
     summary: jsonRes['description'] ?? "",
     totalChapter: jsonRes[contentUnit] ?? 0,
     coverUrl: jsonRes['coverImage']['large'] ?? "",
-    title: jsonRes['title']['userPreferred'],
+    title: preferredAniListTitle(
+      userPreferred: jsonRes['title']?['userPreferred'] as String?,
+      english: jsonRes['title']?['english'] as String?,
+      romaji: jsonRes['title']?['romaji'] as String?,
+      native: jsonRes['title']?['native'] as String?,
+      countryOfOrigin: jsonRes['countryOfOrigin'] as String?,
+    ),
     startDate:
         jsonRes["start_date"] ??
         DateTime.fromMillisecondsSinceEpoch(parseDate(jsonRes, 'startDate'))
@@ -321,7 +340,8 @@ class Anilist extends _$Anilist implements BaseTracker {
           completedAt { year month day }
           media {
             id
-            title { userPreferred }
+            countryOfOrigin
+            title { userPreferred english romaji native }
             coverImage { large }
             format
             status
@@ -352,7 +372,14 @@ class Anilist extends _$Anilist implements BaseTracker {
             summary: jsonRes['media']['description'] ?? "",
             totalChapter: jsonRes['media'][contentUnit] ?? 0,
             coverUrl: jsonRes['media']['coverImage']['large'] ?? "",
-            title: jsonRes['media']['title']['userPreferred'],
+            title: preferredAniListTitle(
+              userPreferred:
+                  jsonRes['media']['title']?['userPreferred'] as String?,
+              english: jsonRes['media']['title']?['english'] as String?,
+              romaji: jsonRes['media']['title']?['romaji'] as String?,
+              native: jsonRes['media']['title']?['native'] as String?,
+              countryOfOrigin: jsonRes['media']['countryOfOrigin'] as String?,
+            ),
             startDate:
                 jsonRes['media']["start_date"] ??
                 DateTime.fromMillisecondsSinceEpoch(
