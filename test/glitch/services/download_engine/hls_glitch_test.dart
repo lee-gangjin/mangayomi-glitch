@@ -68,6 +68,7 @@ d.ts
     late Map<String, int> hits;
     late Set<String> expired;
     late Set<int> pages;
+    late List<Map<String, String?>> requestHeaders;
     var token = 1;
     var reverse = false;
     final key = Uint8List.fromList(List.generate(16, (i) => i + 1));
@@ -100,10 +101,15 @@ d.ts
       hits = {};
       expired = {};
       pages = {};
+      requestHeaders = [];
       token = 1;
       reverse = false;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
+        requestHeaders.add({
+          'cookie': request.headers.value('cookie'),
+          'referer': request.headers.value('referer'),
+        });
         final path = request.uri.path;
         hits[path] = (hits[path] ?? 0) + 1;
         final response = request.response;
@@ -151,7 +157,7 @@ d.ts
       await transferHlsGlitch(
         fetch: fetch(),
         url: url(),
-        headers: null,
+        headers: const {'Cookie': 'session=fixture', 'Referer': 'fixture'},
         output: output,
         temp: temp,
         onProgress: seen.add,
@@ -160,6 +166,10 @@ d.ts
       expect(temp.existsSync(), false);
       expect(seen.last, 1);
       expect(hits['/key'], 1);
+      expect(
+        requestHeaders,
+        everyElement({'cookie': 'session=fixture', 'referer': 'fixture'}),
+      );
     });
 
     test('keys given by address are used without fetching them', () async {

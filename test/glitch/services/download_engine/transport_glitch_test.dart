@@ -181,6 +181,30 @@ void main() {
     expect(verifiedDownloadImageGlitch(page), isNull);
   });
 
+  test(
+    'a video challenge cannot replace an existing file or earn a receipt',
+    () async {
+      final page = pages(['/html']).single;
+      final output = File(page.fileName!);
+      await output.parent.create(recursive: true);
+      await output.writeAsBytes([1, 2, 3, 4]);
+      await expectLater(
+        transport.transfer(
+          DownloadTransferGlitch(kind: 'video', files: [page]),
+          fetch(),
+          (_) {},
+        ),
+        throwsA(
+          isA<DownloadRetryGlitch>().having((e) => e.refresh, 'refresh', true),
+        ),
+      );
+      expect(output.readAsBytesSync(), [1, 2, 3, 4]);
+      expect(verifiedDownloadFile(page, output), isFalse);
+      expect(File('${output.path}.part').existsSync(), isFalse);
+      expect(hits['/html'], 1);
+    },
+  );
+
   test('a finished video is kept and not fetched twice', () async {
     final page = PageUrl(
       'http://127.0.0.1:${server.port}/video',

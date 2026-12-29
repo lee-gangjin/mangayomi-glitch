@@ -211,6 +211,32 @@ void main() {
     expect(row.transferPlan, null);
   });
 
+  test('repeating partial progress cannot reset the failure budget', () async {
+    await add(1, type: ItemType.anime);
+    var calls = 0;
+    final running = engine = DownloadEngineGlitch(
+      limits: () => (concurrent: 1, delaySeconds: 0, wifiOnly: false),
+      network: () => network,
+      now: () => clock,
+      runner: (run) async {
+        calls++;
+        await run.stage(DownloadStageGlitch.transferring);
+        run.progress(0.1);
+        run.progress(0.5);
+        throw const DownloadRetryGlitch('Connection lost');
+      },
+    );
+    await running.start();
+    await running.idle();
+    for (var i = 1; i <= downloadMaxAttemptsGlitch; i++) {
+      clock = clock.add(const Duration(minutes: 10));
+      running.wake();
+      await running.idle();
+    }
+    expect(stage(1), DownloadStageGlitch.failed);
+    expect(calls, downloadMaxAttemptsGlitch);
+  });
+
   test('a refresh fault drops the stored plan', () async {
     await add(1);
     await const DownloadStoreGlitchProbe().seed(1, 'stale');

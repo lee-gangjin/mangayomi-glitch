@@ -15,6 +15,7 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
+import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/services/http/m_client.dart' show cfPort;
@@ -229,4 +230,57 @@ void main() {
     await hold({'=example.org': 'login=2'});
     expect((await seen()).first, 'login=2');
   }, skip: library == null);
+
+  test(
+    'video extraction keeps resolved addresses and per-video headers',
+    () async {
+      await hold({'=example.org': 'login=fixture'});
+      File('${root.path}/reply').writeAsStringSync(
+        jsonEncode({
+          'result': [
+            {
+              'url': 'https://example.org/watch',
+              'videoUrl': 'https://example.org/file.mp4?token=fixture',
+              'quality': '720p',
+              'headers': {'Referer': 'fixture', 'Cookie': 'login=fixture'},
+            },
+            {
+              'url': 'https://example.org/index.m3u8',
+              'videoUrl': 'null',
+              'quality': 'HLS',
+              'headers': {
+                'namesAndValues\$okhttp': [
+                  'Referer',
+                  'fixture',
+                  'Cookie',
+                  'login=fixture',
+                ],
+              },
+            },
+          ],
+          'cookies': [],
+        }),
+      );
+      final videos = await pool.get<List<Video>>(
+        source: source,
+        serviceType: 'getVideoList',
+        url: 'https://example.org/episode',
+      );
+      expect(videos.map((v) => v.url), [
+        'https://example.org/file.mp4?token=fixture',
+        'https://example.org/index.m3u8',
+      ]);
+      expect(videos.first.originalUrl, 'https://example.org/watch');
+      expect(
+        videos.map((v) => v.headers),
+        everyElement({'Referer': 'fixture', 'Cookie': 'login=fixture'}),
+      );
+      final sent = jsonDecode(
+        File('${root.path}/requests').readAsLinesSync().last,
+      ) as Map;
+      expect(sent['method'], 'getVideoList');
+      expect((sent['cookies'] as List).single[1], 'login=fixture');
+    },
+    skip: library != null,
+  );
 }

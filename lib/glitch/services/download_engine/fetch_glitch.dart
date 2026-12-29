@@ -45,7 +45,9 @@ class DownloadFetchGlitch {
     Map<String, String>? headers,
     File target, {
     void Function(int received, int? total)? onBytes,
-  }) => _retry((abort) => _file(url, headers, target, onBytes, abort));
+    bool Function(File)? validate,
+  }) =>
+      _retry((abort) => _file(url, headers, target, onBytes, abort, validate));
 
   Future<void> _file(
     String url,
@@ -53,6 +55,7 @@ class DownloadFetchGlitch {
     File target,
     void Function(int received, int? total)? onBytes,
     Future<void> abort,
+    bool Function(File)? validate,
   ) async {
     final part = File('${target.path}.part');
     final meta = File('${part.path}.meta-glitch');
@@ -114,6 +117,12 @@ class DownloadFetchGlitch {
     }
     if (received == 0 || (total != null && received != total)) {
       throw const HttpException('Incomplete response');
+    }
+    if (cancelled()) throw const DownloadCancelledGlitch();
+    if (validate != null && !validate(part)) {
+      _remove(part);
+      _remove(meta);
+      throw const DownloadRetryGlitch('Invalid video response', refresh: true);
     }
     await part.rename(target.path);
     _remove(meta);

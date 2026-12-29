@@ -37,6 +37,7 @@ import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 import 'package:mangayomi/utils/headers.dart';
+import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/utils/reg_exp_matcher.dart';
 import 'package:mangayomi/utils/utils.dart';
@@ -258,9 +259,10 @@ class DownloadsGlitch with WidgetsBindingObserver {
         botToast('Download failed: $detail');
       },
       onCompleted: _completed,
-      onFault: (id, error, stack) => AppLogger.log(
-        'Download $id: $error\n$stack',
-        logLevel: LogLevel.error,
+      onFault: (id, error, stack) => recordError(
+        error.runtimeType,
+        source: 'download_${engine.activity.value[id]?.stage.name ?? 'queued'}',
+        stack: stack,
       ),
     );
     try {

@@ -34,15 +34,12 @@ class DownloadRunGlitch {
   final _aborts = <void Function()>[];
   DownloadStageGlitch _stage = DownloadStageGlitch.queued;
   double _fraction = 0;
-  double? _first;
   int _percent = -1;
   DateTime _written = DateTime.fromMillisecondsSinceEpoch(0);
   bool _aborted = false;
   Future<void> _writes = Future.value();
 
   Download? get row => _engine.store.row(job.id);
-
-  bool get advanced => _first != null && _fraction > _first!;
 
   bool get cancelled =>
       _aborted || _engine.store.currentRow(job.id, job.generation) == null;
@@ -79,7 +76,6 @@ class DownloadRunGlitch {
   void progress(double fraction) {
     if (_aborted) return;
     _fraction = fraction.clamp(0, 1).toDouble();
-    _first ??= _fraction;
     _engine._publish();
     final percent = (_fraction * 100).floor();
     final now = _engine.now();
@@ -450,7 +446,7 @@ class DownloadEngineGlitch {
       await store.wait(job.id, job.generation, DownloadWaitGlitch.network);
       return;
     }
-    final attempts = run.advanced ? 1 : job.attempts + 1;
+    final attempts = job.attempts + 1;
     if (attempts >= downloadMaxAttemptsGlitch) {
       await _fail(job, '$error');
       return;

@@ -161,6 +161,29 @@ void main() {
   });
 
   test(
+    'ignored Range restarts the file and retains explicit request headers',
+    () async {
+      var calls = 0;
+      handler = (request) async {
+        expect(request.headers.value('cookie'), 'session=fixture');
+        expect(request.headers.value('referer'), 'fixture');
+        if (calls++ == 0) return serve(request, cut: 50000);
+        request.response.headers.set('etag', '"v1"');
+        request.response.contentLength = body.length;
+        request.response.add(body);
+        await request.response.close();
+      };
+      final target = File('${directory.path}/a.mp4');
+      await fetch().file(url(), {
+        'Cookie': 'session=fixture',
+        'Referer': 'fixture',
+      }, target);
+      expect(ranges, [null, 'bytes=50000-']);
+      expect(target.readAsBytesSync(), body);
+    },
+  );
+
+  test(
     'a changed resource restarts instead of splicing two versions',
     () async {
       handler = (request) => serve(request, cut: 50000);
@@ -322,6 +345,28 @@ void main() {
     expect(data, body);
     expect(calls, 2);
   });
+
+  test(
+    'cancellation at the last bytes cannot publish over an existing file',
+    () async {
+      handler = serve;
+      final target = File('${directory.path}/a.mp4')
+        ..writeAsBytesSync([9, 8, 7]);
+      await expectLater(
+        fetch().file(
+          url(),
+          null,
+          target,
+          onBytes: (received, total) {
+            if (received == total) cancelled = true;
+          },
+        ),
+        throwsA(isA<DownloadCancelledGlitch>()),
+      );
+      expect(target.readAsBytesSync(), [9, 8, 7]);
+      expect(File('${target.path}.part').readAsBytesSync(), body);
+    },
+  );
 
   test('a source that limits its own requests also limits downloads', () async {
     handler = (request) async {

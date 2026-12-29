@@ -73,7 +73,7 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
       case 'images':
         await _images(fetch, transfer.files, progress);
       case 'video' || 'file':
-        await _video(fetch, transfer.files.single, progress);
+        await _video(fetch, transfer.files.single, progress, transfer.kind);
       case 'hls':
         final page = transfer.files.single;
         final output = File(page.fileName!);
@@ -100,6 +100,7 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
     DownloadFetchGlitch fetch,
     PageUrl page,
     void Function(double) progress,
+    String kind,
   ) async {
     final output = File(page.fileName!);
     if (_verified(page, output)) return;
@@ -107,6 +108,7 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
       page.url,
       page.headers,
       output,
+      validate: kind == 'video' ? (file) => !hlsMarkupGlitch(file) : null,
       onBytes: (received, total) {
         if (total != null && total > 0) progress(received / total);
       },
