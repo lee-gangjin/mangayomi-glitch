@@ -16,9 +16,21 @@ void main() {
     link: '/test',
     source: 'test',
     lang: 'ko',
+    author: '',
+    artist: '',
+    description: '',
+    genre: const [],
+    imageUrl: '',
+    sourceId: 1,
     status: status,
     lastUpdate: lastUpdate,
     smartUpdateDays: smartUpdateDays,
+  );
+
+  Chapter buildChapter(String dateUpload) => Chapter(
+    mangaId: 1,
+    name: 'Ch',
+    dateUpload: dateUpload,
   );
 
   test('skips finished/cancelled series when smartSkipFinished is enabled', () {
@@ -81,10 +93,10 @@ void main() {
   test('waits 80% of recent median interval when timestamps are available', () {
     // 10-day cadence -> 80% = 8 days wait
     final chapters = [
-      Chapter(dateUpload: '${baseNow - 40 * dayMs}'),
-      Chapter(dateUpload: '${baseNow - 30 * dayMs}'),
-      Chapter(dateUpload: '${baseNow - 20 * dayMs}'),
-      Chapter(dateUpload: '${baseNow - 10 * dayMs}'),
+      buildChapter('${baseNow - 40 * dayMs}'),
+      buildChapter('${baseNow - 30 * dayMs}'),
+      buildChapter('${baseNow - 20 * dayMs}'),
+      buildChapter('${baseNow - 10 * dayMs}'),
     ];
     expect(
       shouldSmartSkipMangaGlitch(
@@ -110,8 +122,8 @@ void main() {
 
   test('does not skip when fewer than 3 dated chapters exist', () {
     final chapters = [
-      Chapter(dateUpload: '${baseNow - 10 * dayMs}'),
-      Chapter(dateUpload: '${baseNow - 3 * dayMs}'),
+      buildChapter('${baseNow - 10 * dayMs}'),
+      buildChapter('${baseNow - 3 * dayMs}'),
     ];
     expect(
       shouldSmartSkipMangaGlitch(

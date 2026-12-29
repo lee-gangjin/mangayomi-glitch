@@ -3,7 +3,6 @@ import 'package:mangayomi/glitch/services/auto_track_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_search.dart';
-import 'package:mangayomi/providers/track_state_providers.dart';
 import 'package:mangayomi/services/trackers/base_tracker.dart';
 
 class _FakeTracker implements BaseTracker {
