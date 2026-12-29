@@ -1,0 +1,67 @@
+name: Verify Glitch Branch (Lightweight)
+
+on:
+  push:
+    branches: [verify]
+  workflow_dispatch:
+
+concurrency:
+  group: verify-glitch-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: YAML + Analyze + Targeted Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Validate workflow YAML syntax
+        run: |
+          python3 - << 'EOF'
+          import pathlib, sys
+          try:
+              import yaml
+          except ImportError:
+              import subprocess
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pyyaml"])
+              import yaml
+
+          files = [
+              ".github/workflows/verify_glitch.yml",
+              ".github/workflows/build_android_apk.yml",
+              ".github/workflows/build_windows_zip.yml",
+          ]
+          for f in files:
+              p = pathlib.Path(f)
+              data = yaml.safe_load(p.read_text(encoding="utf-8"))
+              assert isinstance(data, dict) and "jobs" in data, f"Invalid workflow: {f}"
+              print(f"YAML OK: {f} (jobs: {list(data['jobs'].keys())})")
+          EOF
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze (errors only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run targeted glitch unit tests
+        run: |
+          flutter test \
+            test/glitch/services/auto_track_glitch_test.dart \
+            test/glitch/services/library_update_runner_glitch_test.dart \
+            test/glitch/services/tracker_calendar_glitch_test.dart \
+            test/services/trackers/mangabaka_test.dart \
+            test/glitch/services/translate/geniex_translate_glitch_test.dart

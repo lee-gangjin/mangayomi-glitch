@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_search.dart';
@@ -22,6 +23,15 @@ import 'package:shiori/shiori.dart';
 
 const _prefsFileName = 'auto_track_glitch.json';
 final _inFlightMangaIds = <int>{};
+
+bool _isPlannedStatus(TrackStatus status) =>
+    status == TrackStatus.planToRead || status == TrackStatus.planToWatch;
+
+bool _isActiveStatus(TrackStatus status) =>
+    status == TrackStatus.reading ||
+    status == TrackStatus.watching ||
+    status == TrackStatus.reReading ||
+    status == TrackStatus.reWatching;
 
 final _defaultMangaSyncIds = <int>{
   TrackerProviders.mangaBaka.syncId,
@@ -132,13 +142,11 @@ Future<void> saveAutoTrackSettingsGlitch(
   try {
     final file = await _prefsFile();
     await file.parent.create(recursive: true);
-    await file.writeAsString(
-      jsonEncode({
-        'enabled': settings.enabled,
-        'mangaSyncIds': settings.mangaSyncIds.toList()..sort(),
-        'animeSyncIds': settings.animeSyncIds.toList()..sort(),
-      }),
-    );
+    await writeJsonFileGlitch(file, {
+      'enabled': settings.enabled,
+      'mangaSyncIds': settings.mangaSyncIds.toList()..sort(),
+      'animeSyncIds': settings.animeSyncIds.toList()..sort(),
+    });
   } catch (e) {
     AppLogger.log(
       'auto_track_glitch: failed to save setting: $e',
@@ -361,17 +369,24 @@ resolveTrackerMatchGlitch({
   if (tracker is TraktTv && matched != null && matched.mediaId != null) {
     final isMovie = matched.publishingType == 'movie' ||
         (matched.trackingUrl?.contains('/movies/') ?? false);
-    final ext = await tracker
-        .fetchExternalIds(mediaId: matched.mediaId!, isMovie: isMovie)
-        .timeout(const Duration(seconds: 10));
-    nextTraktHints = (
-      tmdb: ext.tmdb,
-      tvdb: ext.tvdb,
-      imdb: ext.imdb,
-      title: ext.title ?? matched.title,
-      year: ext.year,
-      isMovie: isMovie,
-    );
+    try {
+      final ext = await tracker
+          .fetchExternalIds(mediaId: matched.mediaId!, isMovie: isMovie)
+          .timeout(const Duration(seconds: 10));
+      nextTraktHints = (
+        tmdb: ext.tmdb,
+        tvdb: ext.tvdb,
+        imdb: ext.imdb,
+        title: ext.title ?? matched.title,
+        year: ext.year,
+        isMovie: isMovie,
+      );
+    } catch (e) {
+      AppLogger.log(
+        'auto_track_glitch: Trakt external ID lookup failed for "${matched.title}": $e',
+        logLevel: LogLevel.warning,
+      );
+    }
   }
 
   return (
@@ -382,9 +397,49 @@ resolveTrackerMatchGlitch({
   );
 }
 
+/// Merges [remote] fields into [candidate] without downgrading remote active
+/// status or losing remote completed status, and returns whether [candidate]
+/// needs to be pushed back to the remote tracker.
+bool mergeRemoteTrackGlitch({
+  required Track candidate,
+  required Track? remote,
+}) {
+  if (remote == null) return true;
+  var needsRemoteUpdate = false;
+  candidate.libraryId = remote.libraryId;
+  if ((remote.lastChapterRead ?? 0) > (candidate.lastChapterRead ?? 0)) {
+    candidate.lastChapterRead = remote.lastChapterRead;
+  } else if ((candidate.lastChapterRead ?? 0) >
+      (remote.lastChapterRead ?? 0)) {
+    needsRemoteUpdate = true;
+  }
+  if ((remote.score ?? 0) > 0 && (candidate.score ?? 0) == 0) {
+    candidate.score = remote.score;
+  } else if ((candidate.score ?? 0) > 0 && (remote.score ?? 0) == 0) {
+    needsRemoteUpdate = true;
+  }
+  if ((remote.startedReadingDate ?? 0) > 0 &&
+      (candidate.startedReadingDate ?? 0) == 0) {
+    candidate.startedReadingDate = remote.startedReadingDate;
+  }
+  if ((remote.finishedReadingDate ?? 0) > 0 &&
+      (candidate.finishedReadingDate ?? 0) == 0) {
+    candidate.finishedReadingDate = remote.finishedReadingDate;
+  }
+  if (remote.status == TrackStatus.completed) {
+    candidate.status = TrackStatus.completed;
+  } else if (_isPlannedStatus(candidate.status) &&
+      _isActiveStatus(remote.status)) {
+    candidate.status = remote.status;
+  } else if (candidate.status != remote.status) {
+    needsRemoteUpdate = true;
+  }
+  return needsRemoteUpdate;
+}
+
 /// Looks up the remote entry for [candidate], merges progress/score/dates
-/// while preserving local scores and remote completed status, pushes changes
-/// when needed, and saves the resulting [Track] locally.
+/// while preserving local scores and remote completed/active status, pushes
+/// changes when needed, and saves the resulting [Track] locally.
 Future<Track> syncTrackWithRemoteGlitch({
   required BaseTracker tracker,
   required Track candidate,
@@ -405,33 +460,10 @@ Future<Track> syncTrackWithRemoteGlitch({
       )
       .timeout(const Duration(seconds: 12));
 
-  var needsRemoteUpdate = remote == null;
-  if (remote != null) {
-    candidate.libraryId = remote.libraryId;
-    if ((remote.lastChapterRead ?? 0) > (candidate.lastChapterRead ?? 0)) {
-      candidate.lastChapterRead = remote.lastChapterRead;
-    } else if ((candidate.lastChapterRead ?? 0) >
-        (remote.lastChapterRead ?? 0)) {
-      needsRemoteUpdate = true;
-    }
-    if ((remote.score ?? 0) > 0 && (candidate.score ?? 0) == 0) {
-      candidate.score = remote.score;
-    } else if ((candidate.score ?? 0) > 0 && (remote.score ?? 0) == 0) {
-      needsRemoteUpdate = true;
-    }
-    if ((remote.startedReadingDate ?? 0) > 0 &&
-        (candidate.startedReadingDate ?? 0) == 0) {
-      candidate.startedReadingDate = remote.startedReadingDate;
-    }
-    if ((remote.finishedReadingDate ?? 0) > 0 &&
-        (candidate.finishedReadingDate ?? 0) == 0) {
-      candidate.finishedReadingDate = remote.finishedReadingDate;
-    }
-    if (candidate.status != remote.status &&
-        remote.status != TrackStatus.completed) {
-      needsRemoteUpdate = true;
-    }
-  }
+  final needsRemoteUpdate = mergeRemoteTrackGlitch(
+    candidate: candidate,
+    remote: remote,
+  );
 
   final saved = needsRemoteUpdate
       ? await tracker
@@ -465,7 +497,12 @@ void triggerAutoTrackOnFavorite({
       manga.chapters.loadSync();
     }
     readCount = manga.chapters.where((c) => c.isRead == true).length;
-  } catch (_) {}
+  } catch (e) {
+    AppLogger.log(
+      'auto_track_glitch: failed to load chapters for "$title": $e',
+      logLevel: LogLevel.warning,
+    );
+  }
 
   Future<void>(() async {
     final settings = await loadAutoTrackSettingsGlitch();
@@ -501,12 +538,12 @@ void triggerAutoTrackOnFavorite({
           ? (isAnime ? TrackStatus.watching : TrackStatus.reading)
           : (isAnime ? TrackStatus.planToWatch : TrackStatus.planToRead);
 
-      final existingSyncIds = {
+      final existingBySyncId = <int, Track>{
         for (final t in trackRepository.getAllByMangaIdItemType(
           mangaId,
           manga.itemType,
         ))
-          if (t.syncId != null) t.syncId!,
+          if (t.syncId != null) t.syncId!: t,
       };
 
       final failed = <String>[];
@@ -515,7 +552,52 @@ void triggerAutoTrackOnFavorite({
       TraktHintsGlitch? traktHints;
 
       for (final (syncId, label, tracker) in targets) {
-        if (existingSyncIds.contains(syncId)) continue;
+        final existing = existingBySyncId[syncId];
+        if (existing != null) {
+          if (syncId == TrackerProviders.mangaBaka.syncId &&
+              existing.mediaId != null &&
+              tracker is MangaBakaTracker) {
+            try {
+              final hints = await tracker
+                  .fetchHintsById(existing.mediaId!)
+                  .timeout(const Duration(seconds: 10));
+              aniListIdHint ??= hints.anilistId;
+              altTitleHint ??= hints.altTitle;
+            } catch (e) {
+              AppLogger.log(
+                'auto_track_glitch: MangaBaka hint lookup failed for "$title": $e',
+                logLevel: LogLevel.warning,
+              );
+            }
+          } else if (syncId == TrackerProviders.trakt.syncId &&
+              existing.mediaId != null &&
+              tracker is TraktTv) {
+            try {
+              final isMovie =
+                  existing.trackingUrl?.contains('/movies/') ?? false;
+              final ext = await tracker
+                  .fetchExternalIds(
+                    mediaId: existing.mediaId!,
+                    isMovie: isMovie,
+                  )
+                  .timeout(const Duration(seconds: 10));
+              traktHints ??= (
+                tmdb: ext.tmdb,
+                tvdb: ext.tvdb,
+                imdb: ext.imdb,
+                title: ext.title ?? existing.title,
+                year: ext.year,
+                isMovie: isMovie,
+              );
+            } catch (e) {
+              AppLogger.log(
+                'auto_track_glitch: Trakt hint lookup failed for "$title": $e',
+                logLevel: LogLevel.warning,
+              );
+            }
+          }
+          continue;
+        }
         try {
           final res = await resolveTrackerMatchGlitch(
             tracker: tracker,
@@ -549,7 +631,7 @@ void triggerAutoTrackOnFavorite({
             status: initialStatus,
             lastChapterRead: readCount,
             score: 0,
-            startedReadingDate: readCount > 0
+            startedReadingDate: !_isPlannedStatus(initialStatus)
                 ? DateTime.now().millisecondsSinceEpoch
                 : 0,
             finishedReadingDate: 0,

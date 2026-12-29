@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/services/auto_track_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -57,7 +60,7 @@ Future<void> showMangaBakaLoginDialogGlitch(
             spacing: ShioriSpace.s12,
             children: [
               const Text(
-                'mangabaka.org Settings → Personal Access Token',
+                'mangabaka.org 설정 → 개인 액세스 토큰(PAT)',
               ),
               TextField(
                 controller: tokenController,
@@ -141,7 +144,7 @@ class _AutoTrackSwitchRowGlitchState extends State<AutoTrackSwitchRowGlitch> {
 
   void _update(AutoTrackSettingsGlitch next) {
     setState(() => _settings = next);
-    saveAutoTrackSettingsGlitch(next);
+    unawaited(saveAutoTrackSettingsGlitch(next));
   }
 
   Widget _buildGroup(
@@ -384,11 +387,10 @@ Future<void> showTrackerMigrateDialogGlitch(
           seenPending.add('${t.itemType.index}:${t.mangaId}'))
         t,
   ];
-  final alreadyLinked = existingKeys
-      .where(
-        (k) => sourceTracks.any((t) => '${t.itemType.index}:${t.mangaId}' == k),
-      )
-      .length;
+  final sourceKeys = {
+    for (final t in sourceTracks) '${t.itemType.index}:${t.mangaId}',
+  };
+  final alreadyLinked = existingKeys.where(sourceKeys.contains).length;
 
   if (pending.isEmpty) {
     await showDialog(
@@ -501,6 +503,9 @@ Future<void> showTrackerMigrateDialogGlitch(
             if (dialogContext.mounted) {
               setState(() {});
             }
+            if (!cancelled && processed < pending.length) {
+              await Future<void>.delayed(const Duration(milliseconds: 250));
+            }
           }
           if (dialogContext.mounted) {
             setState(() => done = true);
@@ -513,31 +518,39 @@ Future<void> showTrackerMigrateDialogGlitch(
         }
 
         if (!done) {
-          return ShioriDialog(
-            title: '${source.name} → ${target.name} 연동 중',
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: ShioriSpace.s12,
-              children: [
-                Text('$processed / ${pending.length} 처리 중 (연동: $linked)'),
-                if (currentTitle.isNotEmpty)
-                  Text(
-                    currentTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                const LinearProgressIndicator(),
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && !cancelled) {
+                setState(() => cancelled = true);
+              }
+            },
+            child: ShioriDialog(
+              title: '${source.name} → ${target.name} 연동 중',
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShioriSpace.s12,
+                children: [
+                  Text('$processed / ${pending.length} 처리 중 (연동: $linked)'),
+                  if (currentTitle.isNotEmpty)
+                    Text(
+                      currentTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  const LinearProgressIndicator(),
+                ],
+              ),
+              actions: [
+                ShioriButton.quiet(
+                  label: cancelled ? '중단 중...' : '중단',
+                  onPressed: cancelled
+                      ? null
+                      : () => setState(() => cancelled = true),
+                ),
               ],
             ),
-            actions: [
-              ShioriButton.quiet(
-                label: cancelled ? '중단 중...' : '중단',
-                onPressed: cancelled
-                    ? null
-                    : () => setState(() => cancelled = true),
-              ),
-            ],
           );
         }
 
@@ -570,6 +583,17 @@ Future<void> showTrackerMigrateDialogGlitch(
             ],
           ),
           actions: [
+            if (unmatched.isNotEmpty)
+              ShioriButton.quiet(
+                label: '실패 목록 복사',
+                onPressed: () {
+                  unawaited(
+                    Clipboard.setData(
+                      ClipboardData(text: unmatched.join('\n')),
+                    ),
+                  );
+                },
+              ),
             ShioriButton(
               label: '확인',
               onPressed: () => Navigator.pop(dialogContext),

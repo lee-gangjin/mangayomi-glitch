@@ -1,0 +1,127 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/glitch/services/library_update_runner_glitch.dart';
+import 'package:mangayomi/models/chapter.dart';
+import 'package:mangayomi/models/manga.dart';
+
+void main() {
+  const dayMs = 86400000;
+  final baseNow = DateTime(2026, 12, 29).millisecondsSinceEpoch;
+
+  Manga buildManga({
+    Status status = Status.ongoing,
+    int? lastUpdate,
+    int? smartUpdateDays,
+  }) => Manga(
+    name: 'Test',
+    link: '/test',
+    source: 'test',
+    lang: 'ko',
+    status: status,
+    lastUpdate: lastUpdate,
+    smartUpdateDays: smartUpdateDays,
+  );
+
+  test('skips finished/cancelled series when smartSkipFinished is enabled', () {
+    for (final status in [
+      Status.completed,
+      Status.publishingFinished,
+      Status.canceled,
+    ]) {
+      final manga = buildManga(status: status, lastUpdate: baseNow - dayMs);
+      expect(
+        shouldSmartSkipMangaGlitch(
+          manga,
+          smartUpdate: false,
+          smartSkipFinished: true,
+          nowMs: baseNow,
+          chaptersOverride: const [],
+        ),
+        isTrue,
+      );
+      expect(
+        shouldSmartSkipMangaGlitch(
+          manga,
+          smartUpdate: false,
+          smartSkipFinished: false,
+          nowMs: baseNow,
+          chaptersOverride: const [],
+        ),
+        isFalse,
+      );
+    }
+  });
+
+  test('honours explicit smartUpdateDays when positive', () {
+    final manga = buildManga(
+      lastUpdate: baseNow - 3 * dayMs,
+      smartUpdateDays: 7,
+    );
+    expect(
+      shouldSmartSkipMangaGlitch(
+        manga,
+        smartUpdate: true,
+        smartSkipFinished: false,
+        nowMs: baseNow,
+        chaptersOverride: const [],
+      ),
+      isTrue,
+    );
+    expect(
+      shouldSmartSkipMangaGlitch(
+        buildManga(lastUpdate: baseNow - 8 * dayMs, smartUpdateDays: 7),
+        smartUpdate: true,
+        smartSkipFinished: false,
+        nowMs: baseNow,
+        chaptersOverride: const [],
+      ),
+      isFalse,
+    );
+  });
+
+  test('waits 80% of recent median interval when timestamps are available', () {
+    // 10-day cadence -> 80% = 8 days wait
+    final chapters = [
+      Chapter(dateUpload: '${baseNow - 40 * dayMs}'),
+      Chapter(dateUpload: '${baseNow - 30 * dayMs}'),
+      Chapter(dateUpload: '${baseNow - 20 * dayMs}'),
+      Chapter(dateUpload: '${baseNow - 10 * dayMs}'),
+    ];
+    expect(
+      shouldSmartSkipMangaGlitch(
+        buildManga(lastUpdate: baseNow - 7 * dayMs),
+        smartUpdate: true,
+        smartSkipFinished: false,
+        nowMs: baseNow,
+        chaptersOverride: chapters,
+      ),
+      isTrue,
+    );
+    expect(
+      shouldSmartSkipMangaGlitch(
+        buildManga(lastUpdate: baseNow - 9 * dayMs),
+        smartUpdate: true,
+        smartSkipFinished: false,
+        nowMs: baseNow,
+        chaptersOverride: chapters,
+      ),
+      isFalse,
+    );
+  });
+
+  test('does not skip when fewer than 3 dated chapters exist', () {
+    final chapters = [
+      Chapter(dateUpload: '${baseNow - 10 * dayMs}'),
+      Chapter(dateUpload: '${baseNow - 3 * dayMs}'),
+    ];
+    expect(
+      shouldSmartSkipMangaGlitch(
+        buildManga(lastUpdate: baseNow - dayMs),
+        smartUpdate: true,
+        smartSkipFinished: false,
+        nowMs: baseNow,
+        chaptersOverride: chapters,
+      ),
+      isFalse,
+    );
+  });
+}

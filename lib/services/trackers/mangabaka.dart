@@ -7,6 +7,7 @@ import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
+import 'package:mangayomi/services/discovery/title_match.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/trackers/base_tracker.dart';
 import 'package:mangayomi/utils/log/logger.dart';
@@ -29,9 +30,10 @@ class MangaBakaTracker implements BaseTracker {
   static const _baseUrl = 'https://mangabaka.org';
   static const _baseApiUrl = 'https://api.mangabaka.org';
   static const _libraryUrl = '$_baseApiUrl/v1/my/library';
-  static const _userAgent = 'ToonViewer/0.9.677';
+  static const _userAgent = 'ToonViewer/0.9.678';
   static const _completedStatuses = {'completed', 'cancelled'};
   static const _validRatingSteps = {1, 5, 10, 20, 25};
+  static const _libraryCacheTtl = Duration(seconds: 60);
 
   static InterceptedClient? _sharedHttp;
   InterceptedClient get http =>
@@ -90,6 +92,7 @@ class MangaBakaTracker implements BaseTracker {
           }),
         ),
       );
+      _invalidateLibraryCache();
       return (true, '');
     } catch (e) {
       AppLogger.log('MangaBaka login failed: $e', logLevel: LogLevel.error);
@@ -164,7 +167,12 @@ class MangaBakaTracker implements BaseTracker {
         if (decoded is Map<String, dynamic>) {
           step = _parseRatingSteps(decoded['rating_steps']);
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.log(
+          'MangaBaka: failed to parse rating_steps: $e',
+          logLevel: LogLevel.warning,
+        );
+      }
     }
     return (100, step);
   }
@@ -244,7 +252,12 @@ class MangaBakaTracker implements BaseTracker {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.log(
+          'MangaBaka: AniList source lookup failed ($anilistId): $e',
+          logLevel: LogLevel.warning,
+        );
+      }
     }
 
     final query = title.trim();
@@ -328,13 +341,40 @@ class MangaBakaTracker implements BaseTracker {
     return null;
   }
 
+  /// Fetches cross-tracker hints (`source.anilist.id` and preferred fallback
+  /// title) directly from `/v1/series/{mediaId}` without re-searching by title.
+  Future<({int? anilistId, String? altTitle})> fetchHintsById(
+    int mediaId,
+  ) async {
+    final auth = _getAuth();
+    final res = await http
+        .get(Uri.parse('$_baseApiUrl/v1/series/$mediaId'), headers: _headers(auth))
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) {
+      return (anilistId: null, altTitle: null);
+    }
+    final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+    if (decoded is! Map<String, dynamic> ||
+        decoded['data'] is! Map<String, dynamic>) {
+      return (anilistId: null, altTitle: null);
+    }
+    final series = decoded['data'] as Map<String, dynamic>;
+    return (
+      anilistId: _sourceAniListId(series),
+      altTitle: _altTitleForAniList(series),
+    );
+  }
+
   bool _matchesExactTitle(Map<String, dynamic> raw, String normalizedTarget) {
-    final direct = _nonEmpty(raw['title'])?.toLowerCase();
-    if (direct == normalizedTarget) return true;
+    final target = normalizeTitle(normalizedTarget);
+    if (target.isEmpty) return false;
+    final direct = _nonEmpty(raw['title']);
+    if (direct != null && normalizeTitle(direct) == target) return true;
     final titles = raw['titles'];
     if (titles is List) {
       for (final t in titles.whereType<Map<String, dynamic>>()) {
-        if (_nonEmpty(t['title'])?.toLowerCase() == normalizedTarget) {
+        final candidate = _nonEmpty(t['title']);
+        if (candidate != null && normalizeTitle(candidate) == target) {
           return true;
         }
       }
@@ -375,7 +415,12 @@ class MangaBakaTracker implements BaseTracker {
           series = sBody['data'] as Map<String, dynamic>;
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.log(
+        'MangaBaka: series metadata lookup failed ($mediaId): $e',
+        logLevel: LogLevel.warning,
+      );
+    }
 
     final progress = _toInt(entry['progress_chapter']);
     final rating = _toDouble(entry['rating'])?.round();
@@ -408,7 +453,7 @@ class MangaBakaTracker implements BaseTracker {
     final payload = <String, dynamic>{
       'state': _toApiStatus(track.status),
       'progress_chapter': track.lastChapterRead ?? 0,
-      'rating': (track.score ?? 0) > 0 ? track.score!.clamp(0, 100) : null,
+      if ((track.score ?? 0) > 0) 'rating': track.score!.clamp(0, 100),
       if ((track.startedReadingDate ?? 0) > 0)
         'start_date': _formatIsoDate(track.startedReadingDate!),
       if ((track.finishedReadingDate ?? 0) > 0)
@@ -442,6 +487,7 @@ class MangaBakaTracker implements BaseTracker {
     track.libraryId = mediaId;
     track.syncId = syncId;
     track.trackingUrl ??= '$_baseUrl/$mediaId';
+    _invalidateLibraryCache();
     return track;
   }
 
@@ -474,6 +520,15 @@ class MangaBakaTracker implements BaseTracker {
 
   static Future<List<TrackSearch>>? _inFlightLibrary;
   static String? _inFlightLibraryToken;
+  static List<TrackSearch>? _cachedLibrary;
+  static String? _cachedLibraryToken;
+  static DateTime? _cachedLibraryAt;
+
+  static void _invalidateLibraryCache() {
+    _cachedLibrary = null;
+    _cachedLibraryToken = null;
+    _cachedLibraryAt = null;
+  }
 
   @override
   Future<List<TrackSearch>> fetchUserData({bool isManga = true}) async {
@@ -496,11 +551,24 @@ class MangaBakaTracker implements BaseTracker {
 
   Future<List<TrackSearch>> _fetchAllLibrary() {
     final auth = _requireAuth();
+    final cached = _cachedLibrary;
+    final cachedAt = _cachedLibraryAt;
+    if (cached != null &&
+        cachedAt != null &&
+        _cachedLibraryToken == auth.token &&
+        DateTime.now().difference(cachedAt) < _libraryCacheTtl) {
+      return Future.value(cached);
+    }
     final existing = _inFlightLibrary;
     if (existing != null && _inFlightLibraryToken == auth.token) {
       return existing;
     }
-    final future = _fetchAllLibraryUncached(auth);
+    final future = _fetchAllLibraryUncached(auth).then((items) {
+      _cachedLibrary = items;
+      _cachedLibraryToken = auth.token;
+      _cachedLibraryAt = DateTime.now();
+      return items;
+    });
     _inFlightLibrary = future;
     _inFlightLibraryToken = auth.token;
     return future.whenComplete(() {
@@ -572,7 +640,12 @@ class MangaBakaTracker implements BaseTracker {
                 fetchedSeries[id] = sBody['data'] as Map<String, dynamic>;
               }
             }
-          } catch (_) {}
+          } catch (e) {
+            AppLogger.log(
+              'MangaBaka: batch series lookup failed ($id): $e',
+              logLevel: LogLevel.warning,
+            );
+          }
         }),
       );
     }
@@ -637,7 +710,20 @@ class MangaBakaTracker implements BaseTracker {
     return canonical ?? '$_baseUrl/$id';
   }
 
-  String _bestTitle(Map<String, dynamic> item) {
+  /// Picks the best display title (`ko` primary → `ko` any → default `title`
+  /// → prioritised fallback languages → `ID: <id>`).
+  static String bestTitleForTest(Map<String, dynamic> item) => _bestTitleStatic(item);
+
+  /// Parses MangaBaka `rating_steps` to a supported step (defaults to 1).
+  static int parseRatingStepsForTest(Object? raw) => _parseRatingStepsStatic(raw);
+
+  /// Returns final chapter count only for completed/cancelled series.
+  static int totalChaptersForTest(Map<String, dynamic> item) =>
+      _totalChaptersStatic(item);
+
+  String _bestTitle(Map<String, dynamic> item) => _bestTitleStatic(item);
+
+  static String _bestTitleStatic(Map<String, dynamic> item) {
     final titles = item['titles'];
     if (titles is List) {
       final list = titles.whereType<Map<String, dynamic>>();
@@ -645,19 +731,19 @@ class MangaBakaTracker implements BaseTracker {
         (t) =>
             t['language'] == 'ko' &&
             t['is_primary'] == true &&
-            _nonEmpty(t['title']) != null,
+            _nonEmptyStatic(t['title']) != null,
         orElse: () => const {},
       );
       if (koPrimary.isNotEmpty) return koPrimary['title'].toString().trim();
 
       final koAny = list.firstWhere(
-        (t) => t['language'] == 'ko' && _nonEmpty(t['title']) != null,
+        (t) => t['language'] == 'ko' && _nonEmptyStatic(t['title']) != null,
         orElse: () => const {},
       );
       if (koAny.isNotEmpty) return koAny['title'].toString().trim();
     }
 
-    final direct = _nonEmpty(item['title']);
+    final direct = _nonEmptyStatic(item['title']);
     if (direct != null) return direct;
 
     if (titles is List) {
@@ -673,13 +759,15 @@ class MangaBakaTracker implements BaseTracker {
         final match = titles
             .whereType<Map<String, dynamic>>()
             .firstWhere(
-              (t) => t['language'] == lang && _nonEmpty(t['title']) != null,
+              (t) =>
+                  t['language'] == lang &&
+                  _nonEmptyStatic(t['title']) != null,
               orElse: () => const {},
             );
         if (match.isNotEmpty) return match['title'].toString().trim();
       }
       for (final t in titles.whereType<Map<String, dynamic>>()) {
-        final text = _nonEmpty(t['title']);
+        final text = _nonEmptyStatic(t['title']);
         if (text != null) return text;
       }
     }
@@ -688,18 +776,24 @@ class MangaBakaTracker implements BaseTracker {
 
   // Matches Mihon: only treat total_chapters as final for completed/cancelled works
   // so ongoing series aren't prematurely marked completed.
-  int _totalChapters(Map<String, dynamic> item) {
+  int _totalChapters(Map<String, dynamic> item) => _totalChaptersStatic(item);
+
+  static int _totalChaptersStatic(Map<String, dynamic> item) {
     final status = item['status']?.toString().toLowerCase();
     if (!_completedStatuses.contains(status)) return 0;
-    return _toInt(item['total_chapters']) ?? 0;
+    return _toIntStatic(item['total_chapters']) ?? 0;
   }
 
-  int _parseRatingSteps(Object? raw) {
-    final parsed = _toInt(raw);
+  int _parseRatingSteps(Object? raw) => _parseRatingStepsStatic(raw);
+
+  static int _parseRatingStepsStatic(Object? raw) {
+    final parsed = _toIntStatic(raw);
     return _validRatingSteps.contains(parsed) ? parsed! : 1;
   }
 
-  int? _toInt(Object? raw) {
+  int? _toInt(Object? raw) => _toIntStatic(raw);
+
+  static int? _toIntStatic(Object? raw) {
     if (raw is num) return raw.toInt();
     if (raw is String) return double.tryParse(raw)?.toInt();
     return null;
@@ -772,7 +866,9 @@ class MangaBakaTracker implements BaseTracker {
     return '${date.year}-$m-$d';
   }
 
-  String? _nonEmpty(Object? value) {
+  String? _nonEmpty(Object? value) => _nonEmptyStatic(value);
+
+  static String? _nonEmptyStatic(Object? value) {
     if (value is! String || value.trim().isEmpty) return null;
     return value.trim();
   }

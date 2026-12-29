@@ -43,9 +43,16 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   build-android-apk:
-    name: Build & Publish ToonViewer APK (arm64)
+    name: Build ToonViewer APK (arm64)
     needs: analyze
     runs-on: ubuntu-latest
+    outputs:
+      app_ver: ${{ steps.build.outputs.app_ver }}
+      build_num: ${{ steps.build.outputs.build_num }}
+      release_tag: ${{ steps.build.outputs.release_tag }}
+      apk_name: ${{ steps.build.outputs.apk_name }}
+      apk_size: ${{ steps.build.outputs.apk_size }}
+      artifact_name: ${{ steps.build.outputs.artifact_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4.4.0
@@ -121,6 +128,7 @@ jobs:
         run: flutter pub get
 
       - name: Build ToonViewer signed release APK (arm64)
+        id: build
         run: |
           export GRADLE_OPTS="-Xmx4096m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
           flutter build apk --flavor glitch --release --target-platform android-arm64 --verbose
@@ -133,28 +141,59 @@ jobs:
             TAG="v${APP_VER}"
           fi
           APK_NAME="ToonViewer-${TAG}-android-arm64-v8a.apk"
+          ARTIFACT_NAME="ToonViewer-${TAG}-android-arm64-v8a"
           cp build/app/outputs/flutter-apk/app-glitch-release.apk "$APK_NAME"
           APK_SIZE=$(stat -c%s "$APK_NAME")
-          echo "APP_VER=$APP_VER" >> "$GITHUB_ENV"
-          echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
-          echo "APK_SIZE=$APK_SIZE" >> "$GITHUB_ENV"
+          echo "app_ver=$APP_VER" >> "$GITHUB_OUTPUT"
+          echo "build_num=$BUILD_NUM" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
           ls -lh "$APK_NAME"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: ToonViewer-${{ env.RELEASE_TAG }}-android-arm64-v8a
-          path: ${{ env.APK_NAME }}
+          name: ${{ steps.build.outputs.artifact_name }}
+          path: ${{ steps.build.outputs.apk_name }}
+
+  publish:
+    name: Publish Android Release & In-App Feed
+    needs: build-android-apk
+    runs-on: ubuntu-latest
+    concurrency:
+      group: toonviewer-feed
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: ${{ needs.build-android-apk.outputs.artifact_name }}
 
       - name: Publish GitHub release and update in-app feed
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_NOTES: ${{ inputs.notes }}
+          APP_VER: ${{ needs.build-android-apk.outputs.app_ver }}
+          BUILD_NUM: ${{ needs.build-android-apk.outputs.build_num }}
+          RELEASE_TAG: ${{ needs.build-android-apk.outputs.release_tag }}
+          APK_NAME: ${{ needs.build-android-apk.outputs.apk_name }}
+          APK_SIZE: ${{ needs.build-android-apk.outputs.apk_size }}
         run: |
-          NOTES="$INPUT_NOTES"
-          if [ -z "$NOTES" ]; then
+          rm -f existing_latest.json
+          if gh release view toonviewer-feed >/dev/null 2>&1; then
+            gh release download toonviewer-feed -p latest.json --output existing_latest.json || rm -f existing_latest.json
+          fi
+
+          GENERATED_NOTES=""
+          if [ -z "$INPUT_NOTES" ]; then
             PREV_TAG=$(git tag --list 'v*' --sort=-v:refname | grep -Fxv "$RELEASE_TAG" | head -n 1 || true)
             if [ -n "$PREV_TAG" ]; then
               CHANGES=$(git log --no-merges --pretty=format:'- %s' "${PREV_TAG}..HEAD" | head -n 30)
@@ -162,47 +201,39 @@ jobs:
               CHANGES=$(git log --no-merges --pretty=format:'- %s' -n 15)
             fi
             if [ -n "$CHANGES" ]; then
-              NOTES="$(printf '### 변경 사항 (%s)\n%s' "${RELEASE_TAG}" "${CHANGES}")"
+              GENERATED_NOTES="$(printf '### 변경 사항 (%s)\n%s' "${RELEASE_TAG}" "${CHANGES}")"
             else
-              NOTES="툰뷰어 (ToonViewer) Android arm64 release (${RELEASE_TAG})."
+              GENERATED_NOTES="툰뷰어 (ToonViewer) Android arm64 release (${RELEASE_TAG})."
             fi
           fi
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
-            gh release edit "$RELEASE_TAG" --notes "$NOTES"
-          else
-            gh release create "$RELEASE_TAG" "$APK_NAME" \
-              --target "${{ github.sha }}" \
-              --title "툰뷰어 ${RELEASE_TAG}" \
-              --notes "$NOTES"
-          fi
+          export GENERATED_NOTES
 
           APK_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/${APK_NAME}"
           HTML_URL="https://github.com/${{ github.repository }}/releases/tag/${RELEASE_TAG}"
           PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-          rm -f existing_latest.json
-          if gh release view toonviewer-feed >/dev/null 2>&1; then
-            gh release download toonviewer-feed -p latest.json --output existing_latest.json || rm -f existing_latest.json
-          fi
-
-          python3 - "$APP_VER" "$BUILD_NUM" "$RELEASE_TAG" "$HTML_URL" "$NOTES" "$APK_URL" "$APK_SIZE" "$PUBLISHED_AT" << 'EOF'
-          import json, pathlib, sys
-          app_ver, build_num, tag, html_url, notes, apk_url, apk_size, published_at = sys.argv[1:9]
+          python3 - "$APP_VER" "$BUILD_NUM" "$RELEASE_TAG" "$HTML_URL" "$APK_URL" "$APK_SIZE" "$PUBLISHED_AT" << 'EOF'
+          import json, os, pathlib, sys
+          app_ver, build_num, tag, html_url, apk_url, apk_size, published_at = sys.argv[1:8]
+          input_notes = os.environ.get("INPUT_NOTES", "").strip()
+          generated_notes = os.environ.get("GENERATED_NOTES", "").strip()
           existing_path = pathlib.Path("existing_latest.json")
           packages = {}
           assets = []
+          old_notes = None
           if existing_path.exists():
               try:
                   old = json.loads(existing_path.read_text(encoding="utf-8"))
                   if old.get("version") == app_ver:
                       packages = dict(old.get("packages") or {})
                       assets = list(old.get("assets") or [])
-                      old_notes = old.get("notes")
-                      if old_notes and notes.startswith("툰뷰어 (ToonViewer) Android arm64 release"):
-                          notes = old_notes
+                      if old.get("tag") == tag:
+                          candidate = (old.get("notes") or "").strip()
+                          if candidate and not candidate.startswith("툰뷰어 (ToonViewer) "):
+                              old_notes = candidate
               except Exception:
                   pass
+          final_notes = input_notes or old_notes or generated_notes
           packages["android"] = {
               "url": apk_url,
               "size": int(apk_size),
@@ -214,14 +245,26 @@ jobs:
               "buildNumber": int(build_num),
               "tag": tag,
               "htmlUrl": html_url,
-              "notes": notes,
+              "notes": final_notes,
               "assets": assets,
               "packages": packages,
               "publishedAt": published_at,
           }
-          with open("latest.json", "w", encoding="utf-8") as f:
-              json.dump(feed, f, ensure_ascii=False, indent=2)
+          pathlib.Path("latest.json").write_text(json.dumps(feed, ensure_ascii=False, indent=2), encoding="utf-8")
+          pathlib.Path("release_notes.md").write_text(final_notes, encoding="utf-8")
           EOF
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
+            if [ -n "$INPUT_NOTES" ]; then
+              gh release edit "$RELEASE_TAG" --notes-file release_notes.md
+            fi
+          else
+            gh release create "$RELEASE_TAG" "$APK_NAME" \
+              --target "${{ github.sha }}" \
+              --title "툰뷰어 ${RELEASE_TAG}" \
+              --notes-file release_notes.md
+          fi
 
           cat latest.json
           if gh release view toonviewer-feed >/dev/null 2>&1; then

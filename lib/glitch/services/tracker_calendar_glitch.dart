@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
+import 'package:mangayomi/providers/track_providers.dart';
 import 'package:mangayomi/providers/track_state_providers.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
+import 'package:mangayomi/services/discovery/service_availability.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/trackers/trakt_tv.dart';
 import 'package:mangayomi/utils/log/logger.dart';
@@ -45,6 +47,9 @@ Future<Map<int, TrackerAiringEventGlitch>> _fetchAniListAiringGlitch(
     byMediaId.putIfAbsent(mediaId, () => []).add(mangaId);
   }
   if (byMediaId.isEmpty) return const {};
+  if (ServiceAvailability.outage(DiscoveryService.anilist) != null) {
+    return const {};
+  }
 
   final result = <int, TrackerAiringEventGlitch>{};
   final ids = byMediaId.keys.toList();
@@ -73,10 +78,31 @@ Future<Map<int, TrackerAiringEventGlitch>> _fetchAniListAiringGlitch(
             body: jsonEncode({'query': query, 'variables': {'ids': chunk}}),
           )
           .timeout(const Duration(seconds: 12));
-      if (res.statusCode < 200 || res.statusCode >= 300) continue;
+      if (res.statusCode == 429) {
+        AppLogger.log(
+          'tracker_calendar_glitch: AniList rate limited (429)',
+          logLevel: LogLevel.warning,
+        );
+        break;
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        final decoded = res.bodyBytes.isNotEmpty
+            ? jsonDecode(utf8.decode(res.bodyBytes))
+            : null;
+        final refusal = anilistRefusal(
+          res.statusCode,
+          decoded is Map<String, dynamic> ? decoded : null,
+        );
+        if (refusal != null) {
+          ServiceAvailability.markDown(DiscoveryService.anilist, refusal);
+          break;
+        }
+        continue;
+      }
       if (res.bodyBytes.isEmpty) continue;
       final decoded = jsonDecode(utf8.decode(res.bodyBytes));
       if (decoded is! Map<String, dynamic>) continue;
+      ServiceAvailability.markUp(DiscoveryService.anilist);
       final mediaList = decoded['data']?['Page']?['media'];
       if (mediaList is! List) continue;
       for (final item in mediaList) {
@@ -102,6 +128,8 @@ Future<Map<int, TrackerAiringEventGlitch>> _fetchAniListAiringGlitch(
     }
   } catch (e) {
     AppLogger.log('tracker_calendar_glitch: AniList failed: $e');
+  } finally {
+    http.close();
   }
   return result;
 }
@@ -110,6 +138,8 @@ Future<Map<int, TrackerAiringEventGlitch>> _fetchAniListAiringGlitch(
 /// Trakt takes precedence; AniList fills in works without a Trakt schedule.
 final trackerAiringEventsProviderGlitch =
     FutureProvider<Map<int, TrackerAiringEventGlitch>>((ref) async {
+      ref.watch(tracksProvider(syncId: TrackerProviders.trakt.syncId));
+      ref.watch(tracksProvider(syncId: TrackerProviders.anilist.syncId));
       final result = <int, TrackerAiringEventGlitch>{};
       final appRef = ref.read(trackerSyncProvider.notifier).appRef;
 

@@ -21,8 +21,16 @@ permissions:
 
 jobs:
   build-windows-zip:
-    name: Build & Publish ToonViewer Windows (x64)
+    name: Build ToonViewer Windows (x64)
     runs-on: windows-latest
+    outputs:
+      app_ver: ${{ steps.package.outputs.app_ver }}
+      build_num: ${{ steps.package.outputs.build_num }}
+      release_tag: ${{ steps.package.outputs.release_tag }}
+      zip_name: ${{ steps.package.outputs.zip_name }}
+      zip_size: ${{ steps.package.outputs.zip_size }}
+      zip_sha256: ${{ steps.package.outputs.zip_sha256 }}
+      artifact_name: ${{ steps.package.outputs.artifact_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4.4.0
@@ -71,6 +79,7 @@ jobs:
         run: flutter build windows --release --verbose
 
       - name: Package and verify Windows zip
+        id: package
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -84,6 +93,7 @@ jobs:
             $tag = "v$appVer"
           }
           $zipName = "ToonViewer-$tag-windows-x64.zip"
+          $artifactName = "ToonViewer-$tag-windows-x64"
 
           Write-Host "Top-level Release directory contents:"
           Get-ChildItem -LiteralPath "build/windows/x64/runner/Release" | Format-Table Name, Length, Mode
@@ -131,72 +141,80 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $meta = Get-Content -LiteralPath "win_meta.txt"
-          "APP_VER=$appVer" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "BUILD_NUM=$buildNum" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "ZIP_SIZE=$($meta[0].Trim())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "ZIP_SHA256=$($meta[1].Trim())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "app_ver=$appVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "build_num=$buildNum" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "release_tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_size=$($meta[0].Trim())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_sha256=$($meta[1].Trim())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "artifact_name=$artifactName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: ToonViewer-${{ env.RELEASE_TAG }}-windows-x64
-          path: ${{ env.ZIP_NAME }}
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: ${{ steps.package.outputs.zip_name }}
+
+  publish:
+    name: Publish Windows Release & In-App Feed
+    needs: build-windows-zip
+    runs-on: ubuntu-latest
+    concurrency:
+      group: toonviewer-feed
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: ${{ needs.build-windows-zip.outputs.artifact_name }}
 
       - name: Publish GitHub release and merge in-app feed
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_NOTES: ${{ inputs.notes }}
+          APP_VER: ${{ needs.build-windows-zip.outputs.app_ver }}
+          BUILD_NUM: ${{ needs.build-windows-zip.outputs.build_num }}
+          RELEASE_TAG: ${{ needs.build-windows-zip.outputs.release_tag }}
+          ZIP_NAME: ${{ needs.build-windows-zip.outputs.zip_name }}
+          ZIP_SIZE: ${{ needs.build-windows-zip.outputs.zip_size }}
+          ZIP_SHA256: ${{ needs.build-windows-zip.outputs.zip_sha256 }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $tag = $env:RELEASE_TAG
-          $zipName = $env:ZIP_NAME
-          $notes = $env:INPUT_NOTES
-          if ([string]::IsNullOrWhiteSpace($notes)) {
-            $prevTag = (git tag --list 'v*' --sort=-v:refname | Where-Object { $_ -ne $tag } | Select-Object -First 1)
-            if (-not [string]::IsNullOrWhiteSpace($prevTag)) {
-              $changes = (git log --no-merges --pretty=format:'- %s' "$prevTag..HEAD" | Select-Object -First 30) -join "`n"
-            } else {
-              $changes = (git log --no-merges --pretty=format:'- %s' -n 15) -join "`n"
-            }
-            if (-not [string]::IsNullOrWhiteSpace($changes)) {
-              $notes = "### 변경 사항 ($tag)`n$changes"
-            } else {
-              $notes = "툰뷰어 (ToonViewer) Windows x64 release ($tag)."
-            }
-          }
+          rm -f existing_latest.json
+          if gh release view toonviewer-feed >/dev/null 2>&1; then
+            gh release download toonviewer-feed -p latest.json --output existing_latest.json || rm -f existing_latest.json
+          fi
 
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $zipName --clobber
-            gh release edit $tag --notes $notes
-          } else {
-            gh release create $tag $zipName `
-              --target "${{ github.sha }}" `
-              --title "툰뷰어 $tag" `
-              --notes $notes
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          GENERATED_NOTES=""
+          if [ -z "$INPUT_NOTES" ]; then
+            PREV_TAG=$(git tag --list 'v*' --sort=-v:refname | grep -Fxv "$RELEASE_TAG" | head -n 1 || true)
+            if [ -n "$PREV_TAG" ]; then
+              CHANGES=$(git log --no-merges --pretty=format:'- %s' "${PREV_TAG}..HEAD" | head -n 30)
+            else
+              CHANGES=$(git log --no-merges --pretty=format:'- %s' -n 15)
+            fi
+            if [ -n "$CHANGES" ]; then
+              GENERATED_NOTES="$(printf '### 변경 사항 (%s)\n%s' "${RELEASE_TAG}" "${CHANGES}")"
+            else
+              GENERATED_NOTES="툰뷰어 (ToonViewer) Windows x64 release (${RELEASE_TAG})."
+            fi
+          fi
+          export GENERATED_NOTES
 
-          $winUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/$zipName"
-          $htmlUrl = "https://github.com/${{ github.repository }}/releases/tag/$tag"
-          $publishedAt = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+          WIN_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/${ZIP_NAME}"
+          HTML_URL="https://github.com/${{ github.repository }}/releases/tag/${RELEASE_TAG}"
+          PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-          if (Test-Path -LiteralPath "existing_latest.json") { Remove-Item -LiteralPath "existing_latest.json" -Force }
-          gh release view toonviewer-feed *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release download toonviewer-feed -p latest.json --output existing_latest.json *> $null
-            if ($LASTEXITCODE -ne 0 -and (Test-Path -LiteralPath "existing_latest.json")) {
-              Remove-Item -LiteralPath "existing_latest.json" -Force
-            }
-          }
-
-          $mergePy = @"
+          python3 - "$APP_VER" "$BUILD_NUM" "$RELEASE_TAG" "$HTML_URL" "$WIN_URL" "$ZIP_SIZE" "$ZIP_SHA256" "$PUBLISHED_AT" << 'EOF'
           import json, os, pathlib, sys
           app_ver, build_num, tag, html_url, win_url, win_size, win_sha, published_at = sys.argv[1:9]
-          notes = os.environ.get("MERGE_NOTES", "")
+          input_notes = os.environ.get("INPUT_NOTES", "").strip()
+          generated_notes = os.environ.get("GENERATED_NOTES", "").strip()
           existing_path = pathlib.Path("existing_latest.json")
           packages = {}
           assets = []
@@ -207,9 +225,13 @@ jobs:
                   if old.get("version") == app_ver:
                       packages = dict(old.get("packages") or {})
                       assets = list(old.get("assets") or [])
-                      old_notes = old.get("notes")
+                      if old.get("tag") == tag:
+                          candidate = (old.get("notes") or "").strip()
+                          if candidate and not candidate.startswith("툰뷰어 (ToonViewer) "):
+                              old_notes = candidate
               except Exception:
                   pass
+          final_notes = input_notes or old_notes or generated_notes
           packages["windows"] = {
               "url": win_url,
               "size": int(win_size),
@@ -217,10 +239,6 @@ jobs:
           }
           if win_url not in assets:
               assets.append(win_url)
-          if (old_notes and not notes) or (notes.startswith("툰뷰어 (ToonViewer) Windows x64") and old_notes):
-              final_notes = old_notes
-          else:
-              final_notes = notes
           feed = {
               "version": app_ver,
               "buildNumber": int(build_num),
@@ -232,20 +250,28 @@ jobs:
               "publishedAt": published_at,
           }
           pathlib.Path("latest.json").write_text(json.dumps(feed, ensure_ascii=False, indent=2), encoding="utf-8")
-          "@
-          $env:MERGE_NOTES = $notes
-          $mergePy | python - $env:APP_VER $env:BUILD_NUM $tag $htmlUrl $winUrl $env:ZIP_SIZE $env:ZIP_SHA256 $publishedAt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pathlib.Path("release_notes.md").write_text(final_notes, encoding="utf-8")
+          EOF
 
-          Get-Content -LiteralPath "latest.json"
-          gh release view toonviewer-feed *> $null
-          if ($LASTEXITCODE -eq 0) {
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ZIP_NAME" --clobber
+            if [ -n "$INPUT_NOTES" ]; then
+              gh release edit "$RELEASE_TAG" --notes-file release_notes.md
+            fi
+          else
+            gh release create "$RELEASE_TAG" "$ZIP_NAME" \
+              --target "${{ github.sha }}" \
+              --title "툰뷰어 ${RELEASE_TAG}" \
+              --notes-file release_notes.md
+          fi
+
+          cat latest.json
+          if gh release view toonviewer-feed >/dev/null 2>&1; then
             gh release upload toonviewer-feed latest.json --clobber
-          } else {
-            gh release create toonviewer-feed latest.json `
-              --prerelease `
-              --target "${{ github.sha }}" `
-              --title "ToonViewer In-App Update Feed" `
+          else
+            gh release create toonviewer-feed latest.json \
+              --prerelease \
+              --target "${{ github.sha }}" \
+              --title "ToonViewer In-App Update Feed" \
               --notes "Do not delete: provides latest.json for ToonViewer in-app updates."
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          fi
