@@ -54,7 +54,7 @@ bool shouldSmartSkipMangaGlitch(
   if (elapsedMs < 0) return false;
 
   final explicitDays = manga.smartUpdateDays ?? 0;
-  if (explicitDays > 0) {
+  if (explicitDays > 0 && explicitDays != 7) {
     return elapsedMs < explicitDays * _msPerDay;
   }
 
@@ -64,7 +64,9 @@ bool shouldSmartSkipMangaGlitch(
       if (_parseUploadMs(c.dateUpload) case final ts?) ts,
   }.toList()
     ..sort();
-  if (timestamps.length < 3) return false;
+  if (timestamps.length < 3) {
+    return explicitDays > 0 && elapsedMs < explicitDays * _msPerDay;
+  }
 
   final intervals = <int>[];
   for (var i = 1; i < timestamps.length; i++) {

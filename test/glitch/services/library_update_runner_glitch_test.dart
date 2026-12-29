@@ -120,6 +120,26 @@ void main() {
     );
   });
 
+  test('uses 80% median predictor over default smartUpdateDays of 7', () {
+    // 10-day cadence -> 80% = 8 days wait (not bypassed by default 7)
+    final chapters = [
+      buildChapter('${baseNow - 40 * dayMs}'),
+      buildChapter('${baseNow - 30 * dayMs}'),
+      buildChapter('${baseNow - 20 * dayMs}'),
+      buildChapter('${baseNow - 10 * dayMs}'),
+    ];
+    expect(
+      shouldSmartSkipMangaGlitch(
+        buildManga(lastUpdate: baseNow - 7 * dayMs, smartUpdateDays: 7),
+        smartUpdate: true,
+        smartSkipFinished: false,
+        nowMs: baseNow,
+        chaptersOverride: chapters,
+      ),
+      isTrue,
+    );
+  });
+
   test('does not skip when fewer than 3 dated chapters exist', () {
     final chapters = [
       buildChapter('${baseNow - 10 * dayMs}'),

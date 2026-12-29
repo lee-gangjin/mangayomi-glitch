@@ -469,7 +469,7 @@ class TraktDiscovery {
     }
     Object? decoded;
     try {
-      decoded = jsonDecode(response.body);
+      decoded = jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
       throw const TraktDiscoveryException('Trakt returned invalid JSON');
     }

@@ -64,4 +64,6 @@ jobs:
             test/glitch/services/library_update_runner_glitch_test.dart \
             test/glitch/services/tracker_calendar_glitch_test.dart \
             test/services/trackers/mangabaka_test.dart \
-            test/glitch/services/translate/geniex_translate_glitch_test.dart
+            test/glitch/services/translate/geniex_translate_glitch_test.dart \
+            test/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch_test.dart \
+            test/glitch/services/desktop_update_glitch_test.dart

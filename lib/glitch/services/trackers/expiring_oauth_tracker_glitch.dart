@@ -1,8 +1,11 @@
 import 'dart:convert';
 
+import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/models/oauth.dart';
+import 'package:mangayomi/providers/track_providers.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/services/trackers/expiring_oauth_tracker.dart';
+import 'package:mangayomi/utils/localized_message.dart';
 
 bool trackerRefreshAcceptedGlitch(int status, String body) {
   if (status == 200) return true;
@@ -54,7 +57,15 @@ mixin ExpiringOAuthTrackerGlitch on ExpiringOAuthTracker {
 
   Future<String> _refreshGlitch(String before, OAuth old) async {
     final refreshed = await refreshOAuth(old);
-    if (refreshed == null) throw StateError('Tracker token was rejected');
+    if (refreshed == null) {
+      if (widgetRef != null) {
+        await widgetRef.read(tracksProvider(syncId: syncId).notifier).logout();
+        botToast(
+          localizedMessage((l10n) => l10n.tracker_token_expired(trackerName)),
+        );
+      }
+      throw StateError('Tracker token was rejected');
+    }
     if (refreshed.accessToken?.isNotEmpty != true ||
         refreshed.expiresIn == null) {
       throw StateError('Invalid tracker token response');
@@ -70,6 +81,9 @@ mixin ExpiringOAuthTrackerGlitch on ExpiringOAuthTracker {
         ..refreshing = false;
       trackRepository.putAllPreferencesSync([current]);
     });
+    if (widgetRef != null) {
+      widgetRef.invalidate(tracksProvider(syncId: syncId));
+    }
     return refreshed.accessToken!;
   }
 }

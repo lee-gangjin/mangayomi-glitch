@@ -47,6 +47,7 @@ void main() {
       'glitch_extension_manga_upscale.json',
       'glitch_extension_video_upscale.json',
       'glitch_remote_upscale.json',
+      'glitch_live_sync_mode.json',
       'glitch_manga_upscale_overrides/42',
       'glitch_page_translate_overrides/42',
     });
@@ -55,7 +56,6 @@ void main() {
       'version': '2',
       'glitch': {
         ...section,
-        'glitch_live_sync_mode.json': '{}',
         '../escape': 'no',
         'glitch_page_translate_overrides/../x': 'no',
         'glitch_manga_upscale_overrides/../x': 'no',
@@ -80,8 +80,8 @@ void main() {
       'waifu2x',
     );
     expect(
-      File('${target.path}/glitch_live_sync_mode.json').existsSync(),
-      false,
+      File('${target.path}/glitch_live_sync_mode.json').readAsStringSync(),
+      '{}',
     );
     expect(File('${target.path}/glitch_seek_hide').existsSync(), false);
     expect(

@@ -48,7 +48,7 @@ class DesktopPackageGlitch {
     String version,
     String platform,
     Map? package,
-  ) : url = Uri.parse('${package?['url']}'),
+  ) : url = Uri.tryParse('${package?['url']}') ?? Uri(),
       size = (package?['size'] as int?) ?? 0,
       hash = '${package?['sha256']}',
       build = (feed['buildNumber'] as int?) ?? 0 {
@@ -515,5 +515,9 @@ Future<void> acknowledgeDesktopUpdateGlitch() async {
     ) as Map;
     if (config['target'] != target) return;
     await File(p.join(work, 'app-ready')).writeAsString('$pid', flush: true);
-  } catch (_) {}
+  } catch (e) {
+    stderr.writeln(
+      '[DesktopUpdateGlitch] failed to write app-ready sentinel: $e',
+    );
+  }
 }

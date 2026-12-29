@@ -2,6 +2,7 @@ import 'package:mangayomi/glitch/providers/cast_assistant_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_assistant_glitch.dart';
 import 'package:mangayomi/glitch/services/auto_track_glitch.dart';
 import 'package:mangayomi/glitch/services/cast/assistant_relay_glitch.dart';
+import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart';
@@ -35,6 +36,7 @@ import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/device_name_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 import 'package:mangayomi/glitch/services/reader_keys_glitch.dart';
@@ -71,6 +73,10 @@ Future<void> restoreGlitchSettingsGlitch(
   await ExtensionReadingGlitch.load();
   ref.invalidate(extensionReadingGlitchProvider);
   resetAutoTrackSettingsCacheGlitch();
+  E2eeSecretsGlitch.reset();
+  if (written.contains('glitch_cast_remote.json')) {
+    ref.read(castControllerProviderGlitch).resetRemotePreferences();
+  }
   for (final store in [
     aiApiSettingGlitch,
     CastAssistantGlitch.store,

@@ -182,6 +182,11 @@ class CastControllerGlitch extends ChangeNotifier {
     } catch (_) {}
   }();
 
+  void resetRemotePreferences() {
+    _preferences = null;
+    touchpad = false;
+  }
+
   Future<void> setTouchpad(bool value) async {
     await loadRemotePreferences();
     await writeJsonFileGlitch(await _preferencesFile(), {'touchpad': value});

@@ -186,8 +186,8 @@ class MangayomiRestoreService {
           }
         }
 
-        trackRepository.clearSync();
         if (track != null) {
+          trackRepository.clearSync();
           trackRepository.putAllSync(track);
         }
 
