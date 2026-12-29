@@ -32,6 +32,7 @@ class _Updater extends LibraryUpdateNotifier {
     required List<Manga> mangaList,
     required String itemtype,
     bool wholeLibrary = false,
+    bool bypassSmartSkip = false,
     void Function(int done, int failed, int total)? onProgress,
   }) async {
     onProgress?.call(1, 0, 1);

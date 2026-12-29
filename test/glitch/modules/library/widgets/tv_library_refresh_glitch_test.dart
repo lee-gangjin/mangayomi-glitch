@@ -24,6 +24,7 @@ class _Updater extends LibraryUpdateNotifier {
     required List<Manga> mangaList,
     required String itemtype,
     bool wholeLibrary = false,
+    bool bypassSmartSkip = false,
     void Function(int done, int failed, int total)? onProgress,
   }) async {
     calls.add((mangaList, itemtype));
