@@ -7,6 +7,8 @@ pub(crate) type Store = BTreeMap<String, BTreeMap<String, (String, Value)>>;
 /// What one source may keep in its preferences. A package that remembers what it has
 /// listed keeps a key for each row: measured 2026-12-23, 2.2 KiB for a page of thirty and
 /// 47 KiB for a series of a thousand episodes, each key committed on its own.
+/// The directory an extension's files are in, whichever name it asks for it by.
+pub(crate) const CACHE: &str = "cache";
 pub const STORE_LIMIT: usize = 4 << 20;
 struct Count(usize);
 impl std::io::Write for Count {

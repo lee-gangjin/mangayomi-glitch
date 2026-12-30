@@ -87,6 +87,8 @@ extension _AnimeTrackSelectionGlitch<T extends riv.ConsumerStatefulWidget>
     if (!initialGlitch) subtitleStartupGlitch.cancel(); // GLITCH
     final revisionGlitch = subtitleStartupGlitch.revision; // GLITCH
     try {
+      track = subtitleTracksGlitch(trackPlayer).canonical(track);
+      await subtitleTranslationPlayerGlitch(trackPlayer).stop();
       await subtitleSyncGlitch.select(
         () => setSubtitleTrackGlitch(trackPlayer, track),
       );

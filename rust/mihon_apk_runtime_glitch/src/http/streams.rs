@@ -202,7 +202,7 @@ impl Vm<'_> {
         self.advance(stream, count)?;
         Ok(bytes)
     }
-    pub(super) fn is_stream(&self, held: &V) -> bool {
+    pub(crate) fn is_stream(&self, held: &V) -> bool {
         matches!(held, R(_))
             && self
                 .get(held)
@@ -226,6 +226,9 @@ impl Vm<'_> {
             if let Some(value) = self.virtual_stream(&m.name, r, &args[1..], depth)? {
                 return Ok(Some(value));
             }
+        }
+        if let Some(value) = self.java_io(m, args, depth)? {
+            return Ok(Some(value));
         }
         Ok(Some(match (&*m.class, &*m.name, args) {
             ("Lokio/Buffer;" | "Ljava/io/ByteArrayOutputStream;", "<init>", [r, ..]) => {

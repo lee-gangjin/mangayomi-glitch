@@ -94,6 +94,12 @@ pub trait Host {
         bail!("body redirect control unavailable")
     }
     fn get(&self, url: &Url, headers: &Headers, cancel: &AtomicBool) -> Result<Response>;
+    /// A loopback port the application listens on for a server a package starts. It passes each
+    /// request it takes there to the `LocalServer` of the session. Without one the server has a
+    /// made-up port that only its own package can reach.
+    fn listen(&self) -> Option<u16> {
+        None
+    }
 }
 
 /// Requests one call may make: a package asks as often as it does under Mihon, and
@@ -386,6 +392,15 @@ impl Vm<'_> {
         if self.graphics.is_some() {
             return self.drawing_input(request, &url);
         }
+        if self.calls > REQUESTS {
+            return Err(self.over("HTTP limit"));
+        }
+        // A package may ask its own server, and that never leaves the interpreter.
+        if url.scheme() == "http" && matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
+            if let Some(port) = url.port().filter(|port| self.listens(*port)) {
+                return self.ask_own_server(request, &url, port, depth);
+            }
+        }
         ensure!(
             (url.scheme() == "https"
                 || (url.scheme() == "http" && self.host.is_some_and(|h| h.plain_http(&url))))
@@ -393,9 +408,6 @@ impl Vm<'_> {
                 && url.password().is_none(),
             "invalid HTTPS URL"
         );
-        if self.calls > REQUESTS {
-            return Err(self.over("HTTP limit"));
-        }
         let host = self.host.context("HTTP host required")?;
         ensure!(!self.cancel.load(Ordering::Relaxed), "cancelled");
         let mut headers = Headers::new();
@@ -441,7 +453,7 @@ impl Vm<'_> {
             }
         }
         let browser = self.get(call)?.fields.get(":browser") == Some(&N(1));
-        let mut response = if let Some(body) = self.get(request)?.fields.get("post").cloned() {
+        let response = if let Some(body) = self.get(request)?.fields.get("post").cloned() {
             let (kind, bytes) = self.posted(&body, depth)?;
             ensure!(bytes.len() <= 65536, "request size");
             let verb = match self.get(request)?.fields.get("verb") {
@@ -462,6 +474,39 @@ impl Vm<'_> {
                 host.get(&url, &headers, self.cancel)?
             }
         };
+        self.answered(request, response)
+    }
+    fn ask_own_server(&mut self, request: &V, url: &Url, port: u16, depth: usize) -> Result<V> {
+        let fields = self.get(request)?.fields.clone();
+        let mut head = String::new();
+        if let Some(r) = fields.get("headers") {
+            for (key, v) in &self.get(r)?.fields {
+                if !matches!(&**key, "connection" | "content-length" | "host") {
+                    head.push_str(&format!("{key}: {}\r\n", v.text()?));
+                }
+            }
+        }
+        let mut verb = "GET".to_owned();
+        let mut body = vec![];
+        if let Some(post) = fields.get("post") {
+            let (kind, bytes) = self.posted(post, depth)?;
+            verb = fields.get("verb").map_or(Ok("POST"), V::text)?.to_owned();
+            head.push_str(&format!(
+                "content-type: {kind}\r\ncontent-length: {}\r\n",
+                bytes.len()
+            ));
+            body = bytes;
+        }
+        let path = &url[url::Position::BeforePath..url::Position::AfterQuery];
+        let mut raw = format!(
+            "{verb} {path} HTTP/1.1\r\nhost: 127.0.0.1:{port}\r\n{head}connection: close\r\n\r\n"
+        )
+        .into_bytes();
+        raw.extend(body);
+        let reply = self.serve(port, raw)?;
+        self.answered(request, crate::server::parse_reply(&reply)?)
+    }
+    fn answered(&mut self, request: &V, mut response: Response) -> Result<V> {
         ensure!(response.body.len() <= crate::BODY_LIMIT, "HTTP body limit");
         self.status = response.status;
         self.receive(response.body.len())?;

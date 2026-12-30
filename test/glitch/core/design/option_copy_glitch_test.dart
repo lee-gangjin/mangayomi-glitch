@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _valuesAndStates = <String>{
   '준비 중',
+  '불러오는 중',
+  '자막 번역 실패',
+  '선택한 자막 없음',
+  '텍스트 자막 없음',
   '다운로드됨',
   '다운로드 필요',
   r'0 ~ ${DownloadAheadGlitch.max}, 0은 끄기',

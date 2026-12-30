@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart';
+import 'package:mangayomi/services/crash_report.dart';
 
 void main() {
   test('only remote Mihon playback uses the bundled trust roots', () {
@@ -39,4 +41,32 @@ void main() {
       );
     }
   });
+
+  test(
+    'a stream that does not open is kept and printed without its address',
+    () {
+      final printed = <String?>[];
+      final previous = debugPrint;
+      debugPrint = (message, {wrapWidth}) => printed.add(message);
+      addTearDown(() => debugPrint = previous);
+      for (final address in [
+        'https://cdn.example.org/title/a?access=hidden.',
+        'https://cdn.example.org?access=hidden',
+        'https://user:hidden@cdn.example.org/a b/hidden',
+      ]) {
+        CrashReports.clear();
+        printed.clear();
+        recordPlaybackErrorGlitch('Failed to open $address');
+        final report = CrashReports.reports.single;
+        expect(report.source, 'anime playback');
+        expect(isReportableFailure(report), isFalse);
+        for (final text in [report.error, printed.single!]) {
+          expect(text, contains('https://cdn.example.org'));
+          expect(text, isNot(anyOf(contains('hidden'), contains('title'))));
+        }
+      }
+      recordPlaybackErrorGlitch('Could not open codec');
+      expect(printed, hasLength(1));
+    },
+  );
 }

@@ -102,6 +102,7 @@ const _notBackedUp = <String, String>{
   'glitch_hls': 'cache folder',
   'glitch_models': 'model files',
   'glitch_novel_translations_v1': 'cache folder',
+  'glitch_subtitle_translations_v1': 'cache folder',
   'glitch_npu': 'model files',
   'glitch_health': 'local server path',
   'glitch_settings': 'journal row',

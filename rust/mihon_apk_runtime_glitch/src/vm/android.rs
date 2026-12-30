@@ -82,7 +82,7 @@ impl Vm<'_> {
                 "getCacheDir" | "getExternalCacheDir" | "getFilesDir",
                 [_],
             ) => {
-                let dir = self.object("Ljava/io/File;", "path", S("cache".into()))?;
+                let dir = self.object("Ljava/io/File;", "path", S(crate::store::CACHE.into()))?;
                 self.set(&dir, "directory", N(1))?;
                 return Ok(dir);
             }

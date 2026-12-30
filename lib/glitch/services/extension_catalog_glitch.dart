@@ -67,8 +67,10 @@ Future<bool> newListingGlitch(Source listing, Repo repo) async {
     return false;
   }
   if (existing.isAdded != true &&
-      !listing.unclassifiedGlitch &&
-      existing.itemType != listing.itemType) {
+      (existing.version != listing.version ||
+          existing.sourceCodeUrl != listing.sourceCodeUrl ||
+          (!listing.unclassifiedGlitch &&
+              existing.itemType != listing.itemType))) {
     return true;
   }
   if (recoverMihonIdGlitch(existing, listing) ||

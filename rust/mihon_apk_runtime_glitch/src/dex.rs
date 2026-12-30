@@ -4,6 +4,7 @@ use anyhow::{bail, ensure, Context, Result};
 use std::{collections::HashMap, sync::Arc};
 
 type Text = Arc<str>;
+#[derive(Clone)]
 pub struct Member {
     pub class: Text,
     pub name: Text,
@@ -694,6 +695,15 @@ impl Program {
                 )
             ) {
                 return true;
+            }
+            if let Some(kind) = class.strip_prefix("Ljava/io/") {
+                let base = base.strip_prefix("Ljava/io/");
+                let kinds = ["InputStream;", "OutputStream;", "Reader;", "Writer;"];
+                if kinds.iter().any(|end| {
+                    kind.ends_with(end) && matches!(base, Some(b) if b == *end || b == "Closeable;")
+                }) {
+                    return true;
+                }
             }
             if class == "Lokhttp3/FormBody;" && base == "Lokhttp3/RequestBody;" {
                 return true;

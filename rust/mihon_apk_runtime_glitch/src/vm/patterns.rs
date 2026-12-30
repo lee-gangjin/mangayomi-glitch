@@ -324,6 +324,66 @@ impl Vm<'_> {
                 }
                 return Ok(r);
             }
+            ("Ljava/util/regex/Pattern;", "matcher", [pattern, S(text)]) => {
+                let r = self.object("Ljava/util/regex/Matcher;", "of", pattern.clone())?;
+                self.set(&r, "text", S(text.clone()))?;
+                return Ok(r);
+            }
+            ("Ljava/util/regex/Matcher;", "find" | "matches", [r]) => {
+                let fields = self.get(r)?.fields.clone();
+                let text = fields.get("text").context("matcher text")?.text()?;
+                let of = self.get(fields.get("of").context("matcher pattern")?)?;
+                let expr = of.fields.get("pattern").context("missing pattern")?.text()?;
+                let whole = &*m.name == "matches";
+                let expr = if whole {
+                    format!(r"\A(?:{expr})\z")
+                } else {
+                    expr.to_owned()
+                };
+                let flags = ["ignore", "multi", "dot"].map(|flag| of.fields.contains_key(flag));
+                self.tick(128 + text.len() / 8, "regex budget")?;
+                let re = self.pattern(expr, flags)?;
+                let next = if whole { None } else { fields.get("next") };
+                let from = next.map_or(Ok(0), V::num)? as usize;
+                self.edit(r)?.fields.remove("match");
+                // Only a match in plain text can start past the beginning.
+                let found = if from <= text.len() {
+                    re.captures_from_pos(text, from)?
+                } else {
+                    None
+                };
+                let Some(found) = found else {
+                    return Ok(N(0));
+                };
+                let hit = found.get(0).context("missing match")?;
+                // An empty match moves on by a letter, as Java's does.
+                let step = text[hit.end()..].chars().next().map_or(1, char::len_utf8);
+                let next = hit.end() + if hit.range().is_empty() { step } else { 0 };
+                let mut groups = vec![];
+                for group in found.iter().take(64) {
+                    groups.push(match group {
+                        Some(group) => self.string(group.as_str())?,
+                        None => N(0),
+                    });
+                }
+                let held = self.collection("Lkotlin/text/MatchResult;", groups)?;
+                self.set(r, "match", held)?;
+                self.set(r, "next", N(next as i64))?;
+                return Ok(N(1));
+            }
+            ("Ljava/util/regex/Matcher;", "group", [r] | [r, N(_)]) => {
+                let at = args.get(1).map_or(Ok(0), V::num)?;
+                let held = self.get(r)?.fields.get("match").cloned();
+                let held = held.context(GuestException::Raised(
+                    "Ljava/lang/IllegalStateException;",
+                    "No match found",
+                ))?;
+                let group = self.get(&held)?.items.get(usize::try_from(at)?).cloned();
+                return group.context(GuestException::Raised(
+                    "Ljava/lang/IndexOutOfBoundsException;",
+                    "No group",
+                ));
+            }
             ("Lkotlin/text/MatchResult;", "getValue", [r]) => {
                 return self.get(r)?.items.first().cloned().context("empty match")
             }

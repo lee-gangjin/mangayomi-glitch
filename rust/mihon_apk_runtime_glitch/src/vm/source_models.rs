@@ -249,6 +249,16 @@ impl Vm<'_> {
                 self.set(r, "url", S(url.clone()))?;
                 self.set(r, "lang", S(lang.clone()))?;
             }
+            (TRACK, "copy$default", [r, url, lang, N(mask), _]) => {
+                let copy = self.with_fields(TRACK, r)?;
+                for (bit, key, value) in [(1, "url", url), (2, "lang", lang)] {
+                    if mask & bit == 0 {
+                        ensure!(value.text()?.len() <= 16384, "track length");
+                        self.set(&copy, key, value.clone())?;
+                    }
+                }
+                return Ok(copy);
+            }
             (TRACK, name @ ("getUrl" | "component1" | "getLang" | "component2"), [r]) => {
                 let key = if matches!(name, "getUrl" | "component1") {
                     "url"

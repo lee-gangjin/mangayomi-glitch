@@ -30,8 +30,13 @@ impl Vm<'_> {
             "virtual socket limit"
         );
         let port = if port == 0 {
-            (49152..49168)
-                .find(|p| !self.cache.contains_key(&format!(":socket:{p}")))
+            // The application may listen for this server; its port is then a real one.
+            self.host
+                .and_then(|host| host.listen())
+                .map(i64::from)
+                .or_else(|| {
+                    (49152..49168).find(|p| !self.cache.contains_key(&format!(":socket:{p}")))
+                })
                 .context("virtual ports exhausted")?
         } else {
             port
@@ -127,10 +132,9 @@ impl Vm<'_> {
             }
             ("Ljava/net/ServerSocket;", "accept", [r]) => {
                 self.socket_open(r)?;
-                ensure!(
-                    !self.get(r)?.items.is_empty(),
-                    "virtual accept would block: resumable guest socket scheduling unavailable"
-                );
+                if self.get(r)?.items.is_empty() {
+                    return Err(self.park());
+                }
                 self.edit(r)?.items.remove(0)
             }
             ("Ljava/net/ServerSocket;" | "Ljava/net/Socket;", "isClosed", [r]) => {
@@ -140,6 +144,11 @@ impl Vm<'_> {
                 N(0) => N(-1),
                 port => port,
             },
+            ("Ljava/net/Socket;", "getInetAddress", [_]) => self.alloc("Ljava/net/InetAddress;")?,
+            // Only a loopback connection exists here.
+            ("Ljava/net/InetAddress;", "isLoopbackAddress", [_]) => N(1),
+            ("Ljava/net/InetAddress;", "isAnyLocalAddress", [_]) => N(0),
+            ("Ljava/net/InetAddress;", "getHostAddress", [_]) => S("127.0.0.1".into()),
             ("Ljava/net/Socket;", "getInputStream" | "getOutputStream", [r]) => {
                 self.socket_open(r)?;
                 self.field(

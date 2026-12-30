@@ -7,14 +7,17 @@ import 'package:mangayomi/models/video.dart' as vid;
 import 'package:mangayomi/modules/anime/mixins/anime_track_selection_mixin.dart';
 import 'package:mangayomi/modules/anime/utils/video_prefs.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart';
 
 class _Player extends Fake implements Player {
   bool fail = true;
+  SubtitleTrack? selected;
   @override
   PlatformPlayer? get platform => null;
   @override
   Future<void> setSubtitleTrack(SubtitleTrack track) async {
     if (fail) throw StateError('External subtitle was not loaded');
+    selected = track;
   }
 }
 
@@ -79,6 +82,9 @@ void main() {
     player.fail = false;
     await state.setSubtitleTrack(requested);
     expect(state.activeSubtitleTrack, requested);
+    subtitleTracksGlitch(player).alias('42', requested);
+    await state.setSubtitleTrack(const SubtitleTrack('42', 'AI', 'ko'));
+    expect(player.selected, requested);
     await tester.pumpAndSettle(const Duration(seconds: 11));
   });
 }

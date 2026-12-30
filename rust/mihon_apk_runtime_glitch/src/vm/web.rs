@@ -56,6 +56,13 @@ impl Vm<'_> {
             ("Lokhttp3/CompressionInterceptor;", "<init>", [r, kinds]) => {
                 self.set(r, "algorithms", kinds.clone())?
             }
+            // Without the application's client there are no interceptors of its own either.
+            ("Lokhttp3/OkHttpClient$Builder;", "<init>", [r]) => {
+                for key in ["interceptors", "networkInterceptors"] {
+                    let list = self.alloc("Ljava/util/ArrayList;")?;
+                    self.set(r, key, list)?;
+                }
+            }
             ("Lokhttp3/OkHttpClient;", "newBuilder", [_]) => {
                 let b = self.alloc("Lokhttp3/OkHttpClient$Builder;")?;
                 for (k, names) in [
@@ -168,7 +175,11 @@ impl Vm<'_> {
                 "Landroid/util/AndroidRuntimeException;",
                 "unsupported host call Landroid/webkit/WebView;.<init>"
             )),
-            ("Lokhttp3/OkHttpClient$Builder;", "protocols", [r, _]) => return Ok(r.clone()),
+            // The application keeps the connections.
+            ("Lokhttp3/ConnectionPool;", "<init>", _) => {}
+            ("Lokhttp3/OkHttpClient$Builder;", "protocols" | "connectionPool", [r, _]) => {
+                return Ok(r.clone())
+            }
             ("Ljava/net/URL;", "<init>", [r, S(url)]) => {
                 if url::Url::parse(url).is_err() {
                     bail!(GuestException::Raised(

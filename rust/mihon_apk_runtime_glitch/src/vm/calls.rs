@@ -109,6 +109,10 @@ impl Vm<'_> {
                 self.collections(&m.under(plain), args, depth)
             }
             c if c.starts_with("Ljava/util/logging/") => self.lang(m, args, depth),
+            "Ljava/util/StringTokenizer;" => match self.java_io(m, args, depth)? {
+                Some(value) => Ok(value),
+                None => self.common(m, args, depth),
+            },
             c if c.starts_with("Ljava/util/") => self.collections(m, args, depth),
             "Ljava/lang/Iterable;" | "Ljava/lang/Comparable;" => self.collections(m, args, depth),
             c if c.starts_with("Lkotlinx/serialization/") => self.json(m, args, depth),

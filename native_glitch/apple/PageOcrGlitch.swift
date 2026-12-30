@@ -139,10 +139,13 @@ final class PageOcrChannelGlitch: @unchecked Sendable {
       var regionCount = mach_msg_type_number_t(MemoryLayout<vm_region_submap_info_64>.size / MemoryLayout<Int32>.size)
       let result = withUnsafeMutablePointer(to: &region) { $0.withMemoryRebound(to: Int32.self, capacity: Int(regionCount)) { vm_region_recurse_64(mach_task_self_, &address, &size, &depth, $0, &regionCount) } }
       if result != KERN_SUCCESS { break }
-      largestGap = max(largestGap, UInt64(address) - last)
-      mapped += UInt64(size)
+      let (end, overflow) = address.addingReportingOverflow(size)
+      guard size > 0, !overflow, UInt64(end) > last else { break }
+      let start = UInt64(address)
+      if start > last { largestGap = max(largestGap, start - last) }
+      mapped += UInt64(end) - max(start, last)
       regions += 1
-      last = UInt64(address) + UInt64(size)
+      last = UInt64(end)
       let kind = region.is_submap != 0 ? "submap" : region.external_pager != 0 ? "file" : "anon"
       largest.append((UInt64(size), "\(UInt64(size) >> 20) MiB@\(String(address >> 20, radix: 16))M \(kind) tag \(region.user_tag) prot \(region.protection)"))
       if largest.count > 12 {

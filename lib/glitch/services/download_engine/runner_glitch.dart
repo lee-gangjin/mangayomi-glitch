@@ -12,6 +12,7 @@ import 'package:mangayomi/glitch/services/download_manager/upscale_download_glit
 import 'package:mangayomi/glitch/services/download_manager/video_download_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
+import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';
@@ -204,7 +205,10 @@ class DownloadRunnerGlitch {
         'No downloadable content returned by source',
       );
     }
-    await run.plan(plan.encode());
+    final own = plan.pages.any(
+      (page) => ExitRouteGlitch.loopback(Uri.tryParse(page.url)?.host ?? ''),
+    );
+    if (!own) await run.plan(plan.encode());
     return plan;
   }
 
@@ -407,7 +411,9 @@ class DownloadRunnerGlitch {
         temp: Directory(
           p.join(
             folders.series.path,
-            hlsTempNameGlitch('${chapter.id}:${source.url.split('?').first}'),
+            hlsTempNameGlitch(
+              '${chapter.id}:${source.url.split('?').first.replaceFirst(RegExp(r'^http://127\.0\.0\.1:\d+/'), '/')}',
+            ),
           ),
         ),
       ),

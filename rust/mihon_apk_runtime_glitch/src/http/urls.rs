@@ -322,6 +322,10 @@ impl Vm<'_> {
                 }
                 result
             }
+            ("Lokhttp3/HttpUrl;", "encodedFragment", [r]) => {
+                let url = self.url(r)?;
+                url.fragment().map(|f| S(f.into())).unwrap_or(N(0))
+            }
             ("Lokhttp3/HttpUrl;", "encodedQuery", [r]) => {
                 let url = self.url(r)?;
                 url.query().map(|q| S(q.into())).unwrap_or(N(0))

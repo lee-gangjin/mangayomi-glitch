@@ -199,6 +199,7 @@ void main() {
       if (refused.contains(target)) {
         request.response.statusCode = 403;
       } else if (request.uri.path == '/video') {
+        await gate?.future;
         request.response.add(List.filled(3000, 5));
       } else if (request.uri.path == '/sub') {
         request.response.write('1\n00:00 --> 00:01\nhi\n');
@@ -385,6 +386,18 @@ void main() {
     await untilGlitch(() => hits.isNotEmpty);
     return running;
   }
+
+  test('the address of an extension server is not kept for later', () async {
+    await add(1, ItemType.anime);
+    gate = Completer();
+    final running = build();
+    await running.start();
+    await untilGlitch(() => hits.isNotEmpty);
+    expect(downloadRepository.getById(1)!.transferPlan, null);
+    gate!.complete();
+    await running.idle();
+    expect(stage(1), DownloadStageGlitch.complete);
+  });
 
   test('pausing while pages arrive stops the local upscale too', () async {
     final running = await receiving();

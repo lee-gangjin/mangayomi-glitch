@@ -106,6 +106,7 @@ apple-native-check:
     - bash tool/check_apple_image_decoder_glitch.sh
     - python3 tool/test_desktop_update_glitch.py
     - python3 tool/test_apple_symbols_glitch.py
+    - python3 tool/test_page_ocr_vm_glitch.py
 
 # GLITCH
 live-sync-integration:

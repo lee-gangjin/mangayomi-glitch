@@ -20,6 +20,10 @@ const architectureImportsGlitch = <(String, String)>{
     'package:mangayomi/glitch/services/atomic_json_glitch.dart',
   ),
   (
+    'lib/glitch/repositories/subtitle_translation_cache_glitch.dart',
+    'package:mangayomi/glitch/services/atomic_json_glitch.dart',
+  ),
+  (
     'lib/glitch/repositories/page_translation_cache_glitch.dart',
     'package:mangayomi/glitch/services/isolate_service_glitch.dart',
   ),

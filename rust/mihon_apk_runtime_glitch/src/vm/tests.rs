@@ -1,35 +1,8 @@
 use super::*;
 fn fixture<'a>(dex: &'a Program, cancel: &'a AtomicBool) -> Vm<'a> {
     Vm {
-        utf16: None,
-        graphics: None,
-        pace: None,
-        refused: None,
-        reached: None,
-        picture: None,
-        held: false,
-        cache: Default::default(),
-        patterns: Default::default(),
-        store: Default::default(),
-        files: Default::default(),
-        dex,
-        serial: Default::default(),
-        class_tokens: Default::default(),
-        prefs: &[],
-        host: None,
-        responses: None,
-        gc: Default::default(),
-        resumes: 0,
-        pending: None,
-        calls: 0,
-        status: 0,
-        spare_steps: 0,
-        partial: false,
-        statics: HashMap::new(),
-        heap: vec![],
-        steps: 20,
         bytes: 1024,
-        cancel,
+        ..Vm::idle(dex, cancel, 20)
     }
 }
 fn blank() -> Vm<'static> {
@@ -2077,6 +2050,11 @@ fn resolved_urls_preserve_query_and_escapes_without_granting_network() -> Result
         )
         .is_err());
     }
+    let marked = vm.alloc(class)?;
+    vm.set(&marked, "url", S("https://example.org/#a%20b".into()))?;
+    let whole = |vm: &mut Vm, r: &V| invoke(vm, class, "encodedFragment", std::slice::from_ref(r));
+    assert_eq!(whole(&mut vm, &marked)?, S("a%20b".into()));
+    assert_eq!(whole(&mut vm, &base)?, N(0));
     let client = vm.alloc("Lokhttp3/OkHttpClient;")?;
     let jar = invoke(&mut vm, "Lokhttp3/OkHttpClient;", "cookieJar", &[client])?;
     let cookies = invoke(
@@ -5448,7 +5426,7 @@ fn an_answer_stays_bytes_until_it_is_read_as_text() -> Result<()> {
     let found = invoke(&mut vm, "Lorg/jsoup/nodes/Document;", "text", &[page])?;
     assert_eq!(found.text()?, "한");
 
-    let mut post = |vm: &mut Vm, bytes: &[u8], kind: Option<&str>| {
+    let post = |vm: &mut Vm, bytes: &[u8], kind: Option<&str>| {
         let data = vm.byte_array("[B", bytes)?;
         let media = match kind {
             Some(kind) => vm.object("Lokhttp3/MediaType;", "value", S(kind.into()))?,
@@ -6894,5 +6872,206 @@ fn an_empty_guest_jar_keeps_opaque_host_cookies_but_no_cookies_is_explicit() -> 
     vm.set(&jar, "name", S("NO_COOKIES".into()))?;
     vm.exchange(&call, true)?;
     assert_eq!(*web.0.borrow(), vec![None, Some(String::new())]);
+    Ok(())
+}
+
+/// `run` answers every connection with one byte that counts them, as a server's accept loop does.
+fn accept_loop() -> std::sync::Arc<Program> {
+    let (mut unit, mut run) = guest(
+        4,
+        &[
+            0x3054, 0, // v0 = this.server
+            0x106e, 1, 0x0000, 0x010c, // v1 = v0.accept()
+            0x106e, 2, 0x0001, 0x020c, // v2 = v1.getOutputStream()
+            0x3152, 1, 0x01d8, 0x0101, 0x3159, 1, // v1 = ++this.count
+            0x206e, 3, 0x0012, // v2.write(v1)
+            0xef28, // back to accept
+        ],
+    );
+    unit.data[2] = 1;
+    for name in ["server", "count"] {
+        let mut field = Member::host("LTest;", name);
+        field.key = name.into();
+        unit.fields.push(field);
+    }
+    run.name = "run".into();
+    unit.methods = vec![
+        run,
+        Member::host("Ljava/net/ServerSocket;", "accept"),
+        Member::host("Ljava/net/Socket;", "getOutputStream"),
+        Member::host("Ljava/io/OutputStream;", "write"),
+    ];
+    let named = [("run".into(), vec![0])].into();
+    unit.bodies.insert("LTest;".into(), named);
+    let mut program = Program::default();
+    program.units.push(unit);
+    program.test_class("LTest;", "Ljava/lang/Object;", 0);
+    program.into()
+}
+
+#[test]
+fn a_guest_server_waits_answers_again_and_outlives_a_failed_answer() -> Result<()> {
+    struct Listening;
+    impl crate::Host for Listening {
+        fn get(&self, _: &url::Url, _: &crate::Headers, _: &AtomicBool) -> Result<crate::Response> {
+            bail!("unexpected network")
+        }
+        fn listen(&self) -> Option<u16> {
+            Some(40123)
+        }
+    }
+    const THREAD: &str = "Ljava/lang/Thread;";
+    let program = accept_loop();
+    let cancel = AtomicBool::new(false);
+    let mut vm = fixture(&program, &cancel);
+    (vm.bytes, vm.steps) = (1 << 20, 100000);
+    vm.host = Some(&Listening);
+    let server = vm.alloc("Ljava/net/ServerSocket;")?;
+    let bind = [server.clone(), N(0)];
+    invoke(&mut vm, "Ljava/net/ServerSocket;", "<init>", &bind)?;
+    let work = vm.object("LTest;", "server", server)?;
+    vm.set(&work, "count", N(0))?;
+    let thread = vm.object(THREAD, "work", work)?;
+    let one = std::slice::from_ref(&thread);
+    assert_eq!(invoke(&mut vm, THREAD, "isAlive", one)?, N(0));
+    invoke(&mut vm, THREAD, "start", one)?;
+    assert_eq!(invoke(&mut vm, THREAD, "isAlive", one)?, N(1));
+    assert_eq!(vm.serve(40123, vec![])?, [1]);
+    assert!(vm.serve(40124, vec![]).is_err());
+
+    // The package's own client reaches it without the host.
+    let request = "http://127.0.0.1:40123/x";
+    let request = vm.object("Lokhttp3/Request;", "url", S(request.into()))?;
+    let call = vm.object("Lokhttp3/Call;", "request", request)?;
+    let error = vm.exchange(&call, false).unwrap_err().to_string();
+    assert_eq!(error, "virtual HTTP head");
+
+    for _ in 0..50 {
+        vm.alloc("LGarbage;")?;
+    }
+    let mut kept = crate::LocalServer::new(&program, &mut vm)?;
+    drop(vm);
+    let mut ask = |cancel| kept.serve(40123, vec![], &AtomicBool::new(cancel), &Listening);
+    assert_eq!(ask(false)?, [3]);
+    assert!(ask(true).is_err());
+    assert_eq!(ask(false)?, [4]);
+    assert!(kept.objects() < 20, "{}", kept.objects());
+    Ok(())
+}
+
+#[test]
+fn an_answer_of_a_guest_server_is_read_whole() -> Result<()> {
+    let read = |text: &str| crate::server::parse_reply(text.as_bytes());
+    let plain = read("HTTP/1.1 206 Partial \r\nContent-Length: 3\r\nX: a:b\r\n\r\nabc")?;
+    assert_eq!((plain.status, &*plain.body), (206, &b"abc"[..]));
+    assert_eq!(plain.headers["x"], "a:b");
+    let head = "HTTP/1.1 200 OK \r\nTransfer-Encoding: chunked\r\n\r\n";
+    let parts = read(&format!("{head}3\r\nabc\r\na;x=1\r\n0123456789\r\n0\r\n\r\n"))?;
+    assert_eq!(parts.body, b"abc0123456789");
+    for bad in ["3\r\nab", "3\r\nabc\r\n", "zz\r\n", "ffffffffffffffff\r\nabc\r\n"] {
+        assert!(read(&format!("{head}{bad}")).is_err(), "{bad}");
+    }
+    assert!(read("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nabc").is_err());
+    assert!(read("HTTP/1.1 200 OK\r\n").is_err());
+    Ok(())
+}
+
+#[test]
+fn java_readers_writers_and_matchers_follow_the_platform() -> Result<()> {
+    let mut vm = blank();
+    (vm.steps, vm.bytes) = (100000, 1 << 20);
+    let text = |s: &str| S(s.into());
+    let make = |vm: &mut Vm, class: &str, args: &[V]| -> Result<V> {
+        let r = vm.alloc(class)?;
+        invoke(vm, class, "<init>", &[&[r.clone()], args].concat())?;
+        Ok(r)
+    };
+    let bytes = vm.byte_array("[B", b"GET /\r\n\nx\ry!!")?;
+    let input = [bytes, N(0), N(11)];
+    let input = make(&mut vm, "Ljava/io/ByteArrayInputStream;", &input)?;
+    let class = "Ljava/io/BufferedInputStream;";
+    let input = make(&mut vm, class, &[input, N(8192)])?;
+    invoke(&mut vm, class, "mark", &[input.clone(), N(8192)])?;
+    let into = vm.byte_array("[B", &[0; 32])?;
+    let read = [input.clone(), into, N(0), N(32)];
+    assert_eq!(invoke(&mut vm, class, "read", &read)?, N(11));
+    assert_eq!(invoke(&mut vm, class, "read", &read)?, N(-1));
+    invoke(&mut vm, class, "reset", &[input.clone()])?;
+    let skip = [input.clone(), N(4), N(0)];
+    assert_eq!(invoke(&mut vm, class, "skip", &skip)?, N(4));
+    let reader = make(&mut vm, "Ljava/io/InputStreamReader;", &[input])?;
+    let class = "Ljava/io/BufferedReader;";
+    let reader = make(&mut vm, class, &[reader])?;
+    for line in [text("/"), text(""), text("x"), text("y"), N(0)] {
+        assert_eq!(invoke(&mut vm, class, "readLine", &[reader.clone()])?, line);
+    }
+
+    let out = make(&mut vm, "Ljava/io/ByteArrayOutputStream;", &[])?;
+    let charset = [out.clone(), text("ISO-8859-1")];
+    let writer = make(&mut vm, "Ljava/io/OutputStreamWriter;", &charset)?;
+    let class = "Ljava/io/PrintWriter;";
+    let writer = make(&mut vm, class, &[writer, N(0)])?;
+    assert_eq!(invoke(&mut vm, class, "append", &[writer.clone(), text("é")])?, writer);
+    invoke(&mut vm, class, "print", &[writer.clone(), text("b")])?;
+    invoke(&mut vm, class, "flush", &[writer])?;
+    assert_eq!(vm.unread(&out)?, [0xe9, b'b']);
+
+    let class = "Ljava/util/StringTokenizer;";
+    let words = make(&mut vm, class, &[text("a&&b"), text("&")])?;
+    for word in ["a", "b"] {
+        assert_eq!(invoke(&mut vm, class, "nextToken", &[words.clone()])?, text(word));
+    }
+    assert_eq!(invoke(&mut vm, class, "hasMoreTokens", &[words.clone()])?, N(0));
+    assert!(invoke(&mut vm, class, "nextToken", &[words]).is_err());
+
+    let pattern = [text("([a-z])(\\d)?"), N(2)];
+    let pattern = invoke(&mut vm, "Ljava/util/regex/Pattern;", "compile", &pattern)?;
+    let class = "Ljava/util/regex/Matcher;";
+    let matcher = [pattern, text("A1-b")];
+    let matcher = invoke(&mut vm, "Ljava/util/regex/Pattern;", "matcher", &matcher)?;
+    assert!(invoke(&mut vm, class, "group", &[matcher.clone()]).is_err());
+    for (whole, digit) in [("A1", text("1")), ("b", N(0))] {
+        assert_eq!(invoke(&mut vm, class, "find", &[matcher.clone()])?, N(1));
+        assert_eq!(invoke(&mut vm, class, "group", &[matcher.clone()])?, text(whole));
+        assert_eq!(invoke(&mut vm, class, "group", &[matcher.clone(), N(2)])?, digit);
+    }
+    assert_eq!(invoke(&mut vm, class, "find", &[matcher.clone()])?, N(0));
+    assert_eq!(invoke(&mut vm, class, "matches", &[matcher])?, N(0));
+
+    let class = "Ljava/lang/String;";
+    for (name, args, wanted) in [
+        ("indexOf", vec![text("한a:b:"), N(58)], N(2)),
+        ("indexOf", vec![text("한a:b:"), text(":"), N(3)], N(4)),
+        ("indexOf", vec![text("ab"), text("c")], N(-1)),
+        ("trim", vec![text("\u{1} a\u{a0} ")], text("a\u{a0}")),
+        ("matches", vec![text("Close"), text("(?i).*close.*")], N(1)),
+        ("equalsIgnoreCase", vec![text("A"), N(0)], N(0)),
+        ("equalsIgnoreCase", vec![text("É"), text("é")], N(1)),
+    ] {
+        assert_eq!(invoke(&mut vm, class, name, &args)?, wanted, "{name}");
+    }
+    let parts = invoke(&mut vm, class, "split", &[text("a;;b;;"), text(";")])?;
+    assert_eq!(vm.get(&parts)?.items, [text("a"), text(""), text("b")]);
+
+    let class = "Ljava/nio/charset/CharsetEncoder;";
+    for (name, fits) in [("US-ASCII", 0), ("ISO-8859-1", 1), ("UTF-8", 1), ("EUC-KR", 0)] {
+        let encoder = vm.object(class, "charset", text(name))?;
+        assert_eq!(invoke(&mut vm, class, "canEncode", &[encoder, text("é")])?, N(fits));
+    }
+
+    let track = make(&mut vm, TRACK, &[text("u"), text("en")])?;
+    let copy = [track.clone(), text("v"), N(0), N(2), N(0)];
+    let copy = invoke(&mut vm, TRACK, "copy$default", &copy)?;
+    for (track, url) in [(track, "u"), (copy, "v")] {
+        assert_eq!(invoke(&mut vm, TRACK, "getUrl", &[track.clone()])?, text(url));
+        assert_eq!(invoke(&mut vm, TRACK, "getLang", &[track])?, text("en"));
+    }
+
+    let class = "Lokhttp3/OkHttpClient$Builder;";
+    let builder = make(&mut vm, class, &[])?;
+    let list = invoke(&mut vm, class, "interceptors", &[builder.clone()])?;
+    assert!(vm.get(&list)?.items.is_empty());
+    let pool = make(&mut vm, "Lokhttp3/ConnectionPool;", &[N(10), N(2)])?;
+    assert_eq!(invoke(&mut vm, class, "connectionPool", &[builder.clone(), pool])?, builder);
     Ok(())
 }

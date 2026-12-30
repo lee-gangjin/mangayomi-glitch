@@ -13,6 +13,8 @@ mod pace;
 mod preferences;
 mod rx;
 mod serialization;
+mod server;
+pub use server::LocalServer;
 mod store;
 pub use store::{FILES_LIMIT, STORE_LIMIT};
 mod time;
@@ -179,7 +181,8 @@ fn a_listed_work_keeps_its_memo_apart_until_newer_ones_push_it_out() {
 pub struct Session {
     store: store::Store,
     files: store::Files,
-    dex: Program,
+    dex: std::sync::Arc<Program>,
+    server: Option<LocalServer>,
     thumbnail: Option<Vec<u8>>,
     picture: Option<Vec<u8>>,
     heap: Vec<Object>,
@@ -255,40 +258,14 @@ impl Session {
         } = apk::unpack(apk)?;
         let mut dex = Program::load(dex)?;
         dex.resources = resources;
+        let steps = if dex.derives(&class, FACTORY) || dex.derives(&class, ANIME_FACTORY) {
+            150000
+        } else {
+            50000
+        };
         let mut vm = Vm {
-            utf16: None,
-            graphics: None,
-            pace: None,
-            refused: None,
-            reached: None,
-            picture: None,
-            held: false,
-            cache: Default::default(),
-            patterns: Default::default(),
             store: serde_json::from_slice(snapshot)?,
-            files: Default::default(),
-            serial: Default::default(),
-            gc: Default::default(),
-            class_tokens: Default::default(),
-            prefs: &[],
-            host: None,
-            responses: None,
-            resumes: 0,
-            pending: None,
-            calls: 0,
-            status: 0,
-            partial: false,
-            spare_steps: 0,
-            dex: &dex,
-            heap: vec![],
-            statics: Default::default(),
-            cancel,
-            steps: if dex.derives(&class, FACTORY) || dex.derives(&class, ANIME_FACTORY) {
-                150000
-            } else {
-                50000
-            },
-            bytes: TEXT_LIMIT,
+            ..Vm::idle(&dex, cancel, steps)
         };
         vm.initialize(&class, 0)?;
         let entry = vm.alloc(&class)?;
@@ -342,7 +319,8 @@ impl Session {
             store: vm.store,
             files: Default::default(),
             class_tokens,
-            dex,
+            dex: dex.into(),
+            server: None,
             thumbnail,
             picture: None,
             heap,
@@ -358,6 +336,10 @@ impl Session {
     /// The picture the last `getImageSent` answered with `body`, handed over once.
     pub fn take_picture(&mut self) -> Option<Vec<u8>> {
         self.picture.take()
+    }
+    /// The server the last call left listening on a port of `Host::listen`, handed over once.
+    pub fn take_server(&mut self) -> Option<LocalServer> {
+        self.server.take()
     }
     pub fn thumbnail_png(&self) -> Option<&[u8]> {
         self.thumbnail.as_deref()
@@ -457,30 +439,14 @@ impl Session {
             .find(|(k, _, _)| *k == id)
             .context("unknown source ID")?;
         let mut vm = Vm {
-            utf16: None,
-            graphics: None,
-            pace: None,
-            refused: None,
-            reached: None,
-            picture: None,
-            held: false,
-            cache: Default::default(),
-            patterns: Default::default(),
             store: self.store.clone(),
             files: self.files.clone(),
-            dex: &self.dex,
-            serial: Default::default(),
-            gc: Default::default(),
             class_tokens: self.class_tokens.clone(),
             prefs: request["preferences"]
                 .as_array()
                 .map_or(&[][..], Vec::as_slice),
             host,
             responses: Some(&self.responses),
-            resumes: 0,
-            pending: None,
-            calls: 0,
-            status: 0,
             partial: matches!(
                 request["method"].as_str(),
                 Some(
@@ -495,14 +461,12 @@ impl Session {
             ),
             heap: self.heap.clone(),
             statics: self.statics.clone(),
-            cancel,
             spare_steps: if request["method"] == "getVideoList" {
                 150000
             } else {
                 0
             },
-            steps: 150000,
-            bytes: TEXT_LIMIT,
+            ..Vm::idle(&self.dex, cancel, 150000)
         };
         // Settings can move a source, so the host hears the address in use now.
         vm.isolate_dom()?;
@@ -601,6 +565,16 @@ impl Session {
             );
         }
         vm.dispatch_messages()?;
+        let (old, server) = if vm.listening() {
+            let old = vm.heap[..self.heap.len()].to_vec();
+            let (store, files) = (vm.store.clone(), vm.files.clone());
+            let server = LocalServer::new(&self.dex, &mut vm)?;
+            (vm.store, vm.files) = (store, files);
+            (old, Some(server))
+        } else {
+            (std::mem::take(&mut vm.heap), None)
+        };
+        vm.heap = old;
         vm.heap.truncate(self.heap.len());
         let retained = vm.heap.iter().any(|obj| {
             obj.fields
@@ -656,6 +630,7 @@ impl Session {
         }
         self.store = vm.store;
         self.files = vm.files;
+        self.server = server;
         Ok(response)
     }
 }

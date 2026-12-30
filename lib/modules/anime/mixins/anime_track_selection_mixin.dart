@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/subtitle_startup_glitch.dart'; // GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart'; // GLITCH
 import 'package:mangayomi/eval/model/m_bridge.dart' show botToast; // GLITCH

@@ -5,6 +5,7 @@ import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
 import 'package:mangayomi/services/http/hls_proxy.dart';
+import 'package:mangayomi/utils/error_toast.dart';
 
 File? mihonPlaybackRootsGlitch(int? sourceId, {required bool isLocal}) {
   if (isLocal ||
@@ -19,10 +20,25 @@ File? mihonPlaybackRootsGlitch(int? sourceId, {required bool isLocal}) {
 }
 
 Map<String, String> playbackNetworkOptionsGlitch(File? roots) => {
-  'network-timeout': '35',
   'tls-verify': roots == null ? 'no' : 'yes',
   if (roots != null) 'tls-ca-file': roots.path,
 };
+
+void recordPlaybackErrorGlitch(String error) {
+  if (!error.startsWith('Failed to open http') &&
+      !error.startsWith('Failed to recognize file format')) {
+    return;
+  }
+  recordError(
+    SocketException(withoutAddressGlitch(error)),
+    source: 'anime playback',
+  );
+}
+
+String withoutAddressGlitch(String text) => text.trim().replaceFirstMapped(
+  RegExp(r'(https?://)(?:[^\s/?#]*@)?([^\s/?#]*).*', dotAll: true),
+  (match) => '${match[1]}${match[2]}',
+);
 
 void stopPlaybackPrefetchGlitch(Object owner) =>
     HlsProxyService.instance.stopPrefetchGlitch(owner);

@@ -154,7 +154,7 @@ impl Vm<'_> {
                 *self.edit(r)?.buffer = "unsupported operation".into()
             }
             ("Ljava/util/logging/Logger;", "getLogger", [_]) => return self.alloc(class),
-            ("Ljava/util/logging/Logger;", "log", _) => (),
+            ("Ljava/util/logging/Logger;", "log" | "severe" | "warning" | "info" | "fine", _) => (),
             ("Ljava/lang/Class;", "getName", [r]) => {
                 let name = self.field(r, "name", "bad class")?.text()?;
                 let name = match name.strip_prefix('L') {
@@ -176,6 +176,7 @@ impl Vm<'_> {
             ("Ljava/lang/System;", "getProperty", [S(key)]) => {
                 return Ok(match &**key {
                     "line.separator" => S("\n".into()),
+                    "java.io.tmpdir" => S(crate::store::CACHE.into()),
                     _ => N(0),
                 })
             }
@@ -355,13 +356,7 @@ impl Vm<'_> {
             ("Ljava/io/InputStreamReader;", "<init>", [r, stream, S(encoding)])
                 if encoding.eq_ignore_ascii_case("UTF-8") =>
             {
-                let text = match self.get(stream)?.fields.get("text") {
-                    Some(text) => text.clone(),
-                    None => {
-                        let bytes = self.read_all(stream, depth)?;
-                        self.give("readUtf8", bytes)?
-                    }
-                };
+                let text = self.field(stream, "text", "resource text")?.clone();
                 self.set(r, "text", text)?
             }
             ("Ljava/util/PropertyResourceBundle;", "<init>", [r, reader]) => {

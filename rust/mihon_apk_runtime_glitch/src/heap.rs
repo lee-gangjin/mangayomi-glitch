@@ -127,7 +127,7 @@ pub struct Reclaim {
     /// Whether a map outside the heap has taken a reference since then.
     pinned: bool,
     /// Everything below this index was in use when it was last looked at.
-    clean: usize,
+    pub(crate) clean: usize,
     pub received: usize,
     /// Steps a received byte may earn past the small room, when more than the usual four.
     pub work: usize,
@@ -344,7 +344,7 @@ impl<'a> Vm<'a> {
         }
         Ok(result)
     }
-    fn reclaim(&mut self, mark: usize, result: &mut V) {
+    pub(crate) fn reclaim(&mut self, mark: usize, result: &mut V) {
         let size = self.heap.len() - mark;
         let top = match result {
             R(i) if *i >= mark => *i - mark,

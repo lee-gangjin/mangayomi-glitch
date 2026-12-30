@@ -5,6 +5,8 @@ const EMPTY: GuestException =
 
 pub(super) const SET_BUILDER: &str = "Lkotlin/collections/builders/SetBuilder;";
 
+/// A playlist joined again with every line rewritten is many times what arrived.
+const JOINED: usize = 1 << 20;
 impl Vm<'_> {
     pub(super) fn kotlin_collections(&mut self, m: &Member, args: &[V], depth: usize) -> Result<V> {
         let class = &*m.class;
@@ -216,14 +218,14 @@ impl Vm<'_> {
                             _ => self.text_of(item, depth)?,
                         });
                     }
-                    ensure!(out.len() <= 16384, "text limit")
+                    ensure!(out.len() <= JOINED, "text limit")
                 }
                 out.push_str(&postfix);
-                ensure!(out.len() <= 16384, "join limit");
+                ensure!(out.len() <= JOINED, "join limit");
                 self.spend(out.len(), "text limit")?;
                 if let Some(target) = buffer {
                     let buf = &mut self.edit(target)?.buffer;
-                    ensure!(buf.len() + out.len() <= 16384, "string limit");
+                    ensure!(buf.len() + out.len() <= JOINED, "string limit");
                     buf.push_str(&out);
                     return Ok(target.clone());
                 }

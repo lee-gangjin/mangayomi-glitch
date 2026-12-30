@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/android_font_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
@@ -416,6 +417,7 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       );
       malloc.free(namePtr);
       malloc.free(valuePtr);
+      unawaited(subtitleTranslationPlayerGlitch(mpvBridgePlayer).refreshClock()); // GLITCH
     }
   }
 
@@ -452,6 +454,7 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       );
       malloc.free(namePtr);
       malloc.free(valuePtr);
+      unawaited(subtitleTranslationPlayerGlitch(mpvBridgePlayer).refreshClock()); // GLITCH
     }
   }
 

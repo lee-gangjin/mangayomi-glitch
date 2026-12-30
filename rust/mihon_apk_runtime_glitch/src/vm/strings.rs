@@ -28,6 +28,10 @@ impl Vm<'_> {
             ("Ljava/nio/charset/Charset;", "name" | "toString", [r]) => {
                 return self.field(r, "name", "charset name").cloned()
             }
+            ("Ljava/lang/String;", "getBytes", [S(text)]) => {
+                self.spend(text.len() * std::mem::size_of::<V>(), "text limit")?;
+                return self.byte_array("[B", text.as_bytes());
+            }
             ("Ljava/lang/String;", "getBytes", [S(text), charset]) => {
                 let data = self.encode_text(text, charset)?;
                 self.spend(data.len() * std::mem::size_of::<V>(), "byte array budget")?;
@@ -230,6 +234,64 @@ impl Vm<'_> {
                     }
                 }
                 return Ok(N(s.encode_utf16().count() as i64));
+            }
+            ("Ljava/nio/charset/Charset;", "newEncoder", [charset]) => {
+                let class = "Ljava/nio/charset/CharsetEncoder;";
+                return self.object(class, "charset", charset.clone());
+            }
+            ("Ljava/nio/charset/CharsetEncoder;", "canEncode", [r, S(text)]) => {
+                let charset = self.field(r, "charset", "encoder charset")?;
+                return Ok(N(match self.charset_label(charset)? {
+                    "US-ASCII" => text.is_ascii(),
+                    "ISO-8859-1" => text.chars().all(|c| c <= '\u{ff}'),
+                    _ => !self.charset(charset)?.encode(text).2,
+                } as i64));
+            }
+            // Java trims every character up to the space, not only white space.
+            ("Ljava/lang/String;", "trim", [S(text)]) => {
+                return self.string(text.trim_matches(|c| c <= ' '));
+            }
+            ("Ljava/lang/String;", "isEmpty", [S(text)]) => return Ok(N(text.is_empty() as i64)),
+            ("Ljava/lang/String;", "contains", [S(text), S(part)]) => {
+                return Ok(N(text.contains(&**part) as i64));
+            }
+            ("Ljava/lang/String;", "equalsIgnoreCase", [S(text), other]) => {
+                let same = matches!(other, S(other) if text.to_lowercase() == other.to_lowercase());
+                return Ok(N(same as i64));
+            }
+            ("Ljava/lang/String;", "matches" | "split", [text, pattern]) => {
+                let class = "Lkotlin/text/Regex;";
+                let regex = self.object(class, "pattern", pattern.clone())?;
+                let mut input = vec![regex, text.clone()];
+                if &*m.name == "matches" {
+                    return self.patterns(&Member::host(class, "matches"), &input, depth);
+                }
+                input.push(N(0));
+                let parts = self.patterns(&Member::host(class, "split"), &input, depth)?;
+                let mut parts = self.copy_items(&parts)?;
+                // Java leaves the empty parts at the end out.
+                while parts.len() > 1 && parts.last() == Some(&S("".into())) {
+                    parts.pop();
+                }
+                return self.collection("[Ljava/lang/String;", parts);
+            }
+            ("Ljava/lang/String;", "indexOf", [S(text), sought, rest @ ..]) => {
+                let text: Vec<u16> = text.encode_utf16().collect();
+                let sought: Vec<u16> = match sought {
+                    S(part) => part.encode_utf16().collect(),
+                    N(c) => char::from_u32(u32::try_from(*c)?)
+                        .map_or(vec![*c as u16], |c| c.to_string().encode_utf16().collect()),
+                    _ => bail!("expected string"),
+                };
+                self.tick(text.len().div_ceil(32), "text limit")?;
+                let from = rest.first().map_or(Ok(0), V::num)?.max(0) as usize;
+                let from = from.min(text.len());
+                let found = if sought.is_empty() {
+                    Some(0)
+                } else {
+                    text[from..].windows(sought.len()).position(|w| w == sought)
+                };
+                return Ok(N(found.map_or(-1, |i| (from + i) as i64)));
             }
             ("Ljava/lang/String;" | "Ljava/lang/CharSequence;", "charAt", [S(text), N(i)]) => {
                 let i = usize::try_from(*i)?;

@@ -13,16 +13,18 @@ String mpvExitProxyGlitch(int? port) =>
 Future<Map<String, String>?> applyPlayerExitGlitch(
   Player player,
   Map<String, String>? headers, {
+  required String url,
   bool mihon = false,
 }) async {
   final exit = ExitRouteGlitch.of(headers);
   final port = exit != null
       ? await ExitRouteGlitch.port(exit)
-      : mihon
+      : mihon && !ExitRouteGlitch.loopback(Uri.tryParse(url)?.host ?? '')
       ? GlitchSniProxy.managedPort
       : null;
   final native = player.platform;
   if (native is NativePlayer) {
+    await native.setProperty('network-timeout', '35');
     await native.setProperty('http-proxy', mpvExitProxyGlitch(port));
   } else if (exit != null) {
     throw ExitUnavailableGlitch(exit, 'this player cannot use an exit');

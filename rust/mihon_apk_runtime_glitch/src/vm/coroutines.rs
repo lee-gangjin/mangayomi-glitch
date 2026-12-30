@@ -142,9 +142,10 @@ impl Vm<'_> {
                     }
                     _ => return Ok(N(0)),
                 };
-                // What a thread throws ends that thread alone; a task keeps it for `get`.
-                let done = self.worked(&work)?;
-                if &*m.class != "Ljava/lang/Thread;" {
+                if &*m.class == "Ljava/lang/Thread;" {
+                    self.start_thread(r, &work)?;
+                } else {
+                    let done = self.worked(&work)?;
                     for (key, value) in self.get(&done)?.fields.clone() {
                         self.set(r, &key, value)?;
                     }
@@ -152,9 +153,10 @@ impl Vm<'_> {
             }
             (
                 "Ljava/lang/Thread;",
-                "join" | "setDaemon" | "setName" | "setPriority" | "isAlive" | "isDaemon",
+                "join" | "setDaemon" | "setName" | "setPriority" | "isDaemon",
                 [_, ..],
             ) => {}
+            ("Ljava/lang/Thread;", "isAlive", [r]) => return self.nullable(r, ":parked"),
             ("Ljava/util/concurrent/ExecutorService;", "invokeAll", [_, tasks]) => {
                 let done = self.alloc("Ljava/util/ArrayList;")?;
                 for work in self.copy_items(tasks)? {

@@ -21,6 +21,11 @@ class SubtitleTracksGlitch {
   SubtitleTrack canonical(SubtitleTrack track) =>
       track.uri || track.data ? track : _sources[track.id] ?? track;
 
+  void alias(String id, SubtitleTrack source) =>
+      _sources[id] = canonical(source);
+
+  void removeAlias(String id) => _sources.remove(id);
+
   bool selected(SubtitleTrack? candidate, SubtitleTrack? effective) =>
       candidate != null &&
       effective != null &&
@@ -64,7 +69,8 @@ Future<void> setSubtitleTrackGlitch(Player player, SubtitleTrack track) {
   return subtitleTracksGlitch(player).select(
     track,
     apply: (resolved) async {
-      if (player.state.track.subtitle != resolved) {
+      if ((await native.getProperty('sid')).trim() != resolved.id ||
+          player.state.track.subtitle != resolved) {
         await player.setSubtitleTrack(resolved);
       }
     },

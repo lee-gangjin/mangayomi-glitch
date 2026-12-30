@@ -44,6 +44,7 @@ mod crypto;
 pub(crate) use crypto::hmac_sha256;
 mod dates;
 mod extension;
+mod java_io;
 mod json;
 mod kotlin_collections;
 mod kotlin_text;
@@ -56,6 +57,7 @@ mod sockets;
 mod source_filters;
 mod source_models;
 mod strings;
+pub(crate) mod threads;
 mod web;
 mod webview;
 impl V {
@@ -112,6 +114,10 @@ pub struct Vm<'a> {
     pub(crate) responses: Option<&'a std::cell::RefCell<crate::cache::Cache>>,
     pub resumes: usize,
     pub pending: Option<(V, V, bool)>,
+    /// Guest threads that wait for a connection.
+    pub(crate) threads: Vec<threads::Thread>,
+    /// The frames of the thread that is being unwound.
+    pub(crate) parked: Vec<threads::Frame>,
     pub calls: usize,
     pub status: u16,
     pub(crate) partial: bool,
@@ -380,6 +386,44 @@ fn property_type(class: &str) -> Option<(i64, bool)> {
         _ => return None,
     };
     Some((arity, ty != kind))
+}
+impl<'a> Vm<'a> {
+    /// An interpreter with nothing loaded and nobody to ask.
+    pub(crate) fn idle(dex: &'a Program, cancel: &'a AtomicBool, steps: usize) -> Self {
+        Self {
+            utf16: None,
+            graphics: None,
+            pace: None,
+            refused: None,
+            reached: None,
+            picture: None,
+            held: false,
+            store: Default::default(),
+            files: Default::default(),
+            cache: Default::default(),
+            patterns: Default::default(),
+            class_tokens: Default::default(),
+            serial: Default::default(),
+            gc: Default::default(),
+            prefs: &[],
+            host: None,
+            responses: None,
+            resumes: 0,
+            pending: None,
+            threads: vec![],
+            parked: vec![],
+            calls: 0,
+            status: 0,
+            partial: false,
+            spare_steps: 0,
+            dex,
+            statics: Default::default(),
+            heap: vec![],
+            cancel,
+            steps,
+            bytes: crate::TEXT_LIMIT,
+        }
+    }
 }
 impl Vm<'_> {
     fn class_token(&mut self, class: Arc<str>) -> Result<V> {
@@ -867,7 +911,7 @@ impl Vm<'_> {
         ensure!(depth < DEPTH, "call depth exceeded {}.{}", m.class, m.name);
         let Some(code) = m.code else {
             if let Some((unit, callee)) = self.dex.find(&m.class, &m.name)? {
-                return self.execute(unit, callee, args, depth + 1);
+                return self.execute(unit, callee, args, depth);
             }
             self.charge_walk(&m.name, args)?;
             let owner = self.dex.outside(&m.class);
@@ -888,12 +932,26 @@ impl Vm<'_> {
         );
         let size = u32at(b, code + 12)?;
         ensure!(size <= 65536, "method size limit");
+        let mut regs = vec![N(0); count];
+        regs[count - args.len()..].clone_from_slice(args);
+        self.frame(unit, m, regs, 0, None, depth)
+    }
+    /// Runs a method from `pc`, where `returned` is what the invoke there came back with.
+    fn frame(
+        &mut self,
+        unit: &Dex,
+        m: &Member,
+        mut regs: Vec<V>,
+        mut pc: usize,
+        mut returned: Option<Result<V>>,
+        depth: usize,
+    ) -> Result<V> {
+        let b = &unit.data;
+        let code = m.code.context("frame without code")?;
+        let size = u32at(b, code + 12)?;
         let words = b
             .get(code + 16..code + 16 + size * 2)
             .context("short method")?;
-        let mut regs = vec![N(0); count];
-        regs[count - args.len()..].clone_from_slice(args);
-        let mut pc = 0usize;
         let mut result = None;
         let mut exception = None;
         macro_rules! get {
@@ -915,6 +973,31 @@ impl Vm<'_> {
             }};
         }
         loop {
+            if let Some(outcome) = returned.take() {
+                match outcome {
+                    Ok(v) => {
+                        result = Some(v);
+                        // Every invoke is three units long.
+                        pc += 3;
+                    }
+                    Err(e) => {
+                        if e.is::<threads::Parked>() {
+                            self.park_frame(unit, m, pc, regs, depth);
+                            return Err(e);
+                        }
+                        // Only guest exceptions enter a DEX handler; host policy, cancellation and limits always escape.
+                        let Some(guest) = e.downcast_ref::<GuestException>() else {
+                            return Err(e);
+                        };
+                        let kind = guest.class();
+                        let Some(to) = self.catches(unit, code, size, pc, kind)? else {
+                            return Err(e);
+                        };
+                        pc = to;
+                        exception = Some(self.caught(e)?)
+                    }
+                }
+            }
             ensure!(!self.cancel.load(Ordering::Relaxed), "cancelled");
             if let Err(limit) = self.tick(1, "instruction limit") {
                 ensure!(self.spare_steps > 0, limit);
@@ -1436,21 +1519,8 @@ impl Vm<'_> {
                         }
                         continue;
                     }
-                    match self.execute(callee, target, &input, depth + 1) {
-                        Ok(v) => result = Some(v),
-                        Err(e) => {
-                            // Only guest exceptions enter a DEX handler; host policy, cancellation and limits always escape.
-                            let Some(guest) = e.downcast_ref::<GuestException>() else {
-                                return Err(e);
-                            };
-                            let kind = guest.class();
-                            let Some(to) = self.catches(unit, code, size, start, kind)? else {
-                                return Err(e);
-                            };
-                            pc = to;
-                            exception = Some(self.caught(e)?)
-                        }
-                    }
+                    returned = Some(self.execute(callee, target, &input, depth + 1));
+                    pc = start;
                 }
                 0x8d..=0x8f => {
                     let n = get!(b).num()?;

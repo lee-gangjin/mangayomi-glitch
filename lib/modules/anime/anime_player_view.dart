@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/external_display_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/download_queue/download_ahead_glitch.dart'; // GLITCH
@@ -5,6 +6,7 @@ import 'package:mangayomi/glitch/modules/anime/utils/player_exit_glitch.dart'; /
 import 'package:mangayomi/glitch/modules/anime/utils/player_orientation_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/anime/utils/playback_start_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/up_next_prefetch_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/media_remote_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart'; // GLITCH
@@ -415,6 +417,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   late final Player _player = Player(
     configuration: PlayerConfiguration(
       protocolWhitelist: playerProtocolsGlitch, // GLITCH
+      logLevel: MPVLogLevel.warn, // GLITCH
       libass: useLibass,
       config: true,
       configDir: useMpvConfig ? widget.mpvDirectory?.path ?? "" : "",
@@ -532,6 +535,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   bool _hasOpeningSkip = false;
   bool _hasEndingSkip = false;
   late final VideoEnhanceRuntimeGlitch _videoEnhanceGlitch; // GLITCH
+  late final _playbackStartGlitch = PlaybackStartGlitch.of(_player); // GLITCH
   late final ExternalDisplayGlitch _displayGlitch; // GLITCH
   late final MediaRemoteGlitch _mediaRemoteGlitch; // GLITCH
 
@@ -655,6 +659,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   void _unifiedPositionHandler(Duration position) {
     // GLITCH
     if (_castControllerGlitch.ownsVideo(_castOwnerGlitch)) return;
+    if (_playbackStartGlitch.waiting) return; // GLITCH
     final currentSecs = position.inSeconds;
     _setCurrentAudSub(position, currentSecs);
     _setSkipPhase(currentSecs);
@@ -788,6 +793,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     );
     _playerErrorSub = _player.stream.error.listen((error) { // GLITCH
       _displayGlitch.playbackError(error);
+      recordPlaybackErrorGlitch(error);
       reportPlaybackError(error);
     });
     _tracksSub = _player.stream.tracks.listen((_) {
@@ -867,6 +873,9 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
 
   Future<void> _openMedia(VideoPrefs prefs, [Duration? position]) async {
     final generation = ++_openGenerationGlitch; // GLITCH
+    if (!widget.isLocal) _playbackStartGlitch.begin(); // GLITCH
+    await subtitleTranslationPlayerGlitch(_player).stop(restore: false); // GLITCH
+    if (!mounted || _routeExitInProgress || generation != _openGenerationGlitch) return;
     initSubtitleAndAudio = true; // GLITCH
     subtitleStartupGlitch.opening = true; // GLITCH
     subtitleSyncGlitch.invalidate(); // GLITCH
@@ -882,7 +891,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     );
     if (!mounted || _routeExitInProgress || generation != _openGenerationGlitch) return;
 
-    final headers = await applyPlayerExitGlitch(_player, prefs.headers, mihon: _mihonRootsGlitch != null); // GLITCH
+    final headers = await applyPlayerExitGlitch(_player, prefs.headers, url: resource, mihon: _mihonRootsGlitch != null); // GLITCH
     if (!mounted || _routeExitInProgress || generation != _openGenerationGlitch) return;
 
     await _player.open(
@@ -893,6 +902,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
         start: start,
       ),
     );
+    _playbackStartGlitch.opened(); // GLITCH
     if (!mounted || _routeExitInProgress || generation != _openGenerationGlitch) return;
     subtitleStartupGlitch.opening = false; // GLITCH
     initializeDefaultSubtitleAndAudioTracks(); // GLITCH
@@ -952,6 +962,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   @override
   void dispose() {
     _upNextPrefetchGlitch.close(); // GLITCH
+    _playbackStartGlitch.dispose(); // GLITCH
     stopPlaybackPrefetchGlitch(_player); // GLITCH
     final displayCleanupGlitch = _displayGlitch.close(); // GLITCH
     _castControllerGlitch.stopOwner(_castOwnerGlitch); // GLITCH
@@ -974,6 +985,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     }
     final playerCleanup = disposePlaybackSession(
       listenerCancellations: [
+        subtitleTranslationPlayerGlitch(_player).close(), // GLITCH
         displayCleanupGlitch, // GLITCH
         _completed.cancel(),
         _currentPositionSub.cancel(),
@@ -1195,6 +1207,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
         else
           const SizedBox.expand(),
         VideoStatsOverlayGlitch(_videoEnhanceGlitch.stats, fit: docked ? BoxFit.contain : fit), // GLITCH
+        PlaybackStartFailureGlitch(_playbackStartGlitch, onRetry: () => _openMedia(_video.value!)), // GLITCH
         Stack(
           alignment: AlignmentDirectional.center,
           children: [

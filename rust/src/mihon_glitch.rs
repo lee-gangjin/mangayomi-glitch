@@ -20,6 +20,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod server;
+
 struct Installed {
     session: Session,
     file: Option<PathBuf>,
@@ -456,6 +458,18 @@ fn interpret(
     }
     if req["method"] == "getVideoList" {
         web.filter_media(&mut result);
+        let local = session.take_server();
+        if let (Some(door), Some(local)) = (web.door.take(), local) {
+            if door.hand_out(&mut result) {
+                let mut req = req.clone();
+                if let Some(jar) = req["cookies"].as_array_mut() {
+                    let changed = web.changed.borrow();
+                    jar.retain(|entry| !entry[0].as_str().is_some_and(|k| changed.contains(k)));
+                    jar.extend(changed.iter().map(|key| json!([key, web.bucket(key)])));
+                }
+                door.serve(local, req)?;
+            }
+        }
     }
     let mut budget = 1usize << 20;
     let mut thumbnail = |entry: &mut Value| -> Result<()> {
@@ -589,6 +603,8 @@ struct PublicWeb<'a> {
     origin: &'a str,
     sni: bool,
     media_only: bool,
+    lists_videos: bool,
+    door: std::cell::RefCell<Option<server::Door>>,
     jellyfin: bool,
     pictures: bool,
     failure: std::cell::RefCell<Option<String>>,
@@ -669,6 +685,8 @@ impl<'a> PublicWeb<'a> {
                 .zip(req["webview"][1].as_str()),
             origin,
             sni: req["managedSni"] == true,
+            lists_videos: req["method"] == "getVideoList",
+            door: Default::default(),
             media_only,
             runtime: Default::default(),
             clients: Default::default(),
@@ -676,17 +694,22 @@ impl<'a> PublicWeb<'a> {
     }
 
     fn filter_media(&self, result: &mut Value) {
-        let open =
-            |address: &str| url::Url::parse(address).is_ok_and(|url| self.authorize(&url).is_ok());
+        let door = self.door.borrow();
+        let open = |address: &str| {
+            url::Url::parse(address.trim()).is_ok_and(|url| {
+                door.as_ref().is_some_and(|door| door.owns(&url)) || self.authorize(&url).is_ok()
+            })
+        };
         if let Some(videos) = result.as_array_mut() {
             videos.retain(|video| {
-                let named = |key: &str| {
-                    let address = video[key].as_str().map(str::trim);
-                    address.filter(|text| !text.is_empty() && *text != "null")
-                };
-                self.jellyfin || named("videoUrl").or(named("url")).is_none_or(open)
+                let address = video[server::address_key(video)].as_str().map(str::trim);
+                let address = address.filter(|text| !text.is_empty() && *text != "null");
+                self.jellyfin || address.is_none_or(open)
             });
             for video in videos {
+                if !self.jellyfin && !self.agent.is_empty() {
+                    server::add_header(video, "user-agent", self.agent);
+                }
                 for key in ["subtitleTracks", "audioTracks"] {
                     if let Some(tracks) = video.get_mut(key).and_then(Value::as_array_mut) {
                         tracks.retain(|track| track["url"].as_str().is_some_and(open));
@@ -1315,6 +1338,14 @@ impl Host for PublicWeb<'_> {
 
     fn base_url(&self, url: &str) {
         *self.declared.borrow_mut() = url::Url::parse(url).ok();
+    }
+
+    fn listen(&self) -> Option<u16> {
+        let mut door = self.door.borrow_mut();
+        if !self.lists_videos || self.media_only || self.jellyfin || door.is_some() {
+            return None;
+        }
+        Some(door.insert(server::Door::open().ok()?).port)
     }
 
     fn cookies(&self, url: &url::Url) -> Option<String> {
