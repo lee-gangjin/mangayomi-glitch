@@ -151,9 +151,9 @@ class ExternalBrowser {
 
   // --- oauth login --------------------------------------------------------
 
-  /// The in-flight OAuth loopback server and its timeout. A login that never
-  /// completes keeps its port; close it before the next attempt binds.
-  static HttpServer? _oauthServer;
+  /// The in-flight OAuth loopback servers and timeout. A login that never
+  /// completes keeps its port; close them before the next attempt binds.
+  static List<HttpServer> _oauthServers = const [];
   static Timer? _oauthTimer;
 
   /// Runs an OAuth login and returns the callback URI (the code is in its
@@ -163,62 +163,102 @@ class ExternalBrowser {
     required int port,
     required String callbackUrlScheme,
   }) {
-    if (Platform.isLinux) return _openOAuthLinux(authUrl, port: port);
-    // TODO(platforms): implement the macOS and Windows chosen-browser login.
-    if (Platform.isMacOS) {
-      return _openOAuthDefault(authUrl, callbackUrlScheme: callbackUrlScheme);
+    if (Platform.isLinux || Platform.isWindows) {
+      return _openOAuthLoopback(authUrl, port: port);
     }
-    if (Platform.isWindows) {
+    // TODO(platforms): implement the macOS chosen-browser login.
+    if (Platform.isMacOS) {
       return _openOAuthDefault(authUrl, callbackUrlScheme: callbackUrlScheme);
     }
     return _openOAuthDefault(authUrl, callbackUrlScheme: callbackUrlScheme);
   }
 
-  /// Linux: open the authorize page in the chosen browser and catch the
-  /// redirect on a local loopback server bound to [port].
-  static Future<Uri?> _openOAuthLinux(
+  /// Linux & Windows: open the authorize page in the browser and catch the
+  /// redirect on local loopback servers bound to [port] (IPv4 and best-effort
+  /// IPv6 so `localhost` always connects regardless of address resolution).
+  static Future<Uri?> _openOAuthLoopback(
     String authUrl, {
     required int port,
+    Future<bool> Function(String url)? openUrl,
   }) async {
     // A previous, still-waiting login owns the port; close it before retrying
     // (binding the same port twice throws "shared flag needs to be true").
-    await _oauthServer?.close(force: true);
-    _oauthServer = null;
-    _oauthTimer?.cancel();
-    HttpServer server;
-    try {
-      server = await HttpServer.bind('127.0.0.1', port);
-      _oauthServer = server;
-    } catch (_) {
-      return null;
+    for (final s in _oauthServers) {
+      await s.close(force: true);
     }
-    Uri? result;
+    _oauthServers = const [];
+    _oauthTimer?.cancel();
+
+    final servers = <HttpServer>[];
+    for (final address in [
+      InternetAddress.loopbackIPv4,
+      InternetAddress.loopbackIPv6,
+    ]) {
+      try {
+        servers.add(await HttpServer.bind(address, port));
+      } catch (_) {
+        // IPv6 may be disabled or already occupied; proceed if another binds.
+      }
+    }
+    if (servers.isEmpty) return null;
+    _oauthServers = servers;
+
+    final completer = Completer<Uri?>();
     final timer = Timer(const Duration(minutes: 5), () {
-      server.close(force: true);
+      if (!completer.isCompleted) completer.complete(null);
     });
     _oauthTimer = timer;
+    final subs = <StreamSubscription<HttpRequest>>[];
+
     try {
-      final opened = await open(authUrl);
-      if (!opened) return null;
-      await server.listen((request) async {
-        request.response.headers.add('Content-Type', 'text/html');
-        request.response.write(
-          '<html><body>You can close this window and return to the app.</body></html>',
+      for (final server in servers) {
+        subs.add(
+          server.listen((request) async {
+            if (request.uri.path == '/favicon.ico') {
+              request.response.statusCode = HttpStatus.noContent;
+              await request.response.close();
+              return;
+            }
+            request.response.headers.contentType = ContentType(
+              'text',
+              'html',
+              charset: 'utf-8',
+            );
+            request.response.write(
+              '<html><body>You can close this window and return to the app.</body></html>',
+            );
+            await request.response.close();
+            if (!completer.isCompleted) {
+              completer.complete(request.requestedUri);
+            }
+          }),
         );
-        await request.response.close();
-        result = request.requestedUri;
-        await server.close(force: true);
-      }).asFuture();
-      return result;
+      }
+      final opened = await (openUrl ?? open)(authUrl);
+      if (!opened) return null;
+      return await completer.future;
     } catch (_) {
       return null;
     } finally {
       timer.cancel();
-      if (identical(_oauthServer, server)) _oauthServer = null;
+      for (final sub in subs) {
+        await sub.cancel();
+      }
+      if (identical(_oauthServers, servers)) _oauthServers = const [];
       if (identical(_oauthTimer, timer)) _oauthTimer = null;
-      await server.close(force: true);
+      for (final server in servers) {
+        await server.close(force: true);
+      }
     }
   }
+
+  /// Exposed for unit tests to verify the loopback OAuth callback flow without
+  /// launching an external browser.
+  static Future<Uri?> openOAuthLoopbackForTest(
+    String authUrl, {
+    required int port,
+    required Future<bool> Function(String url) openUrl,
+  }) => _openOAuthLoopback(authUrl, port: port, openUrl: openUrl);
 
   /// The original `flutter_web_auth_2` flow (mobile, and macOS/Windows until
   /// implemented).
