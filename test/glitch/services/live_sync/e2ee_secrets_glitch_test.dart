@@ -636,6 +636,7 @@ void main() {
           'glitch_e2ee_sync': old,
           'glitch_ai_api_key_openai': _secretA,
           'glitch_ai_api_key_claude': _secretB,
+          'glitch_ai_api_key_gemini': 'gemini-fixture',
           'glitch_ai_api_key_openai_compatible': 'compatible-test',
           RemoteUpscaleConfigStoreGlitch.tokenKey:
               'pair-v1:${jsonEncode([assistant, token])}',
@@ -665,6 +666,7 @@ void main() {
         final expected = {
           _openai: _secretA,
           e2eeApiKeyGlitch('claude'): _secretB,
+          e2eeApiKeyGlitch('gemini'): 'gemini-fixture',
           e2eeApiKeyGlitch(aiApiCompatibleGlitch): jsonEncode([
             compatible,
             'compatible-test',
@@ -684,6 +686,7 @@ void main() {
         E2eeVaultGlitch.bind(v.scope);
         await v.sync();
         expect((await v.device.state()).version, state.version);
+        expect(remote.calls.join(), isNot(contains('gemini-fixture')));
         expect(remote.calls.join(), isNot(contains(token)));
         await expectLater(
           v.sync(snapshot: empty),
@@ -709,6 +712,7 @@ void main() {
           preferServer: true,
         );
         expect(await AiApiKeysGlitch.read('openai'), _secretA);
+        expect(await AiApiKeysGlitch.read('gemini'), 'gemini-fixture');
         expect(await AiApiKeysGlitch.read('claude'), _secretB);
         expect(
           await AiApiKeysGlitch.read(aiApiCompatibleGlitch),

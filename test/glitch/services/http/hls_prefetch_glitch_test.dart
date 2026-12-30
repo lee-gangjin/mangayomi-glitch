@@ -231,8 +231,7 @@ void main() {
         .where((line) => line.startsWith('http://'))
         .map(Uri.parse)
         .toList();
-    Future<void> settle() =>
-        Future<void>.delayed(const Duration(milliseconds: 300));
+    Future<void> until(String name) => _settle(() => requested.contains(name));
 
     final old = await proxy.createUrl(
       'http://127.0.0.1:${upstream.port}/old.m3u8',
@@ -240,13 +239,11 @@ void main() {
     );
     await playbackUrlGlitch(old, {}, isLocal: false, owner: leaving);
     final list = await segments(old);
+    await until('old11.ts');
     proxy.stopPrefetchGlitch(leaving);
-    await settle();
     requested.clear();
     expect(await read(list[1]), [1, 2]);
     await segments(old);
-    await settle();
-    expect(requested, ['old1.ts']);
 
     final fresh = await proxy.createUrl(
       'http://127.0.0.1:${upstream.port}/new.m3u8',
@@ -255,15 +252,14 @@ void main() {
     await playbackUrlGlitch(fresh, {}, isLocal: false, owner: next);
     await segments(fresh);
     proxy.stopPrefetchGlitch(leaving);
-    await settle();
-    expect(requested, contains('new11.ts'));
+    await until('new11.ts');
+    expect(requested.where((name) => name.startsWith('old')), ['old1.ts']);
 
     requested.clear();
     await playbackUrlGlitch(old, {}, isLocal: false, owner: next);
     proxy.stopPrefetchGlitch(leaving);
     await segments(old);
-    await settle();
-    expect(requested, contains('old11.ts'));
+    await until('old11.ts');
   });
 
   test('prefetch follows the variant the player reads segments from', () async {

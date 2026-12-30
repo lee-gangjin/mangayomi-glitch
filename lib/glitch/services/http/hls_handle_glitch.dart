@@ -8,23 +8,47 @@ extension HlsHandleGlitch on HlsProxyService {
       uri.pathSegments.length == 2 &&
       uri.pathSegments.last == 'playlist.m3u8';
 
-  void claimPlaybackGlitch(Iterable<String?> urls, Object owner) {
+  void claimPlaybackGlitch(
+    Iterable<String?> urls,
+    Object owner, {
+    bool inputsOnly = false,
+  }) {
+    HlsInputGlitch? first;
     for (final uri in urls.nonNulls.map(Uri.tryParse).nonNulls) {
       if (!_isPlaylistGlitch(uri)) continue;
-      _sessions[uri.pathSegments.first]
-        ?..ownerGlitch = owner
-        ..stoppedGlitch = false;
+      final session = _sessions[uri.pathSegments.first];
+      if (session == null) continue;
+      if (session.inputGlitch case final input?) {
+        input.owners.add(owner);
+        first ??= input;
+        if (first.source == input.source) {
+          input.client.shareConnectionsWith(first.client);
+        }
+      } else if (!inputsOnly) {
+        session
+          ..ownerGlitch = owner
+          ..stoppedGlitch = false;
+      }
     }
   }
 
   void stopPrefetchGlitch(Object owner) {
-    for (final MapEntry(key: token, value: session) in _sessions.entries) {
-      if (!identical(session.ownerGlitch, owner)) continue;
-      session
-        ..ownerGlitch = null
-        ..stoppedGlitch = true;
-      _prefetch.forget(token);
-    }
+    _sessions.removeWhere((token, session) {
+      if (session.inputGlitch case final input?) {
+        if (!input.owners.remove(owner) || input.owners.isNotEmpty) {
+          return false;
+        }
+        input.close();
+        return true;
+      }
+      if (identical(session.ownerGlitch, owner)) {
+        session
+          ..ownerGlitch = null
+          ..stoppedGlitch = true;
+        _prefetch.forget(token);
+      }
+      return false;
+    });
   }
 
   void setPlaybackStartGlitch(Uri uri, Duration start) {
@@ -61,6 +85,7 @@ extension HlsHandleGlitch on HlsProxyService {
       final token = segments.isEmpty ? '' : segments.first;
       final session = _sessions[token];
       if (session == null || session.isExpired) {
+        session?.inputGlitch?.close();
         _prefetch.forget(token); // GLITCH
         _sessions.remove(token);
         request.response.statusCode = HttpStatus.notFound;
@@ -74,6 +99,11 @@ extension HlsHandleGlitch on HlsProxyService {
       final upstream = _validatedUpstream(
         utf8.decode(base64Url.decode(base64Url.normalize(encodedTarget))),
       );
+
+      if (session.inputGlitch case final input?) {
+        await _serveInputGlitch(request, token, input, upstream);
+        return;
+      }
 
       // GLITCH
       if (await session.keyGlitch.serve(request, upstream)) return;

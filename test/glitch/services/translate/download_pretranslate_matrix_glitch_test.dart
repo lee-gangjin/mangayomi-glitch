@@ -136,7 +136,12 @@ class _Server {
           }),
         );
       case '/v1/chat/completions':
-        expect(request.headers.value(HttpHeaders.authorizationHeader), isNull);
+        expect(
+          request.headers.value(HttpHeaders.authorizationHeader),
+          body['response_format']?['type'] == 'json_schema'
+              ? 'Bearer sk-test'
+              : null,
+        );
         final texts = prompted(body['messages'][1]['content'] as String);
         translated.addAll(texts);
         response.write(
@@ -336,9 +341,9 @@ void main() {
     expect(gets.last, 1);
   });
 
-  const translators = ['assistant', 'openai', 'claude', aiApiCompatibleGlitch];
+  const translators = ['assistant', 'claude', aiApiCompatibleGlitch];
   for (final (i, ocr) in PageTranslateSettingGlitch.ocrs.indexed) {
-    for (final translator in [i == 0 ? 'assistant' : translators[i + 1]]) {
+    for (final translator in [translators[i], if (i == 2) 'gemini']) {
       test('a downloaded chapter is translated ahead and the reader key hits '
           '($ocr, $translator)', () async {
         final directory = await Directory.systemTemp.createTemp('pretranslate');
@@ -375,7 +380,7 @@ void main() {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         server.listen((request) => unawaited(fake.handle(request)));
         final base = 'http://127.0.0.1:${server.port}';
-        for (final provider in ['openai', 'claude']) {
+        for (final provider in aiApiEndpointsGlitch.keys) {
           aiApiEndpointsGlitch[provider] = Uri.parse('$base/v1/');
           aiApiPresetKeyGlitch(provider, 'sk-test');
         }

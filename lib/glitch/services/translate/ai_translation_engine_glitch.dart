@@ -94,6 +94,9 @@ String aiApiTranslateContextGlitch(
 
 Map<String, Uri> aiApiEndpointsGlitch = {
   'openai': Uri.parse('https://api.openai.com/v1/'),
+  'gemini': Uri.parse(
+    'https://generativelanguage.googleapis.com/v1beta/openai/',
+  ),
   'claude': Uri.parse('https://api.anthropic.com/v1/'),
 };
 
@@ -426,6 +429,36 @@ class AiApiRateLimitedGlitch extends HttpException {
   final Duration? retryAfter;
 }
 
+Map<String, Object> _geminiFormat(bool summary) {
+  Map<String, Object> object(Map<String, Object> fields) => {
+    'type': 'object',
+    'properties': fields,
+    'required': fields.keys.toList(),
+    'additionalProperties': false,
+  };
+  const string = {'type': 'string'};
+  return {
+    'type': 'json_schema',
+    'json_schema': {
+      'name': 'translation',
+      'strict': true,
+      'schema': object({
+        'segments': {
+          'type': 'array',
+          'items': object({
+            'id': {'type': 'integer'},
+            'text': string,
+          }),
+        },
+        if (summary)
+          'context_snapshot': object({
+            for (final field in pageSnapshotFieldsGlitch) field: string,
+          }),
+      }),
+    },
+  };
+}
+
 Future<(String, AiApiDiagnosticGlitch)> _chat(
   String provider,
   Uri base,
@@ -464,6 +497,8 @@ Future<(String, AiApiDiagnosticGlitch)> _chat(
         {'role': 'user', 'content': messages.user},
       ],
       'max_tokens': limit,
+      if (provider == 'gemini' && jsonOutput)
+        'response_format': _geminiFormat(summary),
     },
   };
   if (provider == aiApiCompatibleGlitch && jsonOutput) {
@@ -514,15 +549,6 @@ Future<(String, AiApiDiagnosticGlitch)> _chat(
     }
     try {
       final text = _reply(provider, reply, diagnostic, limit, summary);
-      if (summary &&
-          provider != 'openai' &&
-          provider != 'claude' &&
-          (reply is! Map ||
-              reply['choices'] is! List ||
-              (reply['choices'] as List).isEmpty ||
-              reply['choices'][0]['finish_reason'] != 'stop')) {
-        throw const HttpException('ai_api_incomplete');
-      }
       return (text, diagnostic);
     } catch (_) {
       diagnostic.fail('reply', 'rejected');
@@ -592,6 +618,13 @@ String _reply(
       throw AiApiOutputLimitGlitch(limit, summary: summary);
     }
     final message = choice['message'];
+    if (provider == 'gemini' && message is Map && message['refusal'] != null) {
+      throw const HttpException('ai_api_declined');
+    }
+    if ((summary || provider == 'gemini') &&
+        choice['finish_reason'] != 'stop') {
+      throw const HttpException('ai_api_incomplete');
+    }
     final content = message is Map ? message['content'] : null;
     if (message is! Map ||
         (content != null && content is! String && content is! List)) {
@@ -627,6 +660,16 @@ Future<(int, HttpHeaders, dynamic)> aiApiRequestGlitch(
     body?['model'] is String ? body!['model'] as String : null,
   );
   cancellation?.throwIfCancelled();
+  if (provider == 'gemini') {
+    diagnostic.omitPayload = true;
+    if (!RegExp(r'^[!-~]+$').hasMatch(key)) {
+      throw const HttpException('ai_api_key_missing');
+    }
+    if (path != 'models' && path != 'chat/completions') {
+      throw const HttpException('ai_api_url_missing');
+    }
+    base = aiApiEndpointsGlitch[provider]!;
+  }
   diagnostic.credential = key;
   final client = aiApiClientGlitch();
   final detach = cancellation?.listen(() => client.close(force: true));

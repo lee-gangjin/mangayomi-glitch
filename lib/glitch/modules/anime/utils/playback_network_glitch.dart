@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mangayomi/glitch/eval/mihon/runtime_glitch.dart';
+import 'package:mangayomi/glitch/services/video_inputs_glitch.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
@@ -42,6 +43,12 @@ String withoutAddressGlitch(String text) => text.trim().replaceFirstMapped(
 
 void stopPlaybackPrefetchGlitch(Object owner) =>
     HlsProxyService.instance.stopPrefetchGlitch(owner);
+
+void claimPlaybackInputsGlitch(List<Video> videos, Object owner) =>
+    HlsProxyService.instance.claimPlaybackGlitch(
+      videoInputsGlitch(videos),
+      owner,
+    );
 
 Future<String> playbackUrlGlitch(
   String url,

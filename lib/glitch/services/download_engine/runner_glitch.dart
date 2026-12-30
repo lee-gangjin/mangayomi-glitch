@@ -13,6 +13,7 @@ import 'package:mangayomi/glitch/services/download_manager/video_download_glitch
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/http/hls_proxy.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';
@@ -398,27 +399,30 @@ class DownloadRunnerGlitch {
     final name = _name(chapter);
     final source = plan.pages.single;
     final output = p.join(folders.series.path, '$name.mp4');
-    await _transfer(
-      run,
-      DownloadTransferGlitch(
-        kind: plan.kind,
-        id: chapter.id!,
-        generation: run.job.generation,
-        title: chapter.name!,
-        identity: identity,
-        subtitles: plan.video?.subtitles ?? const [],
-        files: [PageUrl(source.url, headers: source.headers, fileName: output)],
-        temp: Directory(
-          p.join(
-            folders.series.path,
-            hlsTempNameGlitch(
-              '${chapter.id}:${source.url.split('?').first.replaceFirst(RegExp(r'^http://127\.0\.0\.1:\d+/'), '/')}',
-            ),
+    final transfer = DownloadTransferGlitch(
+      kind: plan.kind,
+      id: chapter.id!,
+      generation: run.job.generation,
+      title: chapter.name!,
+      identity: identity,
+      subtitles: plan.video?.subtitles ?? const [],
+      files: [PageUrl(source.url, headers: source.headers, fileName: output)],
+      temp: Directory(
+        p.join(
+          folders.series.path,
+          hlsTempNameGlitch(
+            '${chapter.id}:${source.url.split('?').first.replaceFirst(RegExp(r'^http://127\.0\.0\.1:\d+/'), '/')}',
           ),
         ),
       ),
-      run.progress,
     );
+    final proxy = HlsProxyService.instance;
+    proxy.claimPlaybackGlitch([source.url], run, inputsOnly: true);
+    try {
+      await _transfer(run, transfer, run.progress);
+    } finally {
+      proxy.stopPrefetchGlitch(run);
+    }
     await run.stage(DownloadStageGlitch.finalizing);
     run.progress(1);
     await _subtitles(

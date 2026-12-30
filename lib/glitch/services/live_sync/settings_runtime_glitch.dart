@@ -105,14 +105,13 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
       final row? => jsonDecode(row.data)['value'],
       null => null,
     });
+    final page = ref.read(pageTranslateProviderGlitch).value;
+    final ai = ref.read(aiApiProviderGlitch).value;
     final values = <String, dynamic>{
       if (account.supportsBrowsePins &&
           journal != null &&
           _hasCollection(SourceSchema.name))
         ...liveSyncBrowsePinsGlitch(journal!.db, before),
-      if (account.supportsTitleReaderSettings)
-        for (final entry in _titleSettings.entries)
-          if (!liveSyncLocalSettingGlitch(entry.key)) entry.key: entry.value,
       if (account.supportsExtensionPreferences &&
           selected.contains('extension_preferences') &&
           journal != null &&
@@ -154,22 +153,29 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
       'client.novel_paragraph_spacing': ref
           .read(novelDefaultsGlitchProvider)
           .paragraphSpacing,
-      if (ref.read(pageTranslateProviderGlitch).hasValue)
-        'client.page_translate_translator': ref
-            .read(pageTranslateProviderGlitch)
-            .requireValue
-            .translator,
-      if (ref.read(pageTranslateProviderGlitch).value case final setting?)
+      if (page != null) ...{
+        'client.page_translate_translator': page.translator == 'gemini'
+            ? PageTranslateSettingGlitch.translatorPlatform
+            : page.translator,
+        if (page.translator == 'gemini' ||
+            known.containsKey('client.page_translate_gemini'))
+          'client.page_translate_gemini': page.translator == 'gemini',
         'client.page_translate_options': {
-          'compatible': setting.compatible,
-          'consistencySummary': setting.consistencySummary,
+          'compatible': page.compatible,
+          'consistencySummary': page.consistencySummary,
         },
-      if (ref.read(aiApiProviderGlitch).hasValue)
-        'client.ai_api': ref
-            .read(aiApiProviderGlitch)
-            .requireValue
-            .copyWith(compatibleUrl: '')
+      },
+      if (ai != null) ...{
+        'client.ai_api': ai
+            .copyWith(
+              compatibleUrl: '',
+              models: {...ai.models}..remove('gemini'),
+            )
             .toJson(),
+        if (ai.models.containsKey('gemini') ||
+            known.containsKey('client.gemini_model'))
+          'client.gemini_model': ai.models['gemini'] ?? '',
+      },
       if (account.supportsDetailVisibility)
         'hide_recommendations_and_related': ref
             .read(hideDetailDiscoveryGlitchProvider)
@@ -186,18 +192,34 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
           for (final e in extensions.entries)
             if (e.value.isNotEmpty) e.key: e.value,
         },
-      if (account.supportsPageTranslate &&
-          ref.read(pageTranslateProviderGlitch).hasValue)
-        'page_translate': ref
-            .read(pageTranslateProviderGlitch)
-            .requireValue
-            .toJson(),
+      if (account.supportsPageTranslate && page != null)
+        'page_translate': page.toJson(),
       if (account.supportsSettingsGroups)
         ...liveSyncAppSettingsGlitch(
           journal?.db.settings.getSync(227) ?? Settings(),
           before: settingEntriesBeforeGlitch(journal),
         ),
     };
+    if (account.supportsTitleReaderSettings) {
+      for (final entry in _titleSettings.entries) {
+        if (liveSyncLocalSettingGlitch(entry.key)) continue;
+        values[entry.key] = entry.value;
+        if (!entry.key.startsWith('client.title_translate.')) continue;
+        final flag = entry.key.replaceFirst('title_translate', 'title_gemini');
+        final options = entry.value['value'];
+        final gemini = options?['translator'] == 'gemini';
+        if (gemini || known.containsKey(flag)) values[flag] = gemini;
+        if (gemini) {
+          values[entry.key] = {
+            ...entry.value as Map,
+            'value': {
+              ...options as Map,
+              'translator': PageTranslateSettingGlitch.translatorPlatform,
+            },
+          };
+        }
+      }
+    }
     _repositoriesBlocked =
         selected.contains('browse_settings') &&
         !filterRepositorySettingsGlitch(
@@ -529,7 +551,19 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
               field.startsWith('preference.client.title_translate.')) {
             final key = field.substring('preference.'.length);
             final incoming = value(key);
-            if (incoming != null) incomingTitles[key] = incoming;
+            if (incoming == null) continue;
+            if (key.startsWith('client.title_translate.') &&
+                incoming['value']?['translator'] ==
+                    PageTranslateSettingGlitch.translatorPlatform &&
+                value(key.replaceFirst('title_translate', 'title_gemini')) ==
+                    true) {
+              incomingTitles[key] = {
+                ...incoming as Map,
+                'value': {...incoming['value'] as Map, 'translator': 'gemini'},
+              };
+            } else {
+              incomingTitles[key] = incoming;
+            }
           }
         }
         if (incomingTitles.isNotEmpty) {
@@ -644,7 +678,13 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
                 liveSyncMapGlitch(pageTranslate),
               ).mergeLocalGlitch(local);
         if (translator != null) {
-          incoming = incoming.copyWith(translator: translator as String);
+          incoming = incoming.copyWith(
+            translator:
+                translator == PageTranslateSettingGlitch.translatorPlatform &&
+                    value('client.page_translate_gemini') == true
+                ? 'gemini'
+                : translator as String,
+          );
         }
         if (options != null) {
           incoming = incoming.copyWith(
@@ -658,12 +698,22 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
         }
       }
       final aiApi = value('client.ai_api');
-      if (aiApi != null) {
-        var incoming = AiApiSettingGlitch.fromJson(liveSyncMapGlitch(aiApi));
+      final model = value('client.gemini_model') as String?;
+      if (aiApi != null || model != null) {
         final existing = await ref.read(aiApiProviderGlitch.future);
-        incoming = incoming.copyWith(compatibleUrl: existing.compatibleUrl);
-        if (jsonEncode(incoming.toJson()) !=
-            jsonEncode(ref.read(aiApiProviderGlitch).value?.toJson())) {
+        final settings = aiApi == null
+            ? existing
+            : AiApiSettingGlitch.fromJson(liveSyncMapGlitch(aiApi));
+        final gemini = model?.trim() ?? existing.models['gemini'] ?? '';
+        final incoming = settings.copyWith(
+          compatibleUrl: existing.compatibleUrl,
+          models: {
+            for (final entry in settings.models.entries)
+              if (entry.key != 'gemini') entry.key: entry.value,
+            if (gemini.isNotEmpty) 'gemini': gemini,
+          },
+        );
+        if (jsonEncode(incoming.toJson()) != jsonEncode(existing.toJson())) {
           await ref
               .read(aiApiProviderGlitch.notifier)
               .set(incoming, expectedUrl: existing.compatibleUrl);

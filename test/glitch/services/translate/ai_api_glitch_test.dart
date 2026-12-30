@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_diagnostic_glitch.dart';
 
 import 'serve_glitch.dart';
 
@@ -70,6 +71,102 @@ void main() {
       ..write(jsonEncode(body))
       ..close();
   }
+
+  test('Gemini uses its own endpoint, schema, and redacted errors', () async {
+    const setting = AiApiSettingGlitch(
+      compatibleUrl: 'https://untrusted.invalid/',
+    );
+    expect(
+      setting.endpoint('gemini').toString(),
+      'https://generativelanguage.googleapis.com/v1beta/openai/',
+    );
+    final logs = <String>[];
+    final log = aiApiLogGlitch;
+    aiApiLogGlitch = logs.add;
+    addTearDown(() => aiApiLogGlitch = log);
+    var response = 'stop';
+    final bodies = <dynamic>[];
+    const key = 'fixture-gemini-secret';
+    await serve('gemini', (request) async {
+      expect(request.headers.value('authorization'), 'Bearer $key');
+      if (request.method == 'GET') {
+        expect(request.uri.path, '/v1/models');
+        reply(request, {
+          'data': [
+            {'id': 'models/gemini-test'},
+            {'id': 'gemini-test'},
+            {'id': 'gemini-embedding-001'},
+          ],
+        });
+        return;
+      }
+      expect(request.uri.path, '/v1/chat/completions');
+      bodies.add(jsonDecode(await utf8.decoder.bind(request).join()));
+      if (response == '429') {
+        request.response.headers.set('retry-after', '7');
+        return reply(request, {'error': key}, status: 429);
+      }
+      reply(request, {
+        'choices': [
+          {
+            'finish_reason': response == 'duplicate' ? 'stop' : response,
+            'message': {
+              'content': jsonEncode({
+                'segments': [
+                  {'id': 1, 'text': 'two'},
+                  {'id': response == 'duplicate' ? 1 : 0, 'text': 'one'},
+                ],
+              }),
+            },
+          },
+        ],
+      });
+    });
+    final other = setting.endpoint(aiApiCompatibleGlitch);
+    expect(
+      (await aiApiModelsGlitch('gemini', key, base: other)).single.id,
+      'gemini-test',
+    );
+    Future<List<String>> translate() => aiApiTranslateGlitch(
+      'gemini',
+      ['first', 'second'],
+      key: key,
+      base: other,
+      model: 'gemini-test',
+      source: 'ja',
+      target: 'en',
+      instructions: 'private-instructions',
+      subtitle: true,
+      retryRateLimit: false,
+    );
+    expect(await translate(), ['one', 'two']);
+    final format = bodies.single['response_format'];
+    expect(format['type'], 'json_schema');
+    final schema = format['json_schema']['schema'];
+    expect(schema['required'], ['segments']);
+    expect(schema['properties']['segments']['items']['required'], [
+      'id',
+      'text',
+    ]);
+    for (final (reason, message) in [
+      ('duplicate', 'ai_api_bad_reply'),
+      ('content_filter', 'ai_api_declined'),
+      ('other', 'ai_api_incomplete'),
+      ('429', 'ai_api_rate_limited'),
+    ]) {
+      response = reason;
+      await expectLater(
+        translate(),
+        throwsA(
+          isA<HttpException>().having((e) => e.message, 'error', message),
+        ),
+      );
+    }
+    expect(bodies, hasLength(5));
+    expect(logs, hasLength(4));
+    expect(logs.join(), isNot(contains(key)));
+    expect(logs.join(), isNot(contains('private-instructions')));
+  });
 
   for (final novel in [false, true]) {
     test(

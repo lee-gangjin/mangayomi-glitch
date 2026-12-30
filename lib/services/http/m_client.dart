@@ -1,3 +1,4 @@
+import 'package:mangayomi/src/rust/frb_generated.dart' show RustLib; // GLITCH
 import 'package:mangayomi/glitch/services/http/cookie_host_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart'; // GLITCH
@@ -89,6 +90,7 @@ class MClient {
   }
 
   static InterceptedClient init({
+    Client? dartClientGlitch, // GLITCH
     MSource? source,
     Map<String, dynamic>? reqcopyWith,
     rhttp.ClientSettings? settings,
@@ -126,7 +128,10 @@ class MClient {
         : settings;
 
     return InterceptedClient.build(
-      client: httpClient(settings: clientSettings, reqcopyWith: reqcopyWith),
+      client: dartClientGlitch != null && // GLITCH
+              (!RustLib.instance.initialized || reqcopyWith?['useDartHttpClient'] == true)
+          ? dartClientGlitch
+          : httpClient(settings: clientSettings, reqcopyWith: reqcopyWith),
       retryPolicy: ResolveCloudFlareChallenge(showCloudFlareError),
       interceptors: [
         MCookieManager(reqcopyWith, useDefaultUserAgent: useDefaultUserAgent),

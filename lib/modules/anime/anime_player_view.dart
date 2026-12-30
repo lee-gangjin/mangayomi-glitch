@@ -880,6 +880,8 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     subtitleStartupGlitch.opening = true; // GLITCH
     subtitleSyncGlitch.invalidate(); // GLITCH
     subtitleTracksGlitch(_player).reset(); // GLITCH
+    subtitleTracksGlitch(_player).configure(widget.videos, prefs.videoTrack!.id); // GLITCH
+    claimPlaybackInputsGlitch(widget.videos, _player); // GLITCH
     final start = position ?? _currentPosition.value;
     resetAudioFallbackState(resetRequestedLanguage: true);
     final resource = await playbackUrlGlitch(
@@ -964,6 +966,7 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     _upNextPrefetchGlitch.close(); // GLITCH
     _playbackStartGlitch.dispose(); // GLITCH
     stopPlaybackPrefetchGlitch(_player); // GLITCH
+    subtitleTracksGlitch(_player).reset(); // GLITCH
     final displayCleanupGlitch = _displayGlitch.close(); // GLITCH
     _castControllerGlitch.stopOwner(_castOwnerGlitch); // GLITCH
     _videoEnhanceGlitch.close(); // GLITCH

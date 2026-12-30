@@ -1,15 +1,16 @@
+import 'fixtures/player_harness_glitch.dart';
+
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ffi';
-
-import 'package:ffi/ffi.dart';
-import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart';
 import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart';
+import 'package:mangayomi/models/video.dart' as vid;
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/subtitle_document_glitch.dart';
 
@@ -29,47 +30,47 @@ class _Paths extends PathProviderPlatform {
 void main() {
   final video = Platform.environment['GLITCH_SUBTITLE_VIDEO'];
   final library = Platform.environment['GLITCH_LIBMPV'];
-  setUpAll(() {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    for (final channel in [
-      'plugins.it_nomads.com/flutter_secure_storage',
-      'glitch/secure_storage',
-    ]) {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            MethodChannel(channel),
-            (_) async => throw StateError(
-              'Native secret storage is forbidden in this harness',
-            ),
-          );
-    }
-    final keychainLibrary =
-        Platform.environment['GLITCH_TEST_KEYCHAIN_LIBRARY'];
-    if (keychainLibrary != null) {
-      final dylib = DynamicLibrary.open(keychainLibrary);
-      final path = '${Platform.environment['HOME']}/fixture-$pid.keychain'
-          .toNativeUtf8();
-      try {
-        expect(
-          dylib.lookupFunction<
-            Int32 Function(Pointer<Utf8>),
-            int Function(Pointer<Utf8>)
-          >('isolate_keychain')(path),
-          0,
+  setUpAll(isolatePlayerHarnessGlitch);
+  test(
+    'a subtitle read for translation uses the exit node of its source',
+    () async {
+      HttpOverrides.global = null;
+      final exit = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => exit.close(force: true));
+      final asked = <String>[];
+      exit.listen((request) async {
+        asked.add(
+          '${request.requestedUri} ${request.headers.value('referer')}',
         );
-      } finally {
-        calloc.free(path);
-      }
-      addTearDown(
-        () => expect(
-          dylib.lookupFunction<Int32 Function(), int Function()>(
-            'close_keychain',
-          )(),
-          0,
+        expect(request.headers.value(exitHeaderGlitch), isNull);
+        request.response.write('text');
+        await request.response.close();
+      });
+      final lookup = ExitRouteGlitch.lookup;
+      addTearDown(() => ExitRouteGlitch.lookup = lookup);
+      ExitRouteGlitch.lookup = (name) => name == 'node:x' ? exit.port : null;
+      expect(
+        await openSubtitleAddressGlitch(
+          Uri.parse('http://subtitle.example/a.srt'),
+          ExitRouteGlitch.stamp({'Referer': 'synthetic'}, 'node:x'),
+          GlitchRequestCancellation(),
+          (_, body) => utf8.decoder.bind(body).join(),
         ),
+        'text',
       );
-    }
-  });
+      expect(asked, ['http://subtitle.example/a.srt synthetic']);
+      await expectLater(
+        openSubtitleAddressGlitch(
+          Uri.parse('http://subtitle.example/a.srt'),
+          ExitRouteGlitch.stamp(null, 'node:stopped'),
+          GlitchRequestCancellation(),
+          (_, body) => utf8.decoder.bind(body).join(),
+        ),
+        throwsA(isA<ExitUnavailableGlitch>()),
+      );
+      expect(asked.length, 1);
+    },
+  );
   test(
     'real mpv preserves source selection, modes, seeking, sync and off restoration',
     () async {
@@ -259,6 +260,34 @@ void main() {
           'Remote',
         ),
       ]) {
+        if (text == 'Remote') {
+          final registry = subtitleTracksGlitch(player)..reset();
+          registry.configure([
+            vid.Video(
+              'low',
+              '',
+              '',
+              headers: {'X-Subtitle-Fixture': 'present'},
+              subtitles: [vid.Track(file: track.id, label: track.title)],
+            ),
+            vid.Video(
+              'high',
+              '',
+              '',
+              subtitles: [
+                vid.Track(
+                  file: track.id,
+                  label: track.title,
+                  headers: {'X-Subtitle-Fixture': 'wrong quality'},
+                ),
+              ],
+            ),
+          ], 'low');
+          await native.setProperty(
+            'http-header-fields',
+            'X-Subtitle-Fixture: present',
+          );
+        }
         await setSubtitleTrackGlitch(player, track);
         final id = await native.getProperty('sid');
         await player.seek(const Duration(seconds: 2));
@@ -266,9 +295,10 @@ void main() {
         await waitFor(
           () async => (await native.getProperty('sub-text')).contains(text),
         );
+        if (text == 'Remote') expect(subtitleHeader, 'present');
         await controller.setMode(
           SubtitleTranslationModeGlitch.translated,
-          headers: {'X-Subtitle-Fixture': 'present'},
+          headers: {'X-Subtitle-Fixture': 'wrong fallback'},
         );
         await waitFor(
           () async =>
@@ -298,6 +328,7 @@ void main() {
       await controller.setMode(SubtitleTranslationModeGlitch.translated);
       await controller.stop(restore: false);
       await player.open(Media(video), play: false);
+      await waitFor(() async => player.state.duration > Duration.zero);
       expect(controller.mode, SubtitleTranslationModeGlitch.off);
       expect(
         (jsonDecode(await native.getProperty('track-list')) as List).where(

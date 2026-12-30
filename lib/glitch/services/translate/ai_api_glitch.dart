@@ -20,11 +20,24 @@ import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
 part 'ai_translation_engine_glitch.dart';
 
 const aiApiCompatibleGlitch = 'openai_compatible';
-const aiApiProvidersGlitch = ['openai', 'claude', aiApiCompatibleGlitch];
+const aiApiProvidersGlitch = [
+  'openai',
+  'claude',
+  'gemini',
+  aiApiCompatibleGlitch,
+];
+
+String aiApiProviderNameGlitch(String provider, bool ko) => switch (provider) {
+  'openai' => 'OpenAI',
+  'claude' => 'Claude',
+  'gemini' => 'Gemini',
+  _ => ko ? 'OpenAI 호환' : 'OpenAI compatible',
+};
 
 const aiApiDefaultModelsGlitch = {
   'openai': ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna'],
   'claude': ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+  'gemini': ['gemini-3.5-flash-lite', 'gemini-3.8-flash'],
   aiApiCompatibleGlitch: <String>[],
 };
 
@@ -382,11 +395,25 @@ Future<List<({String id, String title})>> aiApiModelsGlitch(
     final data = reply is Map ? reply['data'] : null;
     if (data is! List) diagnostic.bad('models', 'schema');
     for (final model in data) {
-      final id = model is Map ? model['id'] : null;
+      var id = model is Map ? model['id'] : null;
       if (id is! String || id.isEmpty || id.length > 256) {
         diagnostic.bad('models', 'invalid_entry');
       }
       if (model['lifecycle'] == 'retired') continue;
+      if (provider == 'gemini') {
+        id = id.replaceFirst(RegExp(r'^models/'), '');
+        if (!id.startsWith('gemini-') ||
+            const [
+              'embedding',
+              'image',
+              'tts',
+              'audio',
+              'live',
+              'robotics',
+            ].any(id.contains)) {
+          continue;
+        }
+      }
       if (provider == 'openai' &&
           const [
             'embedding',

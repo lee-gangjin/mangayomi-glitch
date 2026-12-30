@@ -19,7 +19,7 @@ class AiApiScreenGlitch extends ConsumerStatefulWidget {
 
 class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
   final _keys = <String, String>{};
-  final _busy = <String>{};
+  final _busy = <String, int>{};
 
   @override
   void initState() {
@@ -31,12 +31,6 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
     }
   }
 
-  String _name(String provider) => switch (provider) {
-    'openai' => 'OpenAI',
-    'claude' => 'Claude',
-    _ => context.koGlitch ? 'OpenAI 호환' : 'OpenAI compatible',
-  };
-
   Future<String?> _edit(
     String title,
     String current, {
@@ -44,14 +38,15 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
     bool multiline = false,
     bool number = false,
     String? reset,
-  }) async {
-    final controller = TextEditingController(text: secret ? '' : current);
-    final value = await showDialog<String>(
+  }) {
+    var text = secret ? '' : current;
+    return showDialog<String>(
       context: context,
       builder: (context) => ShioriDialog(
         title: title,
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
+          initialValue: text,
+          onChanged: (value) => text = value,
           autofocus: true,
           obscureText: secret,
           maxLines: multiline ? 12 : 1,
@@ -81,14 +76,12 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
             child: Text(context.l10n.cancel),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
+            onPressed: () => Navigator.of(context).pop(text),
             child: Text(context.l10n.ok),
           ),
         ],
       ),
     );
-    controller.dispose();
-    return value;
   }
 
   Future<void> _save(AiApiSettingGlitch value, {String? previousUrl}) async {
@@ -104,8 +97,13 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
   Future<void> _pickModel(String provider, AiApiSettingGlitch setting) async {
     final ko = context.koGlitch;
     final compatible = provider == aiApiCompatibleGlitch;
+    final gemini = provider == 'gemini';
+    final revision = gemini ? AiApiKeysGlitch.changed.value : 0;
+    bool stale() => gemini && revision != AiApiKeysGlitch.changed.value;
     final key = await AiApiKeysGlitch.read(provider);
     if (!mounted ||
+        stale() ||
+        _busy[provider] == revision ||
         compatible &&
             ref.read(aiApiProviderGlitch).value?.compatibleUrl !=
                 setting.compatibleUrl) {
@@ -115,13 +113,14 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
       for (final id in aiApiDefaultModelsGlitch[provider]!) (id: id, title: id),
     ];
     if (compatible ? setting.endpoint(provider) != null : key.isNotEmpty) {
-      setState(() => _busy.add(provider));
+      setState(() => _busy[provider] = revision);
       try {
         final listed = await aiApiModelsGlitch(
           provider,
           key,
           base: setting.endpoint(provider),
         );
+        if (!mounted || stale()) return;
         if (listed.isNotEmpty) models = listed;
         botToast(
           compatible
@@ -129,7 +128,7 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
               : (ko ? '키 확인됨' : 'Key verified'),
         );
       } catch (error, stack) {
-        if (!mounted) return;
+        if (!mounted || stale()) return;
         toastError(
           error,
           stack: stack,
@@ -148,27 +147,36 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
           },
         );
       } finally {
-        if (mounted) setState(() => _busy.remove(provider));
+        if (mounted && _busy[provider] == revision) {
+          setState(() => _busy.remove(provider));
+        }
       }
     }
-    if (!mounted) return;
+    if (!mounted || gemini && ModalRoute.of(context)?.isCurrent != true) return;
+    final selected = setting.model(provider);
+    if (gemini && !models.any((m) => m.id == selected)) {
+      models.insert(0, (id: selected, title: selected));
+    }
     const custom = '\u0000custom';
     final picked = models.isEmpty
         ? custom
         : await showShioriChoice<String>(
             context,
-            title: ko ? '${_name(provider)} 모델' : '${_name(provider)} model',
-            selected: setting.model(provider),
+            title: ko
+                ? '${aiApiProviderNameGlitch(provider, ko)} 모델'
+                : '${aiApiProviderNameGlitch(provider, ko)} model',
+            selected: selected,
             options: [
               for (final model in models) ShioriChoice(model.id, model.title),
               ShioriChoice(custom, ko ? '직접 입력' : 'Enter manually'),
             ],
           );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted || stale()) return;
     final model = picked == custom
-        ? await _edit(ko ? '모델 이름' : 'Model name', setting.model(provider))
+        ? await _edit(ko ? '모델 이름' : 'Model name', selected)
         : picked;
-    if (model == null || model.trim().isEmpty || !mounted) return;
+    if (model == null || model.trim().isEmpty || !mounted || stale()) return;
+    if (gemini) setting = ref.read(aiApiProviderGlitch).value ?? setting;
     await _save(
       setting.copyWith(models: {...setting.models, provider: model.trim()}),
     );
@@ -186,7 +194,7 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
         children: [
           for (final provider in aiApiProvidersGlitch)
             ShioriSettingsGroup(
-              title: _name(provider),
+              title: aiApiProviderNameGlitch(provider, ko),
               children: [
                 if (provider == aiApiCompatibleGlitch)
                   ShioriSettingRow(
@@ -227,12 +235,14 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
                     if (!mounted) return;
                     final value = await _edit(
                       ko
-                          ? '${_name(provider)} API 키'
-                          : '${_name(provider)} API key',
+                          ? '${aiApiProviderNameGlitch(provider, ko)} API 키'
+                          : '${aiApiProviderNameGlitch(provider, ko)} API key',
                       currentKey,
                       secret: true,
                     );
                     if (value == null || !mounted) return;
+                    final key = value.trim();
+                    if (key == currentKey) return;
                     try {
                       if (await AiApiKeysGlitch.read(provider) != currentKey ||
                           !mounted ||
@@ -245,12 +255,18 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
                         if (context.mounted) toastSaveFailedGlitch(context);
                         return;
                       }
-                      await AiApiKeysGlitch.write(provider, value.trim());
-                      if (mounted) {
-                        setState(() => _keys[provider] = value.trim());
-                      }
+                      await AiApiKeysGlitch.write(provider, key);
+                      if (!mounted) return;
+                      setState(() {
+                        _keys[provider] = key;
+                        if (provider == 'gemini') _busy.remove(provider);
+                      });
                     } catch (_) {
                       if (context.mounted) toastSaveFailedGlitch(context);
+                      return;
+                    }
+                    if (provider == 'gemini' && key.isNotEmpty) {
+                      await _pickModel(provider, setting);
                     }
                   },
                 ),
@@ -260,7 +276,7 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
                   subtitle: setting.model(provider).isEmpty
                       ? '—'
                       : setting.model(provider),
-                  enabled: state.hasValue && !_busy.contains(provider),
+                  enabled: state.hasValue && !_busy.containsKey(provider),
                   onTap: () => _pickModel(provider, setting),
                 ),
               ],

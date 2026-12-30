@@ -13,6 +13,7 @@ const _maxPlaylistsGlitch = 16;
 extension _HlsWarmGlitch on HlsProxyService {
   void _removeExpiredSessionsGlitch() {
     _sessions.removeWhere((token, session) {
+      if (session.isExpired) session.inputGlitch?.close();
       if (session.isExpired) _prefetch.forget(token);
       return session.isExpired;
     });

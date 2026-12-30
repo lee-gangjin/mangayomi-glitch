@@ -78,12 +78,18 @@ struct SecureStorageGlitchTests {
     fake.reads = []; fake.lists = 0
     let restarted = SecretBundleGlitch(store: fake)
     for key in SecretBundleGlitch.keys + [node] { _ = try restarted.read(key) }
+    let gemini = "glitch_ai_api_key_gemini"
+    require(try restarted.read(gemini) == nil)
+    try restarted.write(gemini, value: "fixture")
     try restarted.write(token, value: "replacement")
     try restarted.write(node, value: nil)
     require(try restarted.read(node) == nil)
     require(fake.reads == [SecretBundleGlitch.key] && fake.lists == 0)
     require(fake.values[node] == original[node])
     let afterDelete = SecretBundleGlitch(store: fake)
+    require(try afterDelete.read(gemini) == "fixture")
+    try afterDelete.write(gemini, value: nil)
+    require(try SecretBundleGlitch(store: fake).read(gemini) == nil)
     require(try afterDelete.read(node) == nil)
     require(try afterDelete.read(token) == "replacement")
 

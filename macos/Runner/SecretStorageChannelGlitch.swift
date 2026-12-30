@@ -11,6 +11,7 @@ final class SecretStorageChannelGlitch {
     channel.setMethodCallHandler { [self] call, result in
       guard let args = call.arguments as? [String: Any], let key = args["key"] as? String,
             SecretBundleGlitch.keys.contains(key) || key == "glitch_e2ee_fresh_v1" ||
+            key == "glitch_ai_api_key_gemini" ||
             key == "glitch_assistant_pair" || key.hasPrefix("glitch_exit_node_") else {
         result(FlutterError(code: "secure_storage", message: "Invalid secret key", details: nil)); return
       }

@@ -189,12 +189,8 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
                   PageTranslateSettingGlitch.translatorGeniex,
                   ko ? 'Qwen3 1.7B (오프라인 GGUF)' : 'Qwen3 1.7B (Offline GGUF)',
                 ),
-              const ShioriChoice('openai', 'OpenAI'),
-              const ShioriChoice('claude', 'Claude'),
-              ShioriChoice(
-                aiApiCompatibleGlitch,
-                ko ? 'OpenAI 호환' : 'OpenAI compatible',
-              ),
+              for (final provider in aiApiProvidersGlitch)
+                ShioriChoice(provider, aiApiProviderNameGlitch(provider, ko)),
             ],
             onPicked: (translator) =>
                 save(value.copyWith(translator: translator)),

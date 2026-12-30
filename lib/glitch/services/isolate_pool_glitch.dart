@@ -61,11 +61,15 @@ Future<dynamic> glitchHandleWorkerRequest(Map<String, dynamic> message) async {
   final key = message['webviewKey'] as String?;
   if (key != null) webviewFetchKeyGlitch = key;
   if (useLoggerValue != null) useLogger = useLoggerValue;
+  ExitRouteGlitch.ambientSource = source.id;
   final exit = ExitRouteGlitch.ambient = message['exitGlitch'] as String?;
   return ExitRouteGlitch.run(exit, () async {
     final service = getCachedExtensionService(source);
     try {
       switch (serviceType) {
+        case 'prepareRuntimeGlitch':
+          if (service is JsExtensionService) service.prepareRuntimeGlitch();
+          return null;
         case 'supportsReadProgressGlitch':
           return glitchSupportsReadProgress(service);
         case 'setReadProgressGlitch':
@@ -303,6 +307,25 @@ class GetIsolateServiceGlitch extends GetIsolateService {
     } catch (_) {}
   }
 
+  Future<void> prepareRuntimeGlitch(Source source) async {
+    if (source.sourceCodeLanguage != SourceCodeLanguage.javascript ||
+        source.isTorrent ||
+        _stopping != null) {
+      return;
+    }
+    if (_slots.any((worker) => worker.busy && worker.sourceId == source.id)) {
+      return;
+    }
+    try {
+      await _getGlitch<void>(
+        source: source,
+        serviceType: 'prepareRuntimeGlitch',
+        priority: GlitchRequestPriority.background,
+        exit: exitForSourceGlitch(source),
+      );
+    } catch (_) {}
+  }
+
   @override
   Future<T> get<T>({
     String? url,
@@ -391,6 +414,10 @@ class GetIsolateServiceGlitch extends GetIsolateService {
       }
     });
     _pump();
+    if (!job.started && serviceType == 'prepareRuntimeGlitch') {
+      _queue.remove(job);
+      job.result.complete();
+    }
     try {
       return (await job.result.future) as T;
     } finally {
@@ -445,14 +472,17 @@ class GetIsolateServiceGlitch extends GetIsolateService {
   ) async {
     try {
       await worker.start(this);
-      await ensureWebviewServerForRequestGlitch();
+      if (job.message['serviceType'] != 'prepareRuntimeGlitch') {
+        await ensureWebviewServerForRequestGlitch();
+      }
       if (!_running || generation != _generation) {
         throw _GlitchWorkerStopped('service stopped');
       }
       job.message['cfPort'] = cfPort;
       job.message['webviewKey'] = webviewFetchKeyGlitch;
-      if ((job.message['source'] as Source?)?.sourceCodeLanguage ==
-          SourceCodeLanguage.mihon) {
+      final language = (job.message['source'] as Source?)?.sourceCodeLanguage;
+      if (language == SourceCodeLanguage.mihon ||
+          language == SourceCodeLanguage.javascript) {
         job.message['managedSni'] =
             GlitchSniProxy.managedPort == glitchSniProxyPort;
       }

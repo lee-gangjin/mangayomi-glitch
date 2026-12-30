@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/javascript/media_input_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,6 +24,7 @@ class JsUtils {
 
   void init() {
     registerJsCommon(runtime);
+    registerMediaInputGlitch(runtime); // GLITCH
     InterceptedClient client() {
       return MClient.init();
     }

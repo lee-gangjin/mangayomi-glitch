@@ -53,7 +53,10 @@ bool liveSyncSettings2KeyGlitch(String key) =>
     key == 'installed_extensions';
 
 String liveSyncSettingGroupGlitch(String key) => switch (key) {
-  _ when key.startsWith('client.title_translate.') => 'title_ocr',
+  _
+      when key.startsWith('client.title_translate.') ||
+          key.startsWith('client.title_gemini.') =>
+    'title_ocr',
   _ when key.startsWith('title_ocr.') => 'title_ocr',
   _ when key.startsWith('title_upscale.') => 'title_upscale',
   _ when key.startsWith('extension.') => 'extension_preferences',
@@ -67,12 +70,13 @@ String liveSyncSettingGroupGlitch(String key) => switch (key) {
   _ when key.startsWith('browse.') => 'browse_settings',
   e2eeAssistantKeyGlitch => 'assistant',
   e2eeCookiesKeyGlitch => extensionCookiesGroupGlitch,
-  'client.ai_api' => 'ai_api',
+  'client.ai_api' || 'client.gemini_model' => 'ai_api',
   _ when key.startsWith(e2eeApiKeyPrefixGlitch) => 'ai_api',
   'client.browse_swap_popular_latest' => 'browse_settings',
   'client.novel_tts_auto_next' ||
   'client.novel_tts_next_delay_seconds' ||
   'client.novel_paragraph_spacing' => 'novel_reader_settings',
+  'client.page_translate_gemini' ||
   'client.page_translate_translator' ||
   'client.page_translate_options' => 'page_translate',
   _ when liveSyncClientSettingsGlitch.containsKey(key) =>
@@ -120,6 +124,10 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
   if (repoSettingGlitch(key)) return validRepoSettingGlitch(key, value);
   if (liveSyncClientSettingsGlitch[key] case final setting?) {
     return setting.valid(value);
+  }
+  if (key.startsWith('client.title_gemini.')) {
+    return value is bool &&
+        RegExp(r'^client\.title_gemini\.[0-9a-f]{64}$').hasMatch(key);
   }
   if (key.startsWith('title_ocr.') ||
       key.startsWith('title_upscale.') ||
@@ -178,6 +186,10 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
           value['consistencySummary'] is bool;
     case 'client.page_translate_translator':
       return PageTranslateSettingGlitch.translators.contains(value);
+    case 'client.page_translate_gemini':
+      return value is bool;
+    case 'client.gemini_model':
+      return text(value, 256);
     case 'client.ai_api':
       return validAiApiSettingGlitch(value);
     case 'client.hide_chapter_number_notice':

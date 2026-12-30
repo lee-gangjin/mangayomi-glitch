@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/eval/javascript/service.dart';
+import 'package:mangayomi/eval/lib.dart';
 import 'package:mangayomi/eval/model/m_pages.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/isolate_service.dart';
@@ -41,6 +43,22 @@ void main() {
       expect((await popular(s, 3)).list.single.name, '3:2');
     },
   );
+
+  test('preparation creates the bridge without running source code', () async {
+    final s = source('globalThis.loaded = true;\n$counting', id: 5);
+    await glitchHandleWorkerRequest({
+      'source': s,
+      'serviceType': 'prepareRuntimeGlitch',
+    });
+    final service = getCachedExtensionService(s) as JsExtensionService;
+    final runtime = service.runtime;
+    expect(runtime.evaluate('typeof Client').stringResult, 'function');
+    expect(runtime.evaluate('typeof loaded').stringResult, 'undefined');
+    expect(runtime.evaluate('typeof extention').stringResult, 'undefined');
+    expect((await popular(s, 1)).list.single.name, '1:2');
+    expect(service.runtime, same(runtime));
+    expect(runtime.evaluate('loaded').stringResult, 'true');
+  });
 
   test('a new source version gets a fresh runtime', () async {
     final s = source(counting, id: 2);

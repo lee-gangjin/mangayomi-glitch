@@ -31,12 +31,9 @@ class JsExtensionService implements ExtensionService {
 
   JsExtensionService(this.source);
 
-  void _init() {
-    if (_isInitialized) return;
-    // GLITCH
-    if (_hasRuntime) dispose();
+  void prepareRuntimeGlitch() { // GLITCH
+    if (_hasRuntime) return;
     runtime = JavascriptRuntimeGlitch();
-    _hasRuntime = true;
     JsHttpClient(runtime).init();
     _jsDomSelector = JsDomSelector(runtime)..init();
     JsUtils(runtime).init();
@@ -90,18 +87,23 @@ async function jsonStringify(fn) {
     return JSON.stringify(await fn());
 }
 ''');
+    _hasRuntime = true; // GLITCH
+  }
+
+  void _init() {
+    if (_isInitialized) return;
+    prepareRuntimeGlitch();
     // evaluate() reports a failure by returning a result with isError set; it
     // does not throw. Ignoring that meant a source which failed to evaluate
     // still set _isInitialized, so `extention` was never created and every
     // later call answered its default. That is what "Video list is empty"
     // was: not an empty list from the source, but a source that never loaded.
     // See #873.
-    _throwIfError(
-      runtime.evaluate('''${source.sourceCode}
+    final result = runtime.evaluate('''${source.sourceCode}
 var extention = new DefaultExtension();
-'''),
-      'loading the source',
-    );
+''');
+    if (result.isError) dispose(); // GLITCH
+    _throwIfError(result, 'loading the source');
     _isInitialized = true;
   }
 

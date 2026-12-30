@@ -1,3 +1,5 @@
+import 'dart:async'; // GLITCH
+import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
 import 'package:mangayomi/glitch/models/source_read_progress_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/source_read_context_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart'; // GLITCH
@@ -37,8 +39,12 @@ Future<dynamic> updateMangaDetail(
     manga.chapters.loadSync();
 
     cachedOpenGlitch = isInit && glitchHasChapterCatalog(manga); // GLITCH
-    if ((manga.isLocalArchive ?? false) ||
-        (cachedOpenGlitch && !refreshOnOpenGlitch(ref))) {
+    if (manga.isLocalArchive ?? false) return;
+    final cachedOnlyGlitch = cachedOpenGlitch && !refreshOnOpenGlitch(ref); // GLITCH
+    if (cachedOnlyGlitch &&
+        (manga.itemType != ItemType.anime ||
+            manga.lang == null ||
+            manga.source == null)) {
       return;
     }
     final source = getSource(
@@ -48,6 +54,10 @@ Future<dynamic> updateMangaDetail(
       installedOnly: true,
     );
     if (source == null) return;
+    if (cachedOnlyGlitch) { // GLITCH
+      unawaited(getIsolateService.prepareRuntimeGlitch(source));
+      return;
+    }
     final readContextGlitch = sourceReadContextGlitch(source); // GLITCH
     final allowReadGlitch = sourceReadAllowedGlitch(); // GLITCH
     final requestedLink = manga.link;

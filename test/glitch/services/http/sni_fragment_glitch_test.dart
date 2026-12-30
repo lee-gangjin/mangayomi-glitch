@@ -5,6 +5,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart';
+import 'package:mangayomi/glitch/services/http/extension_client_glitch.dart';
+import 'package:mangayomi/glitch/services/http/media_request_glitch.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 
 Uint8List clientHello(String host, {int padExtensions = 0}) {
@@ -224,6 +227,47 @@ void main() {
     },
   );
 
+  test(
+    'SNI tunnels are reused only under the same certificate policy',
+    () async {
+      const pem = 'test/glitch/services/http/fixtures/tls_glitch.pem';
+      final server = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv6,
+        0,
+        SecurityContext()
+          ..useCertificateChain(pem)
+          ..usePrivateKey(pem),
+      );
+      addTearDown(() => server.close(force: true));
+      final ports = <int>[];
+      server.listen((request) {
+        ports.add(request.connectionInfo!.remotePort);
+        request.response.close();
+      }, onError: (Object _) {});
+      const dns = SniProxyDns();
+      addTearDown(() => GlitchSniProxy.apply(const SniFragmentConfig(), dns));
+      await GlitchSniProxy.apply(const SniFragmentConfig(enabled: true), dns);
+      expect(GlitchSniProxy.managedPort, glitchSniProxyPort);
+      final client = ExtensionClientGlitch();
+      addTearDown(client.close);
+      final uri = Uri.parse('https://[::1]:${server.port}/');
+      addTearDown(() => GlitchCertificatePolicy.configure(false));
+      GlitchCertificatePolicy.configure(true);
+      await client.get(uri);
+      await client.get(uri);
+      expect(ports, hasLength(2));
+      expect(ports.last, ports.first);
+      expect(await GlitchSniProxy.route(uri.host), '60');
+      GlitchCertificatePolicy.configure(false);
+      await expectLater(client.get(uri), throwsA(isA<HandshakeException>()));
+      await expectLater(
+        client.get(uri.replace(scheme: 'ftp')),
+        throwsArgumentError,
+      );
+      expect(ports, hasLength(2));
+    },
+  );
+
   group('proxy isolate', () {
     test('can be stopped and started again on the same port', () async {
       final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -254,6 +298,67 @@ void main() {
       await GlitchSniProxy.apply(
         const SniFragmentConfig(enabled: true),
         const SniProxyDns(),
+      );
+      const pem = 'test/glitch/services/http/fixtures/tls_glitch.pem';
+      final secure = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        SecurityContext()
+          ..useCertificateChain(pem)
+          ..usePrivateKey(pem),
+      );
+      addTearDown(() => secure.close(force: true));
+      secure.listen((request) {
+        request.response.write('ok');
+        request.response.close();
+      }, onError: (Object _) {});
+      final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(proxy.close);
+      String? asked;
+      proxy.listen((socket) async {
+        final upstream = await Socket.connect(
+          InternetAddress.loopbackIPv4,
+          secure.port,
+        );
+        socket.listen(
+          (bytes) {
+            if (asked == null) {
+              asked = String.fromCharCodes(bytes);
+              socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+            } else {
+              upstream.add(bytes);
+            }
+          },
+          onDone: upstream.destroy,
+          onError: (_) => upstream.destroy(),
+        );
+        upstream.listen(
+          socket.add,
+          onDone: socket.destroy,
+          onError: (_) => socket.destroy(),
+        );
+      });
+      final dialled = <(InternetAddress, int)>[];
+      final media = MediaRequestGlitch(
+        lookup: (_) async => [InternetAddress('8.8.8.8')],
+        connect: (address, port) {
+          dialled.add((address, port));
+          return Socket.startConnect(InternetAddress.loopbackIPv4, proxy.port);
+        },
+      );
+      addTearDown(media.close);
+      GlitchCertificatePolicy.configure(true);
+      addTearDown(() => GlitchCertificatePolicy.configure(false));
+      final response = await media.get(
+        Uri.parse('https://media.example/a'),
+        const {},
+      );
+      expect(await response.stream.bytesToString(), 'ok');
+      GlitchCertificatePolicy.configure(false);
+      expect(dialled, [(InternetAddress.loopbackIPv4, glitchSniProxyPort)]);
+      expect(
+        asked,
+        'CONNECT media.example:443 HTTP/1.1\r\nX-Glitch-Pin: 8.8.8.8\r\n\r\n',
       );
       final origin = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(origin.close);

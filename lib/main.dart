@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/http/hls_owner_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart'; // GLITCH
@@ -187,6 +188,7 @@ void main(List<String> args) async {
       if (Platform.isAndroid) FlutterForegroundTask.initCommunicationPort();
       await ExtensionReadingGlitch.load(); // GLITCH
       await SourceExitGlitch.load(); // GLITCH
+      ownHlsGlitch(); // GLITCH
       runApp(
         startupError != null
             ? _StartupErrorApp(error: startupError.toString())

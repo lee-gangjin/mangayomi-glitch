@@ -43,11 +43,17 @@ class Video {
 class Track {
   String? file;
   String? label;
+  Map<String, String>? headers; // GLITCH
 
-  Track({this.file, this.label});
+  Track({this.file, this.label, this.headers}); // GLITCH
   Track.fromJson(Map<String, dynamic> json) {
     file = json['file']?.toString().trim();
     label = json['label']?.toString().trim();
+    headers = (json['headers'] as Map?)?.toMapStringString; // GLITCH
   }
-  Map<String, dynamic> toJson() => {'file': file, 'label': label};
+  Map<String, dynamic> toJson() => {
+    'file': file,
+    'label': label,
+    if (headers != null) 'headers': headers,
+  }; // GLITCH
 }

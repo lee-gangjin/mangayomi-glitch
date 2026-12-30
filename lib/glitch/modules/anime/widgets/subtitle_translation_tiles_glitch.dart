@@ -30,11 +30,6 @@ class SubtitleTranslationTilesGlitch extends StatelessWidget {
       SubtitleTranslationModeGlitch.bilingual =>
         ko ? '원문과 번역' : 'Original and translation',
     };
-    String providerName(String value) => switch (value) {
-      'claude' => 'Claude',
-      aiApiCompatibleGlitch => ko ? 'OpenAI 호환' : 'OpenAI compatible',
-      _ => 'OpenAI',
-    };
     return ListenableBuilder(
       listenable: translation,
       builder: (context, _) => Column(
@@ -78,7 +73,7 @@ class SubtitleTranslationTilesGlitch extends StatelessWidget {
           ),
           ShioriSettingRow(
             title: ko ? '번역 제공자' : 'Translation provider',
-            trailing: Text(providerName(translation.provider)),
+            trailing: Text(aiApiProviderNameGlitch(translation.provider, ko)),
             onTap: () async {
               final value = await showShioriChoice<String>(
                 context,
@@ -86,7 +81,10 @@ class SubtitleTranslationTilesGlitch extends StatelessWidget {
                 selected: translation.provider,
                 options: [
                   for (final provider in aiApiProvidersGlitch)
-                    ShioriChoice(provider, providerName(provider)),
+                    ShioriChoice(
+                      provider,
+                      aiApiProviderNameGlitch(provider, ko),
+                    ),
                 ],
               );
               if (value == null || value == translation.provider) return;

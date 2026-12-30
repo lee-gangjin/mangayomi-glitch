@@ -900,7 +900,7 @@ void main() {
         source: 'ja',
         target: 'ko',
         ocr: 'device:nova',
-        translator: 'openai_compatible',
+        translator: 'gemini',
         compatible: true,
         consistencySummary: true,
       );
@@ -937,6 +937,22 @@ void main() {
       );
       await a.settle();
       await a.close();
+      expect(server.value('client.page_translate_translator'), 'platform');
+      expect(server.value('client.page_translate_gemini'), true);
+      for (final field in server.fields.keys.where(
+        (k) => k.startsWith('preference.client.title_translate.'),
+      )) {
+        expect(
+          server.value(field.substring(11))['value']['translator'],
+          'platform',
+        );
+        expect(
+          server.value(
+            field.substring(11).replaceFirst('title_translate', 'title_gemini'),
+          ),
+          true,
+        );
+      }
       expect(server.value('client.page_translate_options'), {
         'compatible': true,
         'consistencySummary': true,
@@ -998,6 +1014,7 @@ void main() {
       await b.settle();
       expect(server.sent.length, sent);
       final off = setting.copyWith(
+        translator: 'platform',
         enabled: false,
         compatible: false,
         consistencySummary: false,
@@ -1127,7 +1144,7 @@ void main() {
 
       var runtime = await a.use();
       await a.settle();
-      final setting = AiApiSettingGlitch(
+      final legacy = AiApiSettingGlitch(
         models: {'openai': 'gpt-6-luna', aiApiCompatibleGlitch: 'qwen3-local'},
         mangaInstructions: 'manga rules',
         novelInstructions: 'novel rules',
@@ -1136,11 +1153,15 @@ void main() {
         )!.toString(),
         outputTokens: 4096,
       );
+      final setting = legacy.copyWith(
+        models: {...legacy.models, 'gemini': 'gemini-custom'},
+      );
       await a.container!.read(aiApiProviderGlitch.notifier).set(setting);
       await a.waitFor(
         () =>
             jsonEncode(server.value('client.ai_api')) ==
-            jsonEncode(setting.copyWith(compatibleUrl: '').toJson()),
+                jsonEncode(legacy.copyWith(compatibleUrl: '').toJson()) &&
+            server.value('client.gemini_model') == 'gemini-custom',
         'saving on the AI API screen must capture and push by itself',
       );
       await a.settle();
@@ -1203,7 +1224,7 @@ void main() {
       server.set(
         jsonDecode(_settingsEntity) as Map,
         'preference.client.ai_api',
-        received
+        legacy
             .copyWith(
               compatibleUrl: 'https://untrusted.example/v1/',
               outputTokens: 8192,
@@ -1240,6 +1261,7 @@ void main() {
       await a.settle();
       final cleared = await a.container!.read(aiApiProviderGlitch.future);
       expect(cleared.compatibleUrl, setting.compatibleUrl);
+      expect(cleared.model('gemini'), 'gemini-custom');
       expect(cleared.model(aiApiCompatibleGlitch), 'qwen3-local');
       expect(cleared.outputTokens, 4096);
       expect(await AiApiKeysGlitch.read(aiApiCompatibleGlitch), _secret);

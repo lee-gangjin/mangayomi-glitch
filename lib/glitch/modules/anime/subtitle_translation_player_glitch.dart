@@ -104,12 +104,11 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
           : SubtitleDocumentGlitch.parse(content);
       await aiApiSettingGlitch.load();
       final setting = aiApiSettingGlitch.current;
-      final key = await AiApiKeysGlitch.read(provider);
+      final chosenProvider = provider;
+      final key = await AiApiKeysGlitch.read(chosenProvider);
       cancellation.throwIfCancelled();
       if (generation != _generation || _closed) return;
-      final chosenProvider = provider,
-          chosenSource = source,
-          chosenTarget = target;
+      final chosenSource = source, chosenTarget = target;
       final identity = jsonEncode([
         mediaIdentity,
         original.title,
@@ -123,10 +122,10 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
         cacheKey: subtitleCacheKeyGlitch(
           identity,
           content ?? 'decoded-subtitles-v1',
-          provider,
+          chosenProvider,
           setting,
-          source,
-          target,
+          chosenSource,
+          chosenTarget,
           key,
         ),
         cache: subtitleTranslationCacheGlitch,
@@ -191,6 +190,11 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
     GlitchRequestCancellation cancellation,
   ) async {
     if (track.data) return track.id;
+    final tracks = subtitleTracksGlitch(player);
+    final managed = await tracks.readRemote(track, cancellation: cancellation);
+    cancellation.throwIfCancelled();
+    if (managed != null) return managed;
+    headers = tracks.headersFor(track, headers);
     if (track.id == 'no' || track.id == 'auto') {
       throw const FormatException('subtitle_track_unselected');
     }
@@ -229,35 +233,20 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
     }
     final uri = Uri.tryParse(location);
     if (uri?.scheme == 'http' || uri?.scheme == 'https') {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 15);
-      final detach = cancellation.listen(() => client.close(force: true));
-      final timer = Timer(
-        const Duration(seconds: 30),
-        () => client.close(force: true),
-      );
-      try {
-        final request = await client.getUrl(uri!);
-        request.followRedirects = false;
-        headers.forEach(request.headers.set);
-        final response = await request.close();
-        if (response.statusCode != 200) {
-          throw const FormatException('subtitle_load');
-        }
+      return openSubtitleAddressGlitch(uri!, headers, cancellation, (
+        status,
+        body,
+      ) async {
+        if (status != 200) throw const FormatException('subtitle_load');
         final bytes = <int>[];
-        await for (final chunk in response) {
+        await for (final chunk in body) {
           if (bytes.length + chunk.length > 4 * 1024 * 1024) {
             throw const FormatException('subtitle_too_large');
           }
           bytes.addAll(chunk);
         }
-        cancellation.throwIfCancelled();
         return utf8.decode(bytes);
-      } finally {
-        timer.cancel();
-        detach();
-        client.close(force: true);
-      }
+      });
     }
     final file = uri?.scheme == 'file' ? File.fromUri(uri!) : File(location);
     if (await file.length() > 4 * 1024 * 1024) {
@@ -303,11 +292,9 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
   void _changed() {
     if (_closed) return;
     error = _translation?.error ?? _renderFailure;
-    notifyListeners();
     final translation = _translation;
-    if (translation == null) return;
     final generation = _generation;
-    if (_embedded) {
+    if (_embedded && translation != null) {
       final active = translation.document.window(
         subtitlePositionGlitch(player.state.position, _delay, _speed),
         ahead: 0,
@@ -335,7 +322,12 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
             }),
       );
     }
-    if (translation.translations.isEmpty || _renderFailure != null) return;
+    notifyListeners();
+    if (translation == null ||
+        translation.translations.isEmpty ||
+        _renderFailure != null) {
+      return;
+    }
     final text = _embedded
         ? translation.document.renderDecoded(translation.translations)
         : translation.document.render(translation.translations, mode);
@@ -384,6 +376,9 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
             _generated.add(id);
             subtitleTracksGlitch(player).alias(id, _original!);
             if (_embedded) {
+              if (_closed || generation != _generation) return;
+              _displayedTranslations = displayed;
+              _changed();
               await _native.setProperty('secondary-sid', id);
               await _native.setProperty(
                 'secondary-sub-visibility',
@@ -398,8 +393,6 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
             await for (final old in directory.list()) {
               if (old is File && old.path != file.path) await old.delete();
             }
-            _displayedTranslations = displayed;
-            if (_embedded && !_closed && generation == _generation) _changed();
           })
           .catchError((Object failure) {
             if (!_closed && generation == _generation) {
@@ -407,7 +400,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
               _renderFailure = failure;
               _displayedTranslations.clear();
               _rendered = null;
-              notifyListeners();
+              _changed();
             }
           }),
     );

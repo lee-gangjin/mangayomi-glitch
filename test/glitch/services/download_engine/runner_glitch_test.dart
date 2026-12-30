@@ -12,6 +12,8 @@ import 'package:mangayomi/glitch/services/download_engine/runner_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
+import 'package:mangayomi/glitch/services/http/media_request_glitch.dart';
+import 'package:mangayomi/services/http/hls_proxy.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';
@@ -32,6 +34,7 @@ void main() {
   late Set<String> refused;
   late List<bool> refreshes;
   late List<bool> fresh;
+  String? playlist;
   var token = 1;
   var archive = false;
   var mode = MangaUpscaleModeGlitch.off;
@@ -105,12 +108,12 @@ void main() {
       },
       video: (chapter, {required refresh}) async => (
         video: Video(
-          '${base()}/video',
+          playlist ?? '${base()}/video',
           'q',
           '${base()}/video',
           subtitles: [Track(file: '${base()}/sub', label: 'English')],
         ),
-        hls: false,
+        hls: playlist != null,
       ),
       novel: (chapter, run) => novelHold?.future ?? Future.value('<p>text</p>'),
       headers: (manga) => {
@@ -190,6 +193,7 @@ void main() {
     remote = const RemoteUpscaleConfigGlitch();
     prepareFailures = 0;
     novelHold = null;
+    playlist = null;
     gate = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -386,6 +390,45 @@ void main() {
     await untilGlitch(() => hits.isNotEmpty);
     return running;
   }
+
+  test(
+    'stopping playback keeps the shared playlist until the download ends',
+    () async {
+      final proxy = HlsProxyService.instance;
+      const entry = 'http://cdn.example/playlist.m3u8';
+      final url = playlist = await proxy.createPlaylistUrlGlitch(
+        entry,
+        [
+          {
+            'url': entry,
+            'body': '#EXTM3U\n#EXTINF:2,\nvideo\n#EXT-X-ENDLIST\n',
+          },
+        ],
+        {
+          'http://cdn.example': {'User-Agent': 'UA'},
+        },
+        client: MediaRequestGlitch(
+          lookup: (_) async => [InternetAddress('8.8.8.8')],
+          connect: (_, _) =>
+              Socket.startConnect(InternetAddress.loopbackIPv4, server.port),
+        ),
+      );
+      await add(1, ItemType.anime);
+      gate = Completer();
+      final running = build();
+      await running.start();
+      await untilGlitch(() => hits.containsKey('/video'));
+      final player = Object();
+      proxy.claimPlaybackGlitch([url], player);
+      proxy.stopPrefetchGlitch(player);
+      final status = (await client.get(Uri.parse(url))).statusCode;
+      gate!.complete();
+      await running.idle();
+      expect(status, 200);
+      expect(stage(1), DownloadStageGlitch.complete);
+      expect((await client.get(Uri.parse(url))).statusCode, 404);
+    },
+  );
 
   test('the address of an extension server is not kept for later', () async {
     await add(1, ItemType.anime);

@@ -1031,6 +1031,14 @@ void main() {
                 expect(prompt.system, isNot(contains('past-profile')));
                 if (compatible) {
                   expect(body.containsKey('response_format'), false);
+                } else if (provider == 'gemini') {
+                  final schema =
+                      body['response_format']['json_schema']['schema'];
+                  expect(schema['required'], ['segments', 'context_snapshot']);
+                  expect(
+                    schema['properties']['context_snapshot']['required'],
+                    pageSnapshotFieldsGlitch,
+                  );
                 }
                 translations++;
                 if (hold) {

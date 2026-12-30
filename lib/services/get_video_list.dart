@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/services/video_inputs_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 
@@ -200,6 +201,7 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
       return videos;
     }, hasUsableResult: (videos) => videos.isNotEmpty);
 
+    retainVideoInputsGlitch(ref, videos); // GLITCH
     result = (videos, false, infoHashes, mpvDirectory);
 
     keepAlive.close();

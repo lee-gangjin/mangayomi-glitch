@@ -7,14 +7,24 @@ import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/subtitle_document_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/subtitle_translation_glitch.dart';
 
+class _Cache extends SubtitleTranslationCacheGlitch {
+  _Cache(super.directory);
+
+  Future<void>? pending;
+
+  @override
+  Future<void> write(String key, Map<String, String> values) =>
+      pending = super.write(key, values);
+}
+
 void main() {
   late Directory directory;
-  late SubtitleTranslationCacheGlitch cache;
+  late _Cache cache;
   late SubtitleDocumentGlitch document;
   final key = 'a' * 64;
   setUp(() {
     directory = Directory.systemTemp.createTempSync('subtitle-test-');
-    cache = SubtitleTranslationCacheGlitch(() async => directory);
+    cache = _Cache(() async => directory);
     document = SubtitleDocumentGlitch.parse(
       List.generate(
         30,
@@ -23,7 +33,10 @@ void main() {
       ).join('\n'),
     );
   });
-  tearDown(() => directory.delete(recursive: true));
+  tearDown(() async {
+    await cache.pending;
+    await directory.delete(recursive: true);
+  });
 
   Future<void> waitUntil(bool Function() condition) async {
     for (var i = 0; i < 100 && !condition(); i++) {
@@ -71,13 +84,8 @@ void main() {
     await waitUntil(() => session.translations.length == 18);
     session.update(const Duration(seconds: 20));
     expect(calls, 2);
-    await waitUntil(
-      () =>
-          File('${directory.path}/glitch_subtitle_translations_v1/$key.json')
-              .existsSync(),
-    );
     session.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await cache.pending;
     final reopened = SubtitleTranslationGlitch(
       document: document,
       cacheKey: key,
@@ -114,7 +122,6 @@ void main() {
     expect(session.translations.values.any((v) => v == 'stale'), false);
     expect(session.translations.containsKey(document.cues[20].id), false);
     session.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 30));
   });
 
   test(
@@ -147,7 +154,6 @@ void main() {
       await waitUntil(() => session.translations.isNotEmpty);
       expect(calls, 2);
       session.dispose();
-      await Future<void>.delayed(const Duration(milliseconds: 30));
     },
   );
 

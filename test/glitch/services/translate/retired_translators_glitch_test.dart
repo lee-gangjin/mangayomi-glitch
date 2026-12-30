@@ -192,6 +192,7 @@ void main() {
         expect(aiApiProvidersGlitch, [
           'openai',
           'claude',
+          'gemini',
           aiApiCompatibleGlitch,
         ]);
         expect(

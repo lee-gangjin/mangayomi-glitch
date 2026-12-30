@@ -369,10 +369,15 @@ class DownloadsGlitch with WidgetsBindingObserver {
     video: (chapter, {required refresh}) async {
       final provider = getVideoListProvider(episode: chapter);
       if (refresh) _container.invalidate(provider);
-      final videos = await runBackgroundExtensionGlitch(
-        () => _container.read(provider.future),
-      );
-      return selectDownloadVideoGlitch(videos.$1, MClient.init());
+      return runBackgroundExtensionGlitch(() async {
+        final sub = _container.listen(provider.future, (_, _) {});
+        try {
+          final videos = await sub.read();
+          return await selectDownloadVideoGlitch(videos.$1, MClient.init());
+        } finally {
+          sub.close();
+        }
+      });
     },
     novel: (chapter, run) {
       final manga = chapter.manga.value!;

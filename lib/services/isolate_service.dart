@@ -1,3 +1,4 @@
+import 'package:mangayomi/eval/javascript/service.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/engine_workers_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GLITCH

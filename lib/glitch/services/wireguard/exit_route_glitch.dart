@@ -32,6 +32,7 @@ int? _nativeRoute(String exit) {
 
 class ExitRouteGlitch {
   static String? ambient;
+  static int? ambientSource;
   static int? Function(String exit) lookup = _nativeRoute;
   static Future<int> Function(String exit)? start;
   static final _taken = Expando<String>();

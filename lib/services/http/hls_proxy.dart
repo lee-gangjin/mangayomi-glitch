@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/services/http/hls_owner_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/http/media_request_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/hls_client_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/hls_prefetch_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart'; // GLITCH
@@ -10,6 +12,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 part '../../glitch/services/http/hls_warm_glitch.dart'; // GLITCH
 part '../../glitch/services/http/hls_handle_glitch.dart'; // GLITCH
+part '../../glitch/services/http/hls_input_glitch.dart'; // GLITCH
 
 enum HlsProxyResourceType { playlist, fmp4, transportStream, subtitle, key }
 
@@ -126,12 +129,14 @@ class HlsProxyService {
     Map<String, String> headers, {
     Duration start = Duration.zero, // GLITCH
   }) async {
+    if (ownedHlsUrlGlitch(upstreamUrl, headers) case final owned?) return owned; // GLITCH
     final upstream = _validatedUpstream(upstreamUrl);
     final keyGlitch = HlsKeyGlitch(headers); // GLITCH
     final server = await _ensureServer();
     _removeExpiredSessions();
 
     while (_sessions.length >= _maxSessions) {
+      _sessions.values.first.inputGlitch?.close(); // GLITCH
       _prefetch.forget(_sessions.entries.first.key); // GLITCH
       _sessions.remove(_sessions.entries.first.key);
     }
@@ -290,6 +295,7 @@ class _HlsProxySession {
 
   final Map<String, String> headers;
   final HlsKeyGlitch keyGlitch; // GLITCH
+  HlsInputGlitch? inputGlitch; // GLITCH
   Duration startGlitch; // GLITCH
   Object? ownerGlitch; // GLITCH
   bool stoppedGlitch = false; // GLITCH

@@ -23,6 +23,26 @@ import 'package:path_provider/path_provider.dart';
 import 'package:mangayomi/glitch/services/engine_workers_glitch.dart';
 
 const int glitchSniProxyPort = 48798;
+const _tunnelResponse = 'HTTP/1.1 200 Connection Established\r\n\r\n';
+
+Future<void> openSniTunnelGlitch(
+  Socket socket,
+  Uri uri, {
+  InternetAddress? pin,
+}) async {
+  final target = Uri(host: uri.host, port: uri.port).authority;
+  final header = pin == null ? '' : 'X-Glitch-Pin: ${pin.address}\r\n';
+  socket.write('CONNECT $target HTTP/1.1\r\n$header\r\n');
+  final reply = StreamIterator(socket);
+  var head = '';
+  while (head != _tunnelResponse) {
+    if (!await reply.moveNext()) throw const SocketException.closed();
+    head += String.fromCharCodes(reply.current);
+    if (!_tunnelResponse.startsWith(head)) {
+      throw const SocketException('SNI proxy rejected tunnel');
+    }
+  }
+}
 
 class SniFragmentConfig {
   const SniFragmentConfig({
@@ -772,7 +792,7 @@ Future<void> _serve(
     track(upstream!);
     upstream!.setOption(SocketOption.tcpNoDelay, true);
     if (plain == null) {
-      client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      client.write(_tunnelResponse);
       await client.flush();
     }
     phase = plain == null ? 1 : 2;

@@ -23,6 +23,7 @@ class AiApiDiagnosticGlitch {
   bool? hasCodeFence;
   String? _jsonError;
   int bytes = 0;
+  bool omitPayload = false;
   bool _logged = false;
   String credential = '';
   String? requestBody, content, json;
@@ -120,6 +121,12 @@ class AiApiDiagnosticGlitch {
     if (_logged) return;
     _logged = true;
     try {
+      if (omitPayload) {
+        aiApiLogGlitch(
+          '[ai_api] ${jsonEncode({'request_id': requestId, 'stage': stage, 'kind': kind, if (status != null) 'http_status': status, if (finishReason != null) 'finish_reason': finishReason})}',
+        );
+        return;
+      }
       String responseText;
       var replacedUtf8 = false;
       try {

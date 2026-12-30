@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/eval/javascript/runtime_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/eval/response_text_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
@@ -24,6 +25,10 @@ class JsHttpClient {
         // Linux source catalogue requests otherwise carry no browser identity.
         // Keep other platforms unchanged and preserve any explicit source UA.
         () => MClient.init(
+          dartClientGlitch: switch (runtime) { // GLITCH
+            JavascriptRuntimeGlitch r => r.httpClient,
+            _ => null,
+          },
           reqcopyWith: map,
           useDefaultUserAgent: Platform.isLinux,
         ),

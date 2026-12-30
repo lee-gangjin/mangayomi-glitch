@@ -4,8 +4,10 @@ import 'dart:ffi';
 
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:flutter_qjs/quickjs/ffi.dart';
+import 'package:mangayomi/glitch/services/http/extension_client_glitch.dart';
 
 class JavascriptRuntimeGlitch extends QuickJsRuntime2 {
+  final httpClient = ExtensionClientGlitch();
   Timer? _pump;
   final Set<Timer> _timers = {};
   int _pendingMessages = 0;
@@ -49,6 +51,7 @@ class JavascriptRuntimeGlitch extends QuickJsRuntime2 {
           super.dispose();
         } finally {
           runtimeOpaques.remove(_nativeRuntime);
+          httpClient.close();
         }
       } else {
         executePendingJob();
