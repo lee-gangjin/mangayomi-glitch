@@ -1,5 +1,3 @@
-import 'package:mangayomi/glitch/modules/library/widgets/library_empty_pending_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/browse/providers/browse_initial_tab_provider.dart';
 import 'package:mangayomi/modules/browse/browse_screen.dart';
@@ -146,12 +144,16 @@ class LibraryBody extends ConsumerWidget {
           );
         }
 
+        // GLITCH
+        final counts = reverse && sortType == 3
+            ? ref.watch(libraryCountsGlitchProvider).asData?.value
+            : null;
         final entriesManga = reverse
             ? sortType == 3
                   ? sortByUnreadCount(
                       entries,
                       unreadCountOf: (manga) =>
-                          libraryUnreadCountGlitch(ref, manga, settings), // GLITCH
+                          counts?.of(manga.id).unread(scanlatorFilterGlitch(settings, manga.id)) ?? 0, // GLITCH
                       descending: true,
                     )
                   : entries.reversed.toList()

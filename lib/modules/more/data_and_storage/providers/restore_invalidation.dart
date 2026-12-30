@@ -9,14 +9,12 @@ import 'package:mangayomi/modules/more/settings/appearance/providers/tint_surfac
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/providers/show_updates_badge_state_provider.dart';
-import 'package:mangayomi/modules/more/settings/sync/providers/sync_providers.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/router/router.dart';
 
 /// Invalidates UI and cache state across the app after a database restoration.
 void invalidateCommonRestoreState(Ref ref) {
-  ref.read(synchingProvider(syncId: 1).notifier).clearAllChangedParts(true);
-  ref.invalidate(followSystemThemeStateProvider);
+  ref.invalidate(followSystemThemeStateProvider); // GLITCH
   ref.invalidate(themeModeStateProvider);
   ref.invalidate(blendLevelStateProvider);
   ref.invalidate(flexSchemeColorStateProvider);

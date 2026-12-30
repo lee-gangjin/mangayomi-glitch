@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/novel/utils/novel_pagination_controller_glitch.dart';
+import 'package:mangayomi/modules/novel/utils/novel_paginator.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_session.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 
@@ -14,9 +13,7 @@ class _Reader extends ConsumerStatefulWidget {
 }
 
 class _ReaderState extends ConsumerState<_Reader> with ReaderSession {
-  @override
-  final chapter = Chapter(mangaId: 1, name: 'one');
-
+  // GLITCH
   @override
   void turnPage({required bool forward}) {}
 

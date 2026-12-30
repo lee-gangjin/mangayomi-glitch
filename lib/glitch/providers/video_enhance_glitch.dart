@@ -113,7 +113,22 @@ enum VideoUpscaleModeGlitch implements UpscaleChoiceGlitch {
     mobileShaders: ['ArtCNN_C4F16_v1.1.0.glsl'],
     desktopShaders: ['ArtCNN_C4F16_v1.1.0.glsl'],
   ),
-  anime4kRestore('Anime4K Restore');
+  anime4kRestore('Anime4K Restore'),
+  animeAFast('Anime4K: Mode A (Fast)'),
+  animeBFast('Anime4K: Mode B (Fast)'),
+  animeCFast('Anime4K: Mode C (Fast)'),
+  animeAAFast('Anime4K: Mode A+A (Fast)'),
+  animeBBFast('Anime4K: Mode B+B (Fast)'),
+  animeCAFast('Anime4K: Mode C+A (Fast)'),
+  animeAHQ('Anime4K: Mode A (HQ)'),
+  animeBHQ('Anime4K: Mode B (HQ)'),
+  animeCHQ('Anime4K: Mode C (HQ)'),
+  animeAAHQ('Anime4K: Mode A+A (HQ)'),
+  animeBBHQ('Anime4K: Mode B+B (HQ)'),
+  animeCAHQ('Anime4K: Mode C+A (HQ)'),
+  luma('Luma Upscaling', planar: true),
+  snapdragon('Qualcomm Snapdragon GSR', planar: true),
+  nvidia('NVIDIA Image Scaling', planar: true);
 
   const VideoUpscaleModeGlitch(
     this._title, {
@@ -139,23 +154,77 @@ enum VideoUpscaleModeGlitch implements UpscaleChoiceGlitch {
     _ => _title,
   };
 
+  static final presets = List<VideoUpscaleModeGlitch>.unmodifiable(
+    values.skip(animeAFast.index),
+  );
+  bool get playerPreset => index >= animeAFast.index;
+
   static List<VideoUpscaleModeGlitch> choices([
     VideoPlatformGlitch? platform,
-  ]) => _onPlatformGlitch(values, (mode) => mode.platforms, platform);
+  ]) => _onPlatformGlitch(
+    values.take(animeAFast.index),
+    (mode) => mode.platforms,
+    platform,
+  );
 
-  List<String> shaders({required bool mobile}) => this == anime4kRestore
-      ? [
-          'Anime4K_Denoise_Bilateral_Mean.glsl',
-          'Anime4K_Restore_CNN_M.glsl',
-          ...anime4k.shaders(mobile: mobile),
-        ]
-      : mobile
-      ? mobileShaders
-      : desktopShaders;
+  static VideoUpscaleModeGlitch? fromLegacy(String name) {
+    if (name == 'AMD FSR') return fsr;
+    if (name == 'Clear GLSL shaders') return off;
+    for (final mode in presets) {
+      if (name == mode._title) return mode;
+    }
+    return null;
+  }
+
+  List<String> shaders({required bool mobile}) {
+    if (this == anime4kRestore) {
+      return [
+        'Anime4K_Denoise_Bilateral_Mean.glsl',
+        'Anime4K_Restore_CNN_M.glsl',
+        ...anime4k.shaders(mobile: mobile),
+      ];
+    }
+    if (!playerPreset) return mobile ? mobileShaders : desktopShaders;
+    if (this == luma) return const ['ArtCNN_C4F16.glsl', 'CfL_Prediction.glsl'];
+    if (this == snapdragon) return const ['SGSR.glsl'];
+    if (this == nvidia) return const ['NVScaler.glsl'];
+    final hq = index >= animeAHQ.index;
+    final large = hq ? 'VL' : 'M';
+    final small = hq ? 'M' : 'S';
+    final denoise =
+        this == animeCFast ||
+        this == animeCHQ ||
+        this == animeCAFast ||
+        this == animeCAHQ;
+    final soft =
+        this == animeBFast ||
+        this == animeBHQ ||
+        this == animeBBFast ||
+        this == animeBBHQ;
+    final restore = soft ? 'Anime4K_Restore_CNN_Soft' : 'Anime4K_Restore_CNN';
+    return [
+      'Anime4K_Clamp_Highlights.glsl',
+      if (denoise)
+        'Anime4K_Upscale_Denoise_CNN_x2_$large.glsl'
+      else ...[
+        '${restore}_$large.glsl',
+        'Anime4K_Upscale_CNN_x2_$large.glsl',
+      ],
+      if (this == animeAAFast || this == animeAAHQ) '${restore}_$small.glsl',
+      'Anime4K_AutoDownscalePre_x2.glsl',
+      'Anime4K_AutoDownscalePre_x4.glsl',
+      if (this == animeBBFast ||
+          this == animeBBHQ ||
+          this == animeCAFast ||
+          this == animeCAHQ)
+        '${restore}_$small.glsl',
+      'Anime4K_Upscale_CNN_x2_$small.glsl',
+    ];
+  }
 }
 
 List<T> _onPlatformGlitch<T>(
-  List<T> values,
+  Iterable<T> values,
   List<VideoPlatformGlitch>? Function(T mode) platforms,
   VideoPlatformGlitch? platform,
 ) {
@@ -215,7 +284,11 @@ final effectiveVideoUpscaleProviderGlitch =
       final choices = ref.watch(videoUpscaleChoicesProviderGlitch);
       final fallback = ref
           .watch(videoUpscaleModeProviderGlitch)
-          .whenData((mode) => choices.contains(mode) ? mode : choices.first);
+          .whenData(
+            (mode) => choices.contains(mode) || mode.playerPreset
+                ? mode
+                : choices.first,
+          );
       if (sourceId == null) return fallback;
       return ref
           .watch(extensionVideoUpscaleProviderGlitch)
@@ -317,6 +390,10 @@ class VideoModeSettingGlitch<T extends Enum> extends AsyncNotifier<T>
   Future<T> build() async {
     try {
       final name = await (await _settingFileGlitch(file)).readAsString();
+      if (file == VideoUpscaleModeGlitch.file) {
+        final legacy = VideoUpscaleModeGlitch.fromLegacy(name);
+        if (legacy != null && legacy is T) return legacy as T;
+      }
       return options.firstWhere(
         (m) => m.name == name,
         orElse: () => options.first,

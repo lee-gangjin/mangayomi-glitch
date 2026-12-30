@@ -2212,24 +2212,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Unisci navigazione libreria su mobile';
 
   @override
-  String get enable_discord_rpc => 'Attiva Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'Nascondi Discord RPC in modalità Incognito';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Mostra capitolo corrente su Discord (richiede riavvio)';
-
-  @override
-  String get rpc_show_title => 'Mostra titolo corrente su Discord';
-
-  @override
-  String get rpc_show_cover_image =>
-      'Mostra immagine di copertina corrente su Discord';
-
-  @override
   String get enable_mpv => 'Attiva shader / script mpv';
 
   @override
@@ -4058,9 +4040,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get group_network => 'Rete';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

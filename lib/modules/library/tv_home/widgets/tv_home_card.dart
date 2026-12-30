@@ -1,6 +1,6 @@
 import 'package:mangayomi/glitch/modules/library/tv_home_options_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/library/providers/library_source_badge_provider.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/library/providers/library_filter_provider.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

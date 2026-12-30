@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Rect;
+import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
 import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_ocr_glitch.dart';

@@ -8,7 +8,6 @@ import 'package:mangayomi/eval/model/m_manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/isolate_service.dart';
 import 'package:mangayomi/services/http/m_client.dart' as bridge;
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 
 void workerEntry(dynamic data) {
   final port = ReceivePort();

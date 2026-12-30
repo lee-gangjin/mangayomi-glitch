@@ -64,3 +64,9 @@ Future<String>? ownedHlsUrlGlitch(String url, Map<String, String> headers) =>
       url,
       ExitRouteGlitch.stamp(headers, ExitRouteGlitch.current),
     ]);
+
+Future<void> resumeHlsGlitch() async {
+  try {
+    await HlsProxyService.instance.resumeGlitch();
+  } on Exception catch (_) {}
+}

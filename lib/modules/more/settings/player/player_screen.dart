@@ -1,3 +1,8 @@
+// GLITCH
+import 'package:mangayomi/glitch/modules/anime/player_input_tiles_glitch.dart';
+import 'package:mangayomi/glitch/modules/anime/seek_hide_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart';
+import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +75,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     .read(defaultDoubleTapToSkipLengthStateProvider.notifier)
                     .set(v),
               ),
+              const SeekHideTileGlitch(), // GLITCH
+              const PlayerInputTilesGlitch(),
               ShioriSliderRow(
                 title: l10n.default_skip_intro_length,
                 value: defaultSkipIntroLength.toDouble(),
@@ -161,6 +168,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           ShioriSettingsGroup(
             title: l10n.group_screen,
             children: [
+              const VideoEnhanceTileGlitch(VideoEnhanceGlitch.overlay), // GLITCH
               ShioriSwitchRow(
                 title: l10n.full_screen_player,
                 subtitle: isLinuxWayland

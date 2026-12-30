@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/models/chapter.dart';
@@ -658,6 +659,16 @@ class MangasListState extends _$MangasListState {
 
   void selectAll(Manga value) => state = {...state, value.id!};
 
+  // GLITCH
+  void selectEntries(Iterable<Manga> entries, {bool invert = false}) {
+    final next = {...state};
+    for (final entry in entries) {
+      final id = entry.id!;
+      if (!invert || !next.remove(id)) next.add(id);
+    }
+    state = next;
+  }
+
   void selectSome(Manga value) {
     final newSet = Set<int>.from(state);
     if (newSet.contains(value.id)) {
@@ -701,3 +712,8 @@ class MangasSetIsReadState extends _$MangasSetIsReadState {
     ref.read(mangasListStateProvider.notifier).clear();
   }
 }
+
+// GLITCH
+bool librarySelectedGlitch(WidgetRef ref, int? id) => ref.watch(
+  mangasListStateProvider.select((selected) => selected.contains(id)),
+);

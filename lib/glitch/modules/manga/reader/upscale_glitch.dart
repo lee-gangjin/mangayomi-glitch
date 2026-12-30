@@ -2,7 +2,7 @@ import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/crop_rect_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/decoded_page_cache_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/reader_pages.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/page_translate_overlay_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_status_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart';

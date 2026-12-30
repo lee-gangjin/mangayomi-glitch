@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart';
@@ -6,9 +7,12 @@ import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart';
 import 'package:mangayomi/glitch/models/download_plan_glitch.dart';
 import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
 import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
+import 'package:mangayomi/glitch/services/http/subtitle_request_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/download_manager/archive_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/upscale_download_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/offline_subtitles_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/video_download_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
@@ -209,7 +213,13 @@ class DownloadRunnerGlitch {
     final own = plan.pages.any(
       (page) => ExitRouteGlitch.loopback(Uri.tryParse(page.url)?.host ?? ''),
     );
-    if (!own) await run.plan(plan.encode());
+    final remoteSubtitles = plan.video?.subtitles?.any(
+      (s) =>
+          s.headers != null || (s.file?.trimLeft().startsWith('http') ?? false),
+    );
+    if (!own && remoteSubtitles != true) {
+      await run.plan(plan.encode());
+    }
     return plan;
   }
 
@@ -443,35 +453,32 @@ class DownloadRunnerGlitch {
     final assistant = env.transports
         .whereType<AssistantDownloadTransportGlitch>()
         .firstOrNull;
-    for (final track in tracks) {
-      run.check();
-      final content = track.file?.trim() ?? '';
-      final label = track.label?.trim() ?? '';
-      if (content.isEmpty || label.isEmpty) continue;
-      final file = File(
-        p.join(directory.path, '${label.replaceForbiddenCharacters(' ')}.srt'),
+    Future<List<int>> load(Track track, String content) async {
+      if (!content.startsWith('http')) return utf8.encode(content);
+      if (track.headers == null) {
+        return await assistant?.subtitle(run.job.id, content) ??
+            await fetch.bytes(content, headers);
+      }
+      final scoped = ExitRouteGlitch.stamp(
+        ExitRouteGlitch.strip(track.headers),
+        ExitRouteGlitch.of(headers),
       );
-      if (file.existsSync() && file.lengthSync() > 0) continue;
-      await directory.create(recursive: true);
-      final staged = File('${file.path}.part');
+      final cancellation = GlitchRequestCancellation();
+      final detach = run.onCancel(cancellation.cancel);
       try {
-        if (content.startsWith('http')) {
-          await staged.writeAsBytes(
-            await assistant?.subtitle(run.job.id, content) ??
-                await fetch.bytes(content, headers),
-          );
-        } else {
-          await staged.writeAsString(content);
-        }
-        await staged.rename(file.path);
-      } on DownloadCancelledGlitch {
-        rethrow;
-      } catch (_) {
-        run.check();
-        if (staged.existsSync()) staged.deleteSync();
+        return utf8.encode(
+          await readSubtitleGlitch(content, scoped, cancellation),
+        );
+      } finally {
+        detach();
       }
     }
-    await assistant?.release(run.job.id);
+
+    try {
+      await saveOfflineSubtitlesGlitch(directory, tracks, load, run.check);
+    } finally {
+      await assistant?.release(run.job.id);
+    }
   }
 
   Future<void> _novel(

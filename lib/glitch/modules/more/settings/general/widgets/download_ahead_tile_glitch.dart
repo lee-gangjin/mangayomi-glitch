@@ -8,10 +8,16 @@ import 'package:mangayomi/modules/more/settings/downloads/providers/downloads_st
 import 'package:material_ui/material_ui.dart';
 
 class DownloadAheadTileGlitch extends ConsumerWidget {
-  const DownloadAheadTileGlitch.manga({super.key}) : type = ItemType.manga;
-  const DownloadAheadTileGlitch.novel({super.key}) : type = ItemType.novel;
-  const DownloadAheadTileGlitch.anime({super.key}) : type = ItemType.anime;
+  const DownloadAheadTileGlitch.manga({super.key, this.description})
+    : type = ItemType.manga;
+  const DownloadAheadTileGlitch.novel({super.key})
+    : type = ItemType.novel,
+      description = null;
+  const DownloadAheadTileGlitch.anime({super.key})
+    : type = ItemType.anime,
+      description = null;
   final ItemType type;
+  final String? description;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,6 +40,7 @@ class DownloadAheadTileGlitch extends ConsumerWidget {
     };
     return ShioriSettingRow(
       title: title,
+      subtitle: value == 0 ? description : null,
       trailing: Text('${value ?? 0}'),
       onTap: value == null
           ? null

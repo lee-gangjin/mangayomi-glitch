@@ -119,6 +119,51 @@ void main() {
       .findAllSync();
 
   test(
+    'consolidation preserves distinct live URLs through an old alias',
+    () async {
+      final manga = work();
+      final chapters = [
+        Chapter(
+          mangaId: 0,
+          name: 'Chapter 1',
+          url: '/old/1',
+          isBookmarked: true,
+        ),
+        Chapter(mangaId: 0, name: 'Chapter 1', url: '/live/1', isRead: true),
+        Chapter(mangaId: 0, name: 'Chapter 1', url: '/live/2'),
+      ];
+      db.writeTxnSync(() {
+        db.mangas.liveGlitch.putSync(manga);
+        db.settings.putSync(Settings()..id = 227);
+        for (final chapter in chapters) {
+          chapter.mangaId = manga.id;
+          chapter.manga.value = manga;
+          db.chapters.liveGlitch.putSync(chapter);
+          chapter.manga.saveSync();
+        }
+      });
+      final result = await db.writeTxn(
+        () => consolidateChapterDuplicates(
+          db,
+          chapters,
+          mangaName: manga.name!,
+          now: 200,
+          isScheduled: (_) => false,
+          liveUrlsGlitch: {'/live/1', '/live/2'},
+          resolveDirectories: (_, {Settings? settings}) async => [],
+        ),
+      );
+      expect(result.chapters, hasLength(2));
+      final merged = result.canonicalById[chapters[0].id]!;
+      expect(result.canonicalById[chapters[1].id]!.id, merged.id);
+      expect(result.canonicalById[chapters[2].id]!.id, isNot(merged.id));
+      expect(merged.isBookmarked, true);
+      expect(merged.isRead, true);
+      expect(db.chapters.getSync(chapters[2].id!), isNotNull);
+    },
+  );
+
+  test(
     'upstream consolidation keeps progress and encodable sync intents',
     () async {
       final manga = work();

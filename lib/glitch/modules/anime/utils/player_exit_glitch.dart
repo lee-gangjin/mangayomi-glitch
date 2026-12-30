@@ -1,6 +1,7 @@
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:mangayomi/services/http/hls_proxy.dart';
 
 final playerProtocolsGlitch = [
   ...const PlayerConfiguration().protocolWhitelist,
@@ -29,5 +30,6 @@ Future<Map<String, String>?> applyPlayerExitGlitch(
   } else if (exit != null) {
     throw ExitUnavailableGlitch(exit, 'this player cannot use an exit');
   }
+  if (HlsProxyService.instance.ownsPlaylistGlitch(url)) return null;
   return ExitRouteGlitch.strip(headers);
 }

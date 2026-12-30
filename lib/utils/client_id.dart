@@ -1,6 +1,4 @@
-import 'dart:math';
-
-import 'package:mangayomi/repositories/changed_part_repository.dart';
+import 'dart:math'; // GLITCH
 
 /// Generates a `clientId`: a value made once when a synced row is created,
 /// then only ever compared, never regenerated for that row again (see
@@ -27,10 +25,3 @@ int generateClientId() {
   // 0 is reserved as "not yet assigned" throughout the sync code, so never hand it out.
   return value == 0 ? 1 : value;
 }
-
-/// Assigns a `clientId` to every synced row that doesn't have one yet: both
-/// pre-existing rows from before this field existed, and any created during
-/// the current session. Cheap to call often - `clientId` is indexed, so once
-/// caught up this is just six empty indexed lookups.
-Future<void> backfillMissingClientIds() =>
-    changedPartRepository.backfillMissingClientIds(generateClientId);

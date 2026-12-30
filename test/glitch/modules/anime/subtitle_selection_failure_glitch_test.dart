@@ -13,6 +13,10 @@ class _Player extends Fake implements Player {
   bool fail = true;
   SubtitleTrack? selected;
   @override
+  final state = const PlayerState(
+    tracks: Tracks(video: [VideoTrack('1', null, null)]),
+  );
+  @override
   PlatformPlayer? get platform => null;
   @override
   Future<void> setSubtitleTrack(SubtitleTrack track) async {
@@ -22,8 +26,10 @@ class _Player extends Fake implements Player {
 }
 
 class _Host extends ConsumerStatefulWidget {
-  const _Host(this.player);
+  const _Host(this.player, {this.videos = const [], this.language = 'en'});
   final Player player;
+  final List<vid.Video> videos;
+  final String language;
   @override
   ConsumerState<_Host> createState() => _State();
 }
@@ -32,13 +38,13 @@ class _State extends ConsumerState<_Host> with AnimeTrackSelectionMixin<_Host> {
   @override
   Player get trackPlayer => widget.player;
   @override
-  List<vid.Video> get trackVideos => [];
+  List<vid.Video> get trackVideos => widget.videos;
   @override
-  vid.Video get firstVideoForTracks => throw UnimplementedError();
+  vid.Video get firstVideoForTracks => widget.videos.first;
   @override
   bool get isLocalForTracks => false;
   @override
-  String get defaultSubtitleLanguage => 'en';
+  String get defaultSubtitleLanguage => widget.language;
   @override
   bool get subtitlesOnByDefault => true;
   @override
@@ -58,6 +64,63 @@ class _State extends ConsumerState<_Host> with AnimeTrackSelectionMixin<_Host> {
 }
 
 void main() {
+  for (final language in ['en', 'ko', 'auto']) {
+    testWidgets(
+      'startup selects the first preferred English source, not the last visible row: $language',
+      (tester) async {
+        final player = _Player()..fail = false;
+        final tracks = [
+          vid.Track(
+            file: 'https://example.org/english.ass',
+            label: 'English (English [MTBB])',
+          ),
+          vid.Track(
+            file: 'https://example.org/other.ass',
+            label: 'English (English [Baal/SCY])',
+          ),
+          vid.Track(
+            file: 'https://example.org/honorific.ass',
+            label: 'Language (enm) (English [Honorific] [MTBB])',
+          ),
+          vid.Track(
+            file: 'https://example.org/portuguese.ass',
+            label: 'Portuguese (Portuguese (BR) [Crunchyroll])',
+          ),
+          vid.Track(
+            file: 'https://example.org/spanish.ass',
+            label: 'Spanish (Spanish (LA) [Crunchyroll])',
+          ),
+        ];
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: _Host(
+                player,
+                videos: [vid.Video('fixture', '', '', subtitles: tracks)],
+                language: language,
+              ),
+            ),
+          ),
+        );
+        final state = tester.state<_State>(find.byType(_Host));
+        state.initSubtitleAndAudio = false;
+        state.initializeDefaultSubtitleAndAudioTracks();
+        await tester.pumpAndSettle();
+        expect(player.selected!.id, tracks.first.file);
+        expect(state.activeSubtitleTrack!.title, tracks.first.label);
+        final honorific = SubtitleTrack.uri(
+          tracks[2].file!,
+          title: tracks[2].label,
+          language: tracks[2].label,
+        );
+        await state.setSubtitleTrack(honorific);
+        state.initializeDefaultSubtitleAndAudioTracks();
+        await tester.pumpAndSettle();
+        expect(player.selected, honorific);
+        expect(state.activeSubtitleTrack, honorific);
+      },
+    );
+  }
   testWidgets('failed selection keeps the current track and permits retry', (
     tester,
   ) async {

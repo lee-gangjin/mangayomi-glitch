@@ -24,7 +24,7 @@ class VolumeKeys {
 
   /// Whether the platform can do it at all.
   static bool get isSupported =>
-      debugSupported ?? (Platform.isAndroid || Platform.isIOS);
+      debugSupported ?? Platform.isIOS; // GLITCH
 
   /// Starts passing the volume buttons to [onPress], with `true` for volume
   /// up; replaces any listener before it.

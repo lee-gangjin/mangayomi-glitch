@@ -1,8 +1,7 @@
-import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/cached_network.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/cover_hero_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/thumbnail_provider_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

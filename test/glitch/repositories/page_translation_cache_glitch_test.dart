@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 
 void main() {
   late Directory dir;

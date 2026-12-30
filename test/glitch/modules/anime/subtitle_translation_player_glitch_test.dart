@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -81,6 +81,7 @@ void main() {
       PathProviderPlatform.instance = _Paths(root.path);
       MediaKit.ensureInitialized(libmpv: library);
       var calls = 0;
+      var expectedInstructions = 'anime only';
       var subtitleStatus = 200;
       String? subtitleHeader;
       const vtt =
@@ -100,6 +101,13 @@ void main() {
           calls++;
           final body =
               jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+          final system = (body['messages'] as List).first['content'] as String;
+          expect(
+            system,
+            contains('Translation instructions:\n$expectedInstructions'),
+          );
+          expect(system, isNot(contains('manga only')));
+          expect(system, isNot(contains('novel only')));
           final message = (body['messages'] as List).last as Map;
           final segments =
               (jsonDecode(message['content'] as String) as Map)['segments']
@@ -131,6 +139,9 @@ void main() {
       aiApiSettingGlitch.file = () async => File('${root.path}/mock-ai.json');
       final setting = AiApiSettingGlitch(
         models: {aiApiCompatibleGlitch: 'mock'},
+        mangaInstructions: 'manga only',
+        novelInstructions: 'novel only',
+        animeInstructions: expectedInstructions,
         compatibleUrl: 'http://127.0.0.1:${server.port}/v1/',
       );
       await aiApiSettingGlitch.save(setting);
@@ -245,6 +256,25 @@ void main() {
       expect(tracks.where((t) => t['title'] == 'AI'), isEmpty);
       expect(controller.mode, SubtitleTranslationModeGlitch.off);
       await player.pause();
+      final beforeReopen = calls;
+      await controller.setMode(SubtitleTranslationModeGlitch.translated);
+      await waitFor(
+        () async =>
+            (await native.getProperty('sub-text')).contains('translated Hello'),
+      );
+      expect(calls, beforeReopen);
+      expectedInstructions = 'changed anime only';
+      await aiApiSettingGlitch.save(
+        setting.copyWith(animeInstructions: expectedInstructions),
+      );
+      await aiApiSettingGlitch.reload();
+      await controller.setMode(SubtitleTranslationModeGlitch.translated);
+      await waitFor(
+        () async =>
+            calls > beforeReopen &&
+            (await native.getProperty('sub-text')).contains('translated Hello'),
+      );
+      await controller.stop();
       await native.setProperty('sub-delay', '0');
       await native.setProperty('sub-speed', '1');
       await player.setRate(1);
@@ -413,6 +443,9 @@ void main() {
             expect(body['model'], 'mock');
             final messages = body['messages'] as List;
             expect(messages.first['content'], contains('Korean'));
+            expect(messages.first['content'], contains('anime embedded only'));
+            expect(messages.first['content'], isNot(contains('manga only')));
+            expect(messages.first['content'], isNot(contains('novel only')));
             final segments =
                 (jsonDecode(messages.last['content'] as String)
                         as Map)['segments']
@@ -450,6 +483,9 @@ void main() {
         await aiApiSettingGlitch.save(
           AiApiSettingGlitch(
             models: {aiApiCompatibleGlitch: 'mock'},
+            mangaInstructions: 'manga only',
+            novelInstructions: 'novel only',
+            animeInstructions: 'anime embedded only',
             compatibleUrl: 'http://127.0.0.1:${server.port}/v1/',
           ),
         );

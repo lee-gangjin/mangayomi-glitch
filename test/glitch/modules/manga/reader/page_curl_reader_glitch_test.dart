@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/modules/reader_common/page_physics_glitch.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -219,6 +221,28 @@ void main() {
           tester.widget<PageView>(find.byType(PageView)).controller
               as ReaderPageController;
       final curl = PageCurlGlitch.of(controller);
+      if (spread) {
+        for (final style in PageTransitionGlitch.values) {
+          var saved = false;
+          final write = container
+              .read(pageCurlProviderGlitch.notifier)
+              .select(style, mode: mode, novel: false)
+              .then((_) => saved = true);
+          for (var tick = 0; tick < 100 && !saved; tick++) {
+            await wait(tester, 1);
+          }
+          expect(saved, isTrue);
+          await write;
+          await tester.pump();
+          final page = tester.widget<PageView>(find.byType(PageView));
+          final physics = page.physics! as GlitchSmoothPagePhysics;
+          expect(page.controller, same(controller));
+          expect(controller.page, 0);
+          expect(physics.instant, !style.animated);
+          expect(physics.curl, style == PageTransitionGlitch.flipbook);
+          expect(curl.on, physics.curl);
+        }
+      }
       expect(curl.on, true);
       expect(find.byType(PageCurlItemGlitch), findsWidgets);
 
@@ -246,9 +270,21 @@ void main() {
         ),
         findsNWidgets(find.byType(MangaUpscaleGlitch).evaluate().length),
       );
-      final gesture = await tester.startGesture(
-        Offset(rtl ? 30 : size.width - 30, size.height - 80),
-      );
+      final origin = Offset(rtl ? 30 : size.width - 30, size.height - 80);
+      final startPages = shown();
+      final cancel = await tester.startGesture(origin);
+      await cancel.moveBy(Offset(rtl ? 30 : -30, 0));
+      await tester.pump();
+      await cancel.moveBy(Offset((rtl ? 1 : -1) * size.width / 6, -10));
+      await tester.pump();
+      expect(curl.pair, isNotNull);
+      await cancel.cancel();
+      await wait(tester, 24);
+      expect(controller.page, 0);
+      expect(shown(), startPages);
+      expect(curl.images, isEmpty);
+      expect(curl.shader, isNull);
+      final gesture = await tester.startGesture(origin);
       await gesture.moveBy(Offset(rtl ? 30 : -30, 0));
       await tester.pump();
       final step = Offset((rtl ? 1 : -1) * size.width / 8, -15);

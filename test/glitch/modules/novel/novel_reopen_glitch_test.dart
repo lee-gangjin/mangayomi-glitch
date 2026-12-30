@@ -1,9 +1,12 @@
+import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart';
+
 import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:super_sliver_list/super_sliver_list.dart';
-import 'package:mangayomi/glitch/modules/novel/utils/novel_scroll_chunks_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart';
+import 'package:mangayomi/modules/novel/utils/novel_paginator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/glitch/modules/novel/novel_route_glitch.dart';
 import 'package:mangayomi/models/source.dart';
@@ -34,6 +37,8 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/novel/widgets/novel_settings_glitch.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -206,6 +211,40 @@ void main() {
         await tester.pumpWidget(application());
         await open();
         check(0.2);
+        tester
+            .widget<NovelBottomBar>(find.byType(NovelBottomBar))
+            .onOpenSettings();
+        await settle();
+        expect(find.text('Glitch'), findsNothing);
+        expect(find.byType(NovelDefaultsTilesGlitch), findsOneWidget);
+        final transition = find.byType(PageTransitionRowGlitch);
+        expect(
+          find.descendant(
+            of: transition,
+            matching: find.text('Page transition'),
+          ),
+          mode.isContinuous ? findsNothing : findsOneWidget,
+        );
+        final tabs = find.byType(Tab);
+        expect(tester.widget<Tab>(tabs.last).text, 'Translation');
+        final bar = tester.widget<NovelBottomBar>(find.byType(NovelBottomBar));
+        expect(tabs, findsNWidgets(bar.ttsSupported ? 4 : 3));
+        await tester.tap(tabs.at(1));
+        await settle();
+        expect(find.byType(NovelReaderSettingsGlitch), findsNothing);
+        await tester.ensureVisible(tabs.last);
+        await tester.tap(tabs.last);
+        await settle();
+        final translation = tester.widget<NovelReaderSettingsGlitch>(
+          find.byType(NovelReaderSettingsGlitch),
+        );
+        expect(translation.mangaId, chapter.mangaId);
+        expect(translation.chapter?.id, chapter.id);
+        expect(find.text('AI API'), findsOneWidget);
+        expect(find.text('Text recognition'), findsNothing);
+        Navigator.of(tester.element(find.byType(Tab).first)).pop();
+        await settle();
+        check(0.2);
         final firstState = tester.state(find.byType(NovelWebView));
         tester.widget<Slider>(slider()).onChanged!(0.6);
         await tester.pump();
@@ -257,6 +296,36 @@ void main() {
         check(0.35);
         final dynamic moving = tester.state(find.byType(NovelWebView));
         final before = moving.offset / moving.maxOffset;
+        if (!mode.isContinuous) {
+          final scope = ProviderScope.containerOf(
+            tester.element(find.byType(NovelWebView)),
+            listen: false,
+          );
+          var saved = false;
+          unawaited(
+            scope
+                .read(pageCurlProviderGlitch.notifier)
+                .select(PageTransitionGlitch.flipbook, novel: true, mode: mode)
+                .then((_) => saved = true),
+          );
+          await pumpNovelUntilGlitch(tester, () => saved);
+          expect(saved, isTrue);
+          await tester.pump();
+          final page = tester.widget<PageView>(find.byType(PageView));
+          final curl = PageCurlGlitch.of(page.controller!);
+          expect(curl.on, isTrue);
+          final gesture = await tester.startGesture(const Offset(310, 400));
+          await gesture.moveBy(const Offset(-32, 0));
+          await tester.pump();
+          await gesture.moveBy(const Offset(-60, 10));
+          await tester.pump();
+          expect(curl.pair, isNotNull);
+          await gesture.cancel();
+          await settle();
+          check(before);
+          expect(curl.images, isEmpty);
+          expect(curl.shader, isNull);
+        }
         await tester.dragFrom(
           const Offset(195, 400),
           mode.isContinuous

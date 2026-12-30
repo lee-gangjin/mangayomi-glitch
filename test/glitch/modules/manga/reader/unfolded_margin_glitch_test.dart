@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,14 +37,12 @@ void main() {
   testWidgets('reader slider saves whole percentages on this device', (
     tester,
   ) async {
-    final tile = GlitchSectionGlitch.of('reader')!
-        .children()
-        .whereType<UnfoldedMarginTileGlitch>()
-        .single;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(home: Scaffold(body: tile)),
+        child: const MaterialApp(
+          home: Scaffold(body: UnfoldedMarginTileGlitch()),
+        ),
       ),
     );
     ShioriSliderRow row() => tester.widget(find.byType(ShioriSliderRow));

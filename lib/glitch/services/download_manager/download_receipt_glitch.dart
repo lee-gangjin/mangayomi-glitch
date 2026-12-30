@@ -52,6 +52,15 @@ Future<void> updateDownloadReceiptGlitch(String base, File file) async {
 bool verifiedDownloadFile(PageUrl page, File file) =>
     _verified(page.fileName, file, url: page.url) != null;
 
+bool verifiedDownloadVideoGlitch(PageUrl page) {
+  final mp4 = File(page.fileName!);
+  final mkv = File(p.setExtension(mp4.path, '.mkv'));
+  if (mp4.existsSync()) {
+    return !mkv.existsSync() && verifiedDownloadFile(page, mp4);
+  }
+  return mkv.existsSync() && verifiedDownloadFile(page, mkv);
+}
+
 File? verifiedDownloadImageGlitch(PageUrl page) =>
     _verified(page.fileName, null, url: page.url);
 
@@ -68,9 +77,9 @@ File? _verified(String? base, File? file, {String? url}) {
     if (size is! int || size <= 0) return null;
     final extension = receipt['extension'];
     if (file != null) {
-      if (extension != null &&
-          extension != '' &&
-          p.extension(file.path) != extension) {
+      if (extension == null || extension == '') {
+        if (file.path != base) return null;
+      } else if (p.extension(file.path) != extension) {
         return null;
       }
       return file.lengthSync() == size ? file : null;

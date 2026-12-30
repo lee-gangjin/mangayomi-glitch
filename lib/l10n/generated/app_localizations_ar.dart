@@ -2198,22 +2198,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'دمج التنقل في المكتبة على الهاتف المحمول';
 
   @override
-  String get enable_discord_rpc => 'تمكين Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito => 'إخفاء Discord RPC في وضع التخفي';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'إظهار الفصل الحالي في Discord (يتطلب إعادة التشغيل)';
-
-  @override
-  String get rpc_show_title => 'إظهار العنوان الحالي في Discord';
-
-  @override
-  String get rpc_show_cover_image => 'إظهار صورة الغلاف الحالية في Discord';
-
-  @override
   String get enable_mpv => 'تمكين تظليل / سكريبتات mpv';
 
   @override
@@ -4012,9 +3996,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get group_network => 'الشبكة';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

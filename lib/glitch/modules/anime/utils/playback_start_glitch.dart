@@ -54,6 +54,19 @@ class PlaybackStartGlitch extends ValueNotifier<String?> {
 
   void opened() => _opened = true;
 
+  Future<String?> resolve(Future<String> resource) async {
+    final timer = _timer;
+    try {
+      return await resource;
+    } on IOException {
+      if (waiting && timer == _timer) {
+        _timer?.cancel();
+        _fail('HLS listener unavailable');
+      }
+      return null;
+    }
+  }
+
   void _heard(PlayerLog log) {
     if (!waiting ||
         !_trouble.hasMatch(log.text) ||

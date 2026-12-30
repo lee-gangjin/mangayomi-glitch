@@ -15,7 +15,7 @@ class SyncPreference {
   String? sessionToken;
 
   /// `https://ip:port` of a host on another device, the sync server's URL,
-  /// or [thisDeviceHost].
+  /// or the local device.
   String? server;
 
   /// The SHA-256 of the host's certificate when [server] is a host on
@@ -80,24 +80,5 @@ class SyncPreference {
     'autoSyncFrequency': autoSyncFrequency,
     'lastSync': lastSync,
   };
-
-  /// [server] when this device syncs with the host it runs itself.
-  static const thisDeviceHost = 'mangayomi-sync://this-device';
-
-  /// The addresses to try for the host, the one that last answered first.
-  @ignore
-  List<String> get peerAddresses => [
-    ?server,
-    for (final address in hostAddresses ?? const <String>[])
-      if (address != server) address,
-  ];
-
-  /// Whether this device has something to sync with: the sync server it
-  /// logged into, or a host, its own or one it paired with.
-  @ignore
-  bool get isConnected =>
-      (server?.isNotEmpty ?? false) &&
-      ((authToken?.isNotEmpty ?? false) ||
-          hostFingerprint != null ||
-          server == thisDeviceHost);
+  // GLITCH
 }

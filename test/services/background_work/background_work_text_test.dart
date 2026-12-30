@@ -32,9 +32,10 @@ void main() {
     expect(backgroundWorkText(l10n, work, showDetail: false), '45 / 300');
   });
 
+  // GLITCH
   test('several kinds: one line each, named', () {
     final work = {
-      BackgroundWorkKind.sync: const BackgroundWorkProgress(done: 1, total: 3),
+      BackgroundWorkKind.restore: const BackgroundWorkProgress(done: 1, total: 3),
       BackgroundWorkKind.libraryUpdate: const BackgroundWorkProgress(
         done: 2,
         total: 10,
@@ -42,11 +43,11 @@ void main() {
     };
     expect(
       backgroundWorkTitle(l10n, work.keys),
-      'Syncing · Updating library',
+      'Restoring backup · Updating library',
     );
     expect(
       backgroundWorkText(l10n, work, showDetail: true),
-      'Syncing · 1 / 3\nUpdating library · 2 / 10',
+      'Restoring backup · 1 / 3\nUpdating library · 2 / 10',
     );
   });
 
@@ -58,6 +59,5 @@ void main() {
   test('only stoppable work gets a button', () {
     expect(BackgroundWorkKind.libraryUpdate.stopAction, 'stop_library_update');
     expect(BackgroundWorkKind.restore.stopAction, isNull);
-    expect(BackgroundWorkKind.sync.stopAction, isNull);
   });
 }

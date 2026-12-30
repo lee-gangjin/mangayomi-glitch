@@ -52,10 +52,23 @@ class VideoModeTileGlitch<T extends UpscaleChoiceGlitch>
     final ko = context.koGlitch;
     final setting = ref.watch(provider);
     final saved = setting.asData?.value;
-    final current = choices.contains(saved) ? saved! : choices.first;
+    final current =
+        choices.contains(saved) ||
+            saved is VideoUpscaleModeGlitch && saved.playerPreset
+        ? saved!
+        : choices.first;
     return ShioriSettingRow(
       title: title(ko),
-      trailing: Text(current.title(ko)),
+      trailing: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width.clamp(0.0, 540.0) * 0.4,
+        ),
+        child: Text(
+          current.title(ko),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       enabled: setting.hasValue,
       onTap: () async {
         final picked = await showShioriChoice<T>(
@@ -77,8 +90,16 @@ class VideoModeTileGlitch<T extends UpscaleChoiceGlitch>
   }
 }
 
+String videoProcessingTitleGlitch(BuildContext context) =>
+    context.koGlitch ? '영상 처리' : 'Video processing';
+
 class VideoEnhanceSectionGlitch extends StatelessWidget {
-  const VideoEnhanceSectionGlitch({super.key, this.padding});
+  const VideoEnhanceSectionGlitch({
+    super.key,
+    this.padding,
+    this.presets = false,
+  });
+  final bool presets;
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -88,7 +109,7 @@ class VideoEnhanceSectionGlitch extends StatelessWidget {
           padding ?? const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       child: Column(
         children: [
-          const VideoUpscaleTilesGlitch(inPlayer: true),
+          VideoUpscaleTilesGlitch(inPlayer: true, presets: presets),
           const VideoEnhanceTileGlitch(VideoEnhanceGlitch.overlay),
         ],
       ),
@@ -97,7 +118,12 @@ class VideoEnhanceSectionGlitch extends StatelessWidget {
 }
 
 class VideoUpscaleTilesGlitch extends ConsumerWidget {
-  const VideoUpscaleTilesGlitch({super.key, this.inPlayer = false});
+  const VideoUpscaleTilesGlitch({
+    super.key,
+    this.inPlayer = false,
+    this.presets = false,
+  });
+  final bool presets;
   final bool inPlayer;
 
   @override
@@ -117,7 +143,9 @@ class VideoUpscaleTilesGlitch extends ConsumerWidget {
           title: (ko) => inPlayer
               ? (ko ? '업스케일' : 'Upscale')
               : (ko ? '기본 업스케일' : 'Default upscale'),
-          choices: choices,
+          choices: presets
+              ? [...choices, ...VideoUpscaleModeGlitch.presets]
+              : choices,
         ),
       ],
     );
@@ -199,44 +227,4 @@ class VideoStatsOverlayGlitch extends StatelessWidget {
       ),
     ),
   );
-}
-
-class ShadersGateGlitch extends ConsumerWidget {
-  const ShadersGateGlitch({
-    super.key,
-    required this.child,
-    this.sourceId,
-    this.muted = false,
-  });
-  final Widget child;
-  final int? sourceId;
-  final bool muted;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final locked =
-        (ref
-                .watch(effectiveVideoUpscaleProviderGlitch(sourceId))
-                .asData
-                ?.value ??
-            VideoUpscaleModeGlitch.off) !=
-        VideoUpscaleModeGlitch.off;
-    if (!locked) return child;
-    final ko = context.koGlitch;
-    final title = ko
-        ? '업스케일 사용 중에는 셰이더를 끕니다.'
-        : 'Shaders are off while upscale is on.';
-    if (muted) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(ShioriSpace.s24),
-          child: Text(
-            title,
-            style: TextStyle(color: context.shiori.color.fgMuted),
-          ),
-        ),
-      );
-    }
-    return ShioriSettingRow(enabled: false, title: title);
-  }
 }

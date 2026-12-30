@@ -334,6 +334,7 @@ Future<List<String>> _translateGlitch(
         messages,
         outputTokens,
         summary: onSnapshot != null,
+        subtitle: subtitle,
         retryRateLimit: retryRateLimit,
         cancellation: cancellation,
         timeout: timeout,
@@ -471,6 +472,7 @@ Future<(String, AiApiDiagnosticGlitch)> _chat(
   required bool retryRateLimit,
   bool jsonOutput = true,
   bool summary = false,
+  bool subtitle = false,
 }) async {
   final body = switch (provider) {
     'openai' => {
@@ -509,7 +511,7 @@ Future<(String, AiApiDiagnosticGlitch)> _chat(
     cancellation?.throwIfCancelled();
   }
   for (var attempt = 0; ; attempt++) {
-    final diagnostic = AiApiDiagnosticGlitch(model);
+    final diagnostic = AiApiDiagnosticGlitch(model)..subtitle = subtitle;
     final (status, headers, reply) = await aiApiRequestGlitch(
       provider,
       key,

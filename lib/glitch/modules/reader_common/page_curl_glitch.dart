@@ -5,19 +5,21 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
+import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/glitch/services/app_exit_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 bool pageCurlOnGlitch(
   BuildContext context,
   WidgetRef ref,
-  Axis axis,
-  bool zoomed,
-) =>
-    axis == Axis.horizontal &&
+  ReaderMode mode, {
+  bool zoomed = false,
+  bool novel = false,
+}) =>
+    ref.watch(readerTransitionGlitch(mode, novel: novel)) ==
+        PageTransitionGlitch.flipbook &&
     !zoomed &&
-    !ShioriMotion.reducedOf(context) &&
-    (ref.watch(pageCurlProviderGlitch).asData?.value ?? false);
+    !ShioriMotion.reducedOf(context);
 
 Rect curlSheetRectGlitch(Size size, bool spread) =>
     Rect.fromLTRB(spread ? size.width / 2 : 0, 0, size.width, size.height);
@@ -124,7 +126,6 @@ class PageCurlGlitch {
   final PageController controller;
   final images = <int, ui.Image>{};
   final _items = <int, _PageCurlItemGlitchState>{};
-  final moved = ValueNotifier(0);
   ui.FragmentShader? shader;
   bool on = false;
   int? composited;
@@ -169,8 +170,12 @@ class PageCurlGlitch {
 
   void move(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
+    if (_fingerY == event.localPosition.dy) return;
     _fingerY = event.localPosition.dy;
-    moved.value++;
+    // Horizontal progress already comes from the controller. Only the
+    // compositing page needs a repaint for changes in vertical tilt.
+    final turning = pair;
+    if (turning != null) _items[turning.$1 + 1]?._painter.changed();
   }
 
   void up(PointerEvent event, Size size, bool spread) {
@@ -188,9 +193,7 @@ class PageCurlGlitch {
     shader = null;
   }
 
-  void rest(int index) {
-    images.remove(index);
-    if (pair != null) return;
+  void _rest() {
     _release();
     if (controller.positions.length == 1 &&
         controller.position.hasContentDimensions) {
@@ -252,6 +255,7 @@ class PageCurlItemGlitch extends StatefulWidget {
 }
 
 class _PageCurlItemGlitchState extends State<PageCurlItemGlitch> {
+  final _overlays = <_RenderCurlOverlayGlitch>{};
   final _snapshot = SnapshotController();
   late final _painter = _PageCurlPainterGlitch(this);
   late PageCurlGlitch _curl;
@@ -290,14 +294,12 @@ class _PageCurlItemGlitchState extends State<PageCurlItemGlitch> {
     _curl = PageCurlGlitch.of(widget.controller)..on = widget.on;
     _take();
     widget.controller.addListener(_sync);
-    _curl.moved.addListener(_sync);
     AppExitGlitch.clearing.addListener(_sync);
     _sync();
   }
 
   void _detach(PageController controller, int index) {
     controller.removeListener(_sync);
-    _curl.moved.removeListener(_sync);
     AppExitGlitch.clearing.removeListener(_sync);
     _leave(index);
   }
@@ -317,14 +319,19 @@ class _PageCurlItemGlitchState extends State<PageCurlItemGlitch> {
   }
 
   void _sync() {
-    if (widget.on) PageCurlGlitch.load();
+    if (widget.on && PageCurlGlitch.program == null) PageCurlGlitch.load();
     final pair = _curl.pair;
     final turning =
         pair != null &&
         (widget.index == pair.$1 || widget.index == pair.$1 + 1);
-    if (!turning) _curl.rest(widget.index);
+    if (!turning) {
+      _curl.images.remove(widget.index);
+      if (pair == null) _curl._rest();
+    } else if (_snapshot.allowSnapshotting &&
+        (widget.index != pair.$1 || !_painter.hidden)) {
+      _painter.changed();
+    }
     _snapshot.allowSnapshotting = turning;
-    if (turning) _painter.changed();
   }
 
   @override
@@ -354,6 +361,7 @@ class _PageCurlPainterGlitch extends SnapshotPainter {
 
   final _PageCurlItemGlitchState state;
 
+  bool hidden = false;
   void changed() => notifyListeners();
 
   @override
@@ -376,15 +384,20 @@ class _PageCurlPainterGlitch extends SnapshotPainter {
     final curl = state._curl;
     final index = state.widget.index;
     final spread = state.widget.spread;
-    if (!identical(curl.images[index], image)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final pair = curl.pair;
-        if (pair != null) curl._items[pair.$1 + 1]?._painter.changed();
-      });
-    }
-    curl.images[index] = image;
     final pair = curl.pair;
-    if (pair != null && index == pair.$1 && curl.composited == index) return;
+    if (!identical(curl.images[index], image)) {
+      curl.images[index] = image;
+      // Only a late lower snapshot needs a second pass on its neighbour.
+      if (pair != null && index == pair.$1 && curl.images[index + 1] != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (identical(curl.images[index], image)) {
+            curl._items[index + 1]?._painter.changed();
+          }
+        });
+      }
+    }
+    hidden = pair != null && index == pair.$1 && curl.composited == index;
+    if (hidden) return;
     final sheet = pair == null ? null : curl.images[pair.$1];
     final program = PageCurlGlitch.program;
     final canvas = context.canvas;
@@ -416,12 +429,15 @@ class _PageCurlPainterGlitch extends SnapshotPainter {
       }
       return;
     }
-    final frame = curl.frame!;
+    final frame = curlTurnGlitch(
+      pair,
+      curl._from ?? curl.controller.initialPage,
+      curl.mirror,
+    );
     final p = frame.progress;
     final mirror = frame.mirror;
     final (tilt, pivot) = curl.tilt(size, spread, p);
     curl.composited = pair.$1;
-    final paperRect = curlSheetRectGlitch(size, spread);
     final fold = curlFoldGlitch(
       size,
       spread,
@@ -451,10 +467,10 @@ class _PageCurlPainterGlitch extends SnapshotPainter {
       ..setFloat(15, paper.r)
       ..setFloat(16, paper.g)
       ..setFloat(17, paper.b)
-      ..setFloat(18, paperRect.left)
-      ..setFloat(19, paperRect.top)
-      ..setFloat(20, paperRect.right)
-      ..setFloat(21, paperRect.bottom)
+      ..setFloat(18, fold.spine)
+      ..setFloat(19, 0)
+      ..setFloat(20, size.width)
+      ..setFloat(21, size.height)
       ..setFloat(22, fold.reverse)
       ..setImageSampler(0, curl.images[frame.sheet]!)
       ..setImageSampler(1, curl.images[frame.under]!);
@@ -474,21 +490,16 @@ class _PageCurlPainterGlitch extends SnapshotPainter {
     final owner =
         curl._items[curl._from ?? curl.controller.initialPage] ??
         curl._items[curl.frame!.sheet]!;
-    final root = owner.context.findRenderObject()! as RenderBox;
-    void paintOverlays(RenderObject object) {
-      if (object is _RenderCurlOverlayGlitch) {
-        context.pushTransform(
-          false,
-          destination,
-          object.getTransformTo(root),
-          object.paintOverlay,
-        );
-      } else {
-        object.visitChildren(paintOverlays);
-      }
+    if (owner._overlays.isEmpty) return;
+    final root = owner.context.findRenderObject()!;
+    for (final overlay in owner._overlays) {
+      context.pushTransform(
+        false,
+        destination,
+        overlay.getTransformTo(root),
+        overlay.paintOverlay,
+      );
     }
-
-    root.visitChildren(paintOverlays);
   }
 
   @override
@@ -501,7 +512,7 @@ class PageCurlOverlayGlitch extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) =>
       _RenderCurlOverlayGlitch(
-        context.findAncestorStateOfType<_PageCurlItemGlitchState>()?._curl,
+        context.findAncestorStateOfType<_PageCurlItemGlitchState>(),
       );
 
   @override
@@ -509,19 +520,37 @@ class PageCurlOverlayGlitch extends SingleChildRenderObjectWidget {
     BuildContext context,
     covariant RenderProxyBox renderObject,
   ) {
-    (renderObject as _RenderCurlOverlayGlitch).curl = context
-        .findAncestorStateOfType<_PageCurlItemGlitchState>()
-        ?._curl;
+    (renderObject as _RenderCurlOverlayGlitch).item = context
+        .findAncestorStateOfType<_PageCurlItemGlitchState>();
   }
 }
 
 class _RenderCurlOverlayGlitch extends RenderProxyBox {
-  _RenderCurlOverlayGlitch(this.curl);
-  PageCurlGlitch? curl;
+  _RenderCurlOverlayGlitch(this._owner);
+  _PageCurlItemGlitchState? _owner;
+
+  set item(_PageCurlItemGlitchState? value) {
+    if (identical(_owner, value)) return;
+    _owner?._overlays.remove(this);
+    _owner = value;
+    if (attached) _owner?._overlays.add(this);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _owner?._overlays.add(this);
+  }
+
+  @override
+  void detach() {
+    _owner?._overlays.remove(this);
+    super.detach();
+  }
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (curl?.pair == null || PageCurlGlitch.program == null) {
+    if (_owner?._curl.pair == null || PageCurlGlitch.program == null) {
       super.paint(context, offset);
     }
   }

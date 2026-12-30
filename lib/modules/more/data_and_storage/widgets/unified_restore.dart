@@ -8,21 +8,13 @@ import 'package:mangayomi/modules/more/data_and_storage/providers/backup_format.
 import 'package:mangayomi/modules/more/data_and_storage/providers/pre_import_backup.dart';
 import 'package:mangayomi/modules/more/data_and_storage/providers/restore.dart';
 import 'package:mangayomi/modules/more/data_and_storage/widgets/rollback_last_change_tile.dart';
-import 'package:mangayomi/modules/more/settings/sync/providers/sync_providers.dart';
 import 'package:mangayomi/modules/more/widgets/dialog_actions.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:shiori/shiori.dart';
 
-/// Whether there's a sync server configured to ask about (regardless of
-/// whether sync is currently on or off) and, if so, whether it's on.
-(bool hasServer, bool syncOn) _syncState(WidgetRef ref) {
-  final syncPreference = ref.read(synchingProvider(syncId: 1));
-  final hasServer = syncPreference.isConnected;
-  return (hasServer, syncPreference.syncOn);
-}
-
+// GLITCH
 /// Runs the restore flow and reports whether anything was actually restored.
 ///
 /// False covers every way out that leaves the app as it was: no file chosen,
@@ -37,10 +29,7 @@ Future<bool> performRestore(BuildContext context, WidgetRef ref) async {
     );
     if (file?.path == null || !context.mounted) return false;
     final path = file!.path!;
-    // A successful restore pushes to the sync server automatically, so a
-    // wrong backup here could overwrite good server data — ask first.
-    final (hasServer, syncOn) = _syncState(ref);
-
+    // GLITCH
     final backupType = peekBackupType(path);
     final isMihonFamily =
         backupType == BackupType.mihon ||
@@ -55,22 +44,13 @@ Future<bool> performRestore(BuildContext context, WidgetRef ref) async {
       if (!context.mounted) return false;
       final confirmed = await _confirmPlainRestore(context);
       if (confirmed != true || !context.mounted) return false;
-      bool? syncAfterRestore;
-      if (hasServer) {
-        if (!context.mounted) return false;
-        syncAfterRestore = await confirmSyncAfterRestore(
-          context,
-          syncOn: syncOn,
-        );
-        if (!context.mounted) return false;
-      }
+      // GLITCH
       showBusyDialog(context, context.l10n.restoring_backup);
       try {
         await ref.watch(
           doRestoreProvider(
             path: path,
             context: context,
-            syncAfterRestore: syncAfterRestore,
           ).future,
         );
       } finally {
@@ -119,13 +99,7 @@ Future<bool> performRestore(BuildContext context, WidgetRef ref) async {
         : await _confirmReplaceSummary(context, preview);
     if (proceed != true || !context.mounted) return false;
 
-    bool? syncAfterRestore;
-    if (hasServer) {
-      if (!context.mounted) return false;
-      syncAfterRestore = await confirmSyncAfterRestore(context, syncOn: syncOn);
-      if (!context.mounted) return false;
-    }
-
+    // GLITCH
     final resultDescription = keepExisting
         ? l10n.import_result_message(
             preview.newSeriesCount,
@@ -169,7 +143,6 @@ Future<bool> performRestore(BuildContext context, WidgetRef ref) async {
           merge: keepExisting,
           categoryDecisions: categoryDecisions,
           sourceDecisions: sourceDecisions,
-          syncAfterRestore: syncAfterRestore,
         ).future,
       );
     } finally {
@@ -248,15 +221,7 @@ Future<bool> _performMangayomiRestore(
         : await _confirmReplaceSummary(context, preview);
     if (proceed != true || !context.mounted) return false;
 
-    // Same question the other backup formats ask: a restore that the sync
-    // server is never told about leaves the server on the old library.
-    bool? syncAfterRestore;
-    final (hasServer, syncOn) = _syncState(ref);
-    if (hasServer) {
-      syncAfterRestore = await confirmSyncAfterRestore(context, syncOn: syncOn);
-      if (!context.mounted) return false;
-    }
-
+    // GLITCH
     final resultDescription = keepExisting
         ? l10n.import_result_message(
             preview.newSeriesCount,
@@ -298,7 +263,6 @@ Future<bool> _performMangayomiRestore(
           categoryDecisions: categoryDecisions,
           sourceDecisions: sourceDecisions,
           decodedMangayomiBackup: backup,
-          syncAfterRestore: syncAfterRestore,
         ).future,
       );
     } finally {

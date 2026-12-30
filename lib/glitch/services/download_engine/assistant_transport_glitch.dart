@@ -174,7 +174,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
         ? transfer.files.every(
             (page) => verifiedDownloadImageGlitch(page) != null,
           )
-        : _verified(page, output)) {
+        : verifiedDownloadVideoGlitch(transfer.receiptPage)) {
       return;
     }
     final settings = config();
@@ -203,7 +203,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
                       utf8.encode(transfer.files.map((f) => f.url).join('\n')),
                     )
                     .toString()
-              : page.url,
+              : transfer.receiptPage.url,
         );
     final result = PageUrl(
       _endpoint(settings, '$key/result').toString(),
@@ -211,7 +211,9 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
       fileName: output.path,
     );
     final subtitles = _subtitles(transfer);
-    if (_verified(result, output)) {
+    if (images
+        ? verifiedDownloadFile(result, output)
+        : verifiedDownloadVideoGlitch(result)) {
       if (images) await _unpack(transfer, output, settings, key);
       await _finish(
         transfer.id,
@@ -428,7 +430,8 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     DownloadTransferGlitch transfer,
   ) => [
     for (final track in transfer.subtitles.take(32))
-      if ((track.label?.trim() ?? '').isNotEmpty &&
+      if (track.headers == null &&
+          (track.label?.trim() ?? '').isNotEmpty &&
           (track.file?.trim() ?? '').startsWith('http'))
         (label: track.label!.trim(), url: track.file!.trim()),
   ];
@@ -551,11 +554,15 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     final page = transfer.files.first;
     var url = page.url;
     if (transfer.kind == 'hls') {
-      url = (await loadHlsGlitch(
+      final playlist = await loadHlsGlitch(
         fetch,
         url,
         HlsKeyGlitch.strip(page.headers),
-      )).url;
+      );
+      if (playlist.audio.isNotEmpty) {
+        throw const _DeclinedGlitch('separate HLS audio');
+      }
+      url = playlist.url;
     }
     if (fetch.cancelled()) throw const DownloadCancelledGlitch();
     final (code, body) = await _json(
@@ -737,7 +744,4 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
         : 0.0;
     return fraction.clamp(0, 1).toDouble();
   }
-
-  static bool _verified(PageUrl page, File file) =>
-      file.existsSync() && verifiedDownloadFile(page, file);
 }

@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:mangayomi/glitch/services/http/hls_prefetch_glitch.dart';
-
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

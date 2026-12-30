@@ -1,5 +1,7 @@
-import 'package:mangayomi/glitch/modules/library/widgets/library_badge_widget_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/entry_badge_chip.dart'; // GLITCH
+import 'package:mangayomi/providers/l10n_providers.dart'; // GLITCH
+import 'package:mangayomi/modules/library/providers/library_filter_provider.dart'; // GLITCH
+import 'package:shiori/shiori.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/haptics.dart';
@@ -105,11 +107,58 @@ class LibraryBadgeWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return LibraryBadgeWidgetGlitch( // GLITCH
-      entry: entry,
-      showLocal: showLocal,
-      showDownloaded: showDownloaded,
-      settings: settings,
+    final hasLocal = showLocal && (entry.isLocalArchive ?? false);
+    final id = entry.id;
+    final selected = ref.watch(
+      libraryCountsGlitchProvider.select((value) {
+        final counts = value.asData?.value;
+        if (counts == null) return null;
+        final entryCounts = counts.of(id);
+        return (
+          unread: entryCounts.unread(scanlatorFilterGlitch(settings, id)),
+          downloaded: showDownloaded ? entryCounts.downloaded : 0,
+        );
+      }),
+    );
+    int unread, downloaded;
+    if (selected == null) {
+      final cached = id == null ? null : _badgeCountCache[id];
+      unread = cached?.unread ?? 0;
+      downloaded = cached?.downloaded ?? 0;
+    } else {
+      unread = selected.unread;
+      downloaded = selected.downloaded;
+      if (id != null) {
+        _badgeCountCache[id] = (unread: unread, downloaded: downloaded);
+        if (_badgeCountCache.length > 512) {
+          _badgeCountCache.remove(_badgeCountCache.keys.first);
+        }
+      }
+    }
+    if (!showDownloaded) downloaded = 0;
+    if (!hasLocal && downloaded == 0 && unread == 0) {
+      return const SizedBox.shrink();
+    }
+    final c = context.shiori.color;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
+      children: [
+        if (hasLocal) EntryBadgeChip(label: context.l10n.local),
+        if (downloaded > 0)
+          EntryBadgeChip(label: downloaded.toString(), tone: c.downloaded),
+        if (unread > 0)
+          EntryBadgeChip(label: unread.toString(), tone: c.unread),
+      ],
     );
   }
 }
+
+final Map<int, ({int unread, int downloaded})> _badgeCountCache = {};
+
+@visibleForTesting
+void clearLibraryBadgeCountCache() {
+  _badgeCountCache.clear();
+}
+
+typedef LibraryBadgeWidgetGlitch = LibraryBadgeWidget;

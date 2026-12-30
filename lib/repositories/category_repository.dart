@@ -16,11 +16,6 @@ class CategoryRepository {
   List<Category> getAll() =>
       isar.categorys.filter().idIsNotNull().findAllSync();
 
-  List<Category> getChangedSince(int since) => isar.categorys
-      .filter()
-      .updatedAtGreaterThan(since, include: true)
-      .findAllSync();
-
   Category? getByClientId(int clientId) {
     final sent = isar.categorys
         .where()

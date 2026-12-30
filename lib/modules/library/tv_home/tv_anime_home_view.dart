@@ -1,6 +1,4 @@
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/library/widgets/continue_shelf.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/main_view/tv_back_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -518,7 +516,17 @@ class _TvAnimeHomeViewState extends ConsumerState<TvAnimeHomeView> {
           // Whatever is painted behind the pills — the colour the scrolling
           // content has to dissolve into at the top of its viewport.
           final pageBg = context.shiori.color.ink0;
-          return Focus(
+          return TvBackKeysGlitch(
+              onBack: () {
+                if (_selected == null && _query.isEmpty) return false;
+                _searchController.clear();
+                setState(() {
+                  _selected = null;
+                  _query = '';
+                });
+                return true;
+              },
+              child: Focus(
             onKeyEvent: _handleVertical,
             child: Column(
               children: [
@@ -573,20 +581,8 @@ class _TvAnimeHomeViewState extends ConsumerState<TvAnimeHomeView> {
                 ),
               ],
             ),
-          ).wrapGlitch( // GLITCH
-            (child) => TvBackKeysGlitch(
-              onBack: () {
-                if (_selected == null && _query.isEmpty) return false;
-                _searchController.clear();
-                setState(() {
-                  _selected = null;
-                  _query = '';
-                });
-                return true;
-              },
-              child: child,
-            ),
-          );
+          ),
+            );
         },
       ),
     );

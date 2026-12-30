@@ -1,12 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/webtoon_decode_cap_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/min_subsampling_image_view.dart';
 
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/source_rect_image_glitch.dart';
 
 Future<ui.Image> image(int width, int height) {
   final recorder = ui.PictureRecorder();

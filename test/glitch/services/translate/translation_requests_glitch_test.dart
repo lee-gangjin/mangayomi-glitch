@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/translate/translation_requests_glitch.dart';
 
 void main() {

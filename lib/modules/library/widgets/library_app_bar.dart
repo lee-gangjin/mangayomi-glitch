@@ -349,9 +349,7 @@ class _SelectionAppBar extends ConsumerWidget {
           IconButton(
             tooltip: MaterialLocalizations.of(context).selectAllButtonLabel,
             onPressed: () {
-              for (var manga in data) {
-                ref.read(mangasListStateProvider.notifier).selectAll(manga);
-              }
+              ref.read(mangasListStateProvider.notifier).selectEntries(data); // GLITCH
             },
             icon: const Icon(Symbols.select_all_rounded),
           ),
@@ -367,27 +365,18 @@ class _SelectionAppBar extends ConsumerWidget {
 
               if (start < 0 || end <= start) return;
 
-              for (var i = start + 1; i < end; i++) {
-                final manga = entries[i];
-                if (!mangaIdsList.contains(manga.id)) {
-                  ref.read(mangasListStateProvider.notifier).selectAll(manga);
-                }
-              }
+              ref.read(mangasListStateProvider.notifier).selectEntries(
+                entries.getRange(start + 1, end),
+              ); // GLITCH
             },
             icon: const Icon(Symbols.expand_rounded),
           ),
           IconButton(
             tooltip: context.l10n.invert_selection,
             onPressed: () {
+              ref.read(mangasListStateProvider.notifier).selectEntries(data, invert: true); // GLITCH
               if (data.length == mangaIdsList.length) {
-                for (var manga in data) {
-                  ref.read(mangasListStateProvider.notifier).selectSome(manga);
-                }
                 ref.read(isLongPressedStateProvider.notifier).update(false);
-              } else {
-                for (var manga in data) {
-                  ref.read(mangasListStateProvider.notifier).selectSome(manga);
-                }
               }
             },
             icon: const Icon(Symbols.flip_to_back_rounded),

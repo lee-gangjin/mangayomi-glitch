@@ -106,6 +106,7 @@ void novelReaderHarnessGlitch({int count = 6, bool tts = false}) {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     for (final name in ['window_manager', 'flutter_tts']) {
       messenger.setMockMethodCallHandler(MethodChannel(name), (call) async {
+        if (call.method == 'getLanguages') return <String>[];
         if (call.method == 'speak') {
           final text = call.arguments;
           spoken.add(text is Map ? text['text'] as String : text as String);
@@ -135,4 +136,16 @@ void novelReaderHarnessGlitch({int count = 6, bool tts = false}) {
     await db.close(deleteFromDisk: true);
     directory.deleteSync(recursive: true);
   });
+}
+
+Future<void> pumpNovelUntilGlitch(
+  WidgetTester tester,
+  bool Function() ready,
+) async {
+  const tick = Duration(milliseconds: 5);
+  final clock = Stopwatch()..start();
+  while (!ready() && clock.elapsed < const Duration(seconds: 10)) {
+    await tester.runAsync(() => Future<void>.delayed(tick));
+    await tester.pump(tick);
+  }
 }

@@ -3,10 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart';
-import 'package:mangayomi/glitch/utils/thumbnail_provider_glitch.dart';
+import 'package:mangayomi/utils/cached_network.dart';
 
-import '../../../utils/thumbnail_provider_glitch_test.dart' show png, decoded;
+import '../../../utils/thumbnail_provider_glitch_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

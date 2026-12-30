@@ -15,12 +15,10 @@ import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
 import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
-import 'package:mangayomi/services/isolate_service.dart';
 
 void postLaunchGlitch() {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(acknowledgeDesktopUpdateGlitch());
-    unawaited(getIsolateService.warmUpGlitch());
     unawaited(NovelDefaultsGlitch.load());
     unawaited(webviewAgentGlitch.load());
     unawaited(PageTurnGlitch.load());

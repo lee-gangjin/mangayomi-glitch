@@ -1,4 +1,6 @@
-# Device sync
+# Legacy device sync
+
+This protocol applies to the standalone server and older clients.
 
 How Mangayomi keeps devices in sync with each other: the pieces, the wire
 protocol, the conflict rules and the security model. For running the sync

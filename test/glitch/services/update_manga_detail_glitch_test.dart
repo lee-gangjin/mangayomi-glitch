@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/eval/model/m_chapter.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/services/update_manga_detail_glitch.dart';
+import 'package:mangayomi/services/update_manga_detail_providers.dart';
 
 void main() {
   _claimedUrls();

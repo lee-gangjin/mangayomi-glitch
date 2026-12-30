@@ -51,7 +51,7 @@ class ReaderPageContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final curlGlitch = pageCurlOnGlitch(context, ref, scrollDirection, isCurrentPageZoomed); // GLITCH
+    final curlGlitch = pageCurlOnGlitch(context, ref, readerMode, zoomed: isCurrentPageZoomed); // GLITCH
 
     if (readerMode.isContinuous) {
       return ImageViewWebtoon(

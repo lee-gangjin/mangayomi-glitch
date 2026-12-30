@@ -62,6 +62,18 @@ bool isInsecureLiveSyncServerGlitch(String value) {
       !(InternetAddress.tryParse(uri.host)?.isLoopback ?? false);
 }
 
+String liveSyncTransportServerGlitch(String value) {
+  final server = normalizeLiveSyncServerGlitch(value);
+  if (server.startsWith('https://')) return server;
+  if (kDebugMode &&
+      Platform.environment.containsKey('FLUTTER_TEST') &&
+      (!isInsecureLiveSyncServerGlitch(server) ||
+          server == const String.fromEnvironment('LIVE_SYNC_TEST_URL'))) {
+    return server;
+  }
+  throw const LiveSyncErrorGlitch('https_required');
+}
+
 typedef ResetVerificationGlitch = ({String proof, String flow, int expires});
 
 class LiveSyncSessionGlitch {
@@ -159,7 +171,7 @@ class LiveSyncApiGlitch {
     final request = http.AbortableRequest(
       method,
       Uri.parse(
-        '${normalizeLiveSyncServerGlitch(server)}/api/live/v$protocol/$path',
+        '${liveSyncTransportServerGlitch(server)}/api/live/v$protocol/$path',
       ),
       abortTrigger: abort.future,
     )..followRedirects = false;
@@ -359,7 +371,6 @@ final liveSyncOverviewProviderGlitch = FutureProvider.autoDispose
 
 class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
   late Future<void> ready;
-  Completer<void>? _legacy;
   bool _storageFailed = false;
   bool _modeFailed = false;
   Timer? _storageRetry;
@@ -1163,34 +1174,11 @@ class LiveSyncAccountGlitch extends Notifier<LiveSyncStateGlitch> {
     }
   });
 
-  Future<void> selectLive(bool live) async {
-    await _legacy?.future;
-    await _selectLive(live);
-  }
-
-  Future<void> _selectLive(bool live) => _run(() async {
+  Future<void> selectLive(bool live) => _run(() async {
     if (live && state.session == null) {
       throw const LiveSyncErrorGlitch('unauthorized');
     }
     await _store.writeMode(live);
     _set(liveSelected: live);
   }, needsSecrets: live);
-
-  Future<bool> beginLegacy() async {
-    await ready;
-    if (!ref.mounted ||
-        _modeFailed ||
-        state.liveSelected ||
-        _legacy != null ||
-        state.busy) {
-      return false;
-    }
-    _legacy = Completer();
-    return true;
-  }
-
-  void endLegacy() {
-    _legacy?.complete();
-    _legacy = null;
-  }
 }

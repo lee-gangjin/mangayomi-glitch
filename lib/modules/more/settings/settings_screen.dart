@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,6 +92,7 @@ class SettingsScreen extends StatelessWidget {
                         icon: Symbols.play_circle_rounded,
                         onTap: () => context.push('/playerOverview'),
                       ),
+                    GlitchSectionTileGlitch(GlitchSectionGlitch.upscaleRoot), // GLITCH
                     // Where a keyboard can be found, its keys.
                     if (isDesktop)
                       ListTileWidget(
@@ -130,18 +132,10 @@ class SettingsScreen extends StatelessWidget {
                   icon: Symbols.cloud_sync_rounded,
                   onTap: () => context.push('/sync'),
                 ),
+                ...serviceSettingsGlitch, // GLITCH
               ],
             ),
-            ShioriSettingsGroup(
-              children: [
-                ListTileWidget(
-                  title: l10n.about,
-                  subtitle: l10n.settings_about_summary,
-                  icon: Symbols.info_rounded,
-                  onTap: () => context.push('/about'),
-                ),
-              ],
-            ),
+            aiSettingsGlitch(context), // GLITCH
           ],
         ),
       ),

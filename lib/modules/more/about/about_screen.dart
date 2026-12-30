@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/modules/more/about/providers/check_for_update_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/about/about_fork_notice_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/more/about/about_discord_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -115,7 +115,7 @@ class AboutScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const AboutForkNoticeGlitch(), // GLITCH
+                const AboutDiscordGlitch(), // GLITCH
                 const SizedBox(height: ShioriSpace.s24),
               ],
             ),

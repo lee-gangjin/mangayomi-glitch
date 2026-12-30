@@ -1,5 +1,5 @@
 import 'package:flutter/rendering.dart';
-import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart';
+import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
 
 import 'dart:io';
 

@@ -21,6 +21,92 @@ class _Settings extends AiApiNotifierGlitch {
 
 void main() {
   testWidgets(
+    'anime instructions edit, persist, reopen, clear and reset independently',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync('anime-instructions-');
+      final originalFile = aiApiSettingGlitch.file;
+      final originalValue = aiApiSettingGlitch.current;
+      aiApiSettingGlitch.file = () async => File('${root.path}/ai.json');
+      for (final name in aiApiProvidersGlitch) {
+        aiApiPresetKeyGlitch(name);
+      }
+      addTearDown(() async {
+        aiApiSettingGlitch.file = originalFile;
+        aiApiSettingGlitch.current = originalValue;
+        aiApiPresetKeyGlitch(null);
+        await root.delete(recursive: true);
+      });
+      await tester.runAsync(
+        () => aiApiSettingGlitch.save(
+          const AiApiSettingGlitch(
+            mangaInstructions: 'manga only',
+            novelInstructions: 'novel only',
+          ),
+        ),
+      );
+      var container = ProviderContainer();
+      addTearDown(() => container.dispose());
+      await tester.runAsync(() => container.read(aiApiProviderGlitch.future));
+      await tester.binding.setSurfaceSize(const Size(640, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      Future<void> show() async {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              builder: BotToastInit(),
+              localizationsDelegates: appLocalizationsDelegates,
+              home: const AiApiScreenGlitch(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> edit(String? value) async {
+        await tester.ensureVisible(find.text('Anime instructions'));
+        await tester.tap(find.text('Anime instructions'));
+        await tester.pumpAndSettle();
+        if (value != null) {
+          await tester.enterText(find.byType(TextFormField), value);
+        }
+        await tester.tap(find.text(value == null ? 'Default' : 'OK'));
+        await tester.pumpAndSettle();
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        final expected = value ?? aiApiDefaultAnimeInstructionsGlitch;
+        while (container
+                .read(aiApiProviderGlitch)
+                .requireValue
+                .animeInstructions !=
+            expected) {
+          expect(DateTime.now().isBefore(deadline), isTrue);
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await show();
+      await edit('anime only');
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+      container = ProviderContainer();
+      await tester.runAsync(() => container.read(aiApiProviderGlitch.future));
+      await show();
+      expect(find.text('anime only'), findsOneWidget);
+      await edit('');
+      expect(find.text('No extra instructions'), findsOneWidget);
+      await edit(null);
+      final saved = await tester.runAsync(() => aiApiSettingGlitch.read());
+      expect(saved!.animeInstructions, aiApiDefaultAnimeInstructionsGlitch);
+      expect(saved.mangaInstructions, 'manga only');
+      expect(saved.novelInstructions, 'novel only');
+    },
+  );
+
+  testWidgets(
     'Gemini refreshes on key change and picker open, ignoring stale results',
     (tester) async {
       final endpoint = aiApiEndpointsGlitch['gemini']!;

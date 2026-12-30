@@ -14,7 +14,6 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/double_page_view.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
@@ -133,8 +132,16 @@ void main() {
         });
         await tester.binding.setSurfaceSize(const Size(1200, 600));
         PhotoViewController? zoom;
-        Widget view(List<UChapDataPreload> ordered, {bool spread = false}) =>
-            ProviderScope(
+        Widget view(List<UChapDataPreload> ordered, {bool spread = false}) {
+          final pages = DoublePageView.paged(
+            onControllerChanged: (controller, attached) {
+              if (attached) zoom = controller;
+            },
+            pages: ordered,
+            backgroundColor: BackgroundColor.black,
+            scrollDirection: Axis.horizontal,
+          );
+          return ProviderScope(
               overrides: [
                 pageTranslateProviderGlitch.overrideWith(_Translate.new),
                 pageTranslateSupportedProviderGlitch.overrideWith(
@@ -147,18 +154,7 @@ void main() {
                 localizationsDelegates: appLocalizationsDelegates,
                 home: Stack(
                   children: [
-                    DoublePageView.paged(
-                      onControllerChanged: (controller, attached) {
-                        if (attached) zoom = controller;
-                      },
-                      pages: ordered,
-                      backgroundColor: BackgroundColor.black,
-                      scrollDirection: Axis.horizontal,
-                    ).wrapGlitch(
-                      (child) => spread
-                          ? SpreadStatusScopeGlitch(child: child)
-                          : child,
-                    ),
+                    spread ? SpreadStatusScopeGlitch(child: pages) : pages,
                     if (spread)
                       Positioned.fill(
                         child: SpreadStatusGlitch(
@@ -170,6 +166,7 @@ void main() {
                 ),
               ),
             );
+        }
         await tester.pumpWidget(view(pages));
         for (var i = 0; i < 1000; i++) {
           await tester.runAsync(

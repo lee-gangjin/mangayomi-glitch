@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/eval/javascript/dom_parser_glitch.dart'; // GLITCH
+import 'package:html/parser.dart' as html; // GLITCH
 import 'package:mangayomi/glitch/eval/javascript/dom_selector_glitch.dart'; // GLITCH
 
 import 'dart:convert';
@@ -420,5 +420,23 @@ class Element {
     if (_elements.isEmpty) return;
     _elements.clear();
     _elementKey = 0;
+  }
+}
+
+// GLITCH
+class DocumentParserGlitch {
+  Object? _input;
+  Document? _document;
+
+  Document parse(dynamic input) {
+    if (_document != null && input == _input) return _document!;
+    final document = html.parse(input);
+    _input = input;
+    return _document = document;
+  }
+
+  void clear() {
+    _input = null;
+    _document = null;
   }
 }

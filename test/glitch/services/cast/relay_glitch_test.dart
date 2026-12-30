@@ -57,6 +57,9 @@ void main() {
         await directory.delete(recursive: true);
       });
       await relay.start(address: InternetAddress.loopbackIPv4);
+      final movie = await file.copy('${directory.path}/E.1.mkv');
+      final head = await client.head(relay.file(() async => movie));
+      expect(head.headers['content-type'], 'video/x-matroska');
       final url = relay.file(() async => file);
       final response = await client.get(url, headers: {'Range': 'bytes=1-3'});
       expect(response.statusCode, 206);

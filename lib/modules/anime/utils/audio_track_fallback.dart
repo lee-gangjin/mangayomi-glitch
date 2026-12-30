@@ -41,29 +41,27 @@ List<AudioTrack> audioTrackFallbackCandidates({
     ?failedCodec,
   };
 
-  final candidates = availableTracks
-      .where(
-        (track) =>
-            track.id != 'auto' &&
-            track.id != 'no' &&
-            audioTrackFallbackKey(track) != failedKey &&
-            !failedTrackKeys.contains(audioTrackFallbackKey(track)) &&
-            !_isExcludedCodec(track.codec, excludedCodecs),
-      )
-      .toList();
-
+  // GLITCH
   final language = requestedLanguage ?? failedTrack.language;
-  if (language == null || language.trim().isEmpty) return candidates;
-
-  final matching = candidates
-      .where((track) => audioTrackLanguagesMatch(track.language, language))
-      .toList();
-  if (matching.isEmpty) return candidates;
-
-  return [
-    ...matching,
-    ...candidates.where((track) => !matching.contains(track)),
-  ];
+  final prefer = language != null && language.trim().isNotEmpty;
+  final preferred = <AudioTrack>[];
+  final others = <AudioTrack>[];
+  for (final track in availableTracks) {
+    if (track.id == 'auto' || track.id == 'no') continue;
+    final key = audioTrackFallbackKey(track);
+    if (key == failedKey ||
+        failedTrackKeys.contains(key) ||
+        _isExcludedCodec(track.codec, excludedCodecs)) {
+      continue;
+    }
+    if (prefer && audioTrackLanguagesMatch(track.language, language)) {
+      preferred.add(track);
+    } else {
+      others.add(track);
+    }
+  }
+  if (preferred.isEmpty) return others;
+  return preferred..addAll(others);
 }
 
 String? _normalizedCodec(String? codec) {

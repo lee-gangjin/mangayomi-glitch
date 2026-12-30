@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/utils/thumbnail_provider_glitch.dart';
 import 'package:mangayomi/utils/cached_network.dart';
 
 Future<Uint8List> png(int width, int height) async {

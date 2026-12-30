@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/chapter_cache_glitch.dart';
+import 'package:mangayomi/services/chapter_cache.dart';
 
 void main() {
   test('a trim within a minute of the last one is skipped', () {

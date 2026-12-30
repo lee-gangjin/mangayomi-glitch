@@ -395,6 +395,11 @@ class ShioriType {
   /// The main line of a list row.
   final TextStyle row;
 
+  TextStyle get categoryRow {
+    if (row.fontFamily != shioriFontFamily) return row;
+    return row.copyWith(fontFamily: 'packages/shiori/DroidSansFallback');
+  }
+
   /// Dates, counts, sources: secondary metadata. Figures are tabular.
   final TextStyle meta;
 

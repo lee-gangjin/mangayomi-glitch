@@ -1,4 +1,4 @@
-import '../../../glitch/modules/library/widgets/library_selection_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/library/providers/library_state_provider.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';

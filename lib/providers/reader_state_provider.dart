@@ -23,9 +23,9 @@ class AnimatePageTransitionsState extends _$AnimatePageTransitionsState {
     return settingsRepository.current.animatePageTransitions!;
   }
 
-  void set(bool value) {
-    state = value;
-    settingsRepository.update((s) => s.animatePageTransitions = value);
+  Future<void> set(bool value) async { // GLITCH
+    await settingsRepository.update((s) => s.animatePageTransitions = value);
+    if (ref.mounted) state = value;
   }
 }
 

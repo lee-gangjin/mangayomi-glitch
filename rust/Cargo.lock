@@ -3167,7 +3167,6 @@ dependencies = [
  "html5ever",
  "image",
  "libc",
- "mangayomi_sync_host",
  "mihon-apk-runtime",
  "once_cell",
  "parking_lot",

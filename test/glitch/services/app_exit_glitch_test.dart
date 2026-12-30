@@ -200,67 +200,6 @@ void main() {
     expect(WidgetsBinding.instance.platformDispatcher.onDrawFrame, isNull);
   });
 
-  test(
-    'a sync under way is waited for to its end and no new one starts',
-    () async {
-      final response = Completer<bool>();
-      final sync = AppExitGlitch.sync(() => response.future);
-      var started = false;
-      var ready = false;
-      final prepared = AppExitGlitch.prepare()..then((_) => ready = true);
-      expect(await AppExitGlitch.sync(() async => started = true), isFalse);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(ready, isFalse);
-
-      response.complete(true);
-      expect(await prepared, AppExitStateGlitch.ready);
-      expect(await sync, isTrue);
-      expect(started, isFalse);
-
-      AppExitGlitch.cancel();
-      expect(await AppExitGlitch.sync(() async => started = true), isTrue);
-    },
-  );
-
-  for (final end in <String, bool Function()>{
-    'reports failure': () => false,
-    'throws': () => throw StateError('network'),
-  }.entries) {
-    test('a sync under way that ${end.key} does not fail the '
-        'preparation', () async {
-      final response = Completer<void>();
-      AppExitGlitch.sync(() => response.future.then((_) => end.value()))
-          .ignore();
-      final prepared = AppExitGlitch.prepare();
-      response.complete();
-
-      expect(await prepared, AppExitStateGlitch.ready);
-    });
-  }
-
-  test('a local save that fails inside a sync is reported', () async {
-    AppExitGlitch.sync(
-      () => dbWriteQueue.run<bool>(() => throw StateError('disk')),
-    ).ignore();
-
-    expect(await AppExitGlitch.prepare(), AppExitStateGlitch.failed);
-  });
-
-  test('a sync whose server never answers does not hold the update to the '
-      'limit', () async {
-    final response = Completer<bool>();
-    addTearDown(() => response.complete(true));
-    unawaited(AppExitGlitch.sync(() => response.future));
-
-    for (var attempt = 0; attempt < 2; attempt++) {
-      expect(
-        await AppExitGlitch.prepare(limit: const Duration(milliseconds: 100)),
-        AppExitStateGlitch.ready,
-      );
-      AppExitGlitch.cancel();
-    }
-  });
-
   group('window', () {
     var destroys = 0;
     Completer<void>? destroying;
@@ -302,15 +241,6 @@ void main() {
       await AppExitGlitch.close();
       expect(savedFirst, isTrue);
       await Future<void>.delayed(WindowGeometryStore.settleDelay);
-    });
-
-    test('closing the window does not wait for a sync', () async {
-      final response = Completer<bool>();
-      addTearDown(() => response.complete(true));
-      unawaited(AppExitGlitch.sync(() => response.future));
-
-      await AppExitGlitch.close(user: true);
-      expect(destroys, 1);
     });
 
     test('a frame that never comes holds the close to the limit and its late '
@@ -412,9 +342,6 @@ void main() {
 
     test('a window close under way refuses an update and survives its '
         'cancel', () async {
-      final response = Completer<bool>();
-      addTearDown(() => response.complete(true));
-      unawaited(AppExitGlitch.sync(() => response.future));
       destroying = Completer<void>();
       final closing = AppExitGlitch.close(user: true);
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -422,7 +349,6 @@ void main() {
 
       expect(await AppExitGlitch.prepare(), AppExitStateGlitch.cancelled);
       AppExitGlitch.cancel();
-      expect(await AppExitGlitch.sync(() async => true), isFalse);
       expect(identical(AppExitGlitch.close(user: true), closing), isTrue);
 
       destroying!.complete();
@@ -431,9 +357,9 @@ void main() {
     });
 
     test('a window close during an update preparation neither skips the '
-        'sync nor closes, and the handover closes once', () async {
+        'save nor closes, and the handover closes once', () async {
       final response = Completer<bool>();
-      unawaited(AppExitGlitch.sync(() => response.future));
+      unawaited(AppExitGlitch.track(response.future));
       var ready = false;
       final prepared = AppExitGlitch.prepare()..then((_) => ready = true);
 

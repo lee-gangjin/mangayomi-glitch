@@ -2,9 +2,7 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart'; //
 import 'dart:async';
 
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/repositories/changed_part_repository.dart';
 import 'package:mangayomi/repositories/db.dart';
-import 'package:mangayomi/models/changed.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';
@@ -72,11 +70,6 @@ class MangaRepository {
   Future<List<int>> getAllIds() => isar.mangas.where().idProperty().findAll(); // GLITCH
 
   List<Manga> getAll() => isar.mangas.where().findAllSync();
-
-  List<Manga> getChangedSince(int since) => isar.mangas
-      .filter()
-      .updatedAtGreaterThan(since, include: true)
-      .findAllSync();
 
   Manga? getByClientId(int clientId) {
     final sent = isar.mangas.where().clientIdEqualTo(clientId).findFirstSync();
@@ -377,8 +370,7 @@ class MangaRepository {
   });
 
   // Deletes every Isar record tied to a manga: history, updates, downloads,
-  // chapters, and the manga itself. Notifies the sync outbox so the removal
-  // propagates. Must run inside an already-open write transaction.
+  // chapters, and the manga itself. Must run inside an already-open write transaction.
   void wipeManga(Manga manga) {
     final histories = isar.historys
         .where()
@@ -386,47 +378,19 @@ class MangaRepository {
         .findAllSync();
     for (var history in histories) {
       isar.historys.liveGlitch.deleteSync(history.id!);
-      changedPartRepository.recordIfSyncOn(
-        ActionType.removeHistory,
-        history.id,
-        "{}",
-        false,
-        clientId: history.clientId,
-      );
     }
 
     final updates = isar.updates.where().mangaIdEqualTo(manga.id).findAllSync();
     for (var update in updates) {
       isar.updates.deleteSync(update.id!);
-      changedPartRepository.recordIfSyncOn(
-        ActionType.removeUpdate,
-        update.id,
-        "{}",
-        false,
-        clientId: update.clientId,
-      );
     }
 
     final chapters = chapterRepository.getAllByMangaId(manga.id);
     for (var chapter in chapters) {
       isar.downloads.deleteSync(chapter.id!);
       isar.chapters.liveGlitch.deleteSync(chapter.id!);
-      changedPartRepository.recordIfSyncOn(
-        ActionType.removeChapter,
-        chapter.id,
-        "{}",
-        false,
-        clientId: chapter.clientId,
-      );
     }
     isar.mangas.liveGlitch.deleteSync(manga.id!);
-    changedPartRepository.recordIfSyncOn(
-      ActionType.removeItem,
-      manga.id,
-      "{}",
-      false,
-      clientId: manga.clientId,
-    );
   }
 
   // Bulk-drops every manga in mangaList along with their chapters, and
@@ -578,3 +542,24 @@ String? _chapterDedupKey(Chapter c) =>
     (c.url ?? '').isNotEmpty ? c.url!.getUrlWithoutDomain : null;
 
 final mangaRepository = MangaRepository();
+
+// GLITCH
+Query<Manga> favoriteQueryGlitch(
+  ItemType type, {
+  int? categoryId,
+  required bool uncategorized,
+}) {
+  final base = isar.mangas.where().favoriteItemTypeEqualTo(true, type);
+  return uncategorized
+      ? base
+            .filter()
+            .group((q) => q.categoriesIsEmpty().or().categoriesIsNull())
+            .build()
+      : categoryId == null
+      ? base.build()
+      : base
+            .filter()
+            .categoriesIsNotEmpty()
+            .categoriesElementEqualTo(categoryId)
+            .build();
+}

@@ -4,7 +4,6 @@ import 'package:mangayomi/eval/lib.dart';
 import 'package:mangayomi/eval/model/m_pages.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/isolate_service.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

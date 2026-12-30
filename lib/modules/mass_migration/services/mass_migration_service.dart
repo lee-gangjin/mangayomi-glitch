@@ -1,14 +1,12 @@
 import '../../../glitch/modules/mass_migration/services/migration_glitch.dart'; // GLITCH
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_manga.dart';
-import 'package:mangayomi/models/changed.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/mass_migration/models/mass_migration_models.dart';
 import 'package:mangayomi/modules/manga/detail/providers/isar_providers.dart';
-import 'package:mangayomi/modules/more/settings/sync/providers/sync_providers.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/history_repository.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
@@ -35,10 +33,7 @@ Future<void> migrateLibraryItem({
   )) {
     return;
   }
-  final migrationSnapshot = await _captureMigrationSnapshot(
-    ref: ref,
-    oldManga: oldManga,
-  );
+  final migrationSnapshot = await _captureMigrationSnapshot(oldManga); // GLITCH
   await _rewriteMigratedItemMetadata(
     oldManga: oldManga,
     selectedManga: selectedManga,
@@ -77,10 +72,7 @@ class _MigrationSnapshot {
   final String? historyDate;
 }
 
-Future<_MigrationSnapshot> _captureMigrationSnapshot({
-  required WidgetRef ref,
-  required Manga oldManga,
-}) async {
+Future<_MigrationSnapshot> _captureMigrationSnapshot(Manga oldManga) async {
   double? historyChapter;
   String? historyDate;
   final chaptersProgress = <Chapter>[];
@@ -96,32 +88,14 @@ Future<_MigrationSnapshot> _captureMigrationSnapshot({
     );
     historyDate = histories.lastOrNull?.date;
     for (final history in histories) {
-      historyRepository.deleteSync(history.id!);
-      ref
-          .read(synchingProvider(syncId: 1).notifier)
-          .addChangedPart(
-            ActionType.removeHistory,
-            history.id,
-            '{}',
-            false,
-            clientId: history.clientId,
-          );
+      historyRepository.deleteSync(history.id!); // GLITCH
     }
     // Batch delete all updates for oldManga via mangaId index
     updateRepository.deleteAllByMangaIdSync(oldManga.id);
 
     for (final chapter in oldManga.chapters) {
       chaptersProgress.add(chapter);
-      chapterRepository.deleteSync(chapter.id!);
-      ref
-          .read(synchingProvider(syncId: 1).notifier)
-          .addChangedPart(
-            ActionType.removeChapter,
-            chapter.id,
-            '{}',
-            false,
-            clientId: chapter.clientId,
-          );
+      chapterRepository.deleteSync(chapter.id!); // GLITCH
     }
   });
 

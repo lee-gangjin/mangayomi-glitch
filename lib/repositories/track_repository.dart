@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/repositories/changed_part_repository.dart';
 import 'package:mangayomi/repositories/db.dart';
-import 'package:mangayomi/models/changed.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
@@ -117,11 +115,6 @@ class TrackRepository {
   int countBySyncId(int syncId) =>
       isar.tracks.where().syncIdEqualTo(syncId).countSync();
 
-  List<Track> getChangedSince(int since) => isar.tracks
-      .filter()
-      .updatedAtGreaterThan(since, include: true)
-      .findAllSync();
-
   Track? getByClientId(int clientId) {
     final sent = isar.tracks.where().clientIdEqualTo(clientId).findFirstSync();
     return sent != null && sent.id! <= clientId
@@ -176,13 +169,6 @@ class TrackRepository {
   Future<void> delete(Track track) => dbWriteQueue.run(() {
     isar.writeTxnSync(() {
       isar.tracks.deleteSync(track.id!);
-      changedPartRepository.recordIfSyncOn(
-        ActionType.removeTrack,
-        track.id,
-        "{}",
-        false,
-        clientId: track.clientId,
-      );
     });
   });
 

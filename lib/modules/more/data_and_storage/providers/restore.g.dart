@@ -40,7 +40,6 @@ final class DoRestoreProvider
       Map<String, bool> categoryDecisions,
       Map<String, int> sourceDecisions,
       Map<String, dynamic>? decodedMangayomiBackup,
-      bool? syncAfterRestore,
     })
     super.argument,
   }) : super(
@@ -77,7 +76,6 @@ final class DoRestoreProvider
               Map<String, bool> categoryDecisions,
               Map<String, int> sourceDecisions,
               Map<String, dynamic>? decodedMangayomiBackup,
-              bool? syncAfterRestore,
             });
     return doRestore(
       ref,
@@ -87,7 +85,6 @@ final class DoRestoreProvider
       categoryDecisions: argument.categoryDecisions,
       sourceDecisions: argument.sourceDecisions,
       decodedMangayomiBackup: argument.decodedMangayomiBackup,
-      syncAfterRestore: argument.syncAfterRestore,
     );
   }
 
@@ -102,7 +99,7 @@ final class DoRestoreProvider
   }
 }
 
-String _$doRestoreHash() => r'0a14685aa68ccbf64e642069008a3ca18ef52dda';
+String _$doRestoreHash() => r'f9cfa79461f3ebc8c313eb6b3b84d198c4f3d6d6';
 
 /// Restores the backup at [path], replacing or merging into the library.
 ///
@@ -121,7 +118,6 @@ final class DoRestoreFamily extends $Family
             Map<String, bool> categoryDecisions,
             Map<String, int> sourceDecisions,
             Map<String, dynamic>? decodedMangayomiBackup,
-            bool? syncAfterRestore,
           })
         > {
   DoRestoreFamily._()
@@ -146,7 +142,6 @@ final class DoRestoreFamily extends $Family
     Map<String, bool> categoryDecisions = const {},
     Map<String, int> sourceDecisions = const {},
     Map<String, dynamic>? decodedMangayomiBackup,
-    bool? syncAfterRestore,
   }) => DoRestoreProvider._(
     argument: (
       path: path,
@@ -155,7 +150,6 @@ final class DoRestoreFamily extends $Family
       categoryDecisions: categoryDecisions,
       sourceDecisions: sourceDecisions,
       decodedMangayomiBackup: decodedMangayomiBackup,
-      syncAfterRestore: syncAfterRestore,
     ),
     from: this,
   );

@@ -15,13 +15,12 @@ import 'package:flutter/widgets.dart';
 import 'package:mangayomi/glitch/services/translate/novel_translation_runtime_glitch.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart'
-    show titleReaderSettingsChangedGlitch;
+import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/manga.dart';

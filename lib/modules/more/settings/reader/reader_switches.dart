@@ -30,7 +30,6 @@ enum ReaderSwitch {
   flashOnPageChange,
   showNavigationOverlayOnStart,
   showPageNumber,
-  animatePageTransitions,
   markDuplicateChaptersRead,
   skipReadChapters,
   skipFilteredChapters,
@@ -58,7 +57,6 @@ enum ReaderSwitch {
     flashOnPageChange => l10n.flash_on_page_change,
     showNavigationOverlayOnStart => l10n.show_navigation_overlay_on_start,
     showPageNumber => l10n.show_page_number,
-    animatePageTransitions => l10n.animate_page_transitions,
     markDuplicateChaptersRead => l10n.mark_duplicate_chapters_read,
     skipReadChapters => l10n.skip_read_chapters,
     skipFilteredChapters => l10n.skip_filtered_chapters,
@@ -107,7 +105,6 @@ enum ReaderSwitch {
       showNavigationOverlayOnStartStateProvider,
     ),
     showPageNumber => ref.watch(showPagesNumberStateProvider),
-    animatePageTransitions => ref.watch(animatePageTransitionsStateProvider),
     markDuplicateChaptersRead => ref.watch(
       autoReadDuplicateChaptersStateProvider,
     ),
@@ -157,8 +154,6 @@ enum ReaderSwitch {
         ref.read(showNavigationOverlayOnStartStateProvider.notifier).set(value);
       case showPageNumber:
         ref.read(showPagesNumberStateProvider.notifier).set(value);
-      case animatePageTransitions:
-        ref.read(animatePageTransitionsStateProvider.notifier).set(value);
       case markDuplicateChaptersRead:
         ref.read(autoReadDuplicateChaptersStateProvider.notifier).set(value);
       case skipReadChapters:

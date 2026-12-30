@@ -135,9 +135,10 @@ String _liveSyncErrorTextGlitch(String code, bool ko) {
       '패스키 인증에 실패했습니다. 다시 시도하세요.',
       'Passkey authentication failed. Try again.',
     ),
+    'https_required': ('HTTPS 필요', 'HTTPS required'),
     'invalid_server': (
-      '서버 주소는 https:// 또는 http://로 시작하는 호스트 주소여야 합니다.',
-      'Enter a server address starting with https:// or http://.',
+      '서버 주소는 https://로 시작하는 호스트 주소여야 합니다.',
+      'Enter a server address starting with https://.',
     ),
     'invalid_credentials': (
       '아이디와 비밀번호를 확인하세요.',

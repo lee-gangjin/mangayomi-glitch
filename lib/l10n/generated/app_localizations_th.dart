@@ -2182,23 +2182,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get merge_library_nav_mobile => 'รวมการนำทางห้องสมุดบนมือถือ';
 
   @override
-  String get enable_discord_rpc => 'เปิดใช้งาน Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'ซ่อน Discord RPC ในโหมดไม่ระบุตัวตน';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'แสดงตอนปัจจุบันใน Discord (ต้องรีสตาร์ท)';
-
-  @override
-  String get rpc_show_title => 'แสดงชื่อปัจจุบันใน Discord';
-
-  @override
-  String get rpc_show_cover_image => 'แสดงภาพปกปัจจุบันใน Discord';
-
-  @override
   String get enable_mpv => 'เปิดใช้งาน mpv shaders / scripts';
 
   @override
@@ -3995,9 +3978,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get group_network => 'เครือข่าย';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

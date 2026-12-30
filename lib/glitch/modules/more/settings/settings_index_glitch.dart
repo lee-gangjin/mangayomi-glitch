@@ -1,29 +1,27 @@
+import 'dart:io';
+
+import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
 import 'package:mangayomi/modules/more/settings/settings_index.dart';
 
 const _sections = {
+  'upscale': ('업스케일', 'Upscale'),
   'upscale-manga': ('업스케일 › 만화', 'Upscale › Manga'),
   'upscale-anime': ('업스케일 › 애니', 'Upscale › Anime'),
   'translate': ('번역', 'Translation'),
-  'reader': ('리더', 'Reader'),
-  'player': ('플레이어', 'Player'),
-  'novel': ('소설', 'Novel'),
-  'browse': ('탐색', 'Browse'),
-  'navigation': ('내비게이션', 'Navigation'),
-  'library': ('보관함', 'Library'),
-  'downloads': ('다운로드', 'Downloads'),
-  'network': ('네트워크', 'Network'),
   'cast': ('크롬캐스트', 'Chromecast'),
 };
 
 final settingsIndexGlitch = <SettingsEntry>[
-  for (final row in const [
-    ('글리치', 'Glitch', '/glitch'),
+  for (final row in [
+    ('AI 키', 'AI keys', '/glitchAiApi'),
+    ('모델', 'Models', '/glitchModels'),
+    ('번역', 'Translation', 'translate'),
     ('글리치 어시스턴트', 'Glitch Assistant', '/glitchAssistant'),
-    ('AI API', 'AI API', '/glitchAiApi'),
     ('서버 주소', 'Server address', '/glitchAiApi'),
     ('API 키', 'API key', '/glitchAiApi'),
-    ('모델', 'Model', '/glitchAiApi'),
+    ('제공자별 모델', 'Provider model', '/glitchAiApi'),
     ('만화 지침', 'Manga instructions', '/glitchAiApi'),
+    ('애니 지침', 'Anime instructions', '/glitchAiApi'),
     ('소설 지침', 'Novel instructions', '/glitchAiApi'),
     ('출력 한도', 'Output limit', '/glitchAiApi'),
     ('글자 인식', 'Text recognition', 'translate'),
@@ -36,12 +34,12 @@ final settingsIndexGlitch = <SettingsEntry>[
       'translate',
     ),
     ('OCR 모델', 'OCR model', '/glitchModels'),
-    ('라이브싱크', 'Live Sync', '/glitchLiveSync'),
+    ('라이브싱크 사용', 'Use Live Sync', '/sync'),
+    ('업스케일', 'Upscale', 'upscale'),
     ('프레임 보간', 'Frame interpolation', 'upscale-anime'),
     ('기본 업스케일', 'Default upscale', 'upscale-anime'),
-    ('오버레이 통계', 'Overlay stats', 'player'),
+    ('오버레이 통계', 'Overlay stats', '/playerMode'),
     ('만화 업스케일', 'Manga upscale', 'upscale-manga'),
-    ('모델 설정', 'Model settings', '/glitchModels'),
     ('Neural Engine · NPU', 'Neural Engine · NPU', 'upscale-manga'),
     ('하단 메뉴 항상 표시', 'Always show bottom menu', 'navigation'),
     ('듀오 뷰어 우측 레일', 'Duo reader right rail', 'navigation'),
@@ -63,26 +61,34 @@ final settingsIndexGlitch = <SettingsEntry>[
     (
       '펼친 화면 웹툰·세로 읽기 좌우 여백',
       'Webtoon and vertical side margins when unfolded',
-      'reader',
+      'reader-mode',
     ),
-    ('뒤로가기 데드존', 'Back gesture dead zone', 'reader'),
-    ('볼륨키로 조작', 'Volume key navigation', 'reader'),
-    ('볼륨키 조작 반전', 'Invert volume keys', 'reader'),
-    ('스크롤 이동 픽셀', 'Scroll step (px)', 'reader'),
-    ('시리즈별 글리치 설정 초기화', 'Reset per-series Glitch settings', '/glitch'),
-    ('클릭으로 컨트롤 표시', 'Show controls on click', 'player'),
-    ('방향키 탐색 간격', 'Arrow key seek interval', 'player'),
-    ('탐색 시 재생 아이콘 숨기기', 'Hide play icon while seeking', 'player'),
-    ('소설 터치 영역', 'Novel tap zones', 'novel'),
-    ('소설 시작 시 내비게이션 오버레이 표시', 'Novel navigation overlay on start', 'novel'),
-    ('소설 터치 반전', 'Novel tapping inversion', 'novel'),
+    ('회차 준비 페이지 건너뛰기', 'Skip chapter transition page', 'reader-mode'),
+    if (Platform.isAndroid)
+      ('시스템 바 항상 표시', 'Always show system bars', 'reader-mode'),
+    ('뒤로가기 데드존', 'Back gesture dead zone', 'reader-navigation'),
+    if (Platform.isAndroid)
+      ('스크롤 이동 픽셀', 'Scroll step (px)', 'reader-navigation'),
+    ('시리즈별 글리치 설정 초기화', 'Reset per-series Glitch settings', 'library'),
+    ('클릭으로 컨트롤 표시', 'Show controls on click', '/playerMode'),
+    ('방향키 탐색 간격', 'Arrow key seek interval', '/playerMode'),
+    ('탐색 시 재생 아이콘 숨기기', 'Hide play icon while seeking', '/playerMode'),
+    ('소설 터치 영역', 'Novel tap zones', '/novelReaderMode'),
+    (
+      '소설 시작 시 내비게이션 오버레이 표시',
+      'Novel navigation overlay on start',
+      '/novelReaderMode',
+    ),
+    ('소설 터치 반전', 'Novel tapping inversion', '/novelReaderMode'),
     ('커스텀 폰트', 'Custom fonts', '/glitchCustomFonts'),
-    ('왼쪽에서 오른쪽으로 보기 기본값', 'Left to right by default', 'novel'),
-    ('회차 준비 페이지 건너뛰기', 'Skip chapter transition page', 'novel'),
-    ('TTS 다음 회차 연속 듣기', 'TTS continue to next chapter', 'novel'),
-    ('TTS 연속 듣기 대기', 'TTS continuous playback delay', 'novel'),
-    ('문단 간격', 'Paragraph spacing', 'novel'),
-    ('왼쪽에서 오른쪽으로 보기 넘김 애니메이션 생략', 'Skip left-to-right page animation', 'novel'),
+    ('왼쪽에서 오른쪽으로 보기 기본값', 'Left to right by default', '/novelReaderMode'),
+    ('회차 준비 페이지 건너뛰기', 'Skip chapter transition page', '/novelReaderMode'),
+    if (Platform.isAndroid) ('TTS 엔진', 'TTS engine', 'novel-tts'),
+    ('TTS 백그라운드 재생', 'TTS background playback', 'novel-tts'),
+    ('TTS 다음 회차 연속 듣기', 'TTS continue to next chapter', 'novel-tts'),
+    ('TTS 연속 듣기 대기', 'TTS continuous playback delay', 'novel-tts'),
+    ('문단 간격', 'Paragraph spacing', '/novelReaderMode'),
+    ('페이지 전환 방식', 'Page transition', '/novelReaderMode'),
     ('탐색 최근 사용 숨기기', 'Hide recently used sources', 'browse'),
     ('인기 - 최신 전환', 'Swap popular and latest', 'browse'),
     ('보관함 동시 갱신', 'Parallel library updates', 'library'),
@@ -92,12 +98,12 @@ final settingsIndexGlitch = <SettingsEntry>[
     ('추천·관련 항목 숨기기', 'Hide recommendations and related titles', 'library'),
     ('회차 번호 인식 알림 숨기기', 'Hide chapter numbering notice', 'library'),
     ('자동 격자 표지 최대 폭', 'Auto grid cover max width', 'library'),
-    ('소설 읽는 중 미리 다운로드', 'Download ahead while reading novels', 'downloads'),
-    ('애니 보는 중 미리 다운로드', 'Download ahead while watching anime', 'downloads'),
-    ('다운로드한 작품', 'Downloaded works', '/glitchDownloads'),
-    ('다운로드 어시스턴트에 위임', 'Delegate downloads to Glitch Assistant', 'downloads'),
-    ('SNI 파편화', 'SNI fragmentation', 'network'),
-    ('인증서 검증 무시', 'Ignore certificate errors', 'network'),
+    ('소설 읽는 중 미리 다운로드', 'Download ahead while reading novels', '/downloads'),
+    ('애니 보는 중 미리 다운로드', 'Download ahead while watching anime', '/downloads'),
+    ('다운로드 작품 정리', 'Downloaded works', '/glitchDownloads'),
+    ('다운로드 어시스턴트에 위임', 'Delegate downloads to Glitch Assistant', '/downloads'),
+    ('SNI 파편화', 'SNI fragmentation', '/general'),
+    ('인증서 검증 무시', 'Ignore certificate errors', '/general'),
     ('WireGuard', 'WireGuard', '/glitchWireguard'),
     ('출구 노드', 'Exit nodes', '/glitchWireguard'),
     ('확장별 출구 노드', 'Exit node per extension', '/glitchExitSources'),
@@ -111,29 +117,69 @@ final settingsIndexGlitch = <SettingsEntry>[
     ('결과 형식', 'Result format', '/glitchAssistant'),
     ('동시 업스케일 수', 'Concurrent upscales', '/glitchAssistant'),
     ('WireGuard 출구 노드', 'WireGuard exit node', '/glitchAssistant'),
-    ('이 기기 이름', 'This device name', '/glitchLiveSync'),
-    ('데이터 사용량', 'Data usage', '/glitchLiveSync'),
-    ('동기화되지 않는 항목', 'Items not synced', '/glitchLiveSync'),
-    ('서버 기준으로 맞추기', 'Match the server', '/glitchLiveSync'),
-    ('이 기기 기준으로 맞추기', 'Match this device', '/glitchLiveSync'),
+    ('이 기기 이름', 'This device name', '/sync'),
+    ('데이터 사용량', 'Data usage', '/sync'),
+    ('동기화되지 않는 항목', 'Items not synced', '/sync'),
+    ('서버 기준으로 맞추기', 'Match the server', '/sync'),
+    ('이 기기 기준으로 맞추기', 'Match this device', '/sync'),
   ])
-    SettingsEntry(
-      title: (l) => l.localeName.startsWith('ko') ? row.$1 : row.$2,
-      subtitle: null,
-      section: (l) {
-        final ko = l.localeName.startsWith('ko');
-        final glitch = ko ? '글리치' : 'Glitch';
-        return switch (row.$3) {
-          '/glitchAssistant' => ko ? '글리치 어시스턴트' : 'Glitch Assistant',
-          '/glitchAiApi' => ko ? '글리치 › AI API' : 'Glitch › AI API',
-          '/glitchModels' => ko ? '글리치 › 모델 설정' : 'Glitch › Model settings',
-          '/glitchLiveSync' => ko ? '라이브싱크' : 'Live Sync',
-          final id when _sections.containsKey(id) =>
-            '$glitch › ${ko ? _sections[id]!.$1 : _sections[id]!.$2}',
-          _ => glitch,
-        };
-      },
-      route: _sections.containsKey(row.$3) ? '/glitchSection' : row.$3,
-      extra: _sections.containsKey(row.$3) ? row.$3 : null,
-    ),
+    if (row.$3 != 'cast' || castSupportedGlitch)
+      SettingsEntry(
+        title: (l) => l.localeName.startsWith('ko') ? row.$1 : row.$2,
+        subtitle: null,
+        alias: switch (row.$2) {
+          'Downloaded works' => (l) => '다운로드한 작품',
+          'Paragraph spacing' => (l) => l.remove_extra_paragraph_spacing,
+          'Page transition' =>
+            (l) => l.localeName.startsWith('ko')
+                ? '왼쪽에서 오른쪽으로 보기 넘김 애니메이션 생략 플립북'
+                : 'Skip left-to-right page animation Flipbook',
+          _ => null,
+        },
+        section: (l) {
+          final ko = l.localeName.startsWith('ko');
+          final glitch = ko ? '글리치' : 'Glitch';
+          return switch (row.$3) {
+            'cast' || 'upscale' || 'upscale-manga' || 'upscale-anime' =>
+              ko ? _sections[row.$3]!.$1 : _sections[row.$3]!.$2,
+            'reader-mode' => '${l.reader} › ${l.reading_mode}',
+            'reader-navigation' => '${l.reader} › ${l.navigation_layout}',
+            '/playerMode' => '${l.player} › ${l.internal_player}',
+            '/novelReaderMode' || '/glitchCustomFonts' => l.novel_reader,
+            'novel-tts' => '${l.novel_reader} › ${l.tts}',
+            '/general' ||
+            '/glitchWireguard' ||
+            '/glitchExitSources' => '${l.general} › ${l.group_network}',
+            'translate' => ko ? 'AI › 번역' : 'AI › Translation',
+            '/glitchAssistant' =>
+              ko ? 'AI › 글리치 어시스턴트' : 'AI › Glitch Assistant',
+            '/glitchAiApi' => 'AI › AI API',
+            '/glitchModels' => ko ? 'AI › 모델 설정' : 'AI › Model settings',
+            '/downloads' || '/glitchDownloads' => l.downloads,
+            '/sync' => ko ? '라이브싱크' : 'Live Sync',
+            'browse' => l.browse,
+            'library' => '${l.general} › ${l.library}',
+            'navigation' => '${l.appearance} › ${l.group_navigation}',
+            final id when _sections.containsKey(id) =>
+              '$glitch › ${ko ? _sections[id]!.$1 : _sections[id]!.$2}',
+            _ => glitch,
+          };
+        },
+        route: switch (row.$3) {
+          'browse' => '/browseS',
+          'library' => '/general',
+          'navigation' => '/appearance',
+          'reader-mode' || 'reader-navigation' => '/readerSettingsSection',
+          'novel-tts' => '/novelReaderMode',
+          final id when _sections.containsKey(id) => '/glitchSection',
+          final path => path,
+        },
+        extra: switch (row.$3) {
+          'reader-mode' => 0,
+          'reader-navigation' => 2,
+          'novel-tts' => 'tts',
+          final id when _sections.containsKey(id) => id,
+          _ => null,
+        },
+      ),
 ];

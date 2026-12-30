@@ -12,7 +12,7 @@ import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as parser;
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_novel_job_glitch.dart';

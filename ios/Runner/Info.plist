@@ -8,10 +8,7 @@
 	<!-- GLITCH -->
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>Scans the QR code another of your devices shows, to sync with it.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Finds your other devices on this network so they can sync with each other.</string>
+	<!-- GLITCH -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

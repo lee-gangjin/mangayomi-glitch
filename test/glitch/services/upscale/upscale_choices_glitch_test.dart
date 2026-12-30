@@ -1,10 +1,43 @@
 // ignore_for_file: no_adjacent_strings_in_list
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_metalfx_glitch.dart';
 
 void main() {
+  test(
+    'player presets reproduce the exact old order, labels and shader passes',
+    () {
+      final archive = ZipDecoder().decodeBytes(
+        File('assets/mangayomi_mpv.zip').readAsBytesSync(),
+      );
+      final names = archive.files.map((file) => file.name).toSet();
+      expect(names, isNot(contains('scripts/init_shader_functions.lua')));
+      final rows = <String>[];
+      for (final preset in VideoUpscaleModeGlitch.presets) {
+        final label = preset.title(false);
+        final shaders = preset.shaders(mobile: false);
+        expect(preset.shaders(mobile: true), shaders);
+        expect(names, containsAll(shaders.map((name) => 'shaders/$name')));
+        expect(VideoUpscaleModeGlitch.fromLegacy(label), preset);
+        rows.add('$label|${shaders.join(";")}');
+      }
+      expect(
+        sha256.convert(utf8.encode(rows.join('\n'))).toString(),
+        '7cc58fa474d7cca402b29990814a6c3aa6f41bda2a52c990b61a36f0b5fa58d7',
+      );
+      expect(
+        VideoUpscaleModeGlitch.fromLegacy('AMD FSR'),
+        VideoUpscaleModeGlitch.fsr,
+      );
+      expect(VideoUpscaleModeGlitch.fromLegacy('custom'), isNull);
+    },
+  );
   test('manga upscale choices keep their stored names and native ids', () {
     expect(
       [
@@ -47,7 +80,7 @@ void main() {
   test('video upscale choices keep their stored names and platforms', () {
     expect(
       [
-        for (final m in VideoUpscaleModeGlitch.values)
+        for (final m in VideoUpscaleModeGlitch.choices(.apple))
           '${m.name}|${m.title(true)}|${m.title(false)}|${m.native}|'
               '${m.shaders(mobile: true).join(',')}|'
               '${m.shaders(mobile: false).join(',')}',
@@ -76,7 +109,13 @@ void main() {
         for (final m in VideoUpscaleModeGlitch.values)
           if (m.planar) m,
       ],
-      [VideoUpscaleModeGlitch.fsr, VideoUpscaleModeGlitch.artcnn],
+      [
+        VideoUpscaleModeGlitch.fsr,
+        VideoUpscaleModeGlitch.artcnn,
+        VideoUpscaleModeGlitch.luma,
+        VideoUpscaleModeGlitch.snapdragon,
+        VideoUpscaleModeGlitch.nvidia,
+      ],
     );
     String names(VideoPlatformGlitch p) =>
         VideoUpscaleModeGlitch.choices(p).map((m) => m.name).join(',');

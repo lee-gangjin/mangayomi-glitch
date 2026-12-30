@@ -2200,23 +2200,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String get merge_library_nav_mobile => 'ادغام ناوبری کتابخانه در موبایل';
 
   @override
-  String get enable_discord_rpc => 'فعال‌سازی Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'مخفی کردن Discord RPC در حالت ناشناس';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'نمایش فصل فعلی در Discord (نیازمند راه‌اندازی مجدد)';
-
-  @override
-  String get rpc_show_title => 'نمایش عنوان فعلی در Discord';
-
-  @override
-  String get rpc_show_cover_image => 'نمایش تصویر جلد فعلی در Discord';
-
-  @override
   String get enable_mpv => 'فعال‌سازی شیدرها / اسکریپت‌های mpv';
 
   @override
@@ -4041,9 +4024,6 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get group_network => 'شبکه';
-
-  @override
-  String get group_discord => 'بخش Discord';
 
   @override
   String invalid_url(String scheme) {

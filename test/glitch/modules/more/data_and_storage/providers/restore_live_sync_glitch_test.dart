@@ -202,12 +202,32 @@ void main() {
 
   testWidgets('a restore that starts parks the outbox', (tester) async {
     await pumpShell(tester);
+    final legacy = SyncPreference(
+      syncId: 1,
+      syncOn: true,
+      hostEnabled: true,
+      server: 'https://legacy.invalid',
+      authToken: 'fixture',
+      autoSyncFrequency: 300,
+    );
+    isar.writeTxnSync(() {
+      isar.syncPreferences.putSync(legacy);
+      isar.changedParts.putSync(
+        ChangedPart(
+          actionType: ActionType.removeItem,
+          data: '{}',
+          clientDate: 1,
+        ),
+      );
+    });
     final path = mangayomiZip('mangayomi_ok.backup');
     await tester.runAsync(
       () => ref.read(doRestoreProvider(path: path, context: ctx).future),
     );
     expect(count('outbox'), 0);
     expect(count('parked'), 1);
+    expect(isar.syncPreferences.getSync(1)?.toJson(), legacy.toJson());
+    expect(isar.changedParts.countSync(), 1);
     expect(journal.getSync('control', 'initialized'), isNull);
     await closeToastsGlitch(tester);
   });

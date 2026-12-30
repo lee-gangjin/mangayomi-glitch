@@ -6,12 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as parser;
-import 'package:mangayomi/glitch/modules/novel/utils/novel_measured_paginator_glitch.dart';
+import 'package:mangayomi/modules/novel/utils/novel_paginator.dart';
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_page_text_scale_glitch.dart';
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart';
 import 'package:html/dom.dart' as dom;
-import 'package:mangayomi/glitch/modules/novel/utils/novel_html_measure_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/utils/novel_pagination_controller_glitch.dart';
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
 
 void main() {
@@ -201,7 +199,11 @@ void main() {
     tester,
   ) async {
     final loader = FontLoader('NovelTest')
-      ..addFont(rootBundle.load('assets/fonts/subfont.ttf'));
+      ..addFont(
+        rootBundle.load(
+          'packages/shiori/assets/fonts/DroidSansFallback/DroidSansFallback.ttf',
+        ),
+      );
     await tester.runAsync(() async {
       await loader.load();
       await Future<void>.delayed(const Duration(milliseconds: 20));

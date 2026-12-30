@@ -72,6 +72,139 @@ void main() {
       ..close();
   }
 
+  test(
+    'anime settings preserve legacy fallback and explicit empty instructions',
+    () {
+      final legacy = AiApiSettingGlitch.fromJson({
+        'manga_instructions': 'legacy',
+      });
+      expect(legacy.animeInstructions, isNull);
+      expect(legacy.subtitleInstructions, 'legacy');
+      expect(legacy.toJson(), isNot(contains('anime_instructions')));
+      for (final text in ['', 'anime', 'a' * 16384]) {
+        final stored = legacy.copyWith(animeInstructions: text).toJson();
+        expect(validAiApiSettingGlitch(stored), isTrue);
+        final read = AiApiSettingGlitch.fromJson(stored);
+        expect(read.subtitleInstructions, text);
+        expect(read.mangaInstructions, 'legacy');
+        expect(
+          read.copyWith(mangaInstructions: 'changed').subtitleInstructions,
+          text,
+        );
+      }
+      for (final value in [null, 42, 'a' * 16385]) {
+        expect(
+          validAiApiSettingGlitch({
+            ...legacy.toJson(),
+            'anime_instructions': value,
+          }),
+          isFalse,
+        );
+      }
+    },
+  );
+
+  for (final provider in aiApiProvidersGlitch) {
+    test(
+      '$provider sends separate media instructions and validates subtitle IDs',
+      () async {
+        var instruction = '', kind = '', duplicate = false, calls = 0;
+        await serve(provider, (request) async {
+          if (request.method == 'GET') {
+            reply(request, {}, status: 404);
+            return;
+          }
+          calls++;
+          final body =
+              jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+          final messages =
+              (body[provider == 'openai' ? 'input' : 'messages'] as List);
+          final system =
+              (provider == 'claude'
+                      ? body['system']
+                      : messages.first['content'])
+                  as String;
+          expect(system, contains('Translation instructions:\n$instruction'));
+          expect(system, contains(kind));
+          expect(system, contains('Return each input id exactly once'));
+          for (final other in [
+            'anime rule',
+            'manga rule',
+            'novel rule',
+          ].where((s) => s != instruction)) {
+            expect(system, isNot(contains(other)));
+          }
+          final content = jsonEncode({
+            'segments': [
+              {'id': 1, 'text': 'second'},
+              {'id': duplicate ? 1 : 0, 'text': 'first'},
+            ],
+          });
+          reply(request, switch (provider) {
+            'openai' => {
+              'status': 'completed',
+              'output': [
+                {
+                  'type': 'message',
+                  'content': [
+                    {'type': 'output_text', 'text': content},
+                  ],
+                },
+              ],
+            },
+            'claude' => {
+              'stop_reason': 'end_turn',
+              'content': [
+                {'type': 'text', 'text': content},
+              ],
+            },
+            _ => {
+              'choices': [
+                {
+                  'finish_reason': 'stop',
+                  'message': {'content': content},
+                },
+              ],
+            },
+          });
+        });
+        const setting = AiApiSettingGlitch(
+          mangaInstructions: 'manga rule',
+          novelInstructions: 'novel rule',
+          animeInstructions: 'anime rule',
+        );
+        for (final (novel, subtitle, rule, subject) in [
+          (false, true, setting.subtitleInstructions, 'video subtitles'),
+          (false, false, setting.mangaInstructions, 'manga speech bubbles'),
+          (true, false, setting.novelInstructions, 'a novel'),
+        ]) {
+          instruction = rule;
+          kind = subject;
+          Future<List<String>> translate() => aiApiTranslateGlitch(
+            provider,
+            ['one', 'two'],
+            key: 'fixture',
+            model: 'fixture',
+            source: 'en',
+            target: 'ko',
+            instructions: rule,
+            base: aiApiEndpointsGlitch[provider],
+            novel: novel,
+            subtitle: subtitle,
+            retryRateLimit: false,
+          );
+          expect(await translate(), ['first', 'second']);
+          if (subtitle) {
+            duplicate = true;
+            await expectLater(translate(), throwsA(isA<HttpException>()));
+            duplicate = false;
+          }
+        }
+        expect(calls, 4);
+      },
+    );
+  }
+
   test('Gemini uses its own endpoint, schema, and redacted errors', () async {
     const setting = AiApiSettingGlitch(
       compatibleUrl: 'https://untrusted.invalid/',

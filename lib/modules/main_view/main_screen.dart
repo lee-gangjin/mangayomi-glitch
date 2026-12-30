@@ -1,5 +1,4 @@
 import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/main_view/tv_back_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart'; // GLITCH
@@ -284,7 +283,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
                         ),
                         bottomNavigationBar: prefersNavRail
                             ? null
-                            : MainMobileBottomNavigation(
+                            : BottomMenuShellGlitch(location: location, child: MainMobileBottomNavigation(
                                 isLongPressed: isLongPressed,
                                 location: location,
                                 currentIndex: currentIndex,
@@ -335,7 +334,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
                                     );
                                   }
                                 },
-                              ).wrapGlitch((bar) => BottomMenuShellGlitch(location: location, child: bar)), // GLITCH
+                              )), // GLITCH
                       ),
                     ),
                   ],

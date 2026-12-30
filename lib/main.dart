@@ -1,3 +1,4 @@
+import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/hls_owner_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
@@ -18,7 +19,7 @@ import 'package:mangayomi/glitch/services/extension_reading_glitch.dart'; // GLI
 import 'package:mangayomi/glitch/modules/widgets/stretch_overscroll_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/download/providers/downloads_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/image_cache_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/reader/decoded_image_budget.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/back_key_up_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/text_field_focus_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/system_bars_glitch.dart'; // GLITCH
@@ -62,15 +63,12 @@ import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/utils/legacy_material.dart';
 import 'package:mangayomi/services/library_updater.dart';
-import 'package:mangayomi/services/sync_server.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 // GLITCH
 import 'package:mangayomi/src/rust/frb_generated.dart';
-import 'package:mangayomi/utils/discord_rpc.dart';
 import 'package:mangayomi/services/crash_native.dart';
 import 'package:mangayomi/services/crash_report.dart';
 import 'package:mangayomi/utils/log/logger.dart';
-import 'package:mangayomi/utils/client_id.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/utils/url_protocol/api.dart';
 import 'package:mangayomi/modules/more/settings/appearance/providers/theme_provider.dart';
@@ -95,7 +93,6 @@ import 'package:mangayomi/modules/widgets/app_ui_scale.dart';
 import 'package:mangayomi/modules/more/settings/appearance/providers/app_ui_scale_state_provider.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/startup_error_hint.dart';
-export 'package:mangayomi/services/discord_rpc.dart' show discordRpc;
 
 void main(List<String> args) async {
   // Zone-level catch-all for anything that slips through both layers
@@ -105,11 +102,10 @@ void main(List<String> args) async {
 
       // Cap the decoded image cache so a large library grid can't fill the
       // default 100 MB ceiling with full-resolution covers and OOM constrained
-      // mobile heaps. Mobile gets a tight 64 MB; desktop keeps 256 MB.
+      // mobile heaps. Mobile gets 96 MB; desktop keeps 256 MB.
       PaintingBinding.instance.imageCache.maximumSizeBytes = isMobile
-          ? 64 << 20
+          ? imageCacheMobileMaxBytesGlitch // GLITCH
           : 256 << 20;
-      configureImageCacheGlitch(); // GLITCH
 
       // Widget-layer errors (build / layout / paint)
       FlutterError.onError = (FlutterErrorDetails details) {
@@ -144,9 +140,8 @@ void main(List<String> args) async {
       // Detect Android TV / leanback so the UI can branch on form factor.
       // No-op on other platforms. See #729.
       await initIsTv();
-      await DuoGlitch.load(); // GLITCH
+      await Future.wait([DuoGlitch.load(), ChromeOptionGlitch.load()]); // GLITCH
       unawaited(AlwaysShowBarsGlitch.load()); // GLITCH
-      await ChromeOptionGlitch.load(); // GLITCH
       // Expensive worker isolates start lazily on first use instead of delaying
       // the first frame.
       if (!isMobile) {
@@ -186,8 +181,7 @@ void main(List<String> args) async {
       // The background work notification's buttons reach the app through
       // this port.
       if (Platform.isAndroid) FlutterForegroundTask.initCommunicationPort();
-      await ExtensionReadingGlitch.load(); // GLITCH
-      await SourceExitGlitch.load(); // GLITCH
+      await Future.wait([ExtensionReadingGlitch.load(), SourceExitGlitch.load()]); // GLITCH
       ownHlsGlitch(); // GLITCH
       runApp(
         startupError != null
@@ -195,7 +189,12 @@ void main(List<String> args) async {
             : ProviderScope(child: MyApp(), retry: (retryCount, error) => null),
       );
       if (startupError == null) unawaited(_postLaunchInit(storage));
-      if (startupError == null) postLaunchGlitch(); // GLITCH
+      if (startupError == null) { // GLITCH
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(getIsolateService.warmUpGlitch());
+        });
+        postLaunchGlitch();
+      }
     },
     (Object error, StackTrace stack) {
       AppLogger.log(
@@ -279,15 +278,8 @@ Future<void> _deleteLegacyHiveCache() async {
 
 Future<void> _postLaunchInit(StorageProvider storage) async {
   await AppLogger.init();
-  // Backfills clientId on rows saved before that field existed. Runs on every
-  // launch rather than gating on a version check - once caught up it's just
-  // six empty indexed lookups, so there's no real cost to checking again.
-  unawaited(backfillMissingClientIds());
+  // GLITCH
   unawaited(_deleteLegacyHiveCache());
-  if (isDesktop && !kDebugMode) {
-    discordRpc = DiscordRPC(applicationId: "1395040506677039157");
-    await discordRpc?.initialize();
-  }
   await storage.deleteBtDirectory();
   await webviewServer();
   // Deferred until after runApp() creates the window: on Windows,
@@ -351,13 +343,11 @@ class _MyAppState extends ConsumerState<MyApp>
       });
     });
 
-    // The scheduled library refresh and auto-sync, when due. They go last and
-    // stay quiet: launch is already busy, and these walk data or hit network.
+    // GLITCH
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future.delayed(const Duration(seconds: 5), () {
         if (!mounted) return;
         unawaited(_autoUpdateLibrary());
-        unawaited(autoSyncIfDue(ref));
       });
     });
 
@@ -392,6 +382,7 @@ class _MyAppState extends ConsumerState<MyApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) unawaited(resumeHlsGlitch()); // GLITCH
     // iOS takes the app switcher's preview as the app goes inactive.
     if (Platform.isIOS) {
       final obscured = state != AppLifecycleState.resumed;
@@ -428,7 +419,6 @@ class _MyAppState extends ConsumerState<MyApp>
       // never run one. The interval check makes this a no-op the rest of the
       // time.
       unawaited(_autoUpdateLibrary());
-      unawaited(autoSyncIfDue(ref));
       unawaited(DownloadsGlitch.start(ref)); // GLITCH
     }
   }
@@ -576,7 +566,6 @@ class _MyAppState extends ConsumerState<MyApp>
     }
     // GLITCH
     _linkSubscription?.cancel();
-    discordRpc?.destroy();
     stopwebviewServer();
     AppLogger.dispose();
     super.dispose();

@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart'; // GLITCH
 import 'package:mangayomi/eval/model/m_pages.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';

@@ -4,12 +4,11 @@ import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart'; // 
 import 'package:mangayomi/glitch/modules/main_view/duo_chrome_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/exit_sources_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/wireguard_screen_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/webview/webview_exit_gate_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/router/shell_hero_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/custom_fonts_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/router/route_extra_codec_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/library/providers/library_activity_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/library/providers/isar_providers.dart' show libraryActivityGlitchProvider; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/assistant_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/ai_api_screen_glitch.dart'; // GLITCH
@@ -61,8 +60,6 @@ import 'package:mangayomi/modules/updates/updates_screen.dart';
 import 'package:mangayomi/modules/more/categories/categories_screen.dart';
 import 'package:mangayomi/modules/more/settings/downloads/downloads_screen.dart';
 import 'package:mangayomi/modules/more/settings/player/player_screen.dart';
-import 'package:mangayomi/modules/more/settings/sync/device_sync/device_sync_screen.dart';
-import 'package:mangayomi/modules/more/settings/sync/sync.dart';
 import 'package:mangayomi/modules/more/settings/track/track.dart';
 import 'package:mangayomi/modules/more/settings/track/manage_trackers/manage_trackers.dart';
 import 'package:mangayomi/modules/more/settings/track/manage_trackers/tracking_detail.dart';
@@ -278,11 +275,24 @@ class RouterNotifier extends ChangeNotifier {
       builder: (itemType) => ExtensionsLang(itemType: itemType),
     ),
     _genericRoute(name: "settings", child: const SettingsScreen()),
-    _genericRoute(name: "glitch", child: const GlitchSettingsScreen()),
+    GoRoute(name: "glitch", path: "/glitch", redirect: (_, _) => "/general"),
     // GLITCH
     _genericRoute(name: "glitchModels", child: const ModelSettingsScreenGlitch()),
-    _genericRoute(name: "glitchLiveSync", child: const LiveSyncScreenGlitch()),
-    _genericRoute<String>(name: "glitchSection", builder: (id) => GlitchSectionScreenGlitch(id)), // GLITCH
+    GoRoute(name: "glitchLiveSync", path: "/glitchLiveSync", redirect: (_, _) => "/sync"), // GLITCH
+    _genericRoute<String>( // GLITCH
+      name: "glitchSection",
+      builder: (id) => switch (id) {
+        'browse' => const BrowseSScreen(),
+        'library' => const GeneralScreen(),
+        'navigation' => const AppearanceScreen(),
+        'network' => const GeneralScreen(),
+        'reader' => const ReaderScreen(),
+        'player' => const PlayerScreen(),
+        'novel' => const NovelReaderScreen(),
+        'downloads' => const DownloadsScreen(), // GLITCH
+        _ => GlitchSectionScreenGlitch(id),
+      },
+    ),
     _genericRoute(name: "glitchAssistant", child: const GlitchAssistantScreen()), // GLITCH
     _genericRoute(name: "glitchAiApi", child: const AiApiScreenGlitch()), // GLITCH
     _genericRoute(name: "glitchCustomFonts", child: const CustomFontsScreenGlitch()), // GLITCH
@@ -303,8 +313,8 @@ class RouterNotifier extends ChangeNotifier {
     _genericRoute(name: "errorReports", child: const ErrorReportsScreen()),
     _genericRoute(name: "openSourceLicenses", child: const LicensesScreen()),
     _genericRoute(name: "track", child: const TrackScreen()),
-    _genericRoute(name: "sync", child: const SyncScreen()),
-    _genericRoute(name: "deviceSync", child: const DeviceSyncScreen()),
+    _genericRoute(name: "sync", child: const LiveSyncScreenGlitch()), // GLITCH
+    GoRoute(name: "deviceSync", path: "/deviceSync", redirect: (_, _) => "/sync"), // GLITCH
     _genericRoute<ItemType>(
       name: "sourceFilter",
       builder: (itemType) => SourcesFilterScreen(itemType: itemType),
@@ -312,7 +322,7 @@ class RouterNotifier extends ChangeNotifier {
     _genericRoute(name: "downloadQueue", child: const DownloadQueueScreen()),
     _genericRoute<Map<String, dynamic>>(
       name: "mangawebview",
-      builder: (data) => MangaWebView(url: data["url"]!, title: data['title']!).wrapGlitch((child) => WebviewExitGateGlitch(data: data, child: child)), // GLITCH
+      builder: (data) => WebviewExitGateGlitch(data: data, child: MangaWebView(url: data["url"]!, title: data['title']!)), // GLITCH
     ),
     _genericRoute<(bool, int)>(
       name: "categories",
@@ -326,7 +336,7 @@ class RouterNotifier extends ChangeNotifier {
       builder: (index) =>
           ReaderScreen(section: ReaderSettingsSection.values[index]),
     ),
-    _genericRoute(name: "novelReaderMode", child: const NovelReaderScreen()),
+    _genericRoute<Object?>(name: "novelReaderMode", builder: (tab) => NovelReaderScreen(openTts: tab == 'tts')), // GLITCH
     _genericRoute(name: "browseS", child: const BrowseSScreen()),
     _genericRoute(name: "SourceRepositories", child: const SourceRepositories(itemType: ItemType.manga)), // GLITCH
     _genericRoute(name: "downloads", child: const DownloadsScreen()),

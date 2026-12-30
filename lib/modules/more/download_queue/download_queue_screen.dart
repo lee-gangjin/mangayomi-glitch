@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import '../../../glitch/modules/more/download_queue/download_status_glitch.dart'; // GLITCH
 import '../../../glitch/modules/more/download_queue/pretranslate_queue_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -49,11 +48,11 @@ class _DownloadQueueScreenState extends ConsumerState<DownloadQueueScreen> {
                     )
                   : null,
             ),
-            body: ShioriEmptyState(
+            body: PretranslateQueueGlitch(empty: ShioriEmptyState(
               icon: Symbols.download_done_rounded,
               title: l10n.no_downloads,
               compact: true,
-            ).wrapGlitch((child) => PretranslateQueueGlitch(empty: child)), // GLITCH
+            )), // GLITCH
           );
         }
         // Filter out orphaned downloads (chapter or manga deleted) and auto-
@@ -84,11 +83,11 @@ class _DownloadQueueScreenState extends ConsumerState<DownloadQueueScreen> {
                     )
                   : null,
             ),
-            body: ShioriEmptyState(
+            body: PretranslateQueueGlitch(empty: ShioriEmptyState(
               icon: Symbols.download_done_rounded,
               title: l10n.no_downloads,
               compact: true,
-            ).wrapGlitch((child) => PretranslateQueueGlitch(empty: child)), // GLITCH
+            )), // GLITCH
           );
         }
         final entries = DownloadQueueOrder.sorted(valid);
@@ -215,7 +214,7 @@ class _DownloadQueueScreenState extends ConsumerState<DownloadQueueScreen> {
                             ),
                           ),
                         ),
-                        Text(
+                        DownloadStatusGlitch(id: element.id, child: Text(
                           failed
                               ? l10n.download_failed
                               : '${(progress * 100).round()} %',
@@ -225,7 +224,7 @@ class _DownloadQueueScreenState extends ConsumerState<DownloadQueueScreen> {
                                 : tokens.color.fgMuted,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
-                        ).wrapGlitch((child) => DownloadStatusGlitch(id: element.id, child: child)), // GLITCH
+                        )), // GLITCH
                       ],
                     ),
                     Text(

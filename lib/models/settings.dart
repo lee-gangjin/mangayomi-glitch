@@ -403,16 +403,6 @@ class Settings {
   /// leaves it to the system.
   int? readerScreenBrightness;
 
-  bool? enableDiscordRpc;
-
-  bool? hideDiscordRpcInIncognito;
-
-  bool? rpcShowReadingWatchingProgress;
-
-  bool? rpcShowTitle;
-
-  bool? rpcShowCoverImage;
-
   bool? useMpvConfig;
 
   @enumerated
@@ -737,11 +727,6 @@ class Settings {
     this.volumeKeysInverted = false,
     this.readerOrientation = 0,
     this.readerScreenBrightness = -1,
-    this.enableDiscordRpc = true,
-    this.hideDiscordRpcInIncognito = true,
-    this.rpcShowReadingWatchingProgress = true,
-    this.rpcShowTitle = true,
-    this.rpcShowCoverImage = true,
     this.useMpvConfig = true,
     this.debandingType = DebandingType.none,
     this.enableGpuNext = false,
@@ -1122,11 +1107,6 @@ class Settings {
     volumeKeysInverted = json['volumeKeysInverted'] ?? false;
     readerOrientation = json['readerOrientation'] ?? 0;
     readerScreenBrightness = json['readerScreenBrightness'] ?? -1;
-    enableDiscordRpc = json['enableDiscordRpc'];
-    hideDiscordRpcInIncognito = json['hideDiscordRpcInIncognito'];
-    rpcShowReadingWatchingProgress = json['rpcShowReadingWatchingProgress'];
-    rpcShowTitle = json['rpcShowTitle'];
-    rpcShowCoverImage = json['rpcShowCoverImage'];
     useMpvConfig = json['useMpvConfig'];
     debandingType =
         DebandingType.values[json['debandingType'] ?? DebandingType.none.index];
@@ -1416,11 +1396,6 @@ class Settings {
     'volumeKeysInverted': volumeKeysInverted,
     'readerOrientation': readerOrientation,
     'readerScreenBrightness': readerScreenBrightness,
-    'enableDiscordRpc': enableDiscordRpc,
-    'hideDiscordRpcInIncognito': hideDiscordRpcInIncognito,
-    'rpcShowReadingWatchingProgress': rpcShowReadingWatchingProgress,
-    'rpcShowTitle': rpcShowTitle,
-    'rpcShowCoverImage': rpcShowCoverImage,
     'useMpvConfig': useMpvConfig,
     'debandingType': debandingType.index,
     'enableGpuNext': enableGpuNext,

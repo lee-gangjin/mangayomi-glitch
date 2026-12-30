@@ -1,7 +1,7 @@
 part of '../../../modules/novel/novel_reader_view.dart';
 
 mixin _NovelSequenceTtsGlitch
-    on ReaderSequence<_NovelSequenceEntryGlitch>, _NovelTtsAwayGlitch {
+    on ReaderSequence<_NovelSequenceEntry>, _NovelTtsAwayGlitch {
   List<RenderParagraph> paragraphs(int id, int part);
   String normalized(String text);
 

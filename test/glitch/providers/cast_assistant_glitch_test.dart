@@ -10,8 +10,10 @@ void main() {
   test('delegation switch persists per device and is backed up', () async {
     final directory = await Directory.systemTemp.createTemp('cast-assistant-');
     final file = File('${directory.path}/glitch_cast_assistant');
+    final originalFile = CastAssistantGlitch.store.file;
     CastAssistantGlitch.store.file = () async => file;
     addTearDown(() async {
+      CastAssistantGlitch.store.file = originalFile;
       CastAssistantGlitch.store.current = false;
       await directory.delete(recursive: true);
     });
@@ -22,6 +24,11 @@ void main() {
     expect(CastAssistantGlitch.current, true);
     expect(await file.readAsString(), 'true');
     expect(container.read(castAssistantProviderGlitch).value, true);
+    CastAssistantGlitch.store.current = false;
+    await CastAssistantGlitch.store.reload();
+    final restarted = ProviderContainer();
+    addTearDown(restarted.dispose);
+    expect(await restarted.read(castAssistantProviderGlitch.future), isTrue);
     expect(glitchBackupFilesGlitch, contains('glitch_cast_assistant'));
   });
 }

@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_download_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_menu_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -67,7 +66,7 @@ class TvDetailEpisodesPanel extends StatelessWidget {
                     itemCount: episodes.length,
                     itemBuilder: (context, i) {
                       final ep = episodes[i];
-                      return TvDetailEpisodeRow(
+                      return TvEpisodeDownloadRowGlitch(key: ValueKey(ep.id), chapter: ep, enabled: downloadsGlitch, child: TvDetailEpisodeRow(
                         accent: accent,
                         episode: ep,
                         index: i,
@@ -75,7 +74,7 @@ class TvDetailEpisodesPanel extends StatelessWidget {
                         onOpen: () => onOpen(ep),
                         onMenuGlitch: onMenuGlitch == null ? null : () => onMenuGlitch!(ep), // GLITCH
                         onExitLeft: onExitLeft,
-                      ).wrapGlitch((child) => TvEpisodeDownloadRowGlitch(key: ValueKey(ep.id), chapter: ep, enabled: downloadsGlitch, child: child)); // GLITCH
+                      )); // GLITCH
                     },
                   ),
                 ),

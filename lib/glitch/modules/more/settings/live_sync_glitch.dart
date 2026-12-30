@@ -424,7 +424,7 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
           ref.read(liveSyncAccountProviderGlitch).session?.server ??
           _server.text;
       if (!await launchUrl(
-        Uri.parse(normalizeLiveSyncServerGlitch(server)),
+        Uri.parse(liveSyncTransportServerGlitch(server)),
         mode: LaunchMode.externalApplication,
       )) {
         throw const LiveSyncErrorGlitch('request_failed');
@@ -676,7 +676,7 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
                     ? (sync.connected
                           ? tr('연결됨', 'Connected')
                           : tr('연결 대기', 'Waiting for connection'))
-                    : tr('기존 동기화 사용', 'Using existing sync settings'),
+                    : null,
                 value: state.liveSelected,
                 onChanged: enabled && (session != null || state.liveSelected)
                     ? _selectLive
@@ -776,7 +776,12 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    errorText(state.error!),
+                    session != null && state.error == 'https_required'
+                        ? tr(
+                            'HTTP 연결이 차단되었습니다. 로그아웃 후 HTTPS 주소로 다시 로그인하세요.',
+                            'HTTP is blocked. Sign out and sign in again using HTTPS.',
+                          )
+                        : errorText(state.error!),
                     style: TextStyle(
                       color: context.shiori.color.error.foreground,
                     ),
@@ -797,11 +802,9 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
                   decoration: InputDecoration(
                     labelText: tr('서버 주소', 'Server address'),
                     hintText: defaultLiveSyncServerGlitch,
-                    helperText: isInsecureLiveSyncServerGlitch(_server.text)
-                        ? tr(
-                            '패스키 로그인은 HTTPS 서버 전용.',
-                            'Passkey sign-in: HTTPS servers only.',
-                          )
+                    errorText:
+                        Uri.tryParse(_server.text.trim())?.scheme == 'http'
+                        ? errorText('https_required')
                         : null,
                   ),
                 ),

@@ -2,9 +2,6 @@ import 'package:html/dom.dart';
 import 'package:pseudom/pseudom.dart' as pseudom;
 import 'package:mangayomi/utils/reg_exp_matcher.dart';
 import 'package:xpath_selector_html_parser/xpath_selector_html_parser.dart';
-part '../../glitch/utils/dom_selector_cache_glitch.dart'; // GLITCH
-part '../../glitch/utils/dom_xpath_glitch.dart'; // GLITCH
-part '../../glitch/utils/dom_attr_glitch.dart'; // GLITCH
 
 void _initPseudoSelector() {
   (int, int) parseNth(String arg) {
@@ -92,19 +89,17 @@ void _initPseudoSelector() {
   bool has(Element element, String? args) {
     if (args == null) return false;
     final parent = element.parent;
-    final res = parent == null
-        ? false
-        : pseudom.parse(args).selectFirst(parent) == element;
-    return res ? res : pseudom.parse(args).selectFirst(element) != null;
+    final parsed = pseudom.parse(args);
+    final res = parent == null ? false : parsed.selectFirst(parent) == element;
+    return res ? res : parsed.selectFirst(element) != null;
   }
 
   bool inot(Element element, String? args) {
     if (args == null) return false;
     final parent = element.parent;
-    final res = parent == null
-        ? false
-        : pseudom.parse(args).selectFirst(parent) != element;
-    return res ? res : pseudom.parse(args).selectFirst(element) == null;
+    final parsed = pseudom.parse(args);
+    final res = parent == null ? false : parsed.selectFirst(parent) != element;
+    return res ? res : parsed.selectFirst(element) == null;
   }
 
   bool contains(Element element, String? args) {
@@ -317,23 +312,12 @@ extension DocumentExtension on Document? {
     final dom = this?.documentElement;
     if (dom == null) return null;
     return xpathFirstGlitch(dom, xpath); // GLITCH
-    // ignore: dead_code
-    var htmlXPath = HtmlXPath.node(dom);
-    var query = htmlXPath.query(xpath);
-    return query.attr;
   }
 
   List<String> xpath(String xpath) {
     final dom = this?.documentElement;
     if (dom == null) return [];
     return xpathGlitch(dom, xpath); // GLITCH
-    // ignore: dead_code
-    var htmlXPath = HtmlXPath.node(dom);
-    var query = htmlXPath.query(xpath);
-    if (query.nodes.length > 1) {
-      return query.attrs.map((e) => e!.trim()).toList();
-    }
-    return [];
   }
 
   String? attr(String attribute) {
@@ -356,21 +340,10 @@ extension ElementtExtension on Element {
 
   String? xpathFirst(String xpath) {
     return xpathFirstGlitch(this, xpath); // GLITCH
-    // ignore: dead_code
-    var htmlXPath = HtmlXPath.node(this);
-    var query = htmlXPath.query(xpath);
-    return query.attr;
   }
 
   List<String> xpath(String xpath) {
     return xpathGlitch(this, xpath); // GLITCH
-    // ignore: dead_code
-    var htmlXPath = HtmlXPath.node(this);
-    var query = htmlXPath.query(xpath);
-    if (query.nodes.length > 1) {
-      return query.attrs.map((e) => e!.trim()).toList();
-    }
-    return [];
   }
 
   Element? selectFirst(String selector) {
@@ -396,8 +369,6 @@ extension ElementtExtension on Element {
   String? get getSrc {
     try {
       return attrValueGlitch(regSrcMatcher(outerHtml)); // GLITCH
-      // ignore: dead_code
-      return regSrcMatcher(outerHtml);
     } catch (e) {
       return null;
     }
@@ -406,8 +377,6 @@ extension ElementtExtension on Element {
   String? get getImg {
     try {
       return attrValueGlitch(regImgMatcher(outerHtml)); // GLITCH
-      // ignore: dead_code
-      return regImgMatcher(outerHtml);
     } catch (e) {
       return null;
     }
@@ -416,8 +385,6 @@ extension ElementtExtension on Element {
   String? get getHref {
     try {
       return attrValueGlitch(regHrefMatcher(outerHtml)); // GLITCH
-      // ignore: dead_code
-      return regHrefMatcher(outerHtml);
     } catch (e) {
       return null;
     }
@@ -426,10 +393,46 @@ extension ElementtExtension on Element {
   String? get getDataSrc {
     try {
       return attrValueGlitch(regDataSrcMatcher(outerHtml)); // GLITCH
-      // ignore: dead_code
-      return regDataSrcMatcher(outerHtml);
     } catch (e) {
       return null;
     }
   }
 }
+
+// GLITCH
+bool _pseudoReadyGlitch = false;
+final _selectorCacheGlitch = <String, pseudom.SelectorGroups>{};
+
+pseudom.SelectorGroups selectorGlitch(String selector) {
+  if (!_pseudoReadyGlitch) {
+    _initPseudoSelector();
+    _pseudoReadyGlitch = true;
+  }
+  if (_selectorCacheGlitch.length > 512) _selectorCacheGlitch.clear();
+  return _selectorCacheGlitch.putIfAbsent(
+    selector,
+    () => pseudom.parse(_fixSelector(selector)),
+  );
+}
+
+final _bareAttributeTestGlitch = RegExp(r'@([\w:-]+)(?=\s*(?:\]|and\b|or\b))');
+
+String xpathExpressionGlitch(String xpath) => xpath.replaceAllMapped(
+  _bareAttributeTestGlitch,
+  (m) => "@${m[1]}!='\u0000'",
+);
+
+List<String> xpathGlitch(Element element, String xpath) => [
+  for (final value in HtmlXPath.node(
+    element,
+  ).query(xpathExpressionGlitch(xpath)).attrs)
+    if (value != null) value.trim(),
+];
+
+String? xpathFirstGlitch(Element element, String xpath) =>
+    HtmlXPath.node(element).query(xpathExpressionGlitch(xpath)).attr;
+
+String attrValueGlitch(String serialized) => serialized
+    .replaceAll('&quot;', '"')
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&amp;', '&');

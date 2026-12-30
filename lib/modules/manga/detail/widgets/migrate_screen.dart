@@ -1,6 +1,5 @@
 import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/dpad_scroll_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -75,7 +74,7 @@ class _MigrationScreenScreenState extends ConsumerState<MigrationScreen> {
         ? _query
         : widget.manga.name ?? widget.manga.author ?? "";
 
-    return Scaffold(
+    return DpadScrollGlitch(child: Scaffold(
       appBar: AppBar(
         title: Text(
           widget.trackSearch == null ? l10n.migrate : l10n.track_library_add,
@@ -130,7 +129,7 @@ class _MigrationScreenScreenState extends ConsumerState<MigrationScreen> {
               },
             )
           : Container(),
-    ).wrapGlitch((child) => DpadScrollGlitch(child: child)); // GLITCH
+    )); // GLITCH
   }
 
   @override

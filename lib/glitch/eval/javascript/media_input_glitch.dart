@@ -21,6 +21,7 @@ void registerMediaInputGlitch(JavascriptRuntime runtime) {
     }
   });
   runtime.evaluate('''
+const supportsHlsAudioDownload = true;
 async function createHlsPlaylistUrl(url, playlists, headersByOrigin = {}) {
   return await sendMessage("createHlsPlaylistUrl", JSON.stringify([url, playlists, headersByOrigin]));
 }

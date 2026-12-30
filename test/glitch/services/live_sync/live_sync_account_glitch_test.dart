@@ -767,6 +767,129 @@ void main() {
     });
   }
 
+  test('HTTP credentials stay local even for a saved server', () async {
+    const server = 'http://192.168.0.10:55441';
+    final saved = jsonEncode({'server': server, 'session': session()});
+    var requests = 0;
+    final api = LiveSyncApiGlitch(
+      MockClient((_) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        liveSyncStoreProviderGlitch.overrideWithValue(
+          LiveSyncStoreGlitch(
+            read: () async => saved,
+            readMode: () async => true,
+            write: (_) async => fail('Account changed'),
+            writeMode: (_) async => fail('Mode changed'),
+          ),
+        ),
+        liveSyncApiProviderGlitch.overrideWithValue(api),
+      ],
+    );
+    addTearDown(container.dispose);
+    final account = container.read(liveSyncAccountProviderGlitch.notifier);
+    await account.ready;
+    await account.refreshDevices();
+    final state = container.read(liveSyncAccountProviderGlitch);
+    expect(state.session!.server, server);
+    expect(state.liveSelected, isTrue);
+    expect(state.error, 'https_required');
+    await expectLater(
+      api.request(server, 'push', token: 'fixture'),
+      throwsA(isA<LiveSyncErrorGlitch>()),
+    );
+    expect(requests, 0);
+  });
+
+  testWidgets(
+    'saved HTTP session can sign out locally and reconnect over HTTPS',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(600, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      String? saved = jsonEncode({
+        'server': 'http://sync.example',
+        'session': session(),
+      });
+      final requests = <http.Request>[];
+      final api = LiveSyncApiGlitch(
+        MockClient((request) async {
+          requests.add(request);
+          return http.Response(
+            jsonEncode(switch (request.url.pathSegments.last) {
+              'info' => {
+                'protocol': 3,
+                'capabilities': ['accounts', 'sync_v3'],
+              },
+              'login' => {
+                ...session(),
+                'access_token': 'new-access',
+                'refresh_token': 'new-refresh',
+              },
+              'devices' => {'devices': []},
+              'summary' => {
+                'library_works': 0,
+                'synced_chapters': 0,
+                'read_chapters': 0,
+              },
+              _ => {},
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            liveSyncDeviceNameProviderGlitch.overrideWith(
+              _DeviceNameForTest.new,
+            ),
+            liveSyncApiProviderGlitch.overrideWithValue(api),
+            liveSyncStoreProviderGlitch.overrideWithValue(
+              LiveSyncStoreGlitch(
+                read: () async => saved,
+                write: (value) async => saved = value,
+                readMode: () async => false,
+                writeMode: (_) async => fail('Mode changed'),
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: LiveSyncScreenGlitch()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('HTTP is blocked'), findsOneWidget);
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      expect(jsonDecode(saved!)['session'], isNull);
+      expect(requests, isEmpty);
+      expect(find.textContaining('Signed out locally'), findsOneWidget);
+      expect(find.text('HTTPS required'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextField).first,
+        'https://sync.example',
+      );
+      await tester.enterText(find.byType(TextField).last, 'fixture');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      expect(jsonDecode(saved!)['server'], 'https://sync.example');
+      expect(saved, contains('new-access'));
+      expect(find.text('Sign out'), findsOneWidget);
+      for (final request in requests) {
+        expect(request.url.origin, 'https://sync.example');
+        expect(
+          request.url.pathSegments.last,
+          isIn(['info', 'login', 'devices', 'summary']),
+        );
+        expect(request.headers['authorization'], isNot(contains('access-A')));
+        expect(request.body, isNot(contains('refresh-A')));
+      }
+    },
+  );
+
   test(
     'HTTP and HTTPS origins; reject credentials, paths and incompatible server',
     () async {
@@ -969,7 +1092,7 @@ void main() {
     },
   );
 
-  test('login, secure persistence, exclusive legacy lease, account change, revoke and logout', () async {
+  test('login, secure persistence, explicit Live Sync selection, account change, revoke and logout', () async {
     String? stored;
     bool live = false;
     var activeAccount = 'A';
@@ -1018,13 +1141,7 @@ void main() {
     addTearDown(container.dispose);
     final account = container.read(liveSyncAccountProviderGlitch.notifier);
     await account.ready;
-    expect(await account.beginLegacy(), isTrue);
-    expect(await account.beginLegacy(), isFalse);
-    final selecting = account.selectLive(true);
-    await pumpEventQueue();
-    expect(container.read(liveSyncAccountProviderGlitch).error, isNull);
-    account.endLegacy();
-    await selecting;
+    await account.selectLive(true);
     expect(container.read(liveSyncAccountProviderGlitch).error, 'unauthorized');
     await account.login(
       'https://sync.example/',
@@ -1040,12 +1157,9 @@ void main() {
       '["https://sync.example","A","device-A"]',
     );
     expect(live, isFalse);
-    expect(await account.beginLegacy(), isTrue);
-    account.endLegacy();
     await account.selectLive(true);
     expect(container.read(liveSyncAccountProviderGlitch).error, isNull);
     expect(live, isTrue);
-    expect(await account.beginLegacy(), isFalse);
     await account.login('https://other.example', 'b@example.com', 'x', 'phone');
     expect(container.read(liveSyncAccountProviderGlitch).error, 'logout_first');
     expect(paths.length, 3);
@@ -1067,7 +1181,7 @@ void main() {
     );
   });
 
-  test('persisted live mode blocks legacy; refresh is single flight and revoked session is cleared', () async {
+  test('refresh is single flight and revoked session is cleared', () async {
     String? stored = jsonEncode({
       'server': 'https://sync.example',
       'session': session(expired: true),
@@ -1111,7 +1225,6 @@ void main() {
     addTearDown(container.dispose);
     final account = container.read(liveSyncAccountProviderGlitch.notifier);
     await account.ready;
-    expect(await account.beginLegacy(), isFalse);
     final first = account.refreshDevices();
     await Future<void>.delayed(Duration.zero);
     await account.refreshDevices();
@@ -1122,13 +1235,11 @@ void main() {
     await account.refreshDevices();
     expect(container.read(liveSyncAccountProviderGlitch).session, isNull);
     expect(container.read(liveSyncAccountProviderGlitch).liveSelected, isTrue);
-    expect(await account.beginLegacy(), isFalse);
     await account.selectLive(false);
-    expect(await account.beginLegacy(), isTrue);
-    account.endLegacy();
+    expect(container.read(liveSyncAccountProviderGlitch).liveSelected, isFalse);
   });
 
-  test('secure storage failure leaves legacy sync available and never stores tokens in plaintext', () async {
+  test('secure storage failure never stores tokens in plaintext', () async {
     final paths = <String>[];
     bool failRead = true;
     final container = ProviderContainer(
@@ -1168,8 +1279,6 @@ void main() {
     addTearDown(container.dispose);
     final account = container.read(liveSyncAccountProviderGlitch.notifier);
     await account.ready;
-    expect(await account.beginLegacy(), isTrue);
-    account.endLegacy();
     await account.login('https://sync.example', 'a', 'b', 'c');
     expect(paths, isEmpty);
     failRead = false;
@@ -1335,7 +1444,6 @@ void main() {
       addTearDown(container.dispose);
       final account = container.read(liveSyncAccountProviderGlitch.notifier);
       await account.ready;
-      expect(await account.beginLegacy(), isFalse);
       modeError = false;
       await account.refreshDevices();
       expect(

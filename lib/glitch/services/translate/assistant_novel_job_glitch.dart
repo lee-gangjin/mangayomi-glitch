@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_translate_glitch.dart';

@@ -1,3 +1,6 @@
+// GLITCH
+import 'package:mangayomi/glitch/modules/more/settings/downloaded_works_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/download_assistant_tile_glitch.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -61,6 +64,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   }
                 },
               ),
+              const DownloadedWorksTileGlitch(), // GLITCH
               ShioriSwitchRow(
                 title: l10n.only_on_wifi,
                 value: onlyOnWifiState,
@@ -108,6 +112,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
           ShioriSettingsGroup(
             title: l10n.download_queue,
             children: [
+              const DownloadAssistantTileGlitch(), // GLITCH
               ShioriSwitchRow(
                 title: l10n.allow_concurrent_downloads,
                 subtitle: l10n.allow_concurrent_downloads_subtitle,

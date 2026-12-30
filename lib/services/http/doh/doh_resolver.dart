@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
-part '../../../glitch/services/http/doh_cache_glitch.dart'; // GLITCH
 
 /// Cache entry with dynamic TTL
 class _CacheEntry {
@@ -61,19 +60,13 @@ class DoHResolver {
       return [];
     }
 
-    if (dohCachedGlitch('$host:${provider.id}') case final ips?) return ips; // GLITCH
-    // Rate limiting check
+    // GLITCH
+    final cacheKey = '$host:${provider.id}';
+    final cached = _cache[cacheKey];
+    if (cached != null && !cached.isExpired) return cached.ips;
     if (!_checkRateLimit(host)) {
       _log('Rate limit exceeded for $host', isError: true);
       return [];
-    }
-
-    // Check cache first (cache key includes both host and provider)
-    final cacheKey = '$host:${provider.id}';
-    final cached = _cache[cacheKey];
-    if (cached != null && !cached.isExpired) {
-      _log('Cache hit for $host on ${provider.name}');
-      return cached.ips;
     }
 
     try {
@@ -309,4 +302,17 @@ class DoHResolver {
       }
     }
   }
+}
+
+// GLITCH
+List<String>? dohCachedGlitch(String key) {
+  final entry = DoHResolver._cache[key];
+  return entry == null || entry.isExpired ? null : entry.ips;
+}
+
+List<String> dohRememberGlitch(String key, List<String> ips) {
+  if (ips.isEmpty) {
+    DoHResolver._cache[key] = _CacheEntry(const [], DateTime.now(), ttl: 5);
+  }
+  return ips;
 }

@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/novel_font_options_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -371,6 +373,7 @@ class _ReaderSettingsTabState extends ConsumerState<ReaderSettingsTab> {
             ),
           ],
 
+          PageTransitionRowGlitch(mode: _readerMode ?? ReaderMode.ltr, novel: true), // GLITCH
           if (_readerMode == null || !_readerMode!.isContinuous) ...[
             Builder(
               builder: (context) {
@@ -465,6 +468,7 @@ class _ReaderSettingsTabState extends ConsumerState<ReaderSettingsTab> {
               },
             ),
           ],
+          if (widget.readerController != null) const NovelDefaultsTilesGlitch(), // GLITCH
         ],
       ),
     );

@@ -7,13 +7,12 @@ import 'package:mangayomi/utils/localized_message.dart';
 /// What the app can be busy with while it is off screen.
 enum BackgroundWorkKind {
   libraryUpdate,
-  restore,
-  sync;
+  restore; // GLITCH
 
   /// The notification button stopping this work, if it can be stopped.
   String? get stopAction => switch (this) {
     libraryUpdate => 'stop_library_update',
-    restore || sync => null,
+    restore => null,
   };
 }
 
@@ -142,7 +141,7 @@ abstract final class BackgroundWork {
 String _label(AppLocalizations l10n, BackgroundWorkKind kind) => switch (kind) {
   BackgroundWorkKind.libraryUpdate => l10n.background_updating_library,
   BackgroundWorkKind.restore => l10n.background_restoring,
-  BackgroundWorkKind.sync => l10n.background_syncing,
+  // GLITCH
 };
 
 /// The notification's title: what is going on, every kind of it.

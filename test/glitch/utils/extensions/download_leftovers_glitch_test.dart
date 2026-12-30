@@ -10,7 +10,9 @@ void main() {
     addTearDown(() => series.delete(recursive: true));
     const name = 'Episode 1';
     for (final tail in [
+      '.mkv',
       '.mp4.complete-glitch',
+      '.mp4.complete-glitch.part',
       '.mp4.part',
       '.mp4.part.meta-glitch',
     ]) {

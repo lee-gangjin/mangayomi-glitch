@@ -7,7 +7,7 @@ part 'backup_password_fallback.g.dart';
 /// Linux systems with no keyring service (gnome-keyring / kwallet) running.
 ///
 /// Deliberately kept as its own collection, separate from [Settings]:
-/// [Settings] always syncs to other devices (see sync_server.dart), and this
+/// [Settings] can sync to other devices, and this
 /// collection must never be swept up in that - it's local-device-only,
 /// opt-in, and only ever populated after the user has explicitly
 /// acknowledged storing it unencrypted.

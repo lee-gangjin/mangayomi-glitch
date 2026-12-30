@@ -1,15 +1,16 @@
+import 'package:mangayomi/utils/log/logger.dart';
+
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
-import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/services/update_errors_provider.dart';
-import 'package:mangayomi/utils/log/logger.dart';
 import 'package:path_provider/path_provider.dart';
+
+export 'package:mangayomi/services/library_updater.dart'
+    show runLibraryUpdateGlitch;
 
 const libraryUpdateConcurrencyChoicesGlitch = <int>[1, 2, 3, 4, 5];
 const libraryUpdateConcurrencyDefaultGlitch = 3;
@@ -213,75 +214,3 @@ final libraryUpdateConfigGlitchProvider =
       LibraryUpdateConfigNotifierGlitch,
       LibraryUpdateConfigGlitch
     >(LibraryUpdateConfigNotifierGlitch.new);
-
-Future<List<UpdateError>> runLibraryUpdateGlitch({
-  required List<Manga> mangaList,
-  required int concurrency,
-  required Future<void> Function(Manga manga) update,
-  required bool Function() cancelled,
-  int perSource = libraryUpdatePerSourceDefaultGlitch,
-  void Function(int done, int failed, int total)? onProgress,
-  void Function(Manga manga)? onDone,
-  String itemtype = 'manga',
-}) async {
-  final total = mangaList.length;
-  final pending = List<Manga>.of(mangaList);
-  final queues = <int?, Queue<int>>{};
-  final ready = SplayTreeSet<int>();
-  for (final (index, manga) in pending.indexed) {
-    final queue = queues.putIfAbsent(manga.sourceId, Queue<int>.new);
-    if (queue.isEmpty) ready.add(index);
-    queue.add(index);
-  }
-  final active = <int?, int>{};
-  final failures = <UpdateError>[];
-  final finished = Completer<void>();
-  var running = 0;
-  var done = 0;
-  final limit = concurrency < 1 ? 1 : concurrency;
-  final sourceLimit = perSource < 1 ? 1 : perSource;
-
-  void pump() {
-    while (running < limit && ready.isNotEmpty && !cancelled()) {
-      final index = ready.first;
-      ready.remove(index);
-      final manga = pending[index];
-      final source = manga.sourceId;
-      final queue = queues[source]!..removeFirst();
-      final count = active[source] = (active[source] ?? 0) + 1;
-      if (count < sourceLimit && queue.isNotEmpty) ready.add(queue.first);
-      running++;
-      Future.sync(() => update(manga))
-          .catchError((Object e) {
-            AppLogger.log(
-              'Failed to update $itemtype:',
-              logLevel: LogLevel.error,
-            );
-            AppLogger.log(e.toString(), logLevel: LogLevel.error);
-            failures.add(
-              UpdateError(
-                mangaId: manga.id!,
-                name: manga.name ?? 'Unknown $itemtype',
-                error: e.toString(),
-              ),
-            );
-          })
-          .whenComplete(() {
-            if (active[source] == sourceLimit && queue.isNotEmpty) {
-              ready.add(queue.first);
-            }
-            active[source] = active[source]! - 1;
-            running--;
-            done++;
-            onDone?.call(manga);
-            onProgress?.call(done, failures.length, total);
-            pump();
-          });
-    }
-    if (running == 0 && !finished.isCompleted) finished.complete();
-  }
-
-  pump();
-  await finished.future;
-  return failures;
-}

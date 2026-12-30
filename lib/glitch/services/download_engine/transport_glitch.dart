@@ -1,7 +1,9 @@
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:mangayomi/glitch/eval/mihon/text_page_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
@@ -45,6 +47,15 @@ class DownloadTransferGlitch {
   final String identity;
   final List<Track> subtitles;
   final DownloadTranslateRequestGlitch? translate;
+
+  PageUrl get receiptPage {
+    final page = files.single;
+    if (kind != 'hls') return page;
+    return PageUrl(
+      'hls-v2:${sha256.convert(utf8.encode(page.url))}',
+      fileName: page.fileName,
+    );
+  }
 }
 
 abstract interface class DownloadTransportGlitch {
@@ -77,8 +88,9 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
       case 'hls':
         final page = transfer.files.single;
         final output = File(page.fileName!);
-        if (_verified(page, output)) return;
-        await transferHlsGlitch(
+        final receipt = transfer.receiptPage;
+        if (verifiedDownloadVideoGlitch(receipt)) return;
+        final saved = await transferHlsGlitch(
           fetch: fetch,
           url: page.url,
           headers: page.headers,
@@ -87,14 +99,15 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
           onProgress: progress,
           workers: workers,
         );
-        await writeDownloadReceipt(page, output);
+        await writeDownloadReceipt(
+          receipt,
+          saved,
+          extension: p.extension(saved.path),
+        );
       default:
         throw DownloadFatalGlitch('Unknown transfer kind ${transfer.kind}');
     }
   }
-
-  static bool _verified(PageUrl page, File file) =>
-      file.existsSync() && verifiedDownloadFile(page, file);
 
   Future<void> _video(
     DownloadFetchGlitch fetch,
@@ -103,12 +116,16 @@ class DartDownloadTransportGlitch implements DownloadTransportGlitch {
     String kind,
   ) async {
     final output = File(page.fileName!);
-    if (_verified(page, output)) return;
+    if (kind == 'video'
+        ? verifiedDownloadVideoGlitch(page)
+        : verifiedDownloadFile(page, output)) {
+      return;
+    }
     await fetch.file(
       page.url,
       page.headers,
       output,
-      validate: kind == 'video' ? (file) => !hlsMarkupGlitch(file) : null,
+      video: kind == 'video',
       onBytes: (received, total) {
         if (total != null && total > 0) progress(received / total);
       },

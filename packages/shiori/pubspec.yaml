@@ -28,3 +28,6 @@ flutter:
     - family: Figtree
       fonts:
         - asset: assets/fonts/Figtree/Figtree-Variable.ttf
+    - family: DroidSansFallback
+      fonts:
+        - asset: assets/fonts/DroidSansFallback/DroidSansFallback.ttf

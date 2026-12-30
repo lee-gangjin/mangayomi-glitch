@@ -8,6 +8,8 @@ import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/download/share_download_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/downloaded_video_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 
 void main() {
@@ -202,6 +204,61 @@ void main() {
       expect(verifiedDownloadFile(page, output), isFalse);
       expect(File('${output.path}.part').existsSync(), isFalse);
       expect(hits['/html'], 1);
+    },
+  );
+
+  test(
+    'restart, legacy folders, replacement and sharing use one episode',
+    () async {
+      final old = Directory('${directory.path}/legacy')..createSync();
+      final legacy = File('${old.path}/E.1.mp4')..writeAsStringSync('legacy');
+      File? find() => downloadedVideoGlitch([directory, old], 'E.1');
+      expect(find()?.path, legacy.path);
+      expect(
+        (await findDownloadedVideoGlitch([directory, old], 'E.1'))?.path,
+        legacy.path,
+      );
+      final mp4 = File('${directory.path}/E.1.mp4')
+        ..writeAsStringSync('silent');
+      final page = PageUrl('https://media.example/episode', fileName: mp4.path);
+      await writeDownloadReceipt(page, mp4);
+      expect(verifiedDownloadVideoGlitch(page), isTrue);
+      final mkv = File('${directory.path}/E.1.mkv');
+      final staged = File('${directory.path}/mux.part')
+        ..writeAsStringSync('stereo');
+      publishVideoGlitch(staged, mkv);
+      expect(verifiedDownloadVideoGlitch(page), isFalse);
+      await writeDownloadReceipt(page, mkv, extension: '.mkv');
+      expect(verifiedDownloadVideoGlitch(page), isTrue);
+      expect(find()?.path, mkv.path);
+      expect(
+        (await findDownloadedVideoGlitch([directory, old], 'E.1'))?.path,
+        mkv.path,
+      );
+      expect(shareFileGlitch(find()!).mimeType, 'video/x-matroska');
+      expect(mp4.existsSync(), isFalse);
+      expect(legacy.readAsStringSync(), 'legacy');
+      expect(
+        () => publishVideoGlitch(staged, mp4),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(mkv.readAsStringSync(), 'stereo');
+      mkv.writeAsStringSync('short');
+      expect(verifiedDownloadVideoGlitch(page), isFalse);
+      final direct = PageUrl(
+        'http://127.0.0.1:${server.port}/video',
+        fileName: mp4.path,
+      );
+      await transport.transfer(
+        DownloadTransferGlitch(kind: 'video', files: [direct]),
+        fetch(),
+        (_) {},
+      );
+      expect(mkv.existsSync(), isFalse);
+      expect(find()?.path, mp4.path);
+      expect(shareFileGlitch(find()!).mimeType, 'video/mp4');
+      expect(verifiedDownloadVideoGlitch(direct), isTrue);
+      expect(verifiedDownloadVideoGlitch(page), isFalse);
     },
   );
 

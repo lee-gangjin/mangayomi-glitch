@@ -272,7 +272,8 @@ void main() {
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       while (DateTime.now().isBefore(deadline)) {
         await wait(tester, 1);
-        if (decoded.evaluate().isNotEmpty &&
+        if (!tester.binding.hasScheduledFrame &&
+            decoded.evaluate().isNotEmpty &&
             tester.getSize(image).width == width) {
           break;
         }

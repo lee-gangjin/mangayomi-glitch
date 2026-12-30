@@ -1,3 +1,6 @@
+import 'package:mangayomi/services/reader/decoded_image_budget.dart'; // GLITCH
+import 'dart:convert'; // GLITCH
+import 'package:mangayomi/services/http/custom_extended_image_provider.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -168,4 +171,49 @@ class _LabelBuilderState extends State<_LabelBuilder> {
   @override
   Widget build(BuildContext context) =>
       widget.builder(context, _shown = widget.label());
+}
+
+// GLITCH
+final _dataScheme = RegExp(r'^data:', caseSensitive: false);
+ImageProvider? novelRemoteImageProviderGlitch(
+  String src,
+  Map<String, String> headers,
+) {
+  if (!_dataScheme.hasMatch(src)) {
+    return CustomExtendedNetworkImageProvider(src, headers: headers);
+  }
+  try {
+    return MemoryImage(base64Decode(src.substring(src.indexOf(',') + 1)));
+  } on FormatException {
+    return null;
+  }
+}
+
+class NovelIllustrationsGlitch {
+  final _inline = <String, ImageProvider>{};
+
+  ImageProvider? provider(String src, Map<String, String> headers, int? width) {
+    final inline = _dataScheme.hasMatch(src);
+    final cached = inline ? _inline[src] : null;
+    if (cached != null &&
+        (cached is ResizeImage ? cached.width : null) == width) {
+      return cached;
+    }
+    final source = cached is ResizeImage
+        ? cached.imageProvider
+        : cached ?? novelRemoteImageProviderGlitch(src, headers);
+    if (source == null) return null;
+    final image = ResizeImage.resizeIfNeeded(
+      width,
+      null,
+      source,
+    ).retainReaderImageGlitch(this);
+    if (inline) _inline[src] = image;
+    return image;
+  }
+
+  void dispose() {
+    _inline.clear();
+    releaseReaderImagesGlitch(this);
+  }
 }

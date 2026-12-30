@@ -140,15 +140,20 @@ void main() {
   });
 
   test('a session keeps at most 16 playlists', () async {
-    final s = await open('/0.m3u8', (path, hit) => '$vod#hit$hit\n');
-    String sibling(int i) => s.local.replaceFirst(
-      RegExp(r'url=.*'),
-      'url=${base64Url.encode(utf8.encode(Uri.parse(utf8.decode(base64Url.decode(base64Url.normalize(Uri.parse(s.local).queryParameters['url']!)))).resolve('/$i.m3u8').toString())).replaceAll('=', '')}',
+    final s = await open(
+      '/master.m3u8',
+      (path, hit) => path == '/master.m3u8'
+          ? '#EXTM3U\n${List.generate(17, (i) => "#EXT-X-STREAM-INF:BANDWIDTH=1\n$i.m3u8").join("\n")}\n'
+          : '$vod#hit$hit\n',
     );
+    final master = await s.get(s.local);
+    final siblings = LineSplitter.split(master.$2)
+        .where((s) => s.startsWith('http'))
+        .toList();
     for (var i = 0; i <= 16; i++) {
-      await s.get(sibling(i));
+      await s.get(siblings[i]);
     }
-    expect((await s.get(sibling(16))).$2, contains('#hit1'));
-    expect((await s.get(sibling(0))).$2, contains('#hit2'));
+    expect((await s.get(siblings[16])).$2, contains('#hit1'));
+    expect((await s.get(siblings[0])).$2, contains('#hit2'));
   });
 }

@@ -190,7 +190,8 @@ class SubtitleDocumentGlitch {
         }
         final begin = subtitleTimeGlitch(values[fields.indexOf('start')]);
         final finish = subtitleTimeGlitch(values[fields.indexOf('end')]);
-        if (finish <= begin) throw const FormatException('subtitle_time');
+        if (finish < begin) throw const FormatException('subtitle_time');
+        if (finish == begin) continue;
         cues.add(
           SubtitleCueGlitch(
             'ass:$i',

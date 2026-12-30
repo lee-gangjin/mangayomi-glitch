@@ -2145,22 +2145,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get merge_library_nav_mobile => 'モバイルでライブラリナビゲーションを統合';
 
   @override
-  String get enable_discord_rpc => 'Discord RPCを有効化';
-
-  @override
-  String get hide_discord_rpc_incognito => 'シークレットモードでDiscord RPCを非表示';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Discordに現在のチャプターを表示（再起動が必要）';
-
-  @override
-  String get rpc_show_title => 'Discordに現在のタイトルを表示';
-
-  @override
-  String get rpc_show_cover_image => 'Discordに現在のカバー画像を表示';
-
-  @override
   String get enable_mpv => 'mpvシェーダー/スクリプトを有効化';
 
   @override
@@ -3919,9 +3903,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get group_network => 'ネットワーク';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

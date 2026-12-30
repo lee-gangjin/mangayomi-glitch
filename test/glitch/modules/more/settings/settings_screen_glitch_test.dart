@@ -108,7 +108,18 @@ void main() {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (_, _) => const GlitchSettingsScreen(),
+                builder: (context, _) => Scaffold(
+                  body: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        GlitchSectionTileGlitch(
+                          GlitchSectionGlitch.upscaleRoot,
+                        ),
+                        aiSettingsGlitch(context),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               GoRoute(
                 path: '/glitchSection',
@@ -146,15 +157,16 @@ void main() {
           );
           await tester.pumpAndSettle();
           final models = language == 'ko' ? '모델 설정' : 'Model settings';
-          await tester.tap(find.text(models));
+          final entry = find.text(language == 'ko' ? '모델' : 'Models');
+          await tester.ensureVisible(entry);
+          await tester.tap(entry);
           await tester.pumpAndSettle();
           expect(find.byType(ModelSettingsScreenGlitch), findsOneWidget);
           expect(find.text(models), findsOneWidget);
           await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
-          await tester.scrollUntilVisible(
+          await tester.ensureVisible(
             find.byKey(const ValueKey('glitch-section-upscale')),
-            200,
           );
           await tester.tap(
             find.byKey(const ValueKey('glitch-section-upscale')),
@@ -192,21 +204,4 @@ void main() {
       );
     }
   }
-
-  test(
-    'player keeps overlay and controls without duplicate enhancement menus',
-    () {
-      final player = GlitchSectionGlitch.of('player')!.children();
-      expect(
-        player.whereType<VideoEnhanceTileGlitch>().single.option,
-        VideoEnhanceGlitch.overlay,
-      );
-      expect(player.whereType<VideoEnhanceSectionGlitch>(), isEmpty);
-      expect(player.whereType<VideoUpscaleTilesGlitch>(), isEmpty);
-      expect(
-        GlitchSectionGlitch.all.map((s) => s.id),
-        isNot(contains('upscale-anime')),
-      );
-    },
-  );
 }

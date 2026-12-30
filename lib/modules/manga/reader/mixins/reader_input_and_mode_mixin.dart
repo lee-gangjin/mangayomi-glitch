@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/providers/page_curl_glitch.dart'; // GLITCH
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -67,11 +68,9 @@ mixin ReaderInputAndModeMixin<T extends ConsumerStatefulWidget>
 
   void handlePageNavigation({required bool forward}) {
     final readerMode = activeReaderMode;
-    final animatePageTransitions = ref.read(
-      animatePageTransitionsStateProvider,
-    );
     final curIdx = currentDoublePageViewIndex;
     if (readerMode == null || curIdx == null) return;
+    final animatePageTransitions = ref.read(readerTransitionGlitch(readerMode)).animated; // GLITCH
 
     if (readerMode == ReaderMode.webtoon) {
       final isHorizontal = readerMode.isHorizontalContinuous;

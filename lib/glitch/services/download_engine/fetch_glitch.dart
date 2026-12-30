@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mangayomi/glitch/services/download_manager/downloaded_video_glitch.dart';
 import 'package:http/http.dart';
+import 'package:mangayomi/services/http/hls_proxy.dart';
 import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
 import 'package:mangayomi/services/download_manager/download_retry.dart';
 
@@ -45,9 +47,8 @@ class DownloadFetchGlitch {
     Map<String, String>? headers,
     File target, {
     void Function(int received, int? total)? onBytes,
-    bool Function(File)? validate,
-  }) =>
-      _retry((abort) => _file(url, headers, target, onBytes, abort, validate));
+    bool video = false,
+  }) => _retry((abort) => _file(url, headers, target, onBytes, abort, video));
 
   Future<void> _file(
     String url,
@@ -55,7 +56,7 @@ class DownloadFetchGlitch {
     File target,
     void Function(int received, int? total)? onBytes,
     Future<void> abort,
-    bool Function(File)? validate,
+    bool video,
   ) async {
     final part = File('${target.path}.part');
     final meta = File('${part.path}.meta-glitch');
@@ -119,12 +120,16 @@ class DownloadFetchGlitch {
       throw const HttpException('Incomplete response');
     }
     if (cancelled()) throw const DownloadCancelledGlitch();
-    if (validate != null && !validate(part)) {
+    if (video && hlsMarkupGlitch(part)) {
       _remove(part);
       _remove(meta);
       throw const DownloadRetryGlitch('Invalid video response', refresh: true);
     }
-    await part.rename(target.path);
+    if (!video) {
+      await part.rename(target.path);
+    } else {
+      publishVideoGlitch(part, target);
+    }
     _remove(meta);
   }
 
@@ -172,8 +177,26 @@ class DownloadFetchGlitch {
     Map<String, String>? headers,
     Future<void> abort,
   ) async {
-    await pace?.wait(Uri.parse(url));
-    return SourcePaceGlitch.send(pace, Uri.parse(url), (url, own) {
+    var uri = Uri.parse(url);
+    await pace?.wait(uri);
+    if (HlsProxyService.instance.isHlsAddressGlitch(uri)) {
+      uri = await HlsProxyService.instance.resolveHlsGlitch(uri);
+      if (cancelled()) throw const DownloadCancelledGlitch();
+      final request = AbortableRequest('GET', uri, abortTrigger: abort)
+        ..followRedirects = false;
+      headers?.forEach((key, value) {
+        if (const {'range', 'if-range'}.contains(key.toLowerCase())) {
+          request.headers[key] = value;
+        }
+      });
+      try {
+        return await client.send(request).timeout(stall);
+      } on ClientException {
+        if (!cancelled()) await HlsProxyService.instance.resumeGlitch();
+        rethrow;
+      }
+    }
+    return SourcePaceGlitch.send(pace, uri, (url, own) {
       if (cancelled()) throw const DownloadCancelledGlitch();
       final request = AbortableRequest('GET', url, abortTrigger: abort)
         ..headers.addAll({...?headers, ...?own});
@@ -282,4 +305,23 @@ class DownloadFetchGlitch {
       if (file.existsSync()) file.deleteSync();
     } catch (_) {}
   }
+}
+
+bool hlsMarkupGlitch(File file) {
+  final reader = file.openSync();
+  final Uint8List head;
+  try {
+    head = reader.readSync(64);
+  } finally {
+    reader.closeSync();
+  }
+  final text = utf8
+      .decode(head, allowMalformed: true)
+      .replaceFirst('\u{feff}', '')
+      .trimLeft()
+      .toLowerCase();
+  return text.startsWith('<!doctype') ||
+      text.startsWith('<html') ||
+      text.startsWith('<head') ||
+      text.startsWith('<body');
 }

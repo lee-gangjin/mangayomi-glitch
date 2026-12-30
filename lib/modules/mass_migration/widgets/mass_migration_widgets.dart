@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';

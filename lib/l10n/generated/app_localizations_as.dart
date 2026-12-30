@@ -2185,23 +2185,6 @@ class AppLocalizationsAs extends AppLocalizations {
       'মোবাইলত পুথিভঁৰাল নেভিগেশ্বন মাৰ্জ কৰক';
 
   @override
-  String get enable_discord_rpc => 'Discord RPC সক্ষম কৰক';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'ইনকগনিট\' ম\'ডত Discord RPC লুকুৱাওক';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Discordত বৰ্তমান অধ্যায় দেখুৱাওক (পুনৰাৰম্ভৰ প্ৰয়োজন)';
-
-  @override
-  String get rpc_show_title => 'Discordত বৰ্তমান শিৰোনাম দেখুৱাওক';
-
-  @override
-  String get rpc_show_cover_image => 'Discordত বৰ্তমান কভাৰ ছবি দেখুৱাওক';
-
-  @override
   String get enable_mpv => 'mpv ছেডাৰ / স্ক্ৰিপ্ট সক্ষম কৰক';
 
   @override
@@ -4009,9 +3992,6 @@ class AppLocalizationsAs extends AppLocalizations {
 
   @override
   String get group_network => 'নেটৱৰ্ক';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

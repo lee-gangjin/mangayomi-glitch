@@ -10,7 +10,14 @@ const liveSyncLocalSettingGroupsGlitch = {
 };
 
 bool liveSyncLocalSettingGlitch(String key) =>
-    liveSyncLocalSettingGroupsGlitch.contains(key.split('.').first);
+    liveSyncLocalSettingGroupsGlitch.contains(key.split('.').first) ||
+    const {
+      'general.enableDiscordRpc',
+      'general.hideDiscordRpcInIncognito',
+      'general.rpcShowReadingWatchingProgress',
+      'general.rpcShowTitle',
+      'general.rpcShowCoverImage',
+    }.contains(key);
 
 bool liveSyncLocalMutationGlitch(Map mutation, Map entity) {
   final field = mutation['field'];

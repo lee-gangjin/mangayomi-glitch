@@ -8,7 +8,7 @@
 
 ## 1. Purpose & Core Philosophy
 
-Mangayomi is a multi-platform, multi-media client (Manga, Anime, Light Novel) supporting multiple extension runtimes (Dart, JavaScript, MBridge, Aidoku/Wasm), offline archiving, tracker synchronization, and P2P/server sync.
+Mangayomi is a multi-platform, multi-media client (Manga, Anime, Light Novel) supporting multiple extension runtimes (Dart, JavaScript, MBridge, Aidoku/Wasm), offline archiving, tracker synchronization, and Live Sync.
 
 To guarantee high maintainability, performance, and long-term stability, the codebase enforces a **Layered Feature-First Architecture** with **strict unidirectional dependency rules**.
 
@@ -45,16 +45,16 @@ flowchart TD
 ### Layer 2: Data & Domain Services (`lib/repositories/`, `lib/services/`, `lib/eval/`)
 
 #### 2A. Repositories (`lib/repositories/`)
-- **Responsibility:** Single gateway to the local Isar database (`lib/repositories/db.dart`). Encapsulates queries, transactions, batch writes, and sync-change tracking (`changedPartRepository`).
+- **Responsibility:** Single gateway to the local Isar database (`lib/repositories/db.dart`). Encapsulates queries, transactions, batch writes, and Live Sync change tracking (`LiveSyncJournalGlitch`).
 - **Contract:**
   - Must be **100% UI-agnostic and Riverpod-agnostic**.
   - **Never** import `package:flutter_riverpod/flutter_riverpod.dart` or accept `WidgetRef` / `Ref` / `BuildContext`.
   - **Never** import `package:mangayomi/modules/...`, `package:mangayomi/services/...`, `package:mangayomi/providers/...`, or `package:mangayomi/main.dart`.
   - **Index-First Lookups:** All queries must leverage Isar B-Tree indexes (`.where()`) rather than full-table scans (`.filter()`) on indexed fields (e.g., `mangaId`, `itemType`, `isRead`, `favorite`).
-  - When a repository mutation needs to record a sync delta, it calls `changedPartRepository.recordIfSyncOn(...)` directly within the data layer.
+  - When a repository mutation needs to record a sync delta, it uses the `liveGlitch` collection hooks within the transaction.
 
 #### 2B. Domain & Infrastructure Services (`lib/services/`, `lib/eval/`)
-- **Responsibility:** Extension runtime execution (`lib/eval/`), HTTP/WebView networking (`lib/services/http/`), background library updates, chapter/video extraction, local archive scanning, tracker OAuth/API clients (`lib/services/trackers/`), and sync engines (`lib/services/sync/`, `lib/services/sync_host/`; see [docs/sync.md](../sync.md)).
+- **Responsibility:** Extension runtime execution (`lib/eval/`), HTTP/WebView networking (`lib/services/http/`), background library updates, chapter/video extraction, local archive scanning, tracker OAuth/API clients (`lib/services/trackers/`), and Live Sync (`lib/glitch/services/live_sync/`).
 - **Contract:**
   - May depend on `lib/models/`, `lib/repositories/`, `lib/utils/`, `lib/eval/`, and shared application providers in `lib/providers/`.
   - May use Riverpod `Ref` (inside `@riverpod` functions/notifiers), **never** `WidgetRef` (which belongs exclusively to Flutter `ConsumerWidget` / `ConsumerStatefulWidget`).

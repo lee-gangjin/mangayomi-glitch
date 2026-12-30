@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/download_ahead_tile_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/category.dart';
@@ -20,7 +21,6 @@ class AutoDownloadGroup extends ConsumerWidget {
     final excluded = ref.watch(
       downloadNewChaptersExcludedCategoriesStateProvider,
     );
-    final ahead = ref.watch(downloadAheadWhileReadingStateProvider);
     final categories = categoryRepository.getAll()
       ..sort((a, b) {
         final byType = a.forItemType.index.compareTo(b.forItemType.index);
@@ -58,24 +58,13 @@ class AutoDownloadGroup extends ConsumerWidget {
                 .set(ids),
           ),
         ],
-        ShioriValueRow<int>(
-          title: l10n.download_ahead,
-          description: ahead == 0 ? l10n.download_ahead_subtitle : null,
-          value: ahead,
-          options: [
-            for (final n in downloadAheadCounts)
-              ShioriChoice(n, n == 0 ? l10n.off : l10n.download_ahead_count(n)),
-          ],
-          onChanged: (v) =>
-              ref.read(downloadAheadWhileReadingStateProvider.notifier).set(v),
-        ),
+        DownloadAheadTileGlitch.manga(description: l10n.download_ahead_subtitle), // GLITCH
+        const DownloadAheadTileGlitch.novel(),
+        const DownloadAheadTileGlitch.anime(),
       ],
     );
   }
 }
-
-/// The chapters Download ahead can be set to; 0 is off.
-const downloadAheadCounts = [0, 2, 3, 5, 10];
 
 /// A set of categories picked in a sheet, every media type together.
 class _CategoriesRow extends StatelessWidget {

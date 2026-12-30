@@ -90,6 +90,33 @@ void main() {
     );
   });
 
+  test('zero-duration ASS events stay in the file but are not translated', () {
+    const source =
+        '[Events]\nFormat: Layer, Start, End, Style, Text\n'
+        'Dialogue: 0,0:00:01.00,0:00:04.00,Default,Visible\n'
+        'Dialogue: 0,0:00:02.00,0:00:02.00,Hidden,Invisible\n'
+        'Dialogue: 0,0:00:04.00,0:00:06.00,Default,Later\n';
+    final document = SubtitleDocumentGlitch.parse(source);
+    expect(document.cues.map((cue) => cue.text), ['Visible', 'Later']);
+    expect(document.window(const Duration(seconds: 2)).map((cue) => cue.text), [
+      'Visible',
+      'Later',
+    ]);
+    for (final mode in SubtitleTranslationModeGlitch.values) {
+      expect(
+        document.render({document.cues.first.id: '번역'}, mode),
+        contains('Dialogue: 0,0:00:02.00,0:00:02.00,Hidden,Invisible'),
+      );
+    }
+    expect(document.render({}, SubtitleTranslationModeGlitch.off), source);
+    expect(
+      () => SubtitleDocumentGlitch.parse(
+        source.replaceFirst('0:00:02.00,0:00:02.00', '0:00:03.00,0:00:02.00'),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('windows include long active cues and work in both seek directions', () {
     final document = SubtitleDocumentGlitch.parse(srt);
     expect(
@@ -119,6 +146,12 @@ void main() {
       throwsFormatException,
     );
     expect(() => subtitleTimeGlitch('00:60:00.00'), throwsFormatException);
+    expect(
+      () => SubtitleDocumentGlitch.parse(
+        srt.replaceFirst('00:00:10,000', '00:00:01,000'),
+      ),
+      throwsFormatException,
+    );
     expect(
       () => SubtitleDocumentGlitch.parse(srt).cues.first.translated(['one']),
       throwsFormatException,

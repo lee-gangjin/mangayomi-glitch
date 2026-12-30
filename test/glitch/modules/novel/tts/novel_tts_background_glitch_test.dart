@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/glitch/modules/novel/utils/novel_prepared_chapter_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';

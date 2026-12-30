@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fake_async/fake_async.dart';
 import 'package:mangayomi/glitch/services/http/media_request_glitch.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
@@ -53,25 +52,20 @@ void main() {
   });
   test('registered session expires at its four hour lifetime', () async {
     const entry = 'https://expiry.example/index.m3u8';
-    final seed = await HlsProxyService.instance.createPlaylistUrlGlitch(entry, [
-      {'url': entry, 'body': media},
-    ], {});
-    HlsProxyService.instance.releasePlaylistUrlGlitch(seed);
-    fakeAsync((clock) {
-      String? result;
-      HlsProxyService.instance
-          .createPlaylistUrlGlitch(entry, [
-            {'url': entry, 'body': media},
-          ], {})
-          .then((url) => result = url);
-      clock.flushMicrotasks();
-      expect(result, isNotNull);
-      clock.elapse(const Duration(hours: 4));
-      expect(
-        HlsProxyService.instance.releasePlaylistUrlGlitch(result!),
-        isFalse,
-      );
-    });
+    late void Function() expire;
+    final result = await runZoned(
+      () => HlsProxyService.instance.createPlaylistUrlGlitch(entry, [
+        {'url': entry, 'body': media},
+      ], {}),
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, callback) {
+          if (duration == const Duration(hours: 4)) expire = callback;
+          return parent.createTimer(zone, duration, callback);
+        },
+      ),
+    );
+    expire();
+    expect(HlsProxyService.instance.releasePlaylistUrlGlitch(result), isFalse);
   });
   test('unused sessions are bounded and can be explicitly released', () async {
     final urls = <String>[];

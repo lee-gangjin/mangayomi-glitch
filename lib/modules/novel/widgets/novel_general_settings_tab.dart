@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,17 +92,7 @@ class GeneralSettingsTab extends ConsumerWidget {
                 ],
               ),
             ),
-          NovelSwitchSetting(
-            title: context.l10n.remove_extra_paragraph_spacing,
-            value: ref.watch(novelRemoveExtraParagraphSpacingStateProvider),
-            onChanged: (value) {
-              ref
-                  .read(novelRemoveExtraParagraphSpacingStateProvider.notifier)
-                  .set(value);
-            },
-          ),
-
-          NovelSwitchSetting(
+          NovelSwitchSetting( // GLITCH
             title: context.l10n.use_page_tap_zones,
             value: ref.watch(novelTapToScrollStateProvider),
             onChanged: (value) {
@@ -114,6 +105,7 @@ class GeneralSettingsTab extends ConsumerWidget {
             if (ref.watch(volumeKeysPagingStateProvider))
               const ReaderSwitchRow(ReaderSwitch.volumeKeysInverted),
           ],
+          ReaderInputGlitch(inReader: readerController != null), // GLITCH
         ],
       ),
     );

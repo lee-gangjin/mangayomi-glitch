@@ -3,6 +3,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:http/io_client.dart';
+import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
+import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/downloaded_video_glitch.dart';
+import 'package:mangayomi/glitch/services/video_inputs_glitch.dart';
+import 'package:mangayomi/models/page.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart';
 import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart';
@@ -122,7 +129,7 @@ void main() {
             {
               'url': '$origin/$name.m3u8',
               'body':
-                  '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",LANGUAGE="eng",DEFAULT=YES,AUTOSELECT=YES,URI="en/index.m3u8"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Japanese",LANGUAGE="jpn",DEFAULT=NO,AUTOSELECT=YES,URI="ja/index.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=200000,AUDIO="audio"\n$name/index.m3u8\n',
+                  '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",LANGUAGE="eng",DEFAULT=YES,AUTOSELECT=YES,URI="en/index.m3u8"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Japanese",LANGUAGE="jpn",DEFAULT=NO,AUTOSELECT=YES,URI="ja/index.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=${name == 'high' ? '320x180' : '160x90'},AUDIO="audio"\n$name/index.m3u8\n',
             },
         ];
         final urls = [
@@ -250,6 +257,28 @@ void main() {
           expect(registry.canonical(player.state.track.subtitle), track);
         }
         expect(subtitleGets, 3);
+        final old = File('${run.path}/episode.mp4')..writeAsStringSync('old');
+        final download = IOClient(HttpClient());
+        addTearDown(download.close);
+        final transfer = DownloadTransferGlitch(
+          kind: 'hls',
+          files: [PageUrl(urls.last, fileName: old.path)],
+          temp: Directory('${run.path}/tmp'),
+        );
+        Future<void> save() => const DartDownloadTransportGlitch().transfer(
+          transfer,
+          DownloadFetchGlitch(
+            download,
+            cancelled: () => false,
+            onCancel: (_) => () {},
+          ),
+          (_) {},
+        );
+        await save();
+        expect(old.existsSync(), isFalse);
+        final sidecar = Directory('${run.path}/episode_subtitles')
+          ..createSync();
+        await files['/english.ass']!.copy('${sidecar.path}/English.srt');
         await player.stop();
         HlsProxyService.instance.stopPrefetchGlitch(player);
         final client = HttpClient();
@@ -258,6 +287,41 @@ void main() {
             .close();
         expect(response.statusCode, 404);
         await response.drain<void>();
+        registry.reset();
+        await save();
+        final local = downloadedVideoGlitch([run], 'episode')!;
+        expect(local.path, '${run.path}/episode.mkv');
+        final subtitles = offlineSubtitlesGlitch(
+          '${run.path}/chapter',
+          p.withoutExtension(local.path),
+        );
+        expect(subtitles.single.label, 'English');
+        await player.open(Media(local.path), play: false);
+        await until(() async => player.state.duration.inSeconds >= 13);
+        await player.play();
+        await until(() async => player.state.position.inMilliseconds > 100);
+        final video = player.state.tracks.video.singleWhere(
+          (v) => v.id != 'no' && v.id != 'auto',
+        );
+        expect(video.language, isNot('eng'));
+        final saved = player.state.tracks.audio
+            .where((a) => a.id != 'no' && a.id != 'auto')
+            .toList();
+        expect(saved.map((a) => a.language), ['eng', 'jpn']);
+        expect(saved.map((a) => a.isDefault), [true, false]);
+        await player.setAudioTrack(saved.last);
+        await setSubtitleTrackGlitch(
+          player,
+          SubtitleTrack.uri(subtitles.single.file!),
+        );
+        await player.seek(const Duration(seconds: 7));
+        await until(
+          () async =>
+              player.state.position.inSeconds >= 7 &&
+              await native.getProperty('aid') == saved.last.id &&
+              (await native.getProperty('sub-text'))
+                  .contains('Synthetic dialogue'),
+        );
       },
       skip: media == null || library == null,
       timeout: const Timeout(Duration(minutes: 2)),

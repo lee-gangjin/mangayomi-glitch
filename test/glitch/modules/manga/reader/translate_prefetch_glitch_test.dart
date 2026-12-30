@@ -6,7 +6,7 @@ import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
@@ -228,6 +228,30 @@ void main() {
       expect(translateQueueStatusGlitch.value, isEmpty);
     },
   );
+
+  test('disposing queued translation releases the foreground wait and clears status', () async {
+    final queue = TranslatePrefetchGlitch();
+    addTearDown(() => translateForegroundGlitch.value = 0);
+    translateForegroundGlitch.value = 1;
+    var notifications = 0;
+    void count() => notifications++;
+    translateQueueStatusGlitch.addListener(count);
+    addTearDown(() => translateQueueStatusGlitch.removeListener(count));
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 0,
+    );
+    queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+    queue.maybeAdd(index: 2, startIdx: 0, path: '/p2', page: page(2));
+    await Future<void>.delayed(Duration.zero);
+    expect(notifications, 1);
+    queue.dispose();
+    await Future<void>.delayed(Duration.zero);
+    expect(translateQueueStatusGlitch.value, isEmpty);
+    expect(notifications, 2);
+  });
 
   test('ahead pages wait while a visible page is being translated', () async {
     final calls = <String>[];

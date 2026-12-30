@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/repositories/changed_part_repository.dart';
 import 'package:mangayomi/repositories/db.dart';
-import 'package:mangayomi/models/changed.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/update.dart';
@@ -11,11 +9,6 @@ import 'package:mangayomi/repositories/db_write_queue.dart';
 
 class UpdateRepository {
   List<Update> getAll() => isar.updates.filter().idIsNotNull().findAllSync();
-
-  List<Update> getChangedSince(int since) => isar.updates
-      .filter()
-      .updatedAtGreaterThan(since, include: true)
-      .findAllSync();
 
   Update? getByClientId(int clientId) {
     final sent = isar.updates.where().clientIdEqualTo(clientId).findFirstSync();
@@ -95,23 +88,7 @@ class UpdateRepository {
       .anyOf(mangaIds, (q, id) => q.mangaIdEqualTo(id))
       .countSync();
 
-  // Records sync outbox entries for each id first (its own transaction,
-  // matching the original two-step shape), then deletes the rows.
   Future<void> deleteAll(List<int> ids) async {
-    await dbWriteQueue.run(() {
-      isar.writeTxnSync(() {
-        for (var id in ids) {
-          final clientId = isar.updates.getSync(id)?.clientId;
-          changedPartRepository.recordIfSyncOn(
-            ActionType.removeUpdate,
-            id,
-            "{}",
-            false,
-            clientId: clientId,
-          );
-        }
-      });
-    });
     await dbWriteQueue.run(
       () => isar.writeTxn(() => isar.updates.deleteAll(ids)),
     );
@@ -150,3 +127,58 @@ class UpdateRepository {
 }
 
 final updateRepository = UpdateRepository();
+
+// GLITCH
+typedef UpdateDataGlitch = ({
+  List<Update> entries,
+  Map<int, Chapter> chapters,
+  Map<int, Manga> mangas,
+});
+
+Future<UpdateDataGlitch> readUpdateData((ItemType, String) key) async {
+      final db = isar;
+      final ids = await db.mangas
+          .filter()
+          .itemTypeEqualTo(key.$1)
+          .nameContains(key.$2, caseSensitive: false)
+          .idProperty()
+          .findAll();
+      if (ids.isEmpty) return (entries: <Update>[], chapters: <int, Chapter>{}, mangas: <int, Manga>{});
+      final entries = await db.updates
+          .filter()
+          .anyOf(ids, (q, int id) => q.mangaIdEqualTo(id))
+          .findAll();
+      return resolveUpdateDataGlitch(db, entries);
+
+}
+
+List<Stream<void>> watchUpdateChanges() => [
+  isar.updates.watchLazy(),
+  isar.mangas.watchLazy(),
+  isar.chapters.watchLazy(),
+];
+
+Future<UpdateDataGlitch> resolveUpdateDataGlitch(
+  Isar db,
+  List<Update> entries,
+) => db.txn(() async {
+  final chapters = <int, Chapter>{};
+  for (final e in entries) {
+    if (!e.chapter.isLoaded) await e.chapter.load();
+    final c = e.chapter.value;
+    if (c != null) chapters[e.id!] = c;
+  }
+  final mangas = <int, Manga>{};
+  for (final m in await db.mangas.getAll(
+    chapters.values.map((c) => c.mangaId).whereType<int>().toSet().toList(),
+  )) {
+    if (m != null) mangas[m.id!] = m;
+  }
+  return (
+    entries: entries
+        .where((e) => mangas.containsKey(chapters[e.id]?.mangaId))
+        .toList(),
+    chapters: chapters,
+    mangas: mangas,
+  );
+});

@@ -251,6 +251,13 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
     );
   }
 
+  Widget _value(BuildContext context, String value) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxWidth: MediaQuery.sizeOf(context).width.clamp(0.0, 720.0) * 0.4,
+    ),
+    child: Text(value, maxLines: 2, overflow: TextOverflow.ellipsis),
+  );
+
   Widget _choiceTile(
     BuildContext context, {
     required String title,
@@ -263,7 +270,8 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
     title: title,
     icon: icon,
     enabled: enabled,
-    trailing: Text(
+    trailing: _value(
+      context,
       current == PageTranslateSettingGlitch.legacyApple ||
               current == PageTranslateSettingGlitch.translatorPlatform &&
                   !options.any((option) => option.value == current)
@@ -308,7 +316,10 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
       title: title,
       icon: Symbols.language_rounded,
       enabled: enabled,
-      trailing: Text(current == null ? auto : languageLabel(current, ko)),
+      trailing: _value(
+        context,
+        current == null ? auto : languageLabel(current, ko),
+      ),
       onTap: !enabled
           ? null
           : () async {

@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/modules/history/providers/history_data_glitch.dart';
-import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart';
-import 'package:mangayomi/glitch/modules/library/widgets/continue_shelf_glitch.dart';
+import 'package:mangayomi/modules/history/providers/isar_providers.dart';
+import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
+import 'package:mangayomi/modules/library/widgets/continue_shelf.dart';
 
 void main() {
   final manga = Manga.fromJson({

@@ -96,7 +96,7 @@ class NovelThemeButton extends StatelessWidget {
     final txt = _parseColor(textColor);
     return AnimatedContainer(
       duration: ShioriMotion.standard,
-      height: 52,
+      constraints: const BoxConstraints(minHeight: 52), // GLITCH
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: bg,

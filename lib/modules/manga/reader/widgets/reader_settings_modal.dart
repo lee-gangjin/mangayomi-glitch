@@ -1,3 +1,6 @@
+import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/utils/locale_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/chapter.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart'; // GLITCH
 import '../../../../glitch/modules/manga/reader/widgets/reader_settings_glitch.dart'; // GLITCH
@@ -71,7 +74,8 @@ class ReaderSettingsModal {
         Tab(text: l10n.reading_mode),
         Tab(text: l10n.reader), // GLITCH
         Tab(text: l10n.custom_filter),
-        Tab(text: Localizations.localeOf(context).languageCode == 'ko' ? '글리치' : 'Glitch'), // GLITCH
+        Tab(text: context.koGlitch ? '업스케일' : 'Upscale'), // GLITCH
+        Tab(text: context.translationLabelGlitch), // GLITCH
       ],
       children: [
         // Reading Mode Tab
@@ -88,11 +92,19 @@ class ReaderSettingsModal {
         ),
 
         // General Tab
-        _GeneralTab(onFullScreenToggle: onFullScreenToggle),
+        _GeneralTab(
+          onFullScreenToggle: onFullScreenToggle,
+          mode: currentReaderModeProvider, // GLITCH
+        ),
 
         // Custom Filter Tab
         _CustomFilterTab(filterOn: filterOn),
-        MangaReaderSettingsGlitch(mangaId: mangaIdGlitch, chapter: summaryChapterGlitch, page: summaryPageGlitch), // GLITCH
+        MangaUpscaleSettingsGlitch(mangaId: mangaIdGlitch), // GLITCH
+        MangaReaderSettingsGlitch(
+          mangaId: mangaIdGlitch,
+          chapter: summaryChapterGlitch,
+          page: summaryPageGlitch,
+        ), // GLITCH
       ],
       context: context,
       vsync: vsync,
@@ -270,7 +282,8 @@ class _ReadingModeTab extends ConsumerWidget {
 class _GeneralTab extends ConsumerWidget {
   final VoidCallback onFullScreenToggle;
 
-  const _GeneralTab({required this.onFullScreenToggle});
+  final ProviderListenable<ReaderMode?> mode; // GLITCH
+  const _GeneralTab({required this.onFullScreenToggle, required this.mode});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -352,7 +365,8 @@ class _GeneralTab extends ConsumerWidget {
               const ReaderOrientationRow(),
               const ReaderScreenBrightnessRow(),
               const ReaderSwitchRow(ReaderSwitch.showPageNumber),
-              const ReaderSwitchRow(ReaderSwitch.animatePageTransitions),
+              if (ref.watch(mode) case final current?)
+                PageTransitionRowGlitch(mode: current), // GLITCH
             ],
           ),
           ShioriSettingsGroup(
@@ -395,6 +409,7 @@ class _GeneralTab extends ConsumerWidget {
                 if (ref.watch(volumeKeysPagingStateProvider))
                   const ReaderSwitchRow(ReaderSwitch.volumeKeysInverted),
               ],
+              const ReaderInputGlitch(), // GLITCH
             ],
           ),
           ShioriSettingsGroup(

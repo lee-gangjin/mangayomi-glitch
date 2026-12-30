@@ -10,109 +10,14 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
 import 'package:mangayomi/models/update.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
-import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/client_id.dart';
-import 'package:mangayomi/utils/extensions/string_extensions.dart';
 
-Chapter? syncChapterByClientIdGlitch(int clientId) {
-  final direct = isar.chapters
-      .where()
-      .clientIdEqualTo(clientId)
-      .findFirstSync();
-  if (direct != null) return direct;
-  final alias = isar.syncChapterAliasGlitchs.getSync(clientId);
-  if (alias != null) {
-    return isar.chapters
-        .where()
-        .clientIdEqualTo(alias.chapterClientId)
-        .findFirstSync();
-  }
-  final legacy = isar.chapters.getSync(clientId);
-  return legacy?.clientId == null ? legacy : null;
-}
-
-void rememberSyncChapterAliasGlitch(int clientId, Chapter chapter) {
-  chapter.clientId ??= generateClientId();
+void _rememberAlias(int clientId, Chapter chapter) {
   if (clientId == chapter.clientId) return;
   isar.syncChapterAliasGlitchs.putSync(
     SyncChapterAliasGlitch(id: clientId, chapterClientId: chapter.clientId!),
   );
-}
-
-class SyncChapterIndexGlitch {
-  SyncChapterIndexGlitch(this.manga) {
-    final chapters = isar.chapters
-        .where()
-        .mangaIdEqualToAnyIsRead(manga.id)
-        .findAllSync();
-    final downloads = isar.downloads
-        .getAllSync(chapters.map((c) => c.id!).toList())
-        .nonNulls
-        .toList();
-    final downloadedIds = downloads.map((d) => d.id).toSet();
-    final completeIds = downloads
-        .where((d) => d.isDownload == true)
-        .map((d) => d.id)
-        .toSet();
-    chapters.sort((a, b) {
-      if (completeIds.contains(a.id) != completeIds.contains(b.id)) {
-        return completeIds.contains(a.id) ? -1 : 1;
-      }
-      final aDownload = downloadedIds.contains(a.id);
-      final bDownload = downloadedIds.contains(b.id);
-      if (aDownload != bDownload) return aDownload ? -1 : 1;
-      return (b.updatedAt ?? 0).compareTo(a.updatedAt ?? 0);
-    });
-    for (final chapter in chapters) {
-      final existing = find(chapter);
-      if (existing == null) {
-        remember(chapter);
-      } else {
-        mergeSyncChaptersGlitch(existing, chapter);
-        remember(chapter, id: existing.id);
-        remember(existing);
-      }
-    }
-  }
-
-  final Manga manga;
-  final _urls = <String, int>{};
-  final _episodes = <(String, String), int>{};
-  final _recognition = ChapterRecognition();
-
-  String? _url(Chapter chapter) {
-    final url = chapter.url?.trim();
-    return url == null || url.isEmpty ? null : url.getUrlWithoutDomain;
-  }
-
-  (String, String)? _episode(Chapter chapter) {
-    final name = chapter.name?.trim();
-    if (name == null ||
-        name.isEmpty ||
-        (chapter.archivePath ?? '').isNotEmpty) {
-      return null;
-    }
-    final identity = _recognition.chapterIdentityKey(
-      manga.name ?? '',
-      name,
-      chapter.scanlator ?? '',
-    );
-    return identity == null ? null : (identity, name);
-  }
-
-  Chapter? find(Chapter chapter) {
-    final id = _urls[_url(chapter)] ?? _episodes[_episode(chapter)];
-    return id == null ? null : isar.chapters.getSync(id);
-  }
-
-  void remember(Chapter chapter, {int? id}) {
-    final url = _url(chapter);
-    final episode = _episode(chapter);
-    if (url != null) _urls[url] = id ?? chapter.id!;
-    if (episode != null) _episodes[episode] = id ?? chapter.id!;
-  }
 }
 
 void mergeSyncChaptersGlitch(Chapter keep, Chapter drop) {
@@ -127,7 +32,7 @@ void mergeSyncChaptersGlitch(Chapter keep, Chapter drop) {
       alias.chapterClientId = keep.clientId!;
       isar.syncChapterAliasGlitchs.putSync(alias);
     }
-    rememberSyncChapterAliasGlitch(drop.clientId!, keep);
+    _rememberAlias(drop.clientId!, keep);
   }
   keep.isRead = (keep.isRead ?? false) || (drop.isRead ?? false);
   keep.isBookmarked =
@@ -202,19 +107,4 @@ void mergeSyncChaptersGlitch(Chapter keep, Chapter drop) {
     }
   }
   isar.chapters.deleteSync(drop.id!);
-}
-
-Future<void> repairSyncChaptersGlitch() async {
-  final ids = isar.mangas.where().idProperty().findAllSync();
-  for (final id in ids) {
-    await dbWriteQueue.run(
-      () => isar.writeTxnSync(() {
-        final manga = isar.mangas.getSync(id);
-        if (manga != null && manga.isLocalArchive != true) {
-          SyncChapterIndexGlitch(manga);
-        }
-      }),
-    );
-    await Future<void>.delayed(Duration.zero);
-  }
 }

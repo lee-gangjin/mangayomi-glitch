@@ -9,7 +9,7 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/repositories/chapter_query_glitch.dart';
+import 'package:mangayomi/repositories/chapter_repository.dart';
 
 import 'runtime_glitch.dart';
 import 'drawing_glitch.dart';

@@ -8,7 +8,7 @@ import 'package:shiori/shiori.dart';
 
 import 'dart:io';
 
-import 'package:mangayomi/glitch/modules/novel/utils/novel_prepared_chapter_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

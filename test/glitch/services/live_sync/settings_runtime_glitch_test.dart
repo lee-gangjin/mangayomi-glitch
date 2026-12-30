@@ -1155,13 +1155,15 @@ void main() {
       );
       final setting = legacy.copyWith(
         models: {...legacy.models, 'gemini': 'gemini-custom'},
+        animeInstructions: 'anime rules',
       );
       await a.container!.read(aiApiProviderGlitch.notifier).set(setting);
       await a.waitFor(
         () =>
             jsonEncode(server.value('client.ai_api')) ==
                 jsonEncode(legacy.copyWith(compatibleUrl: '').toJson()) &&
-            server.value('client.gemini_model') == 'gemini-custom',
+            server.value('client.gemini_model') == 'gemini-custom' &&
+            server.value('client.anime_instructions') == 'anime rules',
         'saving on the AI API screen must capture and push by itself',
       );
       await a.settle();
@@ -1213,6 +1215,7 @@ void main() {
       expect(received.toJson(), kept.toJson());
       expect(aiApiSettingGlitch.current.compatibleUrl, kept.compatibleUrl);
       expect(aiApiSettingGlitch.current.outputTokens, 4096);
+      expect(aiApiSettingGlitch.current.animeInstructions, 'anime rules');
       expect(
         jsonDecode(b.file('glitch_ai_api.json').readAsStringSync()),
         kept.toJson(),
@@ -1236,6 +1239,10 @@ void main() {
         () =>
             b.container!.read(aiApiProviderGlitch).value?.outputTokens == 8192,
         'ordinary options still update',
+      );
+      expect(
+        b.container!.read(aiApiProviderGlitch).requireValue.animeInstructions,
+        'anime rules',
       );
       expect(
         b.container!.read(aiApiProviderGlitch).requireValue.compatibleUrl,
@@ -1264,6 +1271,7 @@ void main() {
       expect(cleared.model('gemini'), 'gemini-custom');
       expect(cleared.model(aiApiCompatibleGlitch), 'qwen3-local');
       expect(cleared.outputTokens, 4096);
+      expect(cleared.animeInstructions, 'anime rules');
       expect(await AiApiKeysGlitch.read(aiApiCompatibleGlitch), _secret);
       final archive = E2eeJournalGlitch(a.journal);
       final previous = LiveSyncJournalGlitch(

@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -93,7 +94,16 @@ class ReaderKeysConfigStoreGlitch {
   Future<ReaderKeysConfigGlitch> load() async {
     try {
       final file = await _file();
-      if (!await file.exists()) return ReaderKeysConfigGlitch.defaults;
+      if (!await file.exists()) {
+        if (!ReaderVolumeKeyChannelGlitch.supported) {
+          return ReaderKeysConfigGlitch.defaults;
+        }
+        final legacy = settingsRepository.current;
+        return ReaderKeysConfigGlitch(
+          volumeKeys: legacy.volumeKeysPaging ?? false,
+          invertVolumeKeys: legacy.volumeKeysInverted ?? false,
+        );
+      }
       final json = jsonDecode(await file.readAsString());
       return ReaderKeysConfigGlitch.fromJson(json as Map<String, dynamic>);
     } catch (e) {

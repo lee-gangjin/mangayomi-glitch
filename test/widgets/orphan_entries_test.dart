@@ -1,5 +1,8 @@
-import 'package:mangayomi/glitch/modules/updates/providers/update_data_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/history/providers/history_data_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/update_repository.dart';
+// GLITCH
+import 'package:mangayomi/repositories/history_repository.dart';
+
+// GLITCH
 import 'dart:io';
 
 import 'package:flex_color_scheme/flex_color_scheme.dart';
@@ -92,12 +95,15 @@ void main() {
       isar.updates.putSync(update);
       update.chapter.saveSync();
     });
-    final resolved = await tester.runAsync(() => resolveUpdateDataGlitch(isar, [update])); // GLITCH
+    final resolved = await tester.runAsync(
+      () => resolveUpdateDataGlitch(isar, [update]),
+    ); // GLITCH
     await tester.pumpWidget(
       host(
         const UpdateTab(itemType: ItemType.manga, query: '', isLoading: false),
         [
-          updateDataGlitchProvider((ItemType.manga, '')).overrideWith( // GLITCH
+          updateDataGlitchProvider((ItemType.manga, '')).overrideWith(
+            // GLITCH
             (ref) => resolved!,
           ),
         ],
@@ -123,10 +129,13 @@ void main() {
         itemType: ItemType.manga,
       ),
     ];
-    final resolvedGlitch = await tester.runAsync(() => resolveHistoryDataGlitch(isar, entries)); // GLITCH
+    final resolvedGlitch = await tester.runAsync(
+      () => resolveHistoryDataGlitch(isar, entries),
+    ); // GLITCH
     await tester.pumpWidget(
       host(const HistoryTab(itemType: ItemType.manga, query: ''), [
-        historyDataGlitchProvider((ItemType.manga, '')).overrideWith((ref) async => resolvedGlitch!), // GLITCH
+        historyDataGlitchProvider((ItemType.manga, ''))
+            .overrideWith((ref) async => resolvedGlitch!), // GLITCH
         getAllHistoryStreamProvider(
           itemType: ItemType.manga,
           search: '',

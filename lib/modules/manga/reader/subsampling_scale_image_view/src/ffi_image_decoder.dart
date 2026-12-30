@@ -8,8 +8,6 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
-part '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/ffi_image_decoder_glitch.dart'; // GLITCH
-part '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/ffi_image_decoder_pool_glitch.dart'; // GLITCH
 
 /// Required parameters to decode an image region
 class DecodeParams {
@@ -553,6 +551,63 @@ class FfiImageDecoder {
     }
     _queue.clear();
   }
+
+  // GLITCH
+  bool cancelQueuedGlitch(Object token) {
+    final before = _queue.length;
+    cancel(token);
+    return _queue.length != before;
+  }
+
+  _DecoderPoolGlitch? _pool;
+  Future<void> spawnExtraIsolatesGlitch() async {
+    final pool = _DecoderPoolGlitch();
+    for (var i = 1; i < decoderIsolatesGlitch; i++) {
+      final receivePort = ReceivePort();
+      final isolate = await Isolate.spawn(
+        FfiImageDecoder._cIsolateEntryPoint,
+        receivePort.sendPort,
+      );
+      final ready = Completer<SendPort>();
+      receivePort.listen((message) {
+        if (message is SendPort && !ready.isCompleted) ready.complete(message);
+      });
+      pool.ports.add(await ready.future);
+      pool.isolates.add(engineWorkerGlitch(isolate));
+      pool.receivePorts.add(receivePort);
+    }
+    _pool = pool;
+  }
+
+  SendPort sendPortForGlitch(String filePath) {
+    final pool = _pool;
+    if (pool == null || pool.ports.isEmpty) return _sendPort!;
+    final slot = slotForPathGlitch(filePath, pool.ports.length + 1);
+    return slot == 0 ? _sendPort! : pool.ports[slot - 1];
+  }
+
+  void releaseExtraIsolatesGlitch() {
+    for (final port in _pool?.ports ?? const <SendPort>[]) {
+      port.send('release');
+    }
+  }
+
+  void stopExtraIsolatesGlitch() {
+    final pool = _pool;
+    if (pool == null) return;
+    _pool = null;
+    for (final port in pool.ports) {
+      try {
+        port.send('dispose');
+      } catch (_) {}
+    }
+    for (final isolate in pool.isolates) {
+      isolate.kill(priority: Isolate.immediate);
+    }
+    for (final receivePort in pool.receivePorts) {
+      receivePort.close();
+    }
+  }
 }
 
 class _DecodeJob {
@@ -570,3 +625,19 @@ class _DecodeJob {
 }
 
 final ffiImageDecoder = FfiImageDecoder();
+
+// GLITCH
+const int decoderIsolatesGlitch = 2;
+
+const int decoderIsolateCacheSizeGlitch = 2;
+
+
+
+class _DecoderPoolGlitch {
+  final isolates = <Isolate>[];
+  final ports = <SendPort>[];
+  final receivePorts = <ReceivePort>[];
+}
+
+int slotForPathGlitch(String path, int slots) =>
+    slots <= 1 ? 0 : path.hashCode.abs() % slots;

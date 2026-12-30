@@ -1,4 +1,5 @@
 import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/browse/sources/source_layout_glitch.dart';
 
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,12 @@ class BrowseSScreen extends ConsumerWidget {
       body: ListView(
         padding: pageInsets(context),
         children: [
+          const ShioriSettingsGroup(
+            children: [
+              BrowseRecentTileGlitch(),
+              BrowseSwapPopularLatestTileGlitch(),
+            ],
+          ),
           // The master "anime only" TV switch: turning it off removes all the
           // TV-only gates (shows manga & novel again across the app).
           if (isTv)

@@ -51,55 +51,6 @@ class HlsInputGlitch {
   Timer? expiry;
   Map<Uri, Future<(String?, List<int>)?>>? _audio;
 
-  void _primeAudio() {
-    if (_audio != null) return;
-    final audio = _audio = {};
-    final master = bodies[entry]!;
-    if (!master.contains('#EXT-X-MEDIA:')) return;
-    final seen = <Uri>{};
-    for (final line in const LineSplitter().convert(master)) {
-      if (!line.startsWith('#EXT-X-MEDIA:') ||
-          !RegExp(r'[:,]TYPE=AUDIO(?:,|$)').hasMatch(line)) {
-        continue;
-      }
-      final reference = RegExp(r'[:,]URI="([^"]+)"').firstMatch(line)?[1];
-      if (reference == null) continue;
-      final playlist = entry.resolve(reference);
-      final body = bodies[playlist];
-      if (body == null ||
-          !seen.add(playlist) ||
-          !body.contains('#EXT-X-ENDLIST') ||
-          body.contains('#EXT-X-BYTERANGE')) {
-        continue;
-      }
-      for (final name
-          in const LineSplitter().convert(body).map((s) => s.trim())) {
-        if (name.isEmpty || name.startsWith('#')) continue;
-        final segment = playlist.resolve(name);
-        final type = allowed[segment];
-        if (type == HlsProxyResourceType.transportStream ||
-            type == HlsProxyResourceType.fmp4) {
-          audio.putIfAbsent(segment, () => _readAudio(segment));
-        }
-        break;
-      }
-      if (audio.length == 2) break;
-    }
-  }
-
-  Future<(String?, List<int>)?> _readAudio(Uri uri) async {
-    try {
-      final response = await client.get(uri, headersByOrigin);
-      const limit = 512 * 1024;
-      final bytes = await HlsProxyService._readLimited(response.stream, limit);
-      return response.statusCode == 200 && bytes.isNotEmpty
-          ? (response.headers['content-type'], bytes)
-          : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   String add(Uri uri, String body) {
     if (body.length > 4 * 1024 * 1024) {
       throw const FormatException('HLS playlist too large');
@@ -187,26 +138,15 @@ class HlsInputGlitch {
 }
 
 extension HlsInputServiceGlitch on HlsProxyService {
-  void _trimInputsGlitch(String keeping) {
-    int bytes() => _sessions.values.fold(
-      0,
-      (sum, session) => sum + (session.inputGlitch?.retainedBytes ?? 0),
-    );
-    while (bytes() > 32 * 1024 * 1024) {
-      final oldest = _sessions.entries.firstWhere(
-        (entry) => entry.key != keeping && entry.value.inputGlitch != null,
-      );
-      _sessions.remove(oldest.key)?.inputGlitch?.close();
-    }
-  }
-
   FutureOr<bool> releasePlaylistUrlGlitch(String url) {
     if (askHlsOwnerGlitch<bool>('release', [url]) case final owned?) {
       return owned;
     }
     final uri = Uri.tryParse(url);
-    if (uri == null || !_isPlaylistGlitch(uri)) return false;
-    final token = uri.pathSegments.first;
+    if (uri == null || uri.pathSegments.lastOrNull != 'playlist.m3u8') {
+      return false;
+    }
+    final token = _sessionTokenGlitch(uri);
     final input = _sessions[token]?.inputGlitch;
     if (input == null) return false;
     _sessions.remove(token);
@@ -254,14 +194,14 @@ extension HlsInputServiceGlitch on HlsProxyService {
     try {
       input = HlsInputGlitch(entry, playlists, headers, client: client)
         ..source = source;
-      final server = await _ensureServer();
+      final port = await _ensureServer();
       _removeExpiredSessions();
       while (_sessions.length >= HlsProxyService._maxSessions) {
         final token = _sessions.keys.first;
         _sessions.remove(token)?.inputGlitch?.close();
         _prefetch.forget(token);
       }
-      final token = _createToken();
+      final token = _HlsRoutesGlitch.token();
       final session = _HlsProxySession(
         const {},
         HlsKeyGlitch(const {}),
@@ -272,12 +212,7 @@ extension HlsInputServiceGlitch on HlsProxyService {
       input.expiry = Timer(HlsProxyService._sessionLifetime, () {
         _sessions.remove(token)?.inputGlitch?.close();
       });
-      return _buildUrl(
-        server,
-        token,
-        input.entry,
-        HlsProxyResourceType.playlist,
-      );
+      return _buildUrl(port, token, input.entry, HlsProxyResourceType.playlist);
     } catch (_) {
       input?.close();
       rethrow;
@@ -304,7 +239,7 @@ extension HlsInputServiceGlitch on HlsProxyService {
       var body = input.bodies[upstream];
       final range = request.headers.value(HttpHeaders.rangeHeader);
       if (request.method == 'GET' && upstream == input.entry) {
-        input._primeAudio();
+        _primeAudio(input);
       }
       if (input._audio?.containsKey(upstream) == true &&
           body == null &&
@@ -364,7 +299,7 @@ extension HlsInputServiceGlitch on HlsProxyService {
         if (!input.allowed.containsKey(target)) {
           throw StateError('Unregistered HLS target');
         }
-        return _buildUrl(_server!, token, target, kind);
+        return _buildUrl(_listenerGlitch.port, token, target, kind);
       });
       final bytes = utf8.encode(rewritten);
       request.response.headers
@@ -379,5 +314,136 @@ extension HlsInputServiceGlitch on HlsProxyService {
     } finally {
       input._responses--;
     }
+  }
+}
+
+extension HlsRecoveryGlitch on HlsProxyService {
+  Stream<int> get reboundGlitch => _listenerGlitch.rebound;
+
+  Future<void> resumeGlitch() async {
+    _removeExpiredSessions();
+    if (_sessions.values.any((session) => !session.stoppedGlitch)) {
+      await _ensureServer();
+    }
+  }
+
+  String? _routeOwnerGlitch(String? target) {
+    if (target == null || target.length != 22) return null;
+    for (final entry in _sessions.entries) {
+      if (entry.value.routesGlitch.targets.containsKey(target)) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
+
+  String? _sessionTokenGlitch(Uri uri) => isHlsAddressGlitch(uri)
+      ? _routeOwnerGlitch(uri.queryParameters['url'])
+      : null;
+
+  Uri? castTargetGlitch(Uri uri) {
+    final session = _sessions[_sessionTokenGlitch(uri)];
+    if (session == null ||
+        uri.pathSegments.first != session.routesGlitch.access ||
+        session.isExpired) {
+      return null;
+    }
+    return session.routesGlitch.targets[uri.queryParameters['url']];
+  }
+
+  Uri _currentGlitch(Uri uri, _HlsProxySession session) =>
+      uri.port == _listenerGlitch.port &&
+          uri.pathSegments.first == session.routesGlitch.access
+      ? uri
+      : uri.replace(
+          port: _listenerGlitch.port,
+          pathSegments: [session.routesGlitch.access, uri.pathSegments.last],
+        );
+
+  String currentPlaylistGlitch(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.pathSegments.lastOrNull != 'playlist.m3u8') {
+      return url;
+    }
+    final session = _sessions[_sessionTokenGlitch(uri)];
+    return session == null ? url : _currentGlitch(uri, session).toString();
+  }
+
+  bool ownsPlaylistGlitch(String url) {
+    final uri = Uri.tryParse(url);
+    return uri != null && _isPlaylistGlitch(uri);
+  }
+
+  bool isHlsAddressGlitch(Uri uri) =>
+      uri.scheme == 'http' &&
+      uri.host == '127.0.0.1' &&
+      uri.userInfo.isEmpty &&
+      uri.pathSegments.length == 2 &&
+      uri.pathSegments.first.length == 43 &&
+      uri.query.startsWith('url=') &&
+      HlsProxyResourceType.values.any(
+        (type) => _fileNameFor(type) == uri.pathSegments.last,
+      );
+
+  Future<Uri> resolveHlsGlitch(Uri uri) async {
+    if (!isHlsAddressGlitch(uri)) return uri;
+    final token = _routeOwnerGlitch(uri.queryParameters['url']);
+    const expired = HttpException('HLS session expired');
+    if (_sessions[token]?.isExpired != false) throw expired;
+    await _ensureServer();
+    final session = _sessions[token];
+    if (session == null || session.isExpired) throw expired;
+    return _currentGlitch(uri, session);
+  }
+
+  _PreparedPlaylistGlitch _rebasePlaylistGlitch(
+    _PreparedPlaylistGlitch playlist,
+    String token,
+  ) {
+    final port = _listenerGlitch.port;
+    final access = _sessions[token]!.routesGlitch.access;
+    if (playlist.port == port && playlist.access == access) return playlist;
+    final body = utf8
+        .decode(playlist.output)
+        .replaceAll(
+          'http://127.0.0.1:${playlist.port}/${playlist.access}/',
+          'http://127.0.0.1:$port/$access/',
+        );
+    return (
+      port: port,
+      access: access,
+      output: utf8.encode(body),
+      parsed: playlist.parsed,
+      statusCode: playlist.statusCode,
+      headers: playlist.headers,
+      replay: playlist.replay,
+    );
+  }
+}
+
+class _HlsRoutesGlitch {
+  static final _random = Random.secure();
+
+  static String token([int length = 32]) {
+    final bytes = ByteData(length);
+    for (var i = 0; i < length; i += 4) {
+      bytes.setUint32(i, _random.nextInt(1 << 32));
+    }
+    return base64UrlEncode(bytes.buffer.asUint8List()).replaceAll('=', '');
+  }
+
+  String access = token();
+  final targets = <String, Uri>{};
+  final _ids = <Uri, String>{};
+
+  String register(Uri target) {
+    final known = _ids[target];
+    if (known != null) return known;
+    if (targets.length >= 32768) {
+      _ids.remove(targets.remove(targets.keys.elementAt(1)));
+    }
+    final id = token(16);
+    targets[id] = target;
+    return _ids[target] = id;
   }
 }

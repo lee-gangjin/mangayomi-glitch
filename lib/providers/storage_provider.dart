@@ -5,6 +5,7 @@ import 'package:mangayomi/glitch/services/shared_storage_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/storage_directory_glitch.dart'; // GLITCH
 import 'dart:io';
+import 'package:crypto/crypto.dart'; // GLITCH
 
 import 'package:flutter/foundation.dart';
 import 'package:isar_community/isar.dart';
@@ -99,7 +100,25 @@ class StorageProvider {
     // mpv defaults instead of erroring. See #740.
     await createDirectorySafely(dbDir);
     final dir = Directory(dbDir);
-    return await dir.exists() ? dir : null;
+    if (!await dir.exists()) return null;
+    await retireBundledShaderScript(dir); // GLITCH
+    return dir;
+  }
+
+  // GLITCH
+  static Future<void> retireBundledShaderScript(Directory dir) async {
+    final script = File(path.join(dir.path, 'scripts', 'init_shader_functions.lua'));
+    try {
+      if ((await script.stat()).size != 7597 || await FileSystemEntity.isLink(script.path)) return;
+      final backup = '${script.path}.disabled';
+      if (await FileSystemEntity.type(backup, followLinks: false) != FileSystemEntityType.notFound) return;
+      final digest = sha256.convert(await script.readAsBytes()).toString();
+      if (digest == 'ee6d0d3b7dc3ce7be2df799f2f0d8572d0cebd2491881e3d61d1e650c58e82ec') {
+        await script.rename(backup);
+      }
+    } on FileSystemException {
+      return;
+    }
   }
 
   // GLITCH

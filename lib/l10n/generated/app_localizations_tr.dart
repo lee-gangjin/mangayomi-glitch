@@ -2194,22 +2194,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Mobilde kütüphane gezinmesini birleştir';
 
   @override
-  String get enable_discord_rpc => 'Discord RPC\'yi etkinleştir';
-
-  @override
-  String get hide_discord_rpc_incognito => 'Gizli modda Discord RPC\'yi gizle';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Discord\'da mevcut bölümü göster (yeniden başlatma gerektirir)';
-
-  @override
-  String get rpc_show_title => 'Discord\'da mevcut başlığı göster';
-
-  @override
-  String get rpc_show_cover_image => 'Discord\'da mevcut kapak resmini göster';
-
-  @override
   String get enable_mpv => 'mpv gölgelendiricilerini / betiklerini etkinleştir';
 
   @override
@@ -4023,9 +4007,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get group_network => 'Ağ';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

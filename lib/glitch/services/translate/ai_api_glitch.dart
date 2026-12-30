@@ -10,7 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
 import 'package:mangayomi/services/secure_storage.dart';
@@ -135,6 +135,7 @@ String? aiApiErrorTextGlitch(
 
 const aiApiDefaultMangaInstructionsGlitch =
     'Keep names, honorifics, speech level, tone, punctuation and line breaks.';
+const aiApiDefaultAnimeInstructionsGlitch = aiApiDefaultMangaInstructionsGlitch;
 const aiApiDefaultNovelInstructionsGlitch =
     'Keep names, honorifics, speech level, tone, punctuation and line breaks.\n'
     'Preserve the source\'s paragraph breaks and punctuation: dialogue/nested quotation marks, brackets, ellipses, dashes, question marks, exclamation marks and their repetition. Do not replace dialogue quotes with narration, add speaker labels, normalize expressive punctuation, or add missing opening/closing marks to a fragment. Translate the text inside the marks; keep the marks themselves.\n'
@@ -147,12 +148,15 @@ class AiApiSettingGlitch {
     this.models = const {},
     this.mangaInstructions = aiApiDefaultMangaInstructionsGlitch,
     this.novelInstructions = aiApiDefaultNovelInstructionsGlitch,
+    this.animeInstructions,
     this.compatibleUrl = '',
     this.outputTokens = aiApiDefaultOutputTokensGlitch,
   });
   final Map<String, String> models;
   final String mangaInstructions;
   final String novelInstructions;
+  final String? animeInstructions;
+  String get subtitleInstructions => animeInstructions ?? mangaInstructions;
   final String compatibleUrl;
   final int outputTokens;
 
@@ -171,6 +175,7 @@ class AiApiSettingGlitch {
     'models': models,
     'manga_instructions': mangaInstructions,
     'novel_instructions': novelInstructions,
+    if (animeInstructions != null) 'anime_instructions': animeInstructions,
     if (compatibleUrl.isNotEmpty) 'compatible_url': compatibleUrl,
     if (outputTokens != aiApiDefaultOutputTokensGlitch)
       'output_tokens': outputTokens,
@@ -192,6 +197,9 @@ class AiApiSettingGlitch {
       novelInstructions: json['novel_instructions'] is String
           ? json['novel_instructions'] as String
           : aiApiDefaultNovelInstructionsGlitch,
+      animeInstructions: json['anime_instructions'] is String
+          ? json['anime_instructions'] as String
+          : null,
       compatibleUrl: json['compatible_url'] is String
           ? aiApiCompatibleUrlGlitch(json['compatible_url'] as String)
                     ?.toString() ??
@@ -207,12 +215,14 @@ class AiApiSettingGlitch {
     Map<String, String>? models,
     String? mangaInstructions,
     String? novelInstructions,
+    String? animeInstructions,
     String? compatibleUrl,
     int? outputTokens,
   }) => AiApiSettingGlitch(
     models: models ?? this.models,
     mangaInstructions: mangaInstructions ?? this.mangaInstructions,
     novelInstructions: novelInstructions ?? this.novelInstructions,
+    animeInstructions: animeInstructions ?? this.animeInstructions,
     compatibleUrl: compatibleUrl ?? this.compatibleUrl,
     outputTokens: outputTokens ?? this.outputTokens,
   );
@@ -225,10 +235,14 @@ bool validAiApiSettingGlitch(dynamic value) =>
         'models',
         'manga_instructions',
         'novel_instructions',
+        'anime_instructions',
         'compatible_url',
         'output_tokens',
       }.contains,
     ) &&
+    (!value.containsKey('anime_instructions') ||
+        value['anime_instructions'] is String &&
+            (value['anime_instructions'] as String).length <= 16384) &&
     (!value.containsKey('compatible_url') ||
         value['compatible_url'] is String &&
             (value['compatible_url'] as String).length <= 2048) &&

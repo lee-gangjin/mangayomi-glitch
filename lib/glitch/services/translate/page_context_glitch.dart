@@ -7,7 +7,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
 import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:path_provider/path_provider.dart';
 
 const pageSnapshotVersionGlitch = 'stateless_summary_v1';

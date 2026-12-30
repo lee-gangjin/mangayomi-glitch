@@ -3,7 +3,7 @@ import 'package:mangayomi/glitch/modules/novel/novel_chapter_boundary_glitch.dar
 import 'package:mangayomi/services/get_html_content.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/glitch/modules/novel/utils/novel_prepared_chapter_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 
 import 'dart:convert';

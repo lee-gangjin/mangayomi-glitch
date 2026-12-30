@@ -1,3 +1,4 @@
+import 'dart:io'; // GLITCH
 import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/settings_index_glitch.dart'; // GLITCH
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
@@ -10,6 +11,7 @@ class SettingsEntry {
     required this.section,
     required this.route,
     this.extra,
+    this.alias, // GLITCH
   });
 
   final String Function(AppLocalizations) title;
@@ -21,6 +23,7 @@ class SettingsEntry {
 
   /// What the route needs to open the right place, such as a section.
   final Object? extra;
+  final String Function(AppLocalizations)? alias; // GLITCH
 }
 
 /// Every setting the search can find, by the screen that holds it.
@@ -105,36 +108,6 @@ final settingsIndex = <SettingsEntry>[
   SettingsEntry(
     title: (l) => l.show_nav_double_tap_tooltip,
     subtitle: (l) => l.show_nav_double_tap_tooltip_subtitle,
-    section: (l) => l.general,
-    route: '/general',
-  ),
-  SettingsEntry(
-    title: (l) => l.enable_discord_rpc,
-    subtitle: null,
-    section: (l) => l.general,
-    route: '/general',
-  ),
-  SettingsEntry(
-    title: (l) => l.hide_discord_rpc_incognito,
-    subtitle: null,
-    section: (l) => l.general,
-    route: '/general',
-  ),
-  SettingsEntry(
-    title: (l) => l.rpc_show_reading_watching_progress,
-    subtitle: null,
-    section: (l) => l.general,
-    route: '/general',
-  ),
-  SettingsEntry(
-    title: (l) => l.rpc_show_title,
-    subtitle: null,
-    section: (l) => l.general,
-    route: '/general',
-  ),
-  SettingsEntry(
-    title: (l) => l.rpc_show_cover_image,
-    subtitle: null,
     section: (l) => l.general,
     route: '/general',
   ),
@@ -289,7 +262,8 @@ final settingsIndex = <SettingsEntry>[
     extra: 0,
   ),
   SettingsEntry(
-    title: (l) => l.animate_page_transitions,
+    title: (l) => l.localeName.startsWith('ko') ? '페이지 전환 방식' : 'Page transition', // GLITCH
+    alias: (l) => "${l.animate_page_transitions} ${l.localeName.startsWith('ko') ? '플립북' : 'Flipbook'}",
     subtitle: null,
     section: (l) => l.reader,
     route: '/readerSettingsSection',
@@ -562,14 +536,20 @@ final settingsIndex = <SettingsEntry>[
     extra: 2,
   ),
   SettingsEntry(
-    title: (l) => l.volume_keys_paging,
+    title: (l) => Platform.isAndroid // GLITCH
+        ? (l.localeName.startsWith('ko') ? '볼륨키로 조작' : 'Volume key navigation')
+        : l.volume_keys_paging,
+    alias: (l) => l.volume_keys_paging,
     subtitle: null,
     section: (l) => l.reader,
     route: '/readerSettingsSection',
     extra: 2,
   ),
   SettingsEntry(
-    title: (l) => l.volume_keys_inverted,
+    title: (l) => Platform.isAndroid // GLITCH
+        ? (l.localeName.startsWith('ko') ? '볼륨키 조작 반전' : 'Invert volume keys')
+        : l.volume_keys_inverted,
+    alias: (l) => l.volume_keys_inverted,
     subtitle: null,
     section: (l) => l.reader,
     route: '/readerSettingsSection',
@@ -838,7 +818,10 @@ final settingsIndex = <SettingsEntry>[
     route: '/downloads',
   ),
   SettingsEntry(
-    title: (l) => l.download_ahead,
+    title: (l) => l.localeName.startsWith('ko') // GLITCH
+        ? '만화 읽는 중 미리 다운로드'
+        : 'Download ahead while reading manga',
+    alias: (l) => l.download_ahead,
     subtitle: (l) => l.download_ahead_subtitle,
     section: (l) => l.downloads,
     route: '/downloads',
@@ -915,18 +898,7 @@ final settingsIndex = <SettingsEntry>[
     section: (l) => l.syncing,
     route: '/sync',
   ),
-  SettingsEntry(
-    title: (l) => l.sync_on,
-    subtitle: null,
-    section: (l) => l.syncing,
-    route: '/sync',
-  ),
-  SettingsEntry(
-    title: (l) => l.sync_auto,
-    subtitle: null,
-    section: (l) => l.syncing,
-    route: '/sync',
-  ),
+  // GLITCH
   SettingsEntry(
     title: (l) => l.browse,
     subtitle: null,

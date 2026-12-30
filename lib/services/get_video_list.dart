@@ -1,4 +1,7 @@
+import 'package:mangayomi/glitch/services/download_manager/downloaded_video_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/download_manager/offline_subtitles_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/video_inputs_glitch.dart'; // GLITCH
+export 'package:mangayomi/glitch/services/video_inputs_glitch.dart' show videoInputsGlitch, retainVideoInputsGlitch; // GLITCH
 import 'dart:async';
 import 'dart:io';
 
@@ -48,14 +51,8 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
     // Episodes downloaded on the builds that sent downloads to a local folder
     // are still in that folder, so look there as well as in the downloads
     // directory rather than only where new downloads land.
-    final episodeFileName =
-        "${episode.name!.replaceForbiddenCharacters(' ')}.mp4";
     final candidateDirectories = await downloadedMangaDirectories(episode);
-    final downloadedDirectory = candidateDirectories.firstWhere(
-      (directory) => File(p.join(directory.path, episodeFileName)).existsSync(),
-      orElse: () => candidateDirectories.first,
-    );
-    final mp4animePath = p.join(downloadedDirectory.path, episodeFileName);
+    final downloaded = await findDownloadedVideoGlitch(candidateDirectories, episode.name!.replaceForbiddenCharacters(' ')); // GLITCH
     final resolvedArchivePath = episode.archivePath?.isNotEmpty ?? false
         ? await resolveLocalArchivePath(episode.archivePath!)
         : null;
@@ -63,31 +60,21 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
     // A partial file from a failed download is not a playable local source.
     final incomplete =
         downloadRepository.getByChapterId(episode.id)?.isDownload == false;
-    if ((!incomplete && await File(mp4animePath).exists()) || isLocalArchive) {
+    if ((!incomplete && downloaded != null) || isLocalArchive) { // GLITCH
       final animeDir =
           resolvedArchivePath != null && episode.manga.value?.source == "local"
           ? Directory(p.dirname(resolvedArchivePath))
           : null;
       final chapterDirectory = (await storageProvider.getMangaChapterDirectory(
         episode,
-        mangaMainDirectory: animeDir ?? downloadedDirectory,
+        mangaMainDirectory: animeDir ?? downloaded?.parent ?? candidateDirectories.firstOrNull, // GLITCH
       ))!;
-      final path = isLocalArchive ? resolvedArchivePath : mp4animePath;
-      final subtitlesDir = Directory(
-        p.join('${chapterDirectory.path}_subtitles'),
+      final path = isLocalArchive ? resolvedArchivePath : downloaded!.path; // GLITCH
+      // GLITCH
+      final subtitles = await loadOfflineSubtitlesGlitch(
+        chapterDirectory.path,
+        isLocalArchive ? null : p.withoutExtension(downloaded!.path),
       );
-      List<Track> subtitles = [];
-      if (subtitlesDir.existsSync()) {
-        for (var element in subtitlesDir.listSync()) {
-          if (element is File) {
-            final subtitle = Track(
-              label: element.uri.pathSegments.last.replaceAll('.srt', ''),
-              file: element.uri.toString(),
-            );
-            subtitles.add(subtitle);
-          }
-        }
-      }
       keepAlive.close();
       return (
         [Video(path!, episode.name!, path, subtitles: subtitles)],

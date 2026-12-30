@@ -1,84 +1,190 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mangayomi/glitch/modules/more/settings/live_sync_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
+import 'package:mangayomi/l10n/generated/app_localizations.dart';
+import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/main.dart' as app;
+import 'package:mangayomi/models/changed.dart';
+import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/models/sync_preference.dart';
-import 'package:mangayomi/providers/sync_providers.dart';
-import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:mangayomi/modules/main_view/controllers/main_screen_lifecycle_mixin.dart';
+import 'package:mangayomi/modules/more/about/providers/check_for_update.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/auto_backup.dart';
+import 'package:mangayomi/router/router.dart';
+import 'package:mangayomi/services/fetch_item_sources.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _Shell extends ConsumerStatefulWidget {
+  const _Shell();
+
+  @override
+  ConsumerState<_Shell> createState() => _State();
+}
+
+class _State extends ConsumerState<_Shell>
+    with MainScreenLifecycleMixin<_Shell> {
+  @override
+  void initState() {
+    super.initState();
+    initLifecycleServices();
+  }
+
+  @override
+  void dispose() {
+    disposeLifecycleServices();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(liveSyncRuntimeProviderGlitch);
+    return const SizedBox();
+  }
+}
 
 void main() {
-  test(
-    'queued sync settings cannot restore stale values after disabling',
-    () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      final overrides = HttpOverrides.current;
-      HttpOverrides.global = null;
-      try {
-        await Isar.initializeIsarCore(download: true);
-      } finally {
-        HttpOverrides.global = overrides;
-      }
-      final directory = Directory.systemTemp.createTempSync('sync_preferences');
-      app.isar = await Isar.open([
-        SyncPreferenceSchema,
-      ], directory: directory.path);
-      final container = ProviderContainer();
-      addTearDown(() async {
-        container.dispose();
-        await app.isar.close(deleteFromDisk: true);
-        directory.deleteSync(recursive: true);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => Isar.initializeIsarCore(download: true));
+
+  late ProviderContainer container;
+  late int backups, requests, writes;
+
+  setUp(() async {
+    final dir = await Directory.systemTemp.createTemp('sync-upgrade-');
+    app.isar = await StorageProvider().initDB(dir.path);
+    backups = requests = writes = 0;
+    container = ProviderContainer(
+      overrides: [
+        for (final type in ItemType.values)
+          fetchItemSourcesListProvider(
+            reFresh: false,
+            itemType: type,
+          ).overrideWith((_) async {}),
+        checkForUpdateProvider.overrideWith((_) async => null),
+        checkAndBackupProvider.overrideWith((_) async {
+          backups++;
+        }),
+        liveSyncApiProviderGlitch.overrideWithValue(
+          LiveSyncApiGlitch(
+            MockClient((_) async {
+              requests++;
+              throw StateError('Unexpected request');
+            }),
+          ),
+        ),
+        liveSyncStoreProviderGlitch.overrideWithValue(
+          LiveSyncStoreGlitch(
+            read: () async => null,
+            readMode: () async => false,
+            write: (_) async {
+              writes++;
+            },
+            writeMode: (_) async {
+              writes++;
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await app.isar.close(deleteFromDisk: true);
+      await dir.delete(recursive: true);
+    });
+  });
+
+  for (final upgrade in [false, true]) {
+    testWidgets('startup and scheduled work stay local (upgrade=$upgrade)', (
+      tester,
+    ) async {
+      final prefs = SyncPreference.fromJson({
+        'syncId': 1,
+        'server': 'https://legacy.invalid',
+        'authToken': 'fixture',
+        'sessionToken': 'fixture',
+        'hostEnabled': true,
+        'syncOn': true,
+        'autoSyncFrequency': 300,
+        'lastSync': 1,
       });
-      app.isar.writeTxnSync(
-        () => app.isar.syncPreferences.putSync(
-          SyncPreference(
-            syncId: 1,
-            syncOn: true,
-            autoSyncFrequency: 300,
-            authToken: 'test',
+      if (upgrade) {
+        app.isar.writeTxnSync(() {
+          app.isar.syncPreferences.putSync(prefs);
+          app.isar.changedParts.putSync(
+            ChangedPart(
+              actionType: ActionType.removeItem,
+              data: '{}',
+              clientDate: 1,
+            ),
+          );
+        });
+      }
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: const _Shell()),
+      );
+      await tester.pump(const Duration(minutes: 6));
+      await tester.pump();
+      expect(backups, 1);
+      final account = container.read(liveSyncAccountProviderGlitch);
+      expect(account.loaded, isTrue);
+      expect(account.liveSelected, isFalse);
+      expect(account.session, isNull);
+      expect(requests, 0);
+      expect(writes, 0);
+      expect(
+        app.isar.syncPreferences.getSync(1)?.toJson(),
+        upgrade ? prefs.toJson() : null,
+      );
+      expect(app.isar.changedParts.countSync(), upgrade ? 1 : 0);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets(
+    'settings and previous links open Live Sync without enabling it',
+    (tester) async {
+      final router = container.read(routerProvider);
+      addTearDown(router.dispose);
+      router.go('/settings');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
           ),
         ),
       );
-      final provider = synchingProvider(syncId: 1);
-      final notifier = container.read(provider.notifier);
-      final gate = Completer<void>();
-      final held = dbWriteQueue.run(() => gate.future);
-      final off = notifier.setSyncOn(false);
-      container.read(provider);
-      final frequency = container
-          .read(provider.notifier)
-          .setAutoSyncFrequency(0);
-      final since = notifier.setSince(42);
-      final lastSync = notifier.setLastSync(84);
-      gate.complete();
-      await Future.wait([held, off, frequency, since, lastSync]);
-      final saved = app.isar.syncPreferences.getSync(1)!;
-      expect(saved.syncOn, false);
-      expect(saved.autoSyncFrequency, 0);
-      expect(saved.authToken, 'test');
-      expect(saved.since, 42);
-      expect(saved.lastSync, 84);
-      expect(container.read(provider).syncOn, false);
-      final completionGate = Completer<void>();
-      final completionHeld = dbWriteQueue.run(() => completionGate.future);
-      final logout = notifier.logout();
-      final completed = notifier.setSynced(since: 126, lastSync: 168);
-      expect(app.isar.syncPreferences.getSync(1)!.since, 42);
-      completionGate.complete();
-      await Future.wait([completionHeld, logout, completed]);
-      final synced = app.isar.syncPreferences.getSync(1)!;
-      expect(synced.authToken, isNull);
-      expect(synced.since, 126);
-      expect(synced.lastSync, 168);
-      expect(synced.syncOn, false);
-      expect(synced.autoSyncFrequency, 0);
-      expect(container.read(provider).since, 126);
-      await notifier.setSyncOn(true);
-      await notifier.setSyncOn(false);
-      expect(container.read(provider).authToken, isNull);
-      expect(container.read(provider).syncOn, false);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sync'));
+      await tester.tap(find.text('Sync'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveSyncScreenGlitch), findsOneWidget);
+      for (final path in ['/deviceSync', '/glitchLiveSync']) {
+        router.go('/glitch');
+        await tester.pumpAndSettle();
+        expect(find.text('Live Sync'), findsNothing);
+        expect(find.text('AI API'), findsNothing);
+        expect(router.state.uri.path, '/general');
+        expect(find.widgetWithText(AppBar, 'General'), findsOneWidget);
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/sync');
+        expect(find.text('Use Live Sync'), findsOneWidget);
+        expect(find.text('Using existing sync settings'), findsNothing);
+      }
+      expect(requests, 0);
+      expect(writes, 0);
+      await tester.pumpWidget(const SizedBox());
     },
   );
 }

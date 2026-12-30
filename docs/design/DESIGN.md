@@ -316,6 +316,11 @@ under `coverHeroTag(mangaId)` (`lib/modules/widgets/cover_hero.dart`). Only
 one cover per series on a screen may carry the tag; the library grid is the
 one that does.
 
+Library category labels use `ShioriType.categoryRow` in both selection states.
+With the default app font, this uses the bundled Droid Sans Fallback face so
+mixed category names share glyph metrics. A user-selected app font takes
+precedence. This does not change other tabs, spacing, or the global row style.
+
 ---
 
 ## 7. Density

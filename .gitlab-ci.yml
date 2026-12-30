@@ -115,7 +115,7 @@ live-sync-integration:
   services:
     - name: postgres:17
       alias: postgres
-    - name: registry.codeflation.com/april/mangayomi-livesync:v0.7.20
+    - name: registry.codeflation.com/april/mangayomi-livesync:v0.7.30
       alias: livesync
   variables:
     FF_NETWORK_PER_BUILD: "true"
@@ -151,6 +151,7 @@ live-sync-integration:
 
 .android-package:
   script:
+    - python3 tool/check_android_mpv_glitch.py --ndk "$ANDROID_HOME/ndk/28.2.13676358" build/app/outputs/flutter-apk/app-*glitch-release.apk
     - python3 tool/check_android_npu_glitch.py build/app/outputs/flutter-apk/app-*glitch-release.apk
     - |
       cd build/app/outputs/flutter-apk
@@ -187,7 +188,6 @@ pages:
     - python3 tool/fetch_ocr_models_glitch.py public/models/1 # GLITCH
     - python3 tool/package_npu_glitch.py public/npu
     - cp -R web/cast_glitch public/cast
-    - mkdir -p public/livesync-server && cp livesync-server/.env livesync-server/compose.yaml public/livesync-server/
     - cp build/app/outputs/flutter-apk/mangayomi-glitch-*.apk public/
     - cp mangayomi-glitch-*-macos.zip mangayomi-glitch-*-macos.dmg mangayomi-glitch-*-ios-unsigned.ipa mangayomi-glitch-*-windows-x64.zip mangayomi-glitch-*-linux-x86_64.AppImage public/
     - cp ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png public/icon.png
@@ -197,7 +197,7 @@ pages:
       VERSION=$(sed -n 's/^version:[[:space:]]*\([^ #]*\).*/\1/p' pubspec.yaml)
       NAME="${VERSION%%+*}"; BUILD="${VERSION##*+}"
       BASE="$CI_PAGES_URL"
-      ASSETS=$(ls public | grep -v -e '^index.html$' -e '^latest.json$' -e '^altstore.json$' -e '^feather.json$' -e '^icon.png$' -e '^cast$' -e '^models$' -e '^npu$' -e '^livesync-server$' -e '\.dmg$' -e '-source\.zip$' | jq -R --arg base "$BASE" '$base + "/" + .' | jq -s .)
+      ASSETS=$(ls public | grep -v -e '^index.html$' -e '^latest.json$' -e '^altstore.json$' -e '^feather.json$' -e '^icon.png$' -e '^cast$' -e '^models$' -e '^npu$' -e '\.dmg$' -e '-source\.zip$' | jq -R --arg base "$BASE" '$base + "/" + .' | jq -s .)
       PACKAGES=$(sh tool/desktop_update_feed_glitch.sh public "$BASE")
       jq -n --arg version "$NAME" --argjson build "$BUILD" --arg tag "$REF" \
         --arg sha "$CI_COMMIT_SHA" --arg html "$BASE/" \

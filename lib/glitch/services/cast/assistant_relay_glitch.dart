@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:mangayomi/services/http/hls_proxy.dart';
 import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
@@ -14,6 +15,10 @@ Uri? castOriginGlitch(Uri? source) {
   }
   if (!const {'127.0.0.1', 'localhost', '::1'}.contains(source.host)) {
     return source;
+  }
+  final proxy = HlsProxyService.instance;
+  if (proxy.isHlsAddressGlitch(source)) {
+    return castOriginGlitch(proxy.castTargetGlitch(source));
   }
   final encoded = source.queryParameters['url'];
   if (encoded == null) return null;

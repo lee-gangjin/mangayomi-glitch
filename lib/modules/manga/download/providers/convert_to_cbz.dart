@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:path/path.dart' as path;
-part '../../../../glitch/modules/manga/download/providers/convert_to_cbz_glitch.dart'; // GLITCH
 part 'convert_to_cbz.g.dart';
 
 /// Metadata for ComicInfo.xml generation (serializable for isolate).
@@ -109,4 +108,54 @@ List<String> _convertToCBZ(
   imagesPaths.sort();
 
   return writeCbzGlitch(chapterDir, path.join(mangaDir, "$chapterName.cbz"), imagesPaths, pageList.length, comicInfo: comicInfo == null ? null : _buildComicInfoXml(comicInfo, imagesPaths.length)); // GLITCH
+}
+
+// GLITCH
+List<String> writeCbzGlitch(
+  String chapterDir,
+  String cbzPath,
+  List<String> images,
+  int expectedPages, {
+  String? comicInfo,
+}) {
+  if (images.length != expectedPages ||
+      images.any((p) => !File(p).existsSync())) {
+    throw FileSystemException('Chapter pages are incomplete', chapterDir);
+  }
+  if (images.isEmpty) return images;
+  final temporary = File('$cbzPath.glitch-part');
+  final output = OutputFileStream(temporary.path);
+  var closed = false;
+  try {
+    final encoder = ZipEncoder()..startEncode(output);
+    for (final image in images) {
+      final input = InputFileStream(image);
+      try {
+        encoder.add(
+          ArchiveFile.stream(path.basename(image), input)
+            ..compression = CompressionType.none,
+        );
+      } finally {
+        input.closeSync();
+      }
+    }
+    if (comicInfo != null) {
+      encoder.add(ArchiveFile.bytes('ComicInfo.xml', utf8.encode(comicInfo)));
+    }
+    encoder.endEncode();
+    output.closeSync();
+    closed = true;
+    final file = temporary.openSync(mode: FileMode.append);
+    try {
+      file.flushSync();
+    } finally {
+      file.closeSync();
+    }
+    temporary.renameSync(cbzPath);
+    Directory(chapterDir).deleteSync(recursive: true);
+    return images;
+  } finally {
+    if (!closed) output.closeSync();
+    if (temporary.existsSync()) temporary.deleteSync();
+  }
 }

@@ -1,3 +1,7 @@
+import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart';
+import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
+import 'package:mangayomi/glitch/utils/duo_glitch.dart';
+
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,4 +82,18 @@ class ReaderKeysTilesGlitch extends ConsumerWidget {
       ],
     );
   }
+}
+
+class ReaderInputGlitch extends StatelessWidget {
+  const ReaderInputGlitch({super.key, this.inReader = true});
+  final bool inReader;
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (inReader && DuoGlitch.current)
+        const ChromeOptionTileGlitch(ChromeOptionGlitch.duoReaderRail),
+      if (ReaderVolumeKeyChannelGlitch.supported) const ReaderKeysTilesGlitch(),
+    ],
+  );
 }

@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/tiling_engine.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/subsampling_sample_size_glitch.dart';
 
 void main() {
   test('long upscaled pages fit both the pixel and texture bounds', () {

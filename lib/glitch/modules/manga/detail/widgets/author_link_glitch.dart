@@ -7,7 +7,6 @@ import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
 import 'package:mangayomi/services/get_filter_list.dart';
 import 'package:mangayomi/services/isolate_service.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 import 'package:shiori/shiori.dart';

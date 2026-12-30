@@ -1,3 +1,5 @@
+import 'novel_reader_harness_glitch.dart' show pumpNovelUntilGlitch;
+
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
@@ -138,28 +140,17 @@ void main() {
             ),
           ),
         );
-        for (
-          var i = 0;
-          i < 200 && find.textContaining(expected).evaluate().isEmpty;
-          i++
-        ) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 5)),
-          );
-          await tester.pump();
-        }
+        await pumpNovelUntilGlitch(
+          tester,
+          () => find.textContaining(expected).evaluate().isNotEmpty,
+        );
         expect(find.textContaining(expected), findsOneWidget);
       }
 
       await open('original', 'saved');
       expect(calls, isEmpty);
       await open('changed', 'changed');
-      for (var i = 0; i < 200 && calls.isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-        await tester.pump();
-      }
+      await pumpNovelUntilGlitch(tester, () => calls.isNotEmpty);
       expect(calls, ['installed']);
       installed = true;
       await open('new', 'local');

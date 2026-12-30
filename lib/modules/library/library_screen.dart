@@ -1,8 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 
-import '../../glitch/modules/library/providers/library_counts_glitch.dart'; // GLITCH
-import '../../glitch/modules/library/widgets/continue_shelf_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/library/providers/library_stream_glitch.dart'; // GLITCH
+import 'widgets/continue_shelf.dart'; // GLITCH
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -373,7 +372,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 );
 
                 if (data.isNotEmpty && showCategoryTabs) {
-                  if (showNumbersOfItems) totalsGlitch = categoryTotalsGlitch(numberOfItemsList); // GLITCH
+                  if (showNumbersOfItems) {
+                    totalsGlitch = categoryTotalsGlitch(
+                      numberOfItemsList,
+                    ); // GLITCH
+                  }
                   return _buildWithCategories(
                     data: data,
                     withoutCategory: withoutCategory,
@@ -584,7 +587,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     required Widget Function(int categoryId) badgeForCategory,
   }) {
     final l10n = l10nLocalizations(context)!;
+    final categoryStyle = context.shiori.text.categoryRow;
     return TabBar(
+      labelStyle: categoryStyle.copyWith(fontWeight: FontWeight.w700),
+      unselectedLabelStyle: categoryStyle.copyWith(fontWeight: FontWeight.w500),
       isScrollable: true,
       controller: tabBarController,
       tabs: [
@@ -708,7 +714,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   Widget _buildBottomBar() {
-    return Consumer( // GLITCH
+    return Consumer(
+      // GLITCH
       builder: (context, ref, _) {
         final mangaIds = ref.watch(mangasListStateProvider);
         final l10n = context.l10n;

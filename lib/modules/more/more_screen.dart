@@ -1,5 +1,4 @@
 import 'package:mangayomi/glitch/utils/page_header_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -110,7 +109,6 @@ class MoreScreenState extends ConsumerState<MoreScreen> {
                   icon: Symbols.settings_rounded,
                   title: l10n.settings,
                 ),
-                const GlitchSettingsTile(), // GLITCH
                 ListTileWidget(
                   onTap: () => context.push('/about'),
                   icon: Symbols.info_rounded,

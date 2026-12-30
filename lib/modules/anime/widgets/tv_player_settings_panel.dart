@@ -1,4 +1,3 @@
-import '../../../glitch/modules/anime/widgets/player_settings_tabs_glitch.dart'; // GLITCH
 import '../../../glitch/modules/anime/video_enhance_tiles_glitch.dart'; // GLITCH
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +10,7 @@ import 'package:mangayomi/modules/more/settings/player/providers/player_decoder_
 /// The YouTube-style settings panel that docks on the right of the TV player.
 /// A navigable drill-down: a category list, and selecting one replaces it with
 /// that category's page (Back returns). Surfaces the player's existing quality /
-/// subtitle / audio widgets plus speed, shaders, decoder and mpv stats — all
+/// subtitle / audio widgets plus speed, upscaling, decoder and mpv stats — all
 /// d-pad-focusable.
 /// One selectable option in a track/quality list: its label, whether it's the
 /// current selection, and the action to switch to it (no route pop — the panel
@@ -24,21 +23,20 @@ class TvPlayerSettingsPanel extends ConsumerStatefulWidget {
     required this.player,
     required this.speedListenable,
     required this.onSetSpeed,
-    required this.selectedShaderListenable,
     required this.qualityOptions,
     required this.subtitleOptions,
     required this.audioOptions,
     required this.headerFocusNode,
     required this.onExitLeft,
     required this.onClose,
-    this.sourceId, // GLITCH
+    this.sourceId, this.presets = true, // GLITCH
   });
 
   final Player player;
+  final bool presets; // GLITCH
   final int? sourceId; // GLITCH
   final ValueListenable<double> speedListenable;
   final ValueChanged<double> onSetSpeed;
-  final ValueListenable<String> selectedShaderListenable;
   final List<TvTrackOptionData> Function() qualityOptions;
   final List<TvTrackOptionData> Function() subtitleOptions;
   final List<TvTrackOptionData> Function() audioOptions;
@@ -57,19 +55,6 @@ class TvPlayerSettingsPanel extends ConsumerStatefulWidget {
 
 class _TvPlayerSettingsPanelState extends ConsumerState<TvPlayerSettingsPanel> {
   static const _speeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-  static const _shaders = [
-    ('Anime4K: Mode A (Fast)', 'set_anime_a'),
-    ('Anime4K: Mode B (Fast)', 'set_anime_b'),
-    ('Anime4K: Mode C (Fast)', 'set_anime_c'),
-    ('Anime4K: Mode A (HQ)', 'set_anime_hq_a'),
-    ('Anime4K: Mode B (HQ)', 'set_anime_hq_b'),
-    ('Anime4K: Mode C (HQ)', 'set_anime_hq_c'),
-    ('AMD FSR', 'set_fsr'),
-    ('Luma Upscaling', 'set_luma'),
-    ('Qualcomm Snapdragon GSR', 'set_snapdragon'),
-    ('NVIDIA Image Scaling', 'set_nvidia'),
-    ('Off (clear shaders)', 'clear_anime'),
-  ];
   static const _decoders = [
     ('auto', 'Auto (hardware)'),
     ('auto-copy', 'Auto-copy'),
@@ -134,7 +119,7 @@ class _TvPlayerSettingsPanelState extends ConsumerState<TvPlayerSettingsPanel> {
             width: width,
             color: context.shiori.color.ink0,
             child: SafeArea(
-              child: PlayerSettingsTabsGlitch(expanded: true, child: Column( // GLITCH
+              child: Column( // GLITCH
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _header(context),
@@ -145,7 +130,7 @@ class _TvPlayerSettingsPanelState extends ConsumerState<TvPlayerSettingsPanel> {
                         : _page(context, accent, _open!),
                   ),
                 ],
-              )), // GLITCH
+              ), // GLITCH
             ),
           ),
         ),
@@ -190,7 +175,7 @@ class _TvPlayerSettingsPanelState extends ConsumerState<TvPlayerSettingsPanel> {
     'quality' => 'Quality',
     'subtitles' => 'Subtitles',
     'audio' => 'Audio',
-    'shaders' => 'Shaders',
+    'processing' => videoProcessingTitleGlitch(context), // GLITCH
     'decoder' => 'Decoder',
     'stats' => 'Stats for nerds',
     _ => 'Settings',
@@ -202,7 +187,7 @@ class _TvPlayerSettingsPanelState extends ConsumerState<TvPlayerSettingsPanel> {
       ('quality', Symbols.high_quality_rounded, 'Quality'),
       ('subtitles', Symbols.subtitles_rounded, 'Subtitles'),
       ('audio', Symbols.audiotrack_rounded, 'Audio'),
-      ('shaders', Symbols.auto_awesome_rounded, 'Shaders'),
+      ('processing', Symbols.auto_awesome_rounded, videoProcessingTitleGlitch(context)), // GLITCH
       ('decoder', Symbols.memory_rounded, 'Decoder'),
       ('stats', Symbols.insights_rounded, 'Stats for nerds'),
     ];
@@ -248,22 +233,8 @@ class _TvPlayerSettingsPanelState extends ConsumerState<TvPlayerSettingsPanel> {
         return _trackList(accent, widget.subtitleOptions, 'No subtitles');
       case 'audio':
         return _trackList(accent, widget.audioOptions, 'No audio tracks');
-      case 'shaders':
-        return ShadersGateGlitch(sourceId: widget.sourceId, muted: true, child: ValueListenableBuilder<String>( // GLITCH
-          valueListenable: widget.selectedShaderListenable,
-          builder: (context, current, _) => ListView(
-            children: [
-              for (final (i, sh) in _shaders.indexed)
-                _OptionRow(
-                  accent: accent,
-                  autofocus: i == 0,
-                  label: sh.$1,
-                  selected: current == sh.$1,
-                  onTap: () => _native.command(['script-message', sh.$2]),
-                ),
-            ],
-          ),
-        )); // GLITCH
+      case 'processing': // GLITCH
+        return ListView(children: [VideoEnhanceSectionGlitch(presets: widget.presets)]);
       case 'decoder':
         final currentHwdec = ref.watch(hwdecModeStateProvider());
         return ListView(

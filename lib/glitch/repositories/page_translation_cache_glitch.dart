@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:path/path.dart' as p;

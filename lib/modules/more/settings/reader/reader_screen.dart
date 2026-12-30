@@ -1,3 +1,11 @@
+import 'dart:io';
+// GLITCH
+import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/skip_chapter_page_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/back_dead_zone_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/system_bars_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -127,6 +135,7 @@ class ReaderScreen extends ConsumerWidget {
                 onChanged: (v) =>
                     ref.read(fullScreenReaderStateProvider.notifier).set(v),
               ),
+            if (Platform.isAndroid) const SystemBarsTileGlitch(), // GLITCH
             const ReaderOrientationRow(),
             const ReaderScreenBrightnessRow(),
             const ReaderSwitchRow(ReaderSwitch.showPageNumber),
@@ -135,7 +144,7 @@ class ReaderScreen extends ConsumerWidget {
         ShioriSettingsGroup(
           title: l10n.group_reading,
           children: [
-            const ReaderSwitchRow(ReaderSwitch.animatePageTransitions),
+            PageTransitionRowGlitch(mode: defaultReadingMode), // GLITCH
             ShioriValueRow<int>(
               title: l10n.double_tap_animation_speed,
               value: doubleTapAnimationSpeed,
@@ -168,6 +177,7 @@ class ReaderScreen extends ConsumerWidget {
             const ReaderSwitchRow(ReaderSwitch.navigateToPan),
             const ReaderSwitchRow(ReaderSwitch.keepScreenOn),
             const ReaderSwitchRow(ReaderSwitch.markDuplicateChaptersRead),
+            const SkipChapterPageTileGlitch(), // GLITCH
             const ReaderSwitchRow(ReaderSwitch.skipReadChapters),
             const ReaderSwitchRow(ReaderSwitch.skipFilteredChapters),
             const ReaderSwitchRow(ReaderSwitch.skipDuplicateChapters),
@@ -199,6 +209,7 @@ class ReaderScreen extends ConsumerWidget {
                   .read(webtoonSidePaddingStateProvider.notifier)
                   .set(v.round()),
             ),
+            const UnfoldedMarginTileGlitch(), // GLITCH
           ],
         ),
       ],
@@ -263,12 +274,14 @@ class ReaderScreen extends ConsumerWidget {
                   ref.read(readerHideThresholdStateProvider.notifier).set(v),
             ),
             const ReaderSwitchRow(ReaderSwitch.showNavigationOverlayOnStart),
+            const BackDeadZoneTileGlitch(), // GLITCH
             // The volume buttons as page turns, where a phone has them.
             if (VolumeKeys.isSupported) ...[
               const ReaderSwitchRow(ReaderSwitch.volumeKeysPaging),
               if (ref.watch(volumeKeysPagingStateProvider))
                 const ReaderSwitchRow(ReaderSwitch.volumeKeysInverted),
             ],
+            const ReaderInputGlitch(inReader: false), // GLITCH
           ],
         ),
         ShioriSettingsGroup(

@@ -1,19 +1,12 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/modules/reader_common/utils/reader_orientation.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
-import 'package:mangayomi/services/discord_rpc.dart';
 import 'package:mangayomi/services/volume_keys.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/utils/system_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-/// What an open reader holds on the device: the wake lock, the volume keys,
-/// the orientation, the screen brightness, the reading clock and the Discord
-/// status. Both readers take them and give them back the same way.
 mixin ReaderSession<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   // A reader that replaces another opens before the old one closes: only
   // the last one gives the device back.
@@ -21,9 +14,7 @@ mixin ReaderSession<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   final Stopwatch readingStopwatch = Stopwatch();
   bool sessionSuspended = false;
-  int? _discordSession;
 
-  Chapter get chapter;
   void turnPage({required bool forward});
 
   bool get _keepScreenOn => ref.read(keepScreenOnReaderStateProvider);
@@ -46,13 +37,10 @@ mixin ReaderSession<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     applyReaderScreenBrightness(ref.read(readerScreenBrightnessStateProvider));
   }
 
-  /// From `initState`, once [chapter] is known.
   void openSession() {
     _open++;
     readingStopwatch.start();
     if (_keepScreenOn) WakelockPlus.enable();
-    _discordSession = discordRpc?.beginReaderSession();
-    discordRpc?.showChapterDetails(ref, chapter);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _applyDevice();
@@ -97,10 +85,6 @@ mixin ReaderSession<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// to take this one's place.
   void closeSession({bool keepFullScreen = false}) {
     readingStopwatch.stop();
-    final discordSession = _discordSession;
-    if (discordSession != null) {
-      unawaited(discordRpc?.endReaderSession(discordSession));
-    }
     if (--_open > 0) return;
     VolumeKeys.disable();
     releaseReaderOrientation();

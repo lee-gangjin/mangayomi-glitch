@@ -1,5 +1,4 @@
 // GLITCH
-import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/browse_cover_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/repositories/browse_identity_glitch.dart'; // GLITCH
 

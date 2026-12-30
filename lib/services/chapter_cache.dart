@@ -1,5 +1,4 @@
 import 'package:mangayomi/glitch/eval/mihon/media_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/chapter_cache_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -144,7 +143,7 @@ class ChapterCache {
       // Evict oldest entries if total cache size exceeds 100 MB. Not awaited:
       // the chapter being opened waits on this write, and need not wait for
       // every other cached chapter to be looked over.
-      if (!chapterCacheTrimThrottledGlitch(await _getCacheDirectory())) unawaited(trimCache()); // GLITCH
+      if (!chapterCacheTrimThrottledGlitch(file.parent)) unawaited(trimCache()); // GLITCH
     } catch (error, stackTrace) {
       recordError(error, stack: stackTrace, source: 'chapter_cache');
     }
@@ -234,4 +233,20 @@ class ChapterCache {
     }
     return deletedCount;
   }
+}
+
+// GLITCH
+DateTime? _lastTrim;
+String? _lastDirectory;
+
+bool chapterCacheTrimThrottledGlitch(Directory directory, {DateTime? now}) {
+  final at = now ?? DateTime.now();
+  if (_lastDirectory == directory.path &&
+      _lastTrim != null &&
+      at.difference(_lastTrim!) < const Duration(minutes: 1)) {
+    return true;
+  }
+  _lastDirectory = directory.path;
+  _lastTrim = at;
+  return false;
 }

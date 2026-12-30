@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mangayomi/glitch/services/http/hls_prefetch_glitch.dart';
+import 'package:mangayomi/services/http/hls_proxy.dart';
 
 void main() {
   for (final knownLength in [true, false]) {

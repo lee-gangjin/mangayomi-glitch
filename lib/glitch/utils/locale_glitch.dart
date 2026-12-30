@@ -12,5 +12,6 @@ bool get appKoGlitch {
 }
 
 extension LocaleContextGlitch on BuildContext {
+  String get translationLabelGlitch => koGlitch ? '번역' : 'Translation';
   bool get koGlitch => Localizations.localeOf(this).languageCode == 'ko';
 }

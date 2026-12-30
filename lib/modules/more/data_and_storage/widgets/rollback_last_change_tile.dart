@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/modules/more/data_and_storage/providers/pre_import_backup.dart';
 import 'package:mangayomi/modules/more/data_and_storage/providers/restore.dart';
-import 'package:mangayomi/modules/more/settings/sync/providers/sync_providers.dart';
 import 'package:mangayomi/modules/more/widgets/dialog_actions.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/error_toast.dart';
@@ -64,17 +63,7 @@ Future<void> offerLibraryRollback(
   );
   if (!confirmed || !context.mounted) return;
 
-  bool? syncAfterRestore;
-  final syncPreference = ref.read(synchingProvider(syncId: 1));
-  final hasServer = syncPreference.isConnected;
-  if (hasServer) {
-    syncAfterRestore = await confirmSyncAfterRestore(
-      context,
-      syncOn: syncPreference.syncOn,
-    );
-    if (!context.mounted) return;
-  }
-
+  // GLITCH
   showBusyDialog(context, l10n.restoring_backup);
   try {
     await ref.watch(
@@ -82,7 +71,6 @@ Future<void> offerLibraryRollback(
         path: safetyBackupPath,
         context: context,
         merge: false,
-        syncAfterRestore: syncAfterRestore,
       ).future,
     );
   } catch (e, s) {

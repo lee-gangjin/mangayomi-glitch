@@ -1,5 +1,3 @@
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
-import '../../../glitch/modules/anime/widgets/player_settings_tabs_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 
@@ -54,7 +52,7 @@ class UnifiedSettingsSheet extends StatelessWidget {
                 entries: entries,
                 initialIndex: initialIndex,
                 onClose: () => Navigator.pop(context),
-              ).wrapGlitch((child) => PlayerSettingsTabsGlitch(child: child)), // GLITCH
+              ), // GLITCH
             ],
           ),
         ),
@@ -120,7 +118,7 @@ Future<T?> showUnifiedPlayerSettings<T>(
                     ShioriSpace.s48 -
                     ShioriSpace.s16,
                 onClose: () => Navigator.pop(dialogContext),
-              ).wrapGlitch((child) => PlayerSettingsTabsGlitch(child: child)), // GLITCH
+              ), // GLITCH
             ),
           ),
         ),
@@ -210,7 +208,7 @@ Future<void> showDesktopPlayerSettingsMenu(
                 navigator.pop();
               }
             },
-          ).wrapGlitch((child) => PlayerSettingsTabsGlitch(child: child)), // GLITCH
+          ), // GLITCH
         ),
       ),
     ],

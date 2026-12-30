@@ -216,6 +216,15 @@ void main() {
         'track',
         'source',
         'openai',
+        const AiApiSettingGlitch(animeInstructions: 'anime rule'),
+        'ja',
+        'ko',
+        'test-key',
+      ),
+      subtitleCacheKeyGlitch(
+        'track',
+        'source',
+        'openai',
         const AiApiSettingGlitch(),
         'ja',
         'ko',
@@ -224,5 +233,32 @@ void main() {
     ]) {
       expect(changed, isNot(a));
     }
+    String keyFor(AiApiSettingGlitch setting) => subtitleCacheKeyGlitch(
+      'track',
+      'source',
+      'openai',
+      setting,
+      'ja',
+      'ko',
+      'test-key',
+    );
+    const independent = AiApiSettingGlitch(animeInstructions: 'anime rule');
+    expect(
+      keyFor(independent),
+      keyFor(
+        independent.copyWith(
+          mangaInstructions: 'changed manga',
+          novelInstructions: 'changed novel',
+        ),
+      ),
+    );
+    expect(
+      a,
+      keyFor(
+        const AiApiSettingGlitch(
+          animeInstructions: aiApiDefaultAnimeInstructionsGlitch,
+        ),
+      ),
+    );
   });
 }

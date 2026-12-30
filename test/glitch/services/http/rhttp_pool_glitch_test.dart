@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mangayomi/glitch/services/http/rhttp_pool_glitch.dart';
+import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 

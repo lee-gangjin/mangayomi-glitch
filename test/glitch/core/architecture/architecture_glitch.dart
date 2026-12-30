@@ -24,10 +24,6 @@ const architectureImportsGlitch = <(String, String)>{
     'package:mangayomi/glitch/services/atomic_json_glitch.dart',
   ),
   (
-    'lib/glitch/repositories/page_translation_cache_glitch.dart',
-    'package:mangayomi/glitch/services/isolate_service_glitch.dart',
-  ),
-  (
     'lib/glitch/modules/novel/widgets/novel_tap_zones_glitch.dart',
     'package:mangayomi/modules/manga/reader/widgets/navigation_overlay.dart',
   ),
@@ -42,18 +38,6 @@ const architectureImportsGlitch = <(String, String)>{
   (
     'lib/glitch/modules/reader_common/page_curl_glitch.dart',
     'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/subsampling_image_painter.dart',
-  ),
-  (
-    'lib/glitch/modules/reader_common/page_curl_glitch.dart',
-    'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/source_rect_image_glitch.dart',
-  ),
-  (
-    'lib/glitch/modules/history/providers/history_data_glitch.dart',
-    'package:mangayomi/main.dart',
-  ),
-  (
-    'lib/glitch/modules/library/providers/library_counts_glitch.dart',
-    'package:mangayomi/main.dart',
   ),
   (
     'lib/glitch/modules/mass_migration/services/migration_glitch.dart',
@@ -175,30 +159,10 @@ const architectureImportsGlitch = <(String, String)>{
     'lib/glitch/services/sync/sync_chapters_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
-  (
-    'lib/services/sync/sync_entity_applier.dart',
-    'package:mangayomi/repositories/db.dart',
-  ),
-  (
-    'lib/glitch/services/sync/sync_worker_glitch.dart',
-    'package:mangayomi/repositories/db.dart',
-  ),
-  (
-    'lib/glitch/services/update_manga_detail_glitch.dart',
-    'package:mangayomi/repositories/db.dart',
-  ),
   ('lib/utils/headers.dart', 'package:mangayomi/repositories/db.dart'),
-  (
-    'lib/glitch/modules/updates/providers/update_data_glitch.dart',
-    'package:mangayomi/main.dart',
-  ),
   (
     'lib/modules/more/data_and_storage/providers/backup.dart',
     'package:mangayomi/repositories/db.dart',
-  ),
-  (
-    'lib/modules/widgets/global_search_result_card.dart',
-    'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart',
   ),
 };
 

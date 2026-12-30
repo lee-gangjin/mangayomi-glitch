@@ -1,5 +1,4 @@
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/library/providers/library_filter_provider.dart'; // GLITCH
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -91,11 +90,11 @@ class _TvHomeHeroState extends State<TvHomeHero>
             Positioned(
               right: 34,
               bottom: 26,
-              child: _RotationDots(
+              child: RepaintBoundary(child: _RotationDots(
                 controller: _ctrl,
                 count: widget.items.length,
                 index: _index,
-              ).wrapGlitch((child) => RepaintBoundary(child: child)), // GLITCH
+              )), // GLITCH
             ),
         ],
       ),

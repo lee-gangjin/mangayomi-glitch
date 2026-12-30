@@ -2190,22 +2190,6 @@ class AppLocalizationsHi extends AppLocalizations {
       'मोबाइल पर लाइब्रेरी नेविगेशन मर्ज करें';
 
   @override
-  String get enable_discord_rpc => 'Discord RPC सक्षम करें';
-
-  @override
-  String get hide_discord_rpc_incognito => 'गुप्त मोड में Discord RPC छिपाएं';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Discord में वर्तमान अध्याय दिखाएं (पुनरारंभ की आवश्यकता है)';
-
-  @override
-  String get rpc_show_title => 'Discord में वर्तमान शीर्षक दिखाएं';
-
-  @override
-  String get rpc_show_cover_image => 'Discord में वर्तमान कवर छवि दिखाएं';
-
-  @override
   String get enable_mpv => 'mpv शेडर्स / स्क्रिप्ट सक्षम करें';
 
   @override
@@ -4015,9 +3999,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get group_network => 'नेटवर्क';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

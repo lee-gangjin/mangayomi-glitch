@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:mangayomi/glitch/utils/locale_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/widgets/subtitle_translation_tiles_glitch.dart'; // GLITCH
 
 import 'package:file_picker/file_picker.dart';
@@ -69,11 +70,6 @@ class _SubtitleSectionWidgetState extends State<SubtitleSectionWidget> {
       padding: const EdgeInsets.symmetric(vertical: ShioriSpace.s8),
       child: Column(
         children: [
-          SubtitleTranslationTilesGlitch(
-            player: widget.player,
-            headers: widget.videos.firstOrNull?.headers ?? const {},
-            mediaIdentity: '${widget.episode.mangaId}:${widget.episode.id}',
-          ), // GLITCH
           Padding(
             padding: const EdgeInsets.only(left: ShioriSpace.s16),
             child: Row(
@@ -261,6 +257,12 @@ class _SubtitleSectionWidgetState extends State<SubtitleSectionWidget> {
               }
             },
           ),
+          SettingsSectionLabel(context.translationLabelGlitch), // GLITCH
+          SubtitleTranslationTilesGlitch(
+            player: widget.player,
+            headers: widget.videos.firstOrNull?.headers ?? const {},
+            mediaIdentity: '${widget.episode.mangaId}:${widget.episode.id}',
+          ), // GLITCH
         ],
       ),
     );

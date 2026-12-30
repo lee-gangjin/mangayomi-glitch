@@ -2206,23 +2206,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Mesclar navegação da biblioteca no celular';
 
   @override
-  String get enable_discord_rpc => 'Ativar Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'Ocultar Discord RPC no modo Incógnito';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Mostrar capítulo atual no Discord (requer reinicialização)';
-
-  @override
-  String get rpc_show_title => 'Mostrar título atual no Discord';
-
-  @override
-  String get rpc_show_cover_image => 'Mostrar imagem de capa atual no Discord';
-
-  @override
   String get enable_mpv => 'Ativar shaders / scripts mpv';
 
   @override
@@ -4053,9 +4036,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get group_network => 'Rede';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {
@@ -7002,23 +6982,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Mesclar navegação da biblioteca no celular';
 
   @override
-  String get enable_discord_rpc => 'Ativar Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'Ocultar Discord RPC no modo Incógnito';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Mostrar capítulo atual no Discord (requer reinicialização)';
-
-  @override
-  String get rpc_show_title => 'Mostrar título atual no Discord';
-
-  @override
-  String get rpc_show_cover_image => 'Mostrar imagem de capa atual no Discord';
-
-  @override
   String get enable_mpv => 'Ativar shaders / scripts mpv';
 
   @override
@@ -8851,9 +8814,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get group_network => 'Rede';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

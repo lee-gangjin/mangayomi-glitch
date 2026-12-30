@@ -9,7 +9,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
     required double lineHeight,
     required int padding,
     required TextAlign textAlign,
-    required bool removeExtraSpacing,
+    required int paragraphSpacing,
     required Color textColor,
     required Color backgroundColor,
     required bool showTts,
@@ -19,9 +19,9 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
     bool scrollFragmentGlitch = false, // GLITCH
   }) {
     final illustrations =
-        _sequenceGlitch.entries[sequenceChapterGlitch.id]!.illustrations;
-    final width = _sequenceGlitch.width;
-    final column = _sequenceGlitch.spread && !_readerMode.isContinuous
+        _sequence.entries[sequenceChapterGlitch.id]!.illustrations;
+    final width = _sequence.width;
+    final column = _sequence.spread && !_readerMode.isContinuous
         ? (width - 1) / 2
         : width;
     final decodeWidth = max(
@@ -32,10 +32,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
       final showTts = tts != null;
       final imageHeaders = novelImageHeadersGlitch(ref, sequenceChapterGlitch);
       final imagePage = measureOnlyGlitch || !_readerMode.isContinuous
-          ? max(
-              1.0,
-              _sequenceGlitch.height - 2 * padding - novelImagePageInsetGlitch,
-            )
+          ? max(1.0, _sequence.height - 2 * padding - novelImagePageInsetGlitch)
           : null;
       return NovelRetainedHtmlGlitch(
         // GLITCH
@@ -48,15 +45,14 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
           lineHeight,
           padding,
           textAlign,
-          removeExtraSpacing,
-          NovelDefaultsGlitch.current.paragraphSpacing,
+          paragraphSpacing,
           textColor,
           backgroundColor,
           tts,
           measureOnlyGlitch,
           scrollFragmentGlitch,
           _readerMode,
-          _sequenceGlitch.height,
+          _sequence.height,
           measureBookGlitch,
           imageHeaders,
         ),
@@ -67,7 +63,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
           paged: measureOnlyGlitch || !_readerMode.isContinuous, // GLITCH
           pageHeight: measureOnlyGlitch || _readerMode.isContinuous
               ? null
-              : _sequenceGlitch.height, // GLITCH
+              : _sequence.height, // GLITCH
           builder: (effectiveFontSize) => Html(
             data:
                 !measureOnlyGlitch &&
@@ -95,9 +91,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
               ),
               "p": Style(
                 fontFamily: fontFamily,
-                margin: Margins.only(
-                  bottom: novelParagraphSpacingGlitch(removeExtraSpacing),
-                ),
+                margin: Margins.only(bottom: paragraphSpacing.toDouble()),
                 fontSize: FontSize(effectiveFontSize), // GLITCH
                 lineHeight: LineHeight(lineHeight),
                 textAlign: textAlign,
@@ -229,14 +223,9 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
       ); // GLITCH
     }
 
-    // Only the chunk holding the spoken paragraph follows the word; the rest keep their built Html.
-    if (!showTts || measureOnlyGlitch) return html(null);
-    return ValueListenableBuilder(
-      valueListenable: ttsProgress,
-      builder: (_, tts, _) => html(
-        htmlData.contains('data-tts-index="${tts.paragraph}"') ? tts : null,
-      ),
-    );
+    return !showTts || measureOnlyGlitch
+        ? html(null)
+        : _spokenParagraph(htmlData, html);
   }
 
   Widget? _buildCustomWidgets(

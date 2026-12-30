@@ -12,8 +12,7 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/glitch/modules/library/providers/library_counts_glitch.dart';
-import 'package:mangayomi/glitch/modules/library/widgets/library_badge_widget_glitch.dart';
+import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
 import 'package:mangayomi/modules/library/widgets/library_entry_utils.dart';
 
 import '../../../repositories/settle_database_glitch.dart';

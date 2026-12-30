@@ -52,8 +52,8 @@ class PageTurnGlitch {
           .then((value) => skipLtr = value);
 }
 
-bool pageTurnAnimatedGlitch(ReaderMode mode) =>
-    !(PageTurnGlitch.skipLtr && mode == ReaderMode.ltr);
+bool pageTurnAnimatedGlitch(ReaderMode mode, {bool? skipLtr}) =>
+    !((skipLtr ?? PageTurnGlitch.skipLtr) && mode == ReaderMode.ltr);
 
 class PageTurnNotifierGlitch extends Notifier<bool> {
   PageTurnNotifierGlitch([PageTurnStoreGlitch? store])

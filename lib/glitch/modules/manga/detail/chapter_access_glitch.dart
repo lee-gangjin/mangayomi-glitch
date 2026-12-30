@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 
-export 'package:mangayomi/glitch/services/update_manga_detail_glitch.dart'
+export 'package:mangayomi/glitch/providers/chapter_access_glitch.dart'
     show chapterAccessGlitch;
 
 String? chapterAccessLabelGlitch(BuildContext context, int? status) =>

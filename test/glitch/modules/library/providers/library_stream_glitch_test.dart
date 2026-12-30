@@ -1,7 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/glitch/modules/library/providers/library_activity_glitch.dart';
+import 'package:mangayomi/modules/library/providers/isar_providers.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -10,7 +10,6 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/glitch/modules/library/providers/library_stream_glitch.dart';
 
 void main() {
   Manga manga(int id, {String name = 'n', int? lastRead, List<int>? bytes}) =>
@@ -349,11 +348,7 @@ void main() {
               ]
               .expand((dir) => dir.listSync(recursive: true))
               .whereType<File>()
-              .where(
-                (file) =>
-                    file.path.endsWith('.dart') &&
-                    !file.path.endsWith('library_stream_glitch.dart'),
-              );
+              .where((file) => file.path.endsWith('.dart'));
       expect(sources.length, greaterThan(20));
       final unreadCount =
           RegExp(
@@ -365,7 +360,13 @@ void main() {
           );
       expect(unreadCount, isNotNull);
       final text = [
-        for (final file in sources) file.readAsStringSync(),
+        for (final file in sources)
+          file.readAsStringSync().replaceAll(
+            RegExp(
+              r'const librarySettings(?:Churn|PerManga)KeysGlitch = <String>\{[^}]*\};',
+            ),
+            '',
+          ),
         unreadCount![0]!,
       ].join('\n');
       for (final key in librarySettingsPerMangaKeysGlitch) {

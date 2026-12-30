@@ -2191,24 +2191,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Gabungkan navigasi perpustakaan di ponsel';
 
   @override
-  String get enable_discord_rpc => 'Aktifkan Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'Sembunyikan Discord RPC saat Inkognito';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Tampilkan bab saat ini di Discord (memerlukan restart)';
-
-  @override
-  String get rpc_show_title => 'Tampilkan judul saat ini di Discord';
-
-  @override
-  String get rpc_show_cover_image =>
-      'Tampilkan gambar sampul saat ini di Discord';
-
-  @override
   String get enable_mpv => 'Aktifkan shader / skrip mpv';
 
   @override
@@ -4026,9 +4008,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get group_network => 'Jaringan';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

@@ -60,8 +60,8 @@ String playerShortcutLabel(
   PlayerShortcut.nextEpisode => l10n.next_episode,
   PlayerShortcut.fullScreen => l10n.fullscreen,
   PlayerShortcut.exitFullScreen => l10n.exit_fullscreen,
-  PlayerShortcut.shaders => l10n.shortcut_shaders,
-  PlayerShortcut.shadersOff => l10n.shortcut_shaders_off,
+  PlayerShortcut.shaders => l10n.localeName.startsWith('ko') ? 'Anime4K 업스케일' : 'Anime4K upscale', // GLITCH
+  PlayerShortcut.shadersOff => l10n.localeName.startsWith('ko') ? '업스케일 끄기' : 'Upscale off', // GLITCH
   PlayerShortcut.showShortcuts => l10n.shortcut_show,
 };
 

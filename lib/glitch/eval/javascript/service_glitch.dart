@@ -35,15 +35,4 @@ extension JavascriptServiceGlitch on JsExtensionService {
     } catch (_) {}
     return fallback;
   }
-
-  Future<MManga> getDetailGlitch(String url, List<String> known) async =>
-      MManga.fromJson(
-        await _extensionCallAsync(
-          'getDetail(${jsonEncode(url)},${jsonEncode({'known': known})})',
-        ),
-      );
-
-  void resetBetweenCallsGlitch() {
-    if (_isInitialized) _jsDomSelector.dispose();
-  }
 }

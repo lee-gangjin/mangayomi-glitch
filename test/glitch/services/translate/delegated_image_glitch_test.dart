@@ -12,7 +12,7 @@ import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart
 import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 
 import 'serve_glitch.dart';

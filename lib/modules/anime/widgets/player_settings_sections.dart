@@ -187,62 +187,6 @@ class FitSectionWidget extends StatelessWidget {
   }
 }
 
-/// The player settings sheet's "shaders" section (mpv GLSL shader presets).
-class ShadersSectionWidget extends StatelessWidget {
-  static const shaderModes = [
-    ("Anime4K: Mode A (Fast)", "set_anime_a"),
-    ("Anime4K: Mode B (Fast)", "set_anime_b"),
-    ("Anime4K: Mode C (Fast)", "set_anime_c"),
-    ("Anime4K: Mode A+A (Fast)", "set_anime_aa"),
-    ("Anime4K: Mode B+B (Fast)", "set_anime_bb"),
-    ("Anime4K: Mode C+A (Fast)", "set_anime_ca"),
-    ("Anime4K: Mode A (HQ)", "set_anime_hq_a"),
-    ("Anime4K: Mode B (HQ)", "set_anime_hq_b"),
-    ("Anime4K: Mode C (HQ)", "set_anime_hq_c"),
-    ("Anime4K: Mode A+A (HQ)", "set_anime_hq_aa"),
-    ("Anime4K: Mode B+B (HQ)", "set_anime_hq_bb"),
-    ("Anime4K: Mode C+A (HQ)", "set_anime_hq_ca"),
-    ("AMD FSR", "set_fsr"),
-    ("Luma Upscaling", "set_luma"),
-    ("Qualcomm Snapdragon GSR", "set_snapdragon"),
-    ("NVIDIA Image Scaling", "set_nvidia"),
-    ("Clear GLSL shaders", "clear_anime"),
-  ];
-
-  final ValueListenable<String> selectedShader;
-  final void Function(String scriptMessageArg) onSelect;
-  final VoidCallback onDone;
-
-  const ShadersSectionWidget({
-    super.key,
-    required this.selectedShader,
-    required this.onSelect,
-    required this.onDone,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
-      valueListenable: selectedShader,
-      builder: (context, selected, _) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: ShioriSpace.s8),
-        child: Column(
-          children: shaderModes.map((mode) {
-            return SettingsOptionRow(
-              label: mode.$1,
-              selected: selected == mode.$1,
-              onTap: () {
-                onSelect(mode.$2);
-                onDone();
-              },
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-}
-
 /// The player settings sheet's "statistics" section (mpv stats overlay
 /// pages). Not really selectable state - each row just fires an mpv
 /// script-binding - so unlike the others, no row is ever shown checked.

@@ -2217,24 +2217,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Объединить навигацию библиотеки на мобильном';
 
   @override
-  String get enable_discord_rpc => 'Включить Discord RPC';
-
-  @override
-  String get hide_discord_rpc_incognito =>
-      'Скрыть Discord RPC в режиме Инкогнито';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Показывать текущую главу в Discord (требуется перезапуск)';
-
-  @override
-  String get rpc_show_title => 'Показывать текущий заголовок в Discord';
-
-  @override
-  String get rpc_show_cover_image =>
-      'Показывать текущее изображение обложки в Discord';
-
-  @override
   String get enable_mpv => 'Включить шейдеры / скрипты mpv';
 
   @override
@@ -4066,9 +4048,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get group_network => 'Сеть';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

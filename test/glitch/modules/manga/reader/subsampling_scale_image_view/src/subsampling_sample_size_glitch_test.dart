@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/ffi_image_decoder.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/subsampling_scale_image_view/src/subsampling_sample_size_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/tiling_engine.dart';
 
 void main() {
   group('sampleSizeForWidthGlitch', () {

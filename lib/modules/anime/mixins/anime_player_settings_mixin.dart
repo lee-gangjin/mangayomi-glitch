@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart'; // GLITCH
 import 'dart:async';
 
@@ -241,21 +240,13 @@ mixin AnimePlayerSettingsMixin<T extends riv.ConsumerStatefulWidget>
           settingsAutoplayNext.value = on;
         },
       ),
-      if (mpvUseMpvConfig)
-        SettingsEntry(
-          label: context.l10n.shaders,
-          icon: Symbols.auto_fix_high_rounded,
-          group: context.l10n.advanced,
-          valueBuilder: (context) => ValueListenableBuilder<String>(
-            valueListenable: mpvSelectedShader,
-            builder: (context, shader, _) => Text(
-              shader.isEmpty ? context.l10n.off : shader,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          contentBuilder: (context) => _shadersSectionWidget(context),
-        ),
+      // GLITCH
+      SettingsEntry(
+        label: videoProcessingTitleGlitch(context),
+        icon: Symbols.auto_awesome_rounded,
+        group: context.l10n.group_playback,
+        contentBuilder: (context) => VideoEnhanceSectionGlitch(presets: mpvUseMpvConfig),
+      ),
       if (mpvUseMpvConfig)
         SettingsEntry(
           label: context.l10n.statistics,
@@ -377,17 +368,6 @@ mixin AnimePlayerSettingsMixin<T extends riv.ConsumerStatefulWidget>
       },
       onDone: () => _popSettings(context),
     );
-  }
-
-  Widget _shadersSectionWidget(BuildContext context) {
-    return ShadersSectionWidget(
-      selectedShader: mpvSelectedShader,
-      onSelect: (arg) => (trackPlayer.platform as NativePlayer).command([
-        "script-message",
-        arg,
-      ]),
-      onDone: () => _popSettings(context),
-    ).wrapGlitch((child) => ShadersGateGlitch(sourceId: settingsEpisode.manga.value?.sourceId, child: child)); // GLITCH
   }
 
   Widget _statsSectionWidget(BuildContext context) {

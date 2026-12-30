@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/image_cache_glitch.dart';
+import 'package:mangayomi/services/reader/decoded_image_budget.dart';
 
 void main() {
   test('raises the upstream mobile cap and never lowers a larger one', () {

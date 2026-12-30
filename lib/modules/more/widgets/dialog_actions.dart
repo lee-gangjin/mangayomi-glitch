@@ -26,52 +26,7 @@ List<Widget> dialogCancelConfirmActions({
   ];
 }
 
-/// Asked right before a restore that would push its data to a connected
-/// sync server — lets the user back out of overwriting good server data
-/// with a wrong backup, or re-enable sync if it was previously disabled.
-/// Not dismissible (no back button, no barrier tap); always resolves to
-/// true (sync/re-enable) or false (skip/keep disabled).
-Future<bool?> confirmSyncAfterRestore(
-  BuildContext context, {
-  required bool syncOn,
-}) {
-  final l10n = context.l10n;
-  return showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) {
-      return PopScope(
-        canPop: false,
-        child: ShioriDialog(
-          title: syncOn
-              ? l10n.restore_sync_question_title
-              : l10n.restore_sync_disabled_question_title,
-          content: Text(
-            syncOn
-                ? l10n.restore_sync_question_message
-                : l10n.restore_sync_disabled_question_message,
-          ),
-          actions: [
-            ShioriButton.quiet(
-              label: syncOn
-                  ? l10n.restore_sync_question_deny
-                  : l10n.restore_sync_question_keep_disabled,
-              destructive: true,
-              onPressed: () => Navigator.pop(dialogContext, false),
-            ),
-            ShioriButton(
-              label: syncOn
-                  ? l10n.restore_sync_question_confirm
-                  : l10n.restore_sync_question_reenable,
-              onPressed: () => Navigator.pop(dialogContext, true),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
+// GLITCH
 void showBusyDialog(BuildContext context, String message) {
   showDialog(
     context: context,
@@ -110,7 +65,7 @@ void hideBusyDialog(BuildContext context) {
   if (navigator.canPop()) navigator.pop();
 }
 
-/// Asks before logging out of a tracker or sync server named [serviceName].
+/// Asks before logging out of a tracker named [serviceName].
 Future<void> showLogOutDialog(
   BuildContext context, {
   required String serviceName,

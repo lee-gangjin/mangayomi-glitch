@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/subtitle_startup_glitch.dart'; // GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart'; // GLITCH
@@ -256,6 +257,7 @@ mixin AnimeTrackSelectionMixin<T extends riv.ConsumerStatefulWidget>
   }
 
   Future<void> syncActiveAudioTrackFromMpv() async {
+    if (initSubtitleAndAudio || subtitleStartupGlitch.opening) return; // GLITCH
     if (!mounted) return;
     try {
       final active = await _activeAudioTrackFn();
@@ -278,7 +280,7 @@ mixin AnimeTrackSelectionMixin<T extends riv.ConsumerStatefulWidget>
     resetAudioFallbackState();
     _requestedAudioLanguage = track.language ?? _preferredAudioLanguage();
     activeAudioTrack = track;
-    await trackPlayer.setAudioTrack(track);
+    await setPlayerAudioGlitch(trackPlayer, track); // GLITCH
   }
 
   String? _preferredAudioLanguage() {
@@ -417,7 +419,7 @@ mixin AnimeTrackSelectionMixin<T extends riv.ConsumerStatefulWidget>
         'trying ${audioTrackLabel(fallback)}.',
         logLevel: LogLevel.warning,
       );
-      await trackPlayer.setAudioTrack(fallback);
+      await setPlayerAudioGlitch(trackPlayer, fallback); // GLITCH
     } catch (error, stackTrace) {
       AppLogger.log(
         'Audio track fallback failed: $error\n$stackTrace',

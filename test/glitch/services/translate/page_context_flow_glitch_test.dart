@@ -24,7 +24,7 @@ import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/novel_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';

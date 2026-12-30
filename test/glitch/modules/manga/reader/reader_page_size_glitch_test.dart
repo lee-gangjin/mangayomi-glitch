@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/chapter.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/reader_page_size_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/reader_pages.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 

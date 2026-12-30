@@ -1379,12 +1379,13 @@ void main() {
       await push(1);
       await until(
         () =>
+            !container.read(liveSyncRuntimeProviderGlitch).busy &&
             a.chapters
-                .filter()
-                .urlEqualTo('/chapter/runtime')
-                .findFirstSync()
-                ?.isBookmarked ==
-            true,
+                    .filter()
+                    .urlEqualTo('/chapter/runtime')
+                    .findFirstSync()
+                    ?.isBookmarked ==
+                true,
       );
       expect(
         a.chapters

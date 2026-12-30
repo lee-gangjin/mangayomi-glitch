@@ -37,6 +37,7 @@ List<SettingsEntry> searchSettings(
     final title = foldForSearch(entry.title(l10n));
     final haystack = [
       title,
+      if (entry.alias != null) foldForSearch(entry.alias!(l10n)), // GLITCH
       foldForSearch(entry.subtitle?.call(l10n) ?? ''),
       foldForSearch(entry.section(l10n)),
     ].join(' ');

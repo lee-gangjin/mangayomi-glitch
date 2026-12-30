@@ -1,6 +1,7 @@
 class DefaultExtension extends MProvider {
   async getVideoList() {
     if (typeof createHlsPlaylistUrl !== "function") throw new Error("HLS input unavailable");
+    if (typeof supportsHlsAudioDownload === "undefined" || !supportsHlsAudioDownload) throw new Error("HLS audio download unavailable");
     const base = "https://media-a.example/";
     const master = '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",URI="en.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=100,AUDIO="audio"\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=200,AUDIO="audio"\nhigh.m3u8\n';
     const vod = '#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\npart.ts\n#EXT-X-ENDLIST\n';

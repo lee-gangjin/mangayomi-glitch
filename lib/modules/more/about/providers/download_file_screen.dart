@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import '../../../../glitch/modules/more/about/providers/desktop_update_dialog_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/shared_storage_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/http/download_stream_glitch.dart'; // GLITCH
@@ -325,7 +324,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
           child: SingleChildScrollView(
             controller: _changelogScrollController,
             padding: const EdgeInsets.all(ShioriSpace.s12),
-            child: SelectionArea(
+            child: ExcludeFocus(excluding: isTv, child: SelectionArea(
               child: sections.isEmpty
                   ? Text(context.l10n.update_no_notes, style: tokens.caption)
                   : Column(
@@ -336,7 +335,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
                           _section(context, section),
                       ],
                     ),
-            ).wrapGlitch((child) => ExcludeFocus(excluding: isTv, child: child)), // GLITCH
+            )), // GLITCH
           ),
         ),
       ),

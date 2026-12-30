@@ -1,12 +1,12 @@
-import 'dart:convert';
-
-import 'package:mangayomi/glitch/utils/reader_image_residency_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart'
+    show NovelIllustrationsGlitch, novelRemoteImageProviderGlitch;
+export 'package:mangayomi/modules/novel/widgets/novel_html_content.dart'
+    show NovelIllustrationsGlitch, novelRemoteImageProviderGlitch;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/models/chapter.dart';
-import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
 import 'package:mangayomi/utils/headers.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,14 +23,14 @@ Map<String, String> novelImageHeadersGlitch(WidgetRef ref, Chapter chapter) {
   );
 }
 
+final _validSource = RegExp(
+  r'^(https?://|data:image/[^;]+;base64,)',
+  caseSensitive: false,
+);
 String? novelRemoteImageSrcGlitch(dom.Element element) {
   if (element.localName != 'img') return null;
   final src = element.attributes['src']?.trim();
-  if (src == null ||
-      !RegExp(
-        r'^(https?://|data:image/[^;]+;base64,)',
-        caseSensitive: false,
-      ).hasMatch(src)) {
+  if (src == null || !_validSource.hasMatch(src)) {
     return null;
   }
   return src;
@@ -50,49 +50,6 @@ bool _validInlineImage(String src) {
     3 => _singlePadding.matchAsPrefix(src, end - 1) != null,
     _ => false,
   };
-}
-
-ImageProvider? novelRemoteImageProviderGlitch(
-  String src,
-  Map<String, String> headers,
-) {
-  if (!_dataScheme.hasMatch(src)) {
-    return CustomExtendedNetworkImageProvider(src, headers: headers);
-  }
-  try {
-    return MemoryImage(base64Decode(src.substring(src.indexOf(',') + 1)));
-  } on FormatException {
-    return null;
-  }
-}
-
-class NovelIllustrationsGlitch {
-  final _inline = <String, ImageProvider>{};
-
-  ImageProvider? provider(String src, Map<String, String> headers, int? width) {
-    final inline = _dataScheme.hasMatch(src);
-    final cached = _inline[src];
-    if (cached != null &&
-        (cached is ResizeImage ? cached.width : null) == width) {
-      return cached;
-    }
-    final source = cached is ResizeImage
-        ? cached.imageProvider
-        : cached ?? novelRemoteImageProviderGlitch(src, headers);
-    if (source == null) return null;
-    final image = ResizeImage.resizeIfNeeded(
-      width,
-      null,
-      source,
-    ).retainReaderImageGlitch(this);
-    if (inline) _inline[src] = image;
-    return image;
-  }
-
-  void dispose() {
-    _inline.clear();
-    releaseReaderImagesGlitch(this);
-  }
 }
 
 Widget? novelRemoteImageGlitch(

@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/updates/providers/update_data_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/history/providers/isar_providers.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/navigation_bottom_space_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/platform_utils.dart';

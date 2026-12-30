@@ -2,9 +2,7 @@ import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart'; //
 import 'dart:async';
 
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/repositories/changed_part_repository.dart';
 import 'package:mangayomi/repositories/db.dart';
-import 'package:mangayomi/models/changed.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -49,11 +47,6 @@ class HistoryRepository {
   }
 
   List<History> getAll() => isar.historys.filter().idIsNotNull().findAllSync();
-
-  List<History> getChangedSince(int since) => isar.historys
-      .filter()
-      .updatedAtGreaterThan(since, include: true)
-      .findAllSync();
 
   History? getByClientId(int clientId) {
     final sent = isar.historys
@@ -135,15 +128,7 @@ class HistoryRepository {
 
   Future<void> delete(int id) => dbWriteQueue.run(() {
     isar.writeTxnSync(() {
-      final clientId = isar.historys.getSync(id)?.clientId;
       isar.historys.liveGlitch.deleteSync(id);
-      changedPartRepository.recordIfSyncOn(
-        ActionType.removeHistory,
-        id,
-        "{}",
-        false,
-        clientId: clientId,
-      );
     });
   });
 
@@ -176,3 +161,57 @@ class HistoryRepository {
 }
 
 final historyRepository = HistoryRepository();
+
+// GLITCH
+typedef HistoryDataGlitch = ({
+  List<History> entries,
+  Map<int, Chapter> chapters,
+  Map<int, Manga> mangas,
+});
+
+Future<HistoryDataGlitch> readHistoryData((ItemType, String) key) async {
+      final db = isar;
+      final entries = await db.historys
+          .filter()
+          .chapter(
+            (q) => q.manga(
+              (q) => q
+                  .itemTypeEqualTo(key.$1)
+                  .nameContains(key.$2, caseSensitive: false),
+            ),
+          )
+          .findAll();
+      return resolveHistoryDataGlitch(db, entries);
+
+}
+
+List<Stream<void>> watchHistoryChanges() => [
+  isar.historys.watchLazy(),
+  isar.mangas.watchLazy(),
+  isar.chapters.watchLazy(),
+];
+
+Future<HistoryDataGlitch> resolveHistoryDataGlitch(
+  Isar db,
+  List<History> entries,
+) => db.txn(() async {
+  final chapters = <int, Chapter>{};
+  for (final c in await db.chapters.getAll(
+    entries.map((e) => e.chapterId).whereType<int>().toSet().toList(),
+  )) {
+    if (c != null) chapters[c.id!] = c;
+  }
+  final mangas = <int, Manga>{};
+  for (final m in await db.mangas.getAll(
+    chapters.values.map((c) => c.mangaId).whereType<int>().toSet().toList(),
+  )) {
+    if (m != null) mangas[m.id!] = m;
+  }
+  return (
+    entries: entries
+        .where((e) => mangas.containsKey(chapters[e.chapterId]?.mangaId))
+        .toList(),
+    chapters: chapters,
+    mangas: mangas,
+  );
+});

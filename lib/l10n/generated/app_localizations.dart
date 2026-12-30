@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -93,8 +93,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -102,9 +101,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -4023,36 +4020,6 @@ abstract class AppLocalizations {
   /// **'Merge library navigation on mobile'**
   String get merge_library_nav_mobile;
 
-  /// No description provided for @enable_discord_rpc.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable Discord RPC'**
-  String get enable_discord_rpc;
-
-  /// No description provided for @hide_discord_rpc_incognito.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Discord RPC while in Incognito'**
-  String get hide_discord_rpc_incognito;
-
-  /// No description provided for @rpc_show_reading_watching_progress.
-  ///
-  /// In en, this message translates to:
-  /// **'Show current chapter in Discord (requires a restart)'**
-  String get rpc_show_reading_watching_progress;
-
-  /// No description provided for @rpc_show_title.
-  ///
-  /// In en, this message translates to:
-  /// **'Show current title in Discord'**
-  String get rpc_show_title;
-
-  /// No description provided for @rpc_show_cover_image.
-  ///
-  /// In en, this message translates to:
-  /// **'Show current cover image in Discord'**
-  String get rpc_show_cover_image;
-
   /// No description provided for @enable_mpv.
   ///
   /// In en, this message translates to:
@@ -7208,12 +7175,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Network'**
   String get group_network;
-
-  /// No description provided for @group_discord.
-  ///
-  /// In en, this message translates to:
-  /// **'Discord'**
-  String get group_discord;
 
   /// No description provided for @invalid_url.
   ///

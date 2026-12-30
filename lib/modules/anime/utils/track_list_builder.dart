@@ -16,24 +16,22 @@ List<VideoPrefs> buildVideoQualityOptions({
   required List<vid.Video> videos,
   required bool isLocal,
 }) {
-  final videoQuality = player.state.tracks.video
-      .where((element) => element.w != null && element.h != null && isLocal)
-      .toList()
-      .map((e) => VideoPrefs(videoTrack: e, isLocal: true))
-      .toList();
-
-  if (videos.isNotEmpty && !isLocal) {
-    for (var video in videos) {
-      videoQuality.add(
-        VideoPrefs(
-          videoTrack: VideoTrack(video.url, video.quality, video.quality),
-          headers: video.headers,
-          isLocal: false,
-        ),
-      );
-    }
+  // GLITCH
+  if (isLocal) {
+    return [
+      for (final track in player.state.tracks.video)
+        if (track.w != null && track.h != null)
+          VideoPrefs(videoTrack: track, isLocal: true),
+    ];
   }
-  return videoQuality;
+  return [
+    for (final video in videos)
+      VideoPrefs(
+        videoTrack: VideoTrack(video.url, video.quality, video.quality),
+        headers: video.headers,
+        isLocal: false,
+      ),
+  ];
 }
 
 List<VideoPrefs> buildUniqueSubtitleOptions({
@@ -41,65 +39,44 @@ List<VideoPrefs> buildUniqueSubtitleOptions({
   required List<vid.Video> videos,
   required bool isLocal,
 }) {
-  List<VideoPrefs> videoSubtitle = player.state.tracks.subtitle
-      .where((e) => e.id != 'auto' && e.id != 'no')
-      .map(subtitleTracksGlitch(player).canonical) // GLITCH
-      .map((e) => VideoPrefs(isLocal: true, subtitle: e))
-      .toList();
-
-  final subs = <String>[];
-  if (videos.isNotEmpty) {
-    for (var video in videos) {
-      for (var sub in video.subtitles ?? []) {
-        if (!subs.contains(sub.file)) {
-          final file = sub.file!;
-          final label = sub.label;
-          videoSubtitle.add(
-            VideoPrefs(
-              isLocal: isLocal,
-              subtitle: (file.startsWith("http") || file.startsWith("file"))
-                  ? SubtitleTrack.uri(file, title: label, language: label)
-                  : SubtitleTrack.data(file, title: label, language: label),
-            ),
-          );
-          subs.add(sub.file!);
-        }
-      }
-    }
-  }
-
-  videoSubtitle = videoSubtitle
-      .map((e) {
-        final label = subtitleTrackLabel(e.subtitle);
-        e.title = (label.isNotEmpty && label != 'None')
-            ? label
-            : (e.subtitle?.title ??
-                  e.subtitle?.language ??
-                  e.subtitle?.channels ??
-                  (e.subtitle?.id != 'auto' && e.subtitle?.id != 'no'
-                      ? e.subtitle?.id
-                      : null) ??
-                  "");
-        return e;
-      })
-      .toList()
-      .where((element) => element.title!.isNotEmpty)
-      .toList();
-
+  // GLITCH
+  final canonical = subtitleTracksGlitch(player).canonical;
+  final options = <VideoPrefs>[];
   final seen = <String>{};
-  final uniqueSubtitle = <VideoPrefs>[];
-  for (var element in videoSubtitle) {
-    final key = element.subtitle?.id ?? element.title ?? '';
-    if (key.isNotEmpty && seen.add(key)) {
-      uniqueSubtitle.add(element);
+  void add(SubtitleTrack track, bool local) {
+    final label = subtitleTrackLabel(track);
+    final title = label.isNotEmpty && label != 'None'
+        ? label
+        : track.title ??
+              track.language ??
+              track.channels ??
+              (track.id == 'auto' || track.id == 'no' ? '' : track.id);
+    if (title.isNotEmpty && track.id.isNotEmpty && seen.add(track.id)) {
+      options.add(VideoPrefs(isLocal: local, subtitle: track, title: title));
     }
   }
-  uniqueSubtitle.sort((a, b) => (a.title ?? '').compareTo(b.title ?? ''));
-  uniqueSubtitle.insert(
-    0,
+
+  for (final track in player.state.tracks.subtitle) {
+    if (track.id != 'auto' && track.id != 'no') add(canonical(track), true);
+  }
+  final files = <String>{};
+  for (final video in videos) {
+    for (final sub in video.subtitles ?? const <vid.Track>[]) {
+      final file = sub.file;
+      if (file == null || !files.add(file)) continue;
+      final label = sub.label;
+      add(
+        file.startsWith('http') || file.startsWith('file')
+            ? SubtitleTrack.uri(file, title: label, language: label)
+            : SubtitleTrack.data(file, title: label, language: label),
+        isLocal,
+      );
+    }
+  }
+  return _sortedOptions(
+    options,
     VideoPrefs(isLocal: false, subtitle: SubtitleTrack.no()),
   );
-  return uniqueSubtitle;
 }
 
 List<VideoPrefs> buildUniqueAudioOptions({
@@ -107,59 +84,45 @@ List<VideoPrefs> buildUniqueAudioOptions({
   required List<vid.Video> videos,
   required bool isLocal,
 }) {
-  List<VideoPrefs> videoAudio = player.state.tracks.audio
-      .where((e) => e.id != 'auto' && e.id != 'no')
-      .map((e) => VideoPrefs(isLocal: true, audio: e))
-      .toList();
+  final options = <VideoPrefs>[];
+  final seen = <String>{};
+  void add(AudioTrack track, bool local) {
+    final label = audioTrackLabel(track);
+    final title = label.isNotEmpty && label != 'None'
+        ? label
+        : track.title ??
+              track.language ??
+              track.channels ??
+              (track.id == 'auto' || track.id == 'no' ? '' : track.id);
+    if (title.isNotEmpty && track.id.isNotEmpty && seen.add(track.id)) {
+      options.add(VideoPrefs(isLocal: local, audio: track, title: title));
+    }
+  }
 
-  final audios = <String>[];
-  if (videos.isNotEmpty && !isLocal) {
-    for (var video in videos) {
-      for (var audio in video.audios ?? []) {
-        if (!audios.contains(audio.file)) {
-          videoAudio.add(
-            VideoPrefs(
-              isLocal: false,
-              audio: AudioTrack.uri(
-                audio.file!,
-                title: audio.label,
-                language: audio.label,
-              ),
-            ),
-          );
-          audios.add(audio.file!);
-        }
+  for (final track in player.state.tracks.audio) {
+    if (track.id != 'auto' && track.id != 'no') add(track, true);
+  }
+  if (!isLocal) {
+    final files = <String>{};
+    for (final video in videos) {
+      for (final audio in video.audios ?? const <vid.Track>[]) {
+        final file = audio.file;
+        if (file == null || !files.add(file)) continue;
+        add(
+          AudioTrack.uri(file, title: audio.label, language: audio.label),
+          false,
+        );
       }
     }
   }
+  return _sortedOptions(
+    options,
+    VideoPrefs(isLocal: false, audio: AudioTrack.no()),
+  );
+}
 
-  videoAudio = videoAudio
-      .map((e) {
-        final label = audioTrackLabel(e.audio);
-        e.title = (label.isNotEmpty && label != 'None')
-            ? label
-            : (e.audio?.title ??
-                  e.audio?.language ??
-                  e.audio?.channels ??
-                  (e.audio?.id != 'auto' && e.audio?.id != 'no'
-                      ? e.audio?.id
-                      : null) ??
-                  "");
-        return e;
-      })
-      .toList()
-      .where((element) => element.title!.isNotEmpty)
-      .toList();
-
-  final seen = <String>{};
-  final uniqueAudio = <VideoPrefs>[];
-  for (var element in videoAudio) {
-    final key = element.audio?.id ?? element.title ?? '';
-    if (key.isNotEmpty && seen.add(key)) {
-      uniqueAudio.add(element);
-    }
-  }
-  uniqueAudio.sort((a, b) => (a.title ?? '').compareTo(b.title ?? ''));
-  uniqueAudio.insert(0, VideoPrefs(isLocal: false, audio: AudioTrack.no()));
-  return uniqueAudio;
+List<VideoPrefs> _sortedOptions(List<VideoPrefs> options, VideoPrefs off) {
+  options.sort((a, b) => a.title!.compareTo(b.title!));
+  options.insert(0, off);
+  return options;
 }

@@ -24,7 +24,6 @@ class AppExitGlitch {
   static final clearing = ValueNotifier(false);
   static void Function()? _restore;
   static final _saves = <Future<void>>{};
-  static final _syncs = <Future<void>>{};
 
   static Future<void> hold() async {
     if (Platform.isLinux) await windowManager.setPreventClose(true);
@@ -38,28 +37,15 @@ class AppExitGlitch {
   }
 
   static Future<T> track<T>(Future<T> save) {
-    _hold(
-      _saves,
-      save.then<void>(
-        (_) {},
-        onError: (_) {
-          dbWriteQueue.failuresGlitch++;
-        },
-      ),
+    final ended = save.then<void>(
+      (_) {},
+      onError: (_) {
+        dbWriteQueue.failuresGlitch++;
+      },
     );
+    _saves.add(ended);
+    ended.whenComplete(() => _saves.remove(ended));
     return save;
-  }
-
-  static Future<bool> sync(Future<bool> Function() run) {
-    if (_preparing != null || _closing != null) return Future.value(false);
-    final done = run();
-    _hold(_syncs, done.then<void>((_) {}, onError: (_) {}));
-    return done;
-  }
-
-  static void _hold(Set<Future<void>> held, Future<void> ended) {
-    held.add(ended);
-    ended.whenComplete(() => held.remove(ended));
   }
 
   static void cancel() {
@@ -159,19 +145,16 @@ class AppExitGlitch {
     final failed = dbWriteQueue.failuresGlitch;
     _lifecycle(ui.AppLifecycleState.paused);
     return Future.any([
-      _saved(failed, update ? limit ~/ 2 : null).then(
+      _saved(failed, update).then(
         (saved) => saved ? AppExitStateGlitch.ready : AppExitStateGlitch.failed,
       ),
       cancelled.then((_) => AppExitStateGlitch.cancelled),
     ]).timeout(limit, onTimeout: () => AppExitStateGlitch.timedOut);
   }
 
-  static Future<bool> _saved(int failed, Duration? syncLimit) async {
+  static Future<bool> _saved(int failed, bool update) async {
     await Future<void>.delayed(Duration.zero);
-    if (syncLimit != null) {
-      await WindowGeometryStore.save();
-      await Future.wait(_syncs).timeout(syncLimit, onTimeout: () => const []);
-    }
+    if (update) await WindowGeometryStore.save();
     await dbWriteQueue.run(() {});
     while (_saves.isNotEmpty) {
       await Future.wait(_saves);

@@ -263,6 +263,70 @@ class _LinuxController extends Fake implements VideoController {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
+    'upscale off never reactivates a bundled preset or clears a custom chain',
+    () async {
+      const key = 'glsl-shaders';
+      for (final mode in [
+        VideoUpscaleModeGlitch.fsr,
+        ...VideoUpscaleModeGlitch.presets,
+      ]) {
+        final mpv = _Mpv();
+        final original = mode
+            .shaders(mobile: false)
+            .map((name) => '~~/shaders/$name')
+            .join(';');
+        mpv.values[key] = original;
+        await ShaderOverrideGlitch().set(mpv, null);
+        expect(mpv.values[key], isEmpty);
+        for (final external in [original, '$original;/custom.glsl']) {
+          mpv.values[key] = external;
+          final output = ShaderOverrideGlitch();
+          await output.set(mpv, '/active.glsl');
+          await output.set(mpv, null);
+          expect(mpv.values[key], external == original ? '' : external);
+        }
+      }
+    },
+  );
+  test(
+    'explicit upscale values and old preset names survive fresh containers',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('preset_read');
+      final old = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Paths(dir.path);
+      addTearDown(() async {
+        PathProviderPlatform.instance = old;
+        await dir.delete(recursive: true);
+      });
+      final file = File('${dir.path}/${VideoUpscaleModeGlitch.file}');
+      for (final pair in <String, VideoUpscaleModeGlitch>{
+        'off': .off,
+        'anime4k': .anime4k,
+        'AMD FSR': .fsr,
+        'unsupported/custom': .off,
+        'animeAFast': .animeAFast,
+        'Anime4K: Mode A (HQ)': .animeAHQ,
+      }.entries) {
+        await file.writeAsString(pair.key);
+        final ref = ProviderContainer();
+        try {
+          expect(
+            await ref.read(videoUpscaleModeProviderGlitch.future),
+            pair.value,
+          );
+          expect(
+            ref.read(effectiveVideoUpscaleProviderGlitch(null)).requireValue,
+            pair.value,
+          );
+          expect(await file.readAsString(), pair.key);
+        } finally {
+          ref.dispose();
+        }
+      }
+    },
+  );
+
+  test(
     'shader changes preserve the external list and failed restores can retry',
     () async {
       final mpv = _Mpv();

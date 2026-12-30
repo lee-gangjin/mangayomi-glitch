@@ -8,6 +8,7 @@ const _alone = <String>{
   'test/modules/more/about/licenses_screen_test.dart',
   'test/services/download_manager/download_retry_test.dart',
   'test/glitch/services/http/certificate_policy_glitch_test.dart',
+  'test/glitch/services/http/hls_recovery_glitch_test.dart',
   'test/glitch/services/translate/page_translate_cache_glitch_test.dart',
   'test/glitch/services/wireguard/exit_route_glitch_test.dart',
   'test/glitch/services/live_sync/runtime_glitch_test.dart',

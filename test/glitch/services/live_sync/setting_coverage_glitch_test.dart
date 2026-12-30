@@ -44,7 +44,7 @@ const _synced = <String, Object>{
     'client.page_translate_translator',
     'client.page_translate_options',
   ],
-  'glitch_ai_api.json': ['client.ai_api'],
+  'glitch_ai_api.json': ['client.ai_api', 'client.anime_instructions'],
   'glitch_reader_keys.json': ['reader_keys'],
   'glitch_novel_defaults.json': [
     'novel_defaults',
@@ -122,7 +122,10 @@ void main() {
   test('every glitch setting file is backed up or says why not', () {
     final name = RegExp(r"""['/](glitch_[A-Za-z0-9_]+(?:\.json)?)'""");
     final found = <String>{
-      for (final file in Directory('lib/glitch').listSync(recursive: true))
+      for (final file in [
+        ...Directory('lib/glitch').listSync(recursive: true),
+        File('lib/services/http/hls_proxy.dart'),
+      ])
         if (file is File && file.path.endsWith('.dart'))
           for (final match in name.allMatches(file.readAsStringSync()))
             match[1]!,

@@ -8,6 +8,10 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isar_community/isar.dart';
+import 'package:mangayomi/main.dart' as app;
+import 'package:mangayomi/providers/storage_provider.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_restore_glitch.dart';
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart';
@@ -40,11 +44,17 @@ void main() {
   test('restore reloads the cached value of every restored setting', () async {
     final source = await Directory.systemTemp.createTemp('glitch-restore-src');
     final target = await Directory.systemTemp.createTemp('glitch-restore-dst');
+    await Isar.initializeIsarCore(download: true);
+    app.isar = await StorageProvider().initDB(target.path);
+    await settingsRepository.update(
+      (s) => s.novelRemoveExtraParagraphSpacing = true,
+    );
     final previous = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _Paths(target.path);
     final container = ProviderContainer();
     addTearDown(() async {
       container.dispose();
+      await app.isar.close(deleteFromDisk: true);
       PathProviderPlatform.instance = previous;
       await source.delete(recursive: true);
       await target.delete(recursive: true);
@@ -118,8 +128,9 @@ void main() {
         .writeAsStringSync('[{"id":"a1","name":"home"}]');
     File('${source.path}/glitch_source_exit.json')
         .writeAsStringSync('{"42":"node:home"}');
-    File('${source.path}/glitch_ai_api.json')
-        .writeAsStringSync('{"manga_instructions":"restored"}');
+    File('${source.path}/glitch_ai_api.json').writeAsStringSync(
+      '{"manga_instructions":"restored","anime_instructions":"restored anime"}',
+    );
     final section = await backupGlitchSettingsGlitch(() async => source);
     expect(section, hasLength(14));
     expect(section, isNot(contains('glitch_fit_resize')));
@@ -152,6 +163,7 @@ void main() {
       'restored',
     );
     expect(aiApiSettingGlitch.current.mangaInstructions, 'restored');
+    expect(aiApiSettingGlitch.current.animeInstructions, 'restored anime');
     expect(CastAssistantGlitch.current, isTrue);
     expect(DownloadAssistantGlitch.current, isTrue);
     expect(SeekHideGlitch.current, isTrue);
@@ -172,9 +184,18 @@ void main() {
     expect(PageTurnGlitch.skipLtr, isTrue);
     expect(UpscaleLimitGlitch.current, 4000000);
     expect(NovelDefaultsGlitch.current.ltrByDefault, isTrue);
+    expect(NovelDefaultsGlitch.current.paragraphSpacing, 4);
     await restoreGlitchSettingsGlitch(container.read(_ref), {
-      'glitch': {'glitch_ai_api.json': '[]', 'glitch_cast_assistant': 'false'},
+      'glitch': {
+        'glitch_ai_api.json': '[]',
+        'glitch_cast_assistant': 'false',
+        'glitch_novel_defaults.json': '{"paragraph_spacing":20}',
+      },
     });
+    await container.read(novelDefaultsGlitchProvider.notifier).ready;
+    expect(NovelDefaultsGlitch.current.paragraphSpacing, 20);
+    expect((await NovelDefaultsStoreGlitch.app().load()).paragraphSpacing, 20);
+    expect(settingsRepository.current.novelRemoveExtraParagraphSpacing, isTrue);
     expect(
       aiApiSettingGlitch.current.mangaInstructions,
       aiApiDefaultMangaInstructionsGlitch,
@@ -184,6 +205,7 @@ void main() {
       aiApiDefaultMangaInstructionsGlitch,
     );
     expect(CastAssistantGlitch.current, isFalse);
+    expect(aiApiSettingGlitch.current.animeInstructions, isNull);
     expect(await container.read(castAssistantProviderGlitch.future), isFalse);
   });
 }

@@ -41,15 +41,62 @@ void main() {
     () => NovelDefaultsGlitch.current = NovelDefaultsConfigGlitch.defaults,
   );
 
-  test('paragraph spacing follows the setting and halves when compacted', () {
-    expect(novelParagraphSpacingGlitch(false), 8);
-    expect(novelParagraphSpacingGlitch(true), 4);
-    NovelDefaultsGlitch.current = const NovelDefaultsConfigGlitch(
-      paragraphSpacing: 20,
-    );
-    expect(novelParagraphSpacingGlitch(false), 20);
-    expect(novelParagraphSpacingGlitch(true), 10);
-  });
+  test(
+    'legacy compact spacing seeds only missing values across restarts',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('novel-compact-');
+      addTearDown(() => dir.delete(recursive: true));
+      NovelDefaultsStoreGlitch store(bool compact) => NovelDefaultsStoreGlitch(
+        () async => dir,
+        legacyCompact: () => compact,
+      );
+      expect((await store(false).load()).paragraphSpacing, 8);
+      expect((await store(true).load()).paragraphSpacing, 4);
+      final file = File('${dir.path}/${NovelDefaultsStoreGlitch.fileName}');
+      await file.writeAsString('{"ltr_by_default":true}');
+      final old = await store(true).load();
+      expect(old.ltrByDefault, isTrue);
+      expect(old.paragraphSpacing, 4);
+      for (final spacing in [0, 8, 20, 39]) {
+        await store(true).save(old.copyWith(paragraphSpacing: spacing));
+        for (final compact in [false, true]) {
+          final saved = await store(compact).load();
+          expect(saved.paragraphSpacing, spacing);
+          expect(saved.ltrByDefault, isTrue);
+        }
+      }
+    },
+  );
+
+  test(
+    'a synced numeric default survives a conflicting old switch and restart',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('novel-spacing-sync-');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = NovelDefaultsStoreGlitch(() async => dir);
+      final container = ProviderContainer(
+        overrides: [
+          novelDefaultsGlitchProvider.overrideWith(
+            () => NovelDefaultsNotifierGlitch(store),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(novelDefaultsGlitchProvider.notifier);
+      await notifier.applyParagraphSpacing(null, true);
+      expect(container.read(novelDefaultsGlitchProvider).paragraphSpacing, 4);
+      await notifier.applyParagraphSpacing(null, false);
+      expect(container.read(novelDefaultsGlitchProvider).paragraphSpacing, 8);
+      await notifier.applyParagraphSpacing(8, true);
+      await notifier.applyParagraphSpacing(null, true);
+      expect(container.read(novelDefaultsGlitchProvider).paragraphSpacing, 8);
+      final restarted = NovelDefaultsStoreGlitch(
+        () async => dir,
+        legacyCompact: () => true,
+      );
+      expect((await restarted.load()).paragraphSpacing, 8);
+    },
+  );
 
   test('live sync shares the spacing with the novel reader settings', () {
     const key = 'client.novel_paragraph_spacing';

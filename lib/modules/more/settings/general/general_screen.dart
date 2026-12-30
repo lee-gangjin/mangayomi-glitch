@@ -1,9 +1,17 @@
 import 'dart:io';
 
+// GLITCH
+import 'package:mangayomi/glitch/modules/more/settings/chapter_number_notice_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/reader_settings_reset_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/grid_extent_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/library_update_concurrency_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/exit_sources_screen_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/wireguard_screen_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/sni_fragment_tile_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/services/discord_rpc.dart';
 import 'package:mangayomi/services/external_browser.dart';
 import 'package:mangayomi/modules/more/settings/general/providers/memory_probe_provider.dart';
 import 'package:mangayomi/models/settings.dart';
@@ -53,15 +61,6 @@ class _GeneralStateScreen extends ConsumerState<GeneralScreen> {
     final l10n = context.l10n;
     final customDns = ref.watch(customDnsStateProvider);
     final userAgent = ref.watch(userAgentStateProvider);
-    final enableDiscordRpc = ref.watch(enableDiscordRpcStateProvider);
-    final hideDiscordRpcInIncognito = ref.watch(
-      hideDiscordRpcInIncognitoStateProvider,
-    );
-    final rpcShowReadingWatchingProgress = ref.watch(
-      rpcShowReadingWatchingProgressStateProvider,
-    );
-    final rpcShowTitleState = ref.watch(rpcShowTitleStateProvider);
-    final rpcShowCoverImage = ref.watch(rpcShowCoverImageStateProvider);
     final showNavDoubleTapTooltip = ref.watch(
       showNavDoubleTapTooltipStateProvider,
     );
@@ -121,6 +120,11 @@ class _GeneralStateScreen extends ConsumerState<GeneralScreen> {
                       .set(v),
                 ),
               _UpdateRestrictionsRow(),
+              const LibraryUpdateConcurrencyTileGlitch(),
+              const DetailVisibilityTileGlitch(),
+              const ChapterNumberNoticeTileGlitch(),
+              const GridExtentTileGlitch(),
+              const ReaderSettingsResetTileGlitch(),
             ],
           ),
           ShioriSettingsGroup(
@@ -169,6 +173,11 @@ class _GeneralStateScreen extends ConsumerState<GeneralScreen> {
                     : CfProxyStore.url,
                 onTap: _editCfProxy,
               ),
+              // GLITCH
+              const SniFragmentTileGlitch(),
+              const IgnoreCertificateErrorsTileGlitch(),
+              const WireguardTileGlitch(),
+              const ExitSourcesTileGlitch(),
             ],
           ),
           ShioriSettingsGroup(
@@ -208,53 +217,6 @@ class _GeneralStateScreen extends ConsumerState<GeneralScreen> {
                       .set(defaultWeights);
                 },
               ),
-            ],
-          ),
-          ShioriSettingsGroup(
-            title: l10n.group_discord,
-            children: [
-              ShioriSwitchRow(
-                title: l10n.enable_discord_rpc,
-                value: enableDiscordRpc,
-                onChanged: (value) {
-                  ref.read(enableDiscordRpcStateProvider.notifier).set(value);
-                  if (value) {
-                    discordRpc?.connect(ref);
-                  } else {
-                    discordRpc?.disconnect();
-                  }
-                },
-              ),
-              if (enableDiscordRpc) ...[
-                ShioriSwitchRow(
-                  title: l10n.hide_discord_rpc_incognito,
-                  value: hideDiscordRpcInIncognito,
-                  onChanged: (v) => ref
-                      .read(hideDiscordRpcInIncognitoStateProvider.notifier)
-                      .set(v),
-                ),
-                ShioriSwitchRow(
-                  title: l10n.rpc_show_reading_watching_progress,
-                  value: rpcShowReadingWatchingProgress,
-                  onChanged: (v) => ref
-                      .read(
-                        rpcShowReadingWatchingProgressStateProvider.notifier,
-                      )
-                      .set(v),
-                ),
-                ShioriSwitchRow(
-                  title: l10n.rpc_show_title,
-                  value: rpcShowTitleState,
-                  onChanged: (v) =>
-                      ref.read(rpcShowTitleStateProvider.notifier).set(v),
-                ),
-                ShioriSwitchRow(
-                  title: l10n.rpc_show_cover_image,
-                  value: rpcShowCoverImage,
-                  onChanged: (v) =>
-                      ref.read(rpcShowCoverImageStateProvider.notifier).set(v),
-                ),
-              ],
             ],
           ),
           ShioriSettingsGroup(

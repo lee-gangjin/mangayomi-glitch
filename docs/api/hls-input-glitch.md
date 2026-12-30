@@ -20,7 +20,7 @@ const localUrl = await createHlsPlaylistUrl(entryUrl, playlists, headersByOrigin
 - `headersByOrigin`: 선택 인자, 기본 `{}`. `{"https://cdn.example": {Referer: "https://reader.example/"}}`처럼 **정확한 출처별** 헤더다. 출처는 scheme+host+비기본 port이며 경로와 마지막 `/`를 넣지 않는다. 여기 선언하지 않은 출처에는 헤더를 전파하지 않는다. 서로 다른 출처에 자격 증명이 필요한 경우 각 출처에 허용된 값을 따로 지정한다.
 - 반환값: 기존 `Video.url`에 넣는 앱 내부 재생 URL. 원격 URL이나 헤더를 그 결과의 쿼리에 추가하지 않는다. 결과를 영구 저장하거나 다른 앱·기기·세션에 공유하지 않는다.
 
-초기 지원 범위는 앱 내 재생이다. 다운로드·캐스트·외부 플레이어로의 인계는 별도 검증 대상이며 이 계약에서 보장하지 않는다.
+0.9.686은 앱 내 재생을 지원한다. 분리 음성 다운로드는 아래 기능 값을 별도로 확인한다. 캐스트와 외부 플레이어 인계는 이 계약에서 보장하지 않는다.
 
 등록은 본문을 검사·보관하며 원본 진입 목록을 다시 내려받지 않는다. 등록된 하위 목록은 그대로 사용한다. 목록에서 참조한 미등록 HTTP(S) 하위 목록은 실제 재생 요청 때 내려받아 검사한다. 목록은 플레이어가 Range를 붙여도 항상 전체를 받아 재작성한 뒤 200으로 응답한다. 세그먼트와 표준 키 자원은 원래 바이트를 스트리밍하며 암호·난독화 처리 기능을 추가하지 않는다. 기존 URL 프록시의 내부 헤더나 특수 기능을 이 API에 옮겨 쓰지 않는다.
 
@@ -82,8 +82,8 @@ const audioGroup = '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",'
   + 'NAME="Japanese",LANGUAGE="jpn",URI="ja/index.m3u8"\n';
 const playlists = [
   {url: base + "master.m3u8", body: "#EXTM3U\n" + audioGroup
-    + '#EXT-X-STREAM-INF:BANDWIDTH=100000,AUDIO="audio"\nlow/index.m3u8\n'
-    + '#EXT-X-STREAM-INF:BANDWIDTH=200000,AUDIO="audio"\nhigh/index.m3u8\n'},
+    + '#EXT-X-STREAM-INF:BANDWIDTH=100000,RESOLUTION=640x360,AUDIO="audio"\nlow/index.m3u8\n'
+    + '#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=1280x720,AUDIO="audio"\nhigh/index.m3u8\n'},
   ...["low", "high", "en", "ja"].map(name => ({
     url: base + name + "/index.m3u8", body: mediaBody
   }))
@@ -102,10 +102,10 @@ return [{
 
 ```js
 const videos = [];
-for (const [name, bandwidth] of [["low", 100000], ["high", 200000]]) {
+for (const [name, bandwidth, size] of [["low", 100000, "640x360"], ["high", 200000, "1280x720"]]) {
   const entry = base + name + "-master.m3u8";
   const body = "#EXTM3U\n" + audioGroup
-    + `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},AUDIO="audio"\n`
+    + `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},RESOLUTION=${size},AUDIO="audio"\n`
     + name + "/index.m3u8\n";
   videos.push({
     url: await createHlsPlaylistUrl(entry, [...playlists, {url: entry, body}], headersByOrigin),
@@ -115,6 +115,29 @@ for (const [name, bandwidth] of [["low", 100000], ["high", 200000]]) {
 }
 return videos;
 ```
+
+## 분리 음성 다운로드 감지
+
+0.9.686은 등록 함수 두 개가 있어도 마스터의 분리 음성을 저장하지 못한다. 다음 값은 앱의 JS 환경에서 확인한다. 아래 예시의 `embeddedVideos`는 음성이 포함된 기존 파일이나 내장 음성 HLS 후보 목록이다. 후보가 없으면 빈 배열을 반환하거나 확장의 기존 미지원 처리를 사용한다.
+
+```js
+const canDownloadAudio = typeof supportsHlsAudioDownload !== "undefined"
+  && supportsHlsAudioDownload === true
+  && typeof createHlsPlaylistUrl === "function"
+  && typeof releaseHlsPlaylistUrl === "function";
+if (!canDownloadAudio) return embeddedVideos;
+try {
+  const url = await createHlsPlaylistUrl(entry, playlists, headersByOrigin);
+  return [{url, originalUrl: entry, quality, subtitles}];
+} catch {
+  return embeddedVideos;
+}
+```
+
+- 영상과 음성이 분리된 경우 선택한 화질의 `EXT-X-STREAM-INF`에 `RESOLUTION`과 `AUDIO`를 유지한다. 해당 그룹의 `EXT-X-MEDIA:TYPE=AUDIO` 줄과 음성 목록의 상대 주소 기준을 보존한다. 자동 화질은 가장 높은 `BANDWIDTH`를 고른다. 다른 그룹은 병합하지 않는다.
+- 대상은 공통 시간축의 VOD, 188바이트 MPEG-TS, H.264 영상과 ADTS AAC 음성이다. 각 목록의 AES-128 키와 IV를 따로 적용한다. 그룹 안의 모든 외부 음성을 한 파일에 넣고 언어·이름·기본 표식을 보존한다. 기본 지정이 없으면 첫 음성을 사용한다. 분리 음성은 Matroska(`.mkv`)로 저장한다. 내장 음성은 기존 경로(`.mp4`)를 유지한다. 이전에 저장한 파일은 이름을 바꾸지 않고 재생하며 두 형식 모두 같은 `회차명_subtitles` 폴더를 쓴다.
+- 그룹은 최대 16개 음성까지 지원하며 영상 조각당 64 MiB, 음성 조각당 4 MiB가 한도다. 혼합 내장·외부 그룹, 분리 fMP4, 바이트 범위, 불연속 시간축과 다른 코덱은 이 기능의 지원 범위 밖이다. 지원하지 않는 입력이나 필요한 음성의 누락을 감지하면 저장을 실패 처리하고 기존 파일을 유지한다. 분리 음성은 어시스턴트에 영상만 위임하지 않고 앱에서 병합한다. 기존에 완료된 무음 회차는 다운로드 메뉴에서 해당 회차를 삭제한 뒤 다시 내려받아야 한다. 삭제하면 함께 저장한 자막도 지워진다.
+- 외부 자막은 `Track.headers`가 있으면 재생용 요청 정책으로 가져온다. 빈 헤더 객체도 영상 자격 증명을 상속하지 않는다. 회차별 `_subtitles` 폴더에 본문 형식에 맞게 `.ass`, `.ssa`, `.vtt`, `.srt`로 저장한다. 같은 이름에는 ` (2)`부터 번호를 붙인다. `.order-glitch.json`은 저장에 성공한 파일명만 확장의 `Track` 순서로 담는다. 재시작 후에도 이 순서를 사용하며 기존 파일이나 수동 추가 자막도 읽는다. 사용자 선택과 기본 언어 설정은 그대로 우선한다. 선택 자막의 다운로드 실패는 영상 저장을 막지 않는다.
 
 `Video.audios`도 기존 계약을 유지한다. 독립된 표준 음성 목록을 새 API의 진입 목록으로 등록하고 반환된 URL을 `audios[].file`에 넣을 수 있다. `Track.headers`는 아래 **자막용** 계약이며 외부 오디오에 적용되는 새 기능은 아니다. 영상과 음성은 시간축·길이가 맞아야 한다.
 
@@ -164,6 +187,7 @@ video.subtitles = [{
 - 주소·헤더·redirect·DNS 고정: `test/glitch/services/http/media_request_glitch_test.dart`.
 - 마스터·화질·음성 목록, 세션 한도·해제: `test/glitch/services/http/hls_input_glitch_test.dart`.
 - 자막 헤더·캐시·취소: `test/glitch/modules/anime/utils/subtitle_tracks_glitch_test.dart`.
+- 분리 음성 저장과 실패 시 원본 보호는 `test/glitch/services/download_engine/hls_glitch_test.dart`, 자막 동반 저장은 `runner_glitch_test.dart`에서 검사한다.
 - 실제 네이티브 재생: `test/glitch/modules/anime/hls_input_player_glitch_test.dart`. `fixtures/hls_input_media_glitch.py`로 생성한 무음 합성 자료와 `GLITCH_HLS_INPUT_MEDIA`, `GLITCH_LIBMPV`, 임시 HOME, `GLITCH_TEST_KEYCHAIN_LIBRARY`가 필요하다. 없으면 해당 테스트는 skip이며 통과 증거로 세지 않는다. 실제 앱 비밀 저장소 호출은 테스트에서 차단한다. 기존 자막 하네스도 같은 키체인 격리 도우미를 사용한다.
 
 Android·iOS·Windows·Linux 실기기 지원 인증은 이 문서의 소스 계약만으로 대신할 수 없다. Mac의 선택한 네이티브 라이브러리 검증 결과와 앱에 고정된 배포 바이너리의 검증 범위도 구분한다. 실행한 테스트·플랫폼·지원 커밋은 작업 완료 보고를 확인한다. FFmpeg 또는 확장 저장소 수정은 이 기능에 포함하지 않는다.

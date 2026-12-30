@@ -1,3 +1,5 @@
+import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/utils/toast_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/player_input_glitch.dart'; // GLITCH
 import 'dart:async';
 
@@ -384,48 +386,23 @@ class _DesktopControllerWidgetState
         const CharacterActivator('.'): () => _frameStep(forward: true),
         const CharacterActivator('?'): _showShortcuts,
         const SingleActivator(LogicalKeyboardKey.f1): _showShortcuts,
-        const SingleActivator(LogicalKeyboardKey.digit0, control: true): () {
-          (widget.videoController.player.platform as NativePlayer).command([
-            "script-message",
-            "clear_anime",
-          ]);
-        },
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () {
-          (widget.videoController.player.platform as NativePlayer).command([
-            "script-message",
-            "set_anime_a",
-          ]);
-        },
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () {
-          (widget.videoController.player.platform as NativePlayer).command([
-            "script-message",
-            "set_anime_b",
-          ]);
-        },
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () {
-          (widget.videoController.player.platform as NativePlayer).command([
-            "script-message",
-            "set_anime_c",
-          ]);
-        },
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () {
-          (widget.videoController.player.platform as NativePlayer).command([
-            "script-message",
-            "set_anime_aa",
-          ]);
-        },
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () {
-          (widget.videoController.player.platform as NativePlayer).command([
-            "script-message",
-            "set_anime_bb",
-          ]);
-        },
-        const SingleActivator(LogicalKeyboardKey.digit6, control: true): () {
-          (widget.videoController.player.platform as NativePlayer).command([
-            "script-message",
-            "set_anime_ca",
-          ]);
-        },
+        // GLITCH
+        if (ref.watch(useMpvConfigStateProvider))
+          for (final (i, key) in const [
+            LogicalKeyboardKey.digit0, LogicalKeyboardKey.digit1,
+            LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3,
+            LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5,
+            LogicalKeyboardKey.digit6,
+          ].indexed)
+            SingleActivator(key, control: true): () async {
+              final mode = i == 0 ? VideoUpscaleModeGlitch.off
+                  : VideoUpscaleModeGlitch.presets[i - 1];
+              try {
+                await ref.read(videoUpscaleModeProviderGlitch.notifier).set(mode);
+              } catch (_) {
+                if (context.mounted) toastSaveFailedGlitch(context);
+              }
+            },
       },
       child: Stack(
         children: [

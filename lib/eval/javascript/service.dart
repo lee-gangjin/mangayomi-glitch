@@ -31,6 +31,18 @@ class JsExtensionService implements ExtensionService {
 
   JsExtensionService(this.source);
 
+  // GLITCH
+  Future<MManga> getDetailGlitch(String url, List<String> known) async =>
+      MManga.fromJson(
+        await _extensionCallAsync(
+          'getDetail(${jsonEncode(url)},${jsonEncode({'known': known})})',
+        ),
+      );
+
+  void resetBetweenCallsGlitch() {
+    if (_isInitialized) _jsDomSelector.dispose();
+  }
+
   void prepareRuntimeGlitch() { // GLITCH
     if (_hasRuntime) return;
     runtime = JavascriptRuntimeGlitch();

@@ -1,5 +1,5 @@
-import '../glitch/repositories/chapter_consolidation_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart'; // GLITCH
+
 import 'dart:io';
 
 import 'package:isar_community/isar.dart';
@@ -92,7 +92,13 @@ Future<ChapterConsolidation> consolidateChapterDuplicates(
   resolveDirectories,
 }) async {
   final byId = {for (final c in chapters) c.id!: c};
-  final mergeGlitch = ChapterMergeIdentityGlitch(chapters, liveUrlsGlitch); // GLITCH
+  final liveOwners = <int, String>{};
+  for (final chapter in chapters) {
+    final url = chapter.url?.trim().getUrlWithoutDomain;
+    if (url != null && liveUrlsGlitch.contains(url)) {
+      liveOwners[chapter.id!] = url;
+    }
+  }
   final downloads = {
     for (final d in (await database.downloads.getAll(
       byId.keys.toList(),
@@ -148,6 +154,7 @@ Future<ChapterConsolidation> consolidateChapterDuplicates(
                 '$archiveName.cbz',
                 folder,
                 '$archiveName.mp4',
+                '$archiveName.mkv', // GLITCH
                 '$name.html',
               ].contains(p.basename(path)),
             )
@@ -194,8 +201,20 @@ Future<ChapterConsolidation> consolidateChapterDuplicates(
     ]) {
       if (key == null) continue;
       final prior = map[key];
-      if (prior != null && !mergeGlitch.merge(root(c.id!), root(prior))) continue; // GLITCH
-      if (prior != null) parents[root(c.id!)] = root(prior);
+      if (prior != null) {
+        final from = root(c.id!);
+        final into = root(prior);
+        if (from != into) {
+          final fromUrl = liveOwners[from];
+          final intoUrl = liveOwners[into];
+          if (fromUrl != null && intoUrl != null && fromUrl != intoUrl) {
+            continue;
+          }
+          liveOwners.remove(from);
+          if (intoUrl == null && fromUrl != null) liveOwners[into] = fromUrl;
+          parents[from] = into;
+        }
+      }
       map[key] = c.id!;
     }
   }

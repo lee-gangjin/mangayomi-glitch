@@ -1,4 +1,7 @@
-import 'package:mangayomi/glitch/utils/thumbnail_provider_glitch.dart'; // GLITCH
+import 'package:mangayomi/models/manga.dart'; // GLITCH
+import 'package:flutter/foundation.dart'; // GLITCH
+import 'package:crypto/crypto.dart'; // GLITCH
+import 'dart:ui' as ui; // GLITCH
 import 'package:mangayomi/utils/constant.dart'; // GLITCH
 import 'package:extended_image/extended_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -118,5 +121,159 @@ Widget cachedCompressedNetworkImage({
       }
       return null;
     },
+  );
+}
+
+// GLITCH
+const thumbnailWidthGlitch = 400;
+const thumbnailHeightGlitch = 600;
+
+ImageProvider thumbnailProviderGlitch(ImageProvider provider) => ResizeImage(
+  provider,
+  width: thumbnailWidthGlitch,
+  height: thumbnailHeightGlitch,
+  policy: ResizeImagePolicy.fit,
+  allowUpscaling: false,
+);
+
+// GLITCH
+final _coverProviders =
+    Expando<({List<int> bytes, int? id, ImageProvider provider})>();
+
+final _coverByManga = <int, ({Uint8List bytes, ImageProvider provider})>{};
+
+const _maxCachedCoverBytes = 64 * 1024;
+
+ImageProvider glitchCustomCoverProvider(Manga entry) {
+  final bytes = entry.customCoverImage!;
+  final cached = _coverProviders[entry];
+  if (cached != null &&
+      identical(cached.bytes, bytes) &&
+      cached.id == entry.id) {
+    return cached.provider;
+  }
+  final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+  final id = entry.id;
+  final known = id == null ? null : _coverByManga[id];
+  if (known != null && listEquals(known.bytes, data)) {
+    _coverProviders[entry] = (bytes: bytes, id: id, provider: known.provider);
+    return known.provider;
+  }
+  final provider = thumbnailProviderGlitch(
+    CustomCoverMemoryImage(data, mangaId: id),
+  );
+  _coverProviders[entry] = (bytes: bytes, id: id, provider: provider);
+  if (id != null && data.length <= _maxCachedCoverBytes) {
+    _coverByManga.remove(id);
+    if (_coverByManga.length >= 256) {
+      _coverByManga.remove(_coverByManga.keys.first);
+    }
+    _coverByManga[id] = (bytes: data, provider: provider);
+  }
+  return provider;
+}
+
+final _coverDigests = Expando<Future<String>>();
+Future<void> _digestTail = Future<void>.value();
+
+String _digestCover(Uint8List bytes) => sha256.convert(bytes).toString();
+
+Future<String> _coverDigest(Uint8List bytes) => _coverDigests[bytes] ??= () {
+  final result = _digestTail.then(
+    (_) => compute(_digestCover, bytes, debugLabel: 'glitch-cover-key'),
+  );
+  _digestTail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  return result;
+}();
+
+@immutable
+class CustomCoverKeyGlitch {
+  const CustomCoverKeyGlitch(this.mangaId, this.digest, this.scale);
+
+  final int? mangaId;
+  final String digest;
+  final double scale;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CustomCoverKeyGlitch &&
+      other.mangaId == mangaId &&
+      other.digest == digest &&
+      other.scale == scale;
+
+  @override
+  int get hashCode => Object.hash(mangaId, digest, scale);
+}
+
+@immutable
+class CustomCoverMemoryImage extends ImageProvider<CustomCoverKeyGlitch> {
+  final Uint8List bytes;
+  final int? mangaId;
+  final double scale;
+
+  const CustomCoverMemoryImage(
+    this.bytes, {
+    required this.mangaId,
+    this.scale = 1.0,
+  });
+
+  @override
+  Future<CustomCoverKeyGlitch> obtainKey(
+    ImageConfiguration configuration,
+  ) async => CustomCoverKeyGlitch(mangaId, await _coverDigest(bytes), scale);
+
+  @override
+  ImageStreamCompleter loadImage(
+    CustomCoverKeyGlitch key,
+    ImageDecoderCallback decode,
+  ) {
+    return MultiFrameImageStreamCompleter(
+      codec: _loadAsync(decode),
+      scale: key.scale,
+      debugLabel: 'CustomCoverMemoryImage(manga $mangaId)',
+    );
+  }
+
+  Future<ui.Codec> _loadAsync(ImageDecoderCallback decode) async =>
+      decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+
+  @override
+  bool operator ==(Object other) =>
+      other is CustomCoverMemoryImage &&
+      other.mangaId == mangaId &&
+      identical(other.bytes, bytes) &&
+      other.scale == scale;
+
+  @override
+  int get hashCode => Object.hash(mangaId, identityHashCode(bytes), scale);
+}
+
+// GLITCH
+Widget cachedCoverImageGlitch({
+  Map<String, String>? headers,
+  required String imageUrl,
+  required double? width,
+  required double? height,
+  required BoxFit? fit,
+  bool useCustomNetworkImage = true,
+  Widget errorWidget = const Icon(Symbols.error_rounded, size: 50),
+}) {
+  if (imageUrl.trim().isEmpty) return SizedBox(width: width, height: height);
+  return Image(
+    image: useCustomNetworkImage
+        ? coverProvider(imageUrl, headers: headers)
+        : thumbnailProviderGlitch(
+            ExtendedNetworkImageProvider(imageUrl, headers: headers),
+          ),
+    width: width,
+    height: height,
+    fit: fit,
+    gaplessPlayback: true,
+    filterQuality: FilterQuality.medium,
+    errorBuilder: (_, _, _) => SizedBox(
+      width: width,
+      height: height,
+      child: Center(child: errorWidget),
+    ),
   );
 }

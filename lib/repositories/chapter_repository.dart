@@ -11,6 +11,8 @@ import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/repositories/chapter_consolidation.dart';
 
 class ChapterRepository {
+  String? get directory => isar.directory; // GLITCH
+
   Chapter getById(int id) => isar.chapters.getSync(id)!;
 
   Future<Chapter?> findById(int id) => isar.chapters.get(id);
@@ -32,11 +34,6 @@ class ChapterRepository {
   }
 
   List<Chapter> getAll() => isar.chapters.filter().idIsNotNull().findAllSync();
-
-  List<Chapter> getChangedSince(int since) => isar.chapters
-      .filter()
-      .updatedAtGreaterThan(since, include: true)
-      .findAllSync();
 
   Chapter? getByClientId(int clientId) {
     final sent = isar.chapters
@@ -218,3 +215,24 @@ class ChapterRepository {
 }
 
 final chapterRepository = ChapterRepository();
+
+// GLITCH
+Set<int?> chapterIdsForUpdateGlitch(int? id) => id == null
+    ? const {}
+    : isar.chapters
+          .where()
+          .mangaIdEqualToAnyIsRead(id)
+          .idProperty()
+          .findAllSync()
+          .toSet();
+
+Chapter? chapterOfSourceGlitch(
+  String? source,
+  String? lang,
+  String url, [
+  Isar? db,
+]) => (db ?? isar).chapters
+    .filter()
+    .urlEqualTo(url)
+    .manga((m) => m.sourceEqualTo(source).langEqualTo(lang))
+    .findFirstSync();

@@ -6,9 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart';
 import 'package:mangayomi/glitch/repositories/subtitle_translation_cache_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/subtitle_document_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/subtitle_diagnostic_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/subtitle_translation_glitch.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:path_provider/path_provider.dart';
@@ -35,6 +36,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
   int _generation = 0, _revision = 0;
   String? _rendered;
   String? _decodedLines;
+  String? _instructions;
   final _subtitleOptions = <String, String>{};
   bool _embedded = false;
   bool _translatedActive = false;
@@ -42,6 +44,14 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
   Object? _renderFailure;
   double _delay = 0, _speed = 1;
   bool _closed = false, _clockReading = false;
+  Object? _reportedFailure;
+
+  void _failed(Object failure, String stage) {
+    error = failure;
+    if (identical(failure, _reportedFailure)) return;
+    _reportedFailure = failure;
+    recordSubtitleFailureGlitch(stage, failure);
+  }
 
   NativePlayer get _native => player.platform as NativePlayer;
 
@@ -70,7 +80,8 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
       await stop();
       return;
     }
-    if (_translation != null) {
+    if (_translation != null &&
+        _instructions == aiApiSettingGlitch.current.subtitleInstructions) {
       mode = value;
       if (!_embedded) _rendered = null;
       _changed();
@@ -85,6 +96,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
     loading = true;
     notifyListeners();
     final cancellation = _load = GlitchRequestCancellation();
+    var stage = 'track';
     try {
       if (player.platform is! NativePlayer) {
         throw const FormatException('subtitle_text_unavailable');
@@ -97,18 +109,24 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
           player.state.track.subtitle.language,
         ),
       );
+      stage = 'read';
       final content = await _read(original, headers, cancellation);
       cancellation.throwIfCancelled();
+      stage = 'parse';
       final document = content == null
           ? SubtitleDocumentGlitch.decoded(const [])
           : SubtitleDocumentGlitch.parse(content);
+      stage = 'settings';
       await aiApiSettingGlitch.load();
       final setting = aiApiSettingGlitch.current;
+      _instructions = setting.subtitleInstructions;
       final chosenProvider = provider;
+      stage = 'credentials';
       final key = await AiApiKeysGlitch.read(chosenProvider);
       cancellation.throwIfCancelled();
       if (generation != _generation || _closed) return;
       final chosenSource = source, chosenTarget = target;
+      stage = 'track';
       final identity = jsonEncode([
         mediaIdentity,
         original.title,
@@ -117,6 +135,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
         if (content == null) await _native.getProperty('path'),
       ]);
       cancellation.throwIfCancelled();
+      stage = 'cache';
       final translation = SubtitleTranslationGlitch(
         document: document,
         cacheKey: subtitleCacheKeyGlitch(
@@ -138,7 +157,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
           base: setting.endpoint(chosenProvider),
           source: chosenSource,
           target: chosenTarget,
-          instructions: setting.mangaInstructions,
+          instructions: setting.subtitleInstructions,
           outputTokens: setting.outputTokens,
           subtitle: true,
           cancellation: token,
@@ -154,6 +173,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
         return;
       }
       if (_embedded) {
+        stage = 'display';
         for (final option in [
           'sub-visibility',
           'secondary-sid',
@@ -174,7 +194,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
     } catch (failure) {
       if (generation != _generation || _closed) return;
       await stop();
-      error = failure;
+      _failed(failure, stage);
       notifyListeners();
     } finally {
       if (generation == _generation && !_closed) {
@@ -237,7 +257,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
         status,
         body,
       ) async {
-        if (status != 200) throw const FormatException('subtitle_load');
+        if (status != 200) throw FormatException('subtitle_load', status);
         final bytes = <int>[];
         await for (final chunk in body) {
           if (bytes.length + chunk.length > 4 * 1024 * 1024) {
@@ -259,12 +279,15 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
     if (_closed || _translation == null || _clockReading) return;
     _clockReading = true;
     final generation = _generation;
+    var stage = 'clock';
     try {
       _delay = double.tryParse(await _native.getProperty('sub-delay')) ?? 0;
       _speed = double.tryParse(await _native.getProperty('sub-speed')) ?? 1;
       if (_embedded) {
+        stage = 'read';
         final lines = await _native.getProperty('sub-lines');
         if (!_closed && generation == _generation && lines != _decodedLines) {
+          stage = 'parse';
           final rows = jsonDecode(lines);
           if (rows is! List) {
             throw const FormatException('subtitle_text_unavailable');
@@ -274,6 +297,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
         }
       }
       if (!_closed && generation == _generation) {
+        stage = 'translate';
         _translation?.update(
           subtitlePositionGlitch(player.state.position, _delay, _speed),
         );
@@ -281,7 +305,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
       }
     } catch (failure) {
       if (!_closed && generation == _generation) {
-        error = failure;
+        _failed(failure, stage);
         notifyListeners();
       }
     } finally {
@@ -292,6 +316,9 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
   void _changed() {
     if (_closed) return;
     error = _translation?.error ?? _renderFailure;
+    if (error != null) {
+      _failed(error!, _translation?.error != null ? 'translate' : 'display');
+    }
     final translation = _translation;
     final generation = _generation;
     if (_embedded && translation != null) {
@@ -316,7 +343,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
             })
             .catchError((Object failure) {
               if (!_closed && generation == _generation) {
-                error = failure;
+                _failed(failure, 'display');
                 notifyListeners();
               }
             }),
@@ -396,7 +423,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
           })
           .catchError((Object failure) {
             if (!_closed && generation == _generation) {
-              error = failure;
+              _failed(failure, 'display');
               _renderFailure = failure;
               _displayedTranslations.clear();
               _rendered = null;
@@ -407,6 +434,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
   }
 
   void retry() {
+    _reportedFailure = null;
     _renderFailure = null;
     _rendered = null;
     _translation?.retry();
@@ -424,6 +452,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
     _translation = null;
     mode = SubtitleTranslationModeGlitch.off;
     error = null;
+    _reportedFailure = null;
     _renderFailure = null;
     loading = false;
     _rendered = null;
@@ -441,7 +470,7 @@ class SubtitleTranslationPlayerGlitch extends ChangeNotifier {
           subtitleTracksGlitch(player).removeAlias(id);
         }
       } catch (failure) {
-        error = failure;
+        _failed(failure, 'restore');
       } finally {
         _generated.clear();
         _subtitleOptions.clear();

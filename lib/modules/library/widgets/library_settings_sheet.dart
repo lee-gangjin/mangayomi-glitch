@@ -1,5 +1,4 @@
 import 'package:mangayomi/glitch/modules/library/tv_home_options_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/library/widgets/active_filter_chips.dart';
 import 'package:mangayomi/modules/library/widgets/continue_shelf.dart';
@@ -348,8 +347,8 @@ class _DisplayTab extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Display mode
-          _SectionLabel(l10n.display_mode).wrapGlitch((option) => tvHomeUnusedOptionGlitch(itemType, option)), // GLITCH
-          Padding(
+          tvHomeUnusedOptionGlitch(itemType, _SectionLabel(l10n.display_mode)), // GLITCH
+          tvHomeUnusedOptionGlitch(itemType, Padding(
             padding: const EdgeInsets.symmetric(
               vertical: ShioriSpace.s8,
               horizontal: ShioriSpace.s16,
@@ -366,7 +365,7 @@ class _DisplayTab extends ConsumerWidget {
                   ),
               ],
             ),
-          ).wrapGlitch((option) => tvHomeUnusedOptionGlitch(itemType, option)), // GLITCH
+          )), // GLITCH
 
           // Grid size
           _GridSizeSlider(itemType: itemType),
@@ -430,7 +429,7 @@ class _DisplayTab extends ConsumerWidget {
                         .set(!localSource);
                   },
                 ),
-                ListTileChapterFilter(
+                tvHomeUnusedOptionGlitch(itemType, ListTileChapterFilter(
                   label: itemType != ItemType.anime
                       ? l10n.show_continue_reading_buttons
                       : l10n.show_continue_watching_buttons,
@@ -445,7 +444,7 @@ class _DisplayTab extends ConsumerWidget {
                         )
                         .set(!continueReaderBtn);
                   },
-                ).wrapGlitch((option) => tvHomeUnusedOptionGlitch(itemType, option)), // GLITCH
+                )), // GLITCH
               ],
             ),
           ),
@@ -456,7 +455,7 @@ class _DisplayTab extends ConsumerWidget {
             padding: const EdgeInsets.only(top: ShioriSpace.s4),
             child: Column(
               children: [
-                ListTileChapterFilter(
+                tvHomeUnusedOptionGlitch(itemType, ListTileChapterFilter(
                   label: l10n.show_category_tabs,
                   type: showCategoryTabs ? 1 : 0,
                   onTap: () {
@@ -469,7 +468,7 @@ class _DisplayTab extends ConsumerWidget {
                         )
                         .set(!showCategoryTabs);
                   },
-                ).wrapGlitch((option) => tvHomeUnusedOptionGlitch(itemType, option)), // GLITCH
+                )), // GLITCH
                 ListTileChapterFilter(
                   label: l10n.show_numbers_of_items,
                   type: showNumbersOfItems ? 1 : 0,
@@ -496,7 +495,7 @@ class _DisplayTab extends ConsumerWidget {
                     );
                   },
                 ),
-                Consumer(
+                tvHomeUnusedOptionGlitch(itemType, Consumer(
                   builder: (context, ref, _) {
                     final showChips = ref.watch(activeFilterChipsProvider);
                     return ListTileChapterFilter(
@@ -507,7 +506,7 @@ class _DisplayTab extends ConsumerWidget {
                           .set(!showChips),
                     );
                   },
-                ).wrapGlitch((option) => tvHomeUnusedOptionGlitch(itemType, option)), // GLITCH
+                )), // GLITCH
               ],
             ),
           ),

@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/hls_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
@@ -59,6 +62,160 @@ d.ts
       ),
       throwsA(isA<DownloadFatalGlitch>()),
     );
+  });
+
+  group('separate audio', () {
+    const master = '''
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="other",NAME="Ignore",URI="other"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="selected",NAME="English",LANGUAGE="eng",URI="en"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="selected",NAME="Japanese",LANGUAGE="jpn",DEFAULT=YES,URI="ja"
+#EXT-X-STREAM-INF:BANDWIDTH=300,RESOLUTION=320x180,AUDIO="selected"
+video
+#EXT-X-STREAM-INF:BANDWIDTH=100,AUDIO="other"
+low
+''';
+    const url = 'https://media.example/index';
+    var body = master;
+    var mediaTag = '';
+    var encrypted = false;
+    var missing = false;
+    var cancelled = false;
+    late Directory root;
+    late File output;
+    late DownloadFetchGlitch fetch;
+    final hits = <String>[];
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('audio-glitch-');
+      output = File('${root.path}/episode.mp4')..writeAsStringSync('previous');
+      hits.clear();
+      encrypted = missing = cancelled = false;
+      body = master;
+      mediaTag = '';
+      final client = MockClient((request) async {
+        final name = request.url.pathSegments.last;
+        hits.add(name);
+        if (name == 'index') return http.Response(body, 200);
+        if (name == 'key') {
+          return http.Response.bytes(
+            List.filled(16, hits.where((n) => n == 'key').length),
+            200,
+          );
+        }
+        if (name == 'ja' && missing) return http.Response('', 404);
+        if (name.endsWith('.ts')) return http.Response('invalid', 200);
+        if (!encrypted) {
+          return http.Response(
+            '#EXTM3U\n$mediaTag\n#EXTINF:2,\n$name.ts\n',
+            200,
+          );
+        }
+        return http.Response(
+          '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:7\n'
+          '#EXT-X-KEY:METHOD=AES-128,URI="key"${name == "ja" ? ",IV=0x09" : ""}\n'
+          '#EXTINF:2,\n$name.ts\n#EXT-X-ENDLIST\n',
+          200,
+        );
+      });
+      addTearDown(client.close);
+      fetch = DownloadFetchGlitch(
+        client,
+        cancelled: () => cancelled,
+        onCancel: (_) => () {},
+        attempts: 1,
+      );
+    });
+    tearDown(() async => root.delete(recursive: true));
+
+    test(
+      'only the chosen group contributes keys, sequence IVs and defaults',
+      () async {
+        encrypted = true;
+        final plan = await prepareHlsGlitch(fetch, url, null, HlsKeyGlitch({}));
+        expect(plan.segments.map((s) => s.key!.first), [1, 2, 3]);
+        expect(plan.segments.map((s) => s.iv!.last), [7, 7, 9]);
+        expect(plan.tracks.map((t) => t.language), ['eng', 'jpn']);
+        expect(plan.tracks.map((t) => t.preferred), [false, true]);
+        expect(hits, isNot(contains('other')));
+      },
+    );
+
+    test('new audio origins receive the route but no credentials', () async {
+      body = master.replaceFirst('URI="en"', 'URI="https://audio.example/en"');
+      final plan = await prepareHlsGlitch(fetch, url, {
+        'Cookie': 'private',
+        'x-glitch-exit': 'test',
+      }, HlsKeyGlitch({}));
+      expect(plan.segments[1].headers, {'x-glitch-exit': 'test'});
+      expect(plan.segments.last.headers!['Cookie'], 'private');
+      body = master.replaceFirst('URI="en"', 'URI="http://audio.example/en"');
+      await expectLater(
+        prepareHlsGlitch(fetch, url, null, HlsKeyGlitch({})),
+        throwsA(isA<DownloadFatalGlitch>()),
+      );
+    });
+
+    test('an in-band group stays on the original download path', () async {
+      body = master.replaceAll(RegExp(r',URI="(en|ja)"'), '');
+      expect((await loadHlsGlitch(fetch, url, null)).audio, isEmpty);
+      expect(hits, ['index', 'video']);
+    });
+
+    for (final tag in [
+      '#EXT-X-MAP:URI="init.mp4"',
+      '#EXT-X-DISCONTINUITY',
+      '#EXT-X-BYTERANGE:12@0',
+    ]) {
+      test('split video rejects $tag before publishing', () async {
+        mediaTag = tag;
+        final old = output.renameSync('${root.path}/episode.mkv');
+        await expectLater(
+          transferHlsGlitch(
+            fetch: fetch,
+            url: url,
+            headers: null,
+            output: output,
+            temp: Directory('${root.path}/temp'),
+            onProgress: (_) => fail('unsupported media cannot progress'),
+          ),
+          throwsA(isA<DownloadFatalGlitch>()),
+        );
+        expect(old.readAsStringSync(), 'previous');
+        expect(root.listSync().map((f) => f.path), [old.path]);
+      });
+    }
+
+    for (final reason in ['missing', 'undeclared', 'cancelled', 'corrupt']) {
+      test('$reason audio never replaces a finished episode', () async {
+        missing = reason == 'missing';
+        if (reason == 'undeclared') {
+          body = master.replaceFirst('AUDIO="selected"', 'AUDIO="absent"');
+        }
+        final progress = <double>[];
+        await expectLater(
+          transferHlsGlitch(
+            fetch: fetch,
+            url: url,
+            headers: null,
+            output: output,
+            temp: Directory('${root.path}/temp'),
+            workers: 1,
+            onProgress: (value) {
+              progress.add(value);
+              if (reason == 'cancelled' && value > 0) cancelled = true;
+            },
+          ),
+          throwsA(switch (reason) {
+            'cancelled' => isA<DownloadCancelledGlitch>(),
+            'missing' => isA<DownloadRetryGlitch>(),
+            _ => isA<DownloadFatalGlitch>(),
+          }),
+        );
+        expect(progress, isNot(contains(1)));
+        expect(output.readAsStringSync(), 'previous');
+        expect(root.listSync().map((f) => f.path), [output.path]);
+      });
+    }
   });
 
   group('transfer', () {

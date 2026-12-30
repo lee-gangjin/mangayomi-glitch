@@ -1,14 +1,15 @@
 import 'package:media_kit/media_kit.dart';
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:mangayomi/models/video.dart' as vid;
 import 'package:mangayomi/glitch/services/http/media_request_glitch.dart';
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
-import 'package:mangayomi/services/http/m_client.dart';
-import 'package:http/http.dart' show Request;
+import 'package:mangayomi/glitch/services/http/subtitle_request_glitch.dart';
+
+export 'package:mangayomi/glitch/services/http/subtitle_request_glitch.dart'
+    show openSubtitleAddressGlitch;
 
 bool mediaTracksReadyGlitch(PlayerState state) =>
     state.tracks.video.any((track) => track.id != 'auto' && track.id != 'no') ||
@@ -76,41 +77,16 @@ class SubtitleTracksGlitch {
     final headers = _headers[source.id];
     if (!source.uri || headers == null) return null;
     if (_content[source.id] case final text?) return text;
-    final uri = mediaUriGlitch(source.id);
-    final scoped = mediaHeadersGlitch(headers);
     final generation = _generation;
     final request = client ?? MediaRequestGlitch();
-    final detach = cancellation?.listen(request.close);
     _requests.add(request);
     try {
-      Future<String> read(int status, Stream<List<int>> body) async {
-        if (status != 200) throw FormatException('HTTP $status');
-        final bytes = <int>[];
-        await for (final chunk in body) {
-          if (bytes.length + chunk.length > 4 * 1024 * 1024) {
-            throw const FormatException('too large');
-          }
-          bytes.addAll(chunk);
-        }
-        try {
-          return utf8.decode(bytes);
-        } on FormatException {
-          throw const FormatException('not UTF-8');
-        }
-      }
-
-      final String text;
-      if (ExitRouteGlitch.of(scoped) != null) {
-        text = await openSubtitleAddressGlitch(
-          uri,
-          scoped,
-          cancellation ?? GlitchRequestCancellation(),
-          read,
-        );
-      } else {
-        final response = await request.get(uri, {uri.origin: scoped});
-        text = await read(response.statusCode, response.stream);
-      }
+      final text = await readSubtitleGlitch(
+        source.id,
+        headers,
+        cancellation ?? GlitchRequestCancellation(),
+        client: request,
+      );
       if (_generation != generation) throw const FormatException('closed');
       if (_content.length >= 4) _content.remove(_content.keys.first);
       _content[source.id] = text;
@@ -120,8 +96,6 @@ class SubtitleTracksGlitch {
         'Subtitle request failed: ${error is FormatException && error.source == null ? error.message : 'connection'}',
       );
     } finally {
-      request.close();
-      detach?.call();
       _requests.remove(request);
     }
   }
@@ -206,29 +180,4 @@ Future<void> setSubtitleTrackGlitch(Player player, SubtitleTrack track) {
       return (await native.getProperty('sid')).trim();
     },
   );
-}
-
-Future<T> openSubtitleAddressGlitch<T>(
-  Uri uri,
-  Map<String, String> headers,
-  GlitchRequestCancellation cancellation,
-  Future<T> Function(int status, Stream<List<int>> body) read,
-) async {
-  final client = defaultClientGlitch();
-  final detach = cancellation.listen(client.close);
-  final timer = Timer(const Duration(seconds: 30), client.close);
-  try {
-    final response = await client.send(
-      Request('GET', uri)
-        ..followRedirects = false
-        ..headers.addAll(headers),
-    );
-    final result = await read(response.statusCode, response.stream);
-    cancellation.throwIfCancelled();
-    return result;
-  } finally {
-    timer.cancel();
-    detach();
-    client.close();
-  }
 }

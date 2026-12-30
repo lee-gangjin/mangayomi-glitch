@@ -1284,7 +1284,8 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
       if (epoch != _epoch) return;
       final session = await account.eventSession(j.scope);
       if (epoch != _epoch) return;
-      final uri = Uri.parse('${session.server}/api/live/v3/events');
+      final server = liveSyncTransportServerGlitch(session.server);
+      final uri = Uri.parse('$server/api/live/v3/events');
       final socket = await WebSocket.connect(
         uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws').toString(),
         headers: {

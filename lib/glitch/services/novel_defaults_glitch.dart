@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:path_provider/path_provider.dart';
@@ -126,7 +127,17 @@ class NovelDefaultsConfigGlitch {
 }
 
 class NovelDefaultsStoreGlitch {
-  NovelDefaultsStoreGlitch(this.directory);
+  NovelDefaultsStoreGlitch(this.directory, {this.legacyCompact});
+
+  factory NovelDefaultsStoreGlitch.app() => NovelDefaultsStoreGlitch(
+    getApplicationSupportDirectory,
+    legacyCompact: () =>
+        settingsRepository.currentOrNull?.novelRemoveExtraParagraphSpacing ??
+        false,
+  );
+
+  final bool Function()? legacyCompact;
+  bool _hasSpacing = false;
 
   final Future<Directory> Function() directory;
   static const fileName = 'glitch_novel_defaults.json';
@@ -137,9 +148,14 @@ class NovelDefaultsStoreGlitch {
   Future<NovelDefaultsConfigGlitch> load() async {
     try {
       final file = await _file();
-      if (!await file.exists()) return NovelDefaultsConfigGlitch.defaults;
-      final json = jsonDecode(await file.readAsString());
-      return NovelDefaultsConfigGlitch.fromJson(json as Map<String, dynamic>);
+      final json = await file.exists()
+          ? jsonDecode(await file.readAsString()) as Map<String, dynamic>
+          : <String, dynamic>{};
+      _hasSpacing = json['paragraph_spacing'] is int;
+      if (!_hasSpacing && legacyCompact?.call() == true) {
+        json['paragraph_spacing'] = 4;
+      }
+      return NovelDefaultsConfigGlitch.fromJson(json);
     } catch (e) {
       AppLogger.log(
         'Novel defaults: could not read config, using defaults: $e',
@@ -152,6 +168,7 @@ class NovelDefaultsStoreGlitch {
   Future<void> save(NovelDefaultsConfigGlitch config) async {
     final file = await _file();
     await writeJsonFileGlitch(file, config.toJson());
+    _hasSpacing = true;
   }
 }
 
@@ -161,22 +178,18 @@ class NovelDefaultsGlitch {
   static NovelDefaultsConfigGlitch current = NovelDefaultsConfigGlitch.defaults;
   static Future<void>? _loading;
 
-  static Future<void> load([NovelDefaultsStoreGlitch? store]) => _loading ??=
-      (store ?? NovelDefaultsStoreGlitch(getApplicationSupportDirectory))
-          .load()
-          .then((config) => current = config);
+  static Future<void> load([NovelDefaultsStoreGlitch? store]) =>
+      _loading ??= (store ?? NovelDefaultsStoreGlitch.app()).load().then(
+        (config) => current = config,
+      );
 }
 
 ReaderMode novelDefaultReaderModeGlitch() =>
     NovelDefaultsGlitch.current.readerMode;
 
-double novelParagraphSpacingGlitch(bool removeExtraSpacing) =>
-    NovelDefaultsGlitch.current.paragraphSpacing / (removeExtraSpacing ? 2 : 1);
-
 class NovelDefaultsNotifierGlitch extends Notifier<NovelDefaultsConfigGlitch> {
   NovelDefaultsNotifierGlitch([NovelDefaultsStoreGlitch? store])
-    : _store =
-          store ?? NovelDefaultsStoreGlitch(getApplicationSupportDirectory);
+    : _store = store ?? NovelDefaultsStoreGlitch.app();
 
   final NovelDefaultsStoreGlitch _store;
   Future<void>? _loaded;
@@ -212,6 +225,21 @@ class NovelDefaultsNotifierGlitch extends Notifier<NovelDefaultsConfigGlitch> {
   Future<void> setTappingInversion(int value) {
     RangeError.checkValueInInterval(value, 0, 3, 'tappingInversion');
     return _update((current) => current.copyWith(tappingInversion: value));
+  }
+
+  Future<void> applyParagraphSpacing(int? spacing, bool? compact) async {
+    if (spacing == null && compact == null) return;
+    await ready;
+    if (!ref.mounted) return;
+    if (spacing != null) {
+      if (!_store._hasSpacing || state.paragraphSpacing != spacing) {
+        await setParagraphSpacing(spacing);
+      }
+    } else if (compact != null && !_store._hasSpacing) {
+      NovelDefaultsGlitch.current = state = state.copyWith(
+        paragraphSpacing: compact ? 4 : 8,
+      );
+    }
   }
 
   Future<void> setParagraphSpacing(int value) {

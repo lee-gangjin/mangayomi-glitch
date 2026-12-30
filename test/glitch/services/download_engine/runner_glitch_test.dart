@@ -4,7 +4,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
+import 'package:http/testing.dart';
 import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/engine_glitch.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
@@ -23,11 +25,33 @@ import 'package:mangayomi/repositories/download_repository.dart';
 import '../../repositories/download_queue_database_glitch.dart';
 import 'wait_glitch.dart';
 
+final class _SubtitleServer extends IOOverrides {
+  _SubtitleServer(this.port);
+  final int port;
+  @override
+  Future<ConnectionTask<Socket>> socketStartConnect(
+    dynamic host,
+    int port, {
+    dynamic sourceAddress,
+    int sourcePort = 0,
+  }) {
+    if (host is InternetAddress && host.address == '8.8.8.8') {
+      return super.socketStartConnect(InternetAddress.loopbackIPv4, this.port);
+    }
+    return super.socketStartConnect(
+      host,
+      port,
+      sourceAddress: sourceAddress,
+      sourcePort: sourcePort,
+    );
+  }
+}
+
 void main() {
   final database = DownloadQueueDatabaseGlitch();
   late HttpServer server;
   late Directory root;
-  late IOClient client;
+  late http.Client client;
   late DateTime clock;
   late List<String> events;
   late Map<String, int> hits;
@@ -35,6 +59,8 @@ void main() {
   late List<bool> refreshes;
   late List<bool> fresh;
   String? playlist;
+  String? media;
+  Track? subtitle;
   var token = 1;
   var archive = false;
   var mode = MangaUpscaleModeGlitch.off;
@@ -108,10 +134,12 @@ void main() {
       },
       video: (chapter, {required refresh}) async => (
         video: Video(
-          playlist ?? '${base()}/video',
+          playlist ?? media ?? '${base()}/video',
           'q',
           '${base()}/video',
-          subtitles: [Track(file: '${base()}/sub', label: 'English')],
+          subtitles: [
+            subtitle ?? Track(file: '${base()}/sub', label: 'English'),
+          ],
         ),
         hls: playlist != null,
       ),
@@ -194,11 +222,20 @@ void main() {
     prepareFailures = 0;
     novelHold = null;
     playlist = null;
+    media = null;
+    subtitle = null;
     gate = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       final target = request.uri.toString();
       hits[target] = (hits[target] ?? 0) + 1;
+      if (target == '/scoped.ass') {
+        expect(request.headers.value('referer'), 'subtitle-only');
+        expect(request.headers.value('cookie'), 'subtitle-cookie');
+        expect(request.headers.value('x-glitch-exit'), isNull);
+        request.response.write('[Script Info]\nTitle: Offline');
+        return request.response.close();
+      }
       expect(request.headers.value('user-agent'), 'UA');
       if (refused.contains(target)) {
         request.response.statusCode = 403;
@@ -334,6 +371,65 @@ void main() {
       expect(hits['/p0?t=1'], 1);
       expect(hits['/p2?t=2'], 1);
       expect(hits.containsKey('/p0?t=2'), true);
+    },
+  );
+
+  test(
+    'a scoped subtitle is saved offline with only its own headers',
+    () async {
+      final previous = IOOverrides.current;
+      IOOverrides.global = _SubtitleServer(server.port);
+      addTearDown(() => IOOverrides.global = previous);
+      subtitle = Track(
+        file: 'http://8.8.8.8/scoped.ass',
+        label: 'English',
+        headers: {'Referer': 'subtitle-only', 'Cookie': 'subtitle-cookie'},
+      );
+      await add(1, ItemType.anime);
+      final running = build();
+      await running.start();
+      await running.idle();
+      expect(stage(1), DownloadStageGlitch.complete);
+      final file = File('${root.path}/Series/Chapter 1_subtitles/English.ass');
+      expect(file.readAsStringSync(), '[Script Info]\nTitle: Offline');
+      expect(hits['/scoped.ass'], 1);
+    },
+  );
+
+  test(
+    'a signed external subtitle is not stored in a resumable plan',
+    () async {
+      media = 'https://video.example/video.mp4';
+      subtitle = Track(
+        file: 'https://subs.example/track?sig=secret',
+        label: 'English',
+      );
+      client.close();
+      final started = Completer<void>();
+      gate = Completer();
+      client = MockClient((request) async {
+        if (request.url.host == 'video.example') {
+          started.complete();
+          await gate!.future;
+          return http.Response.bytes(List.filled(3000, 5), 200);
+        }
+        return http.Response('WEBVTT\n\n00:00 --> 00:01\nhi', 200);
+      });
+      await add(1, ItemType.anime);
+      final running = build();
+      await running.start();
+      await started.future;
+      final plan = downloadRepository.getById(1)!.transferPlan;
+      gate!.complete();
+      await running.idle();
+      expect(plan, isNull);
+      expect(stage(1), DownloadStageGlitch.complete);
+      final dir = Directory('${root.path}/Series/Chapter 1_subtitles');
+      expect(File('${dir.path}/English.vtt').existsSync(), isTrue);
+      expect(
+        File('${dir.path}/.order-glitch.json').readAsStringSync(),
+        '["English.vtt"]',
+      );
     },
   );
 

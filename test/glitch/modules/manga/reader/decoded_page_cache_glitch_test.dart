@@ -1,5 +1,3 @@
-import 'package:mangayomi/glitch/modules/manga/reader/decoded_page_cache_glitch.dart';
-import 'package:mangayomi/glitch/utils/reader_image_residency_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/manga/reader/reader_pages.dart';

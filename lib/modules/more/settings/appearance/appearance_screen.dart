@@ -1,3 +1,6 @@
+import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart';
+import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
+import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -135,6 +138,9 @@ class AppearanceScreen extends ConsumerWidget {
           ShioriSettingsGroup(
             title: l10n.group_navigation,
             children: [
+              const ChromeOptionTileGlitch(ChromeOptionGlitch.menuAlways),
+              if (DuoGlitch.current)
+                const ChromeOptionTileGlitch(ChromeOptionGlitch.duoReaderRail),
               if (supportsFloatingNav)
                 ShioriSwitchRow(
                   icon: Symbols.call_to_action_rounded,

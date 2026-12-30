@@ -1,7 +1,6 @@
 import 'package:mangayomi/glitch/utils/rgba_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/widgets/custom_extended_image_provider.dart'; // GLITCH
 import '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/page_drag_glitch.dart'; // GLITCH
-import '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/subsampling_sample_size_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:math';
@@ -28,8 +27,6 @@ import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';
 
 export 'subsampling_types.dart';
 
-part '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/subsampling_retained_image_glitch.dart'; // GLITCH
-part '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/subsampling_scale_image_view_glitch.dart'; // GLITCH
 part 'subsampling_pan.dart';
 
 // ─── Controller ───────────────────────────────────────────────────────────────
@@ -860,17 +857,11 @@ class _SubsamplingScaleImageViewState extends State<SubsamplingScaleImageView>
     final effWidth = transformer.effectiveSWidth;
     final double reqWidth = effWidth * _scale * widget.parentScale;
 
-    int targetSampleSize = 1;
-    if (effWidth > reqWidth) {
-      targetSampleSize = (effWidth / reqWidth).round();
-      int power = 1;
-      while (power * 2 < targetSampleSize) {
-        power *= 2;
-      }
-      targetSampleSize = power;
-    }
-    targetSampleSize = _targetSampleSizeGlitch(effWidth, reqWidth); // GLITCH
-    targetSampleSize = min(targetSampleSize, _tilingEngine.fullImageSampleSize);
+    // GLITCH
+    final targetSampleSize = min(
+      _targetSampleSizeGlitch(effWidth, reqWidth),
+      _tilingEngine.fullImageSampleSize,
+    );
 
     _tilingEngine.refreshRequiredTiles(
       scale: _scale,
@@ -881,15 +872,175 @@ class _SubsamplingScaleImageViewState extends State<SubsamplingScaleImageView>
       sHeight: _sHeight,
       targetSampleSize: targetSampleSize,
       loadTileCallback: (tile) {
-        if (!load && _isBaseTileGlitch(tile)) _loadTile(tile); // GLITCH
-        if (load) _loadTile(tile);
+        if (load || _isBaseTileGlitch(tile)) _loadTile(tile); // GLITCH
       },
     );
   }
 
-  void _loadTile(Tile tile) {
-    return _loadTileGlitch(tile); // GLITCH
+  double get _devicePixelRatioGlitch =>
+      MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1;
+
+  Future<bool> _loadCachedFileGlitch(ImageProvider provider) async {
+    final downloaded = await loadImageFileGlitch(
+      provider,
+      onChunk: (chunk) {
+        if (mounted && widget.image == provider) {
+          setState(() => _loadingProgress = chunk);
+        }
+      },
+    );
+    if (!mounted || widget.image != provider) return true;
+    if (downloaded == null) return false;
+    _resolvedFilePath = downloaded.path;
+    await _initImage();
+    return true;
   }
+
+  int _baseSampleSizeGlitch(double effWidth) => baseSampleSizeGlitch(
+    effWidth: effWidth.toInt(),
+    fitScale: _scale,
+    parentScale: widget.parentScale,
+    devicePixelRatio: _devicePixelRatioGlitch,
+  );
+
+  int _targetSampleSizeGlitch(int effWidth, double reqWidth) =>
+      sampleSizeForWidthGlitch(
+        effWidth: effWidth,
+        drawnLogicalWidth: reqWidth,
+        devicePixelRatio: _devicePixelRatioGlitch,
+      );
+
+  bool _isBaseTileGlitch(Tile tile) =>
+      tile.sampleSize == _tilingEngine.fullImageSampleSize;
+
+  void _loadTile(Tile tile) {
+    if (_resolvedFilePath == null) return;
+    tile.loading = true;
+    final decodeEpoch = tile.beginDecodeGlitch();
+    final engine = _tilingEngine;
+    bool current() =>
+        mounted &&
+        tile.isCurrentDecodeGlitch(decodeEpoch) &&
+        identical(engine, _tilingEngine) &&
+        (engine.tileMap[tile.sampleSize]?.contains(tile) ?? false);
+
+    var fileRect = tile.sRect;
+    if (widget.srcRect != null) {
+      fileRect = fileRect.translate(widget.srcRect!.left, widget.srcRect!.top);
+    }
+
+    final params = DecodeParams(
+      filePath: _resolvedFilePath!,
+      left: fileRect.left.toInt(),
+      top: fileRect.top.toInt(),
+      right: fileRect.right.toInt(),
+      bottom: fileRect.bottom.toInt(),
+      sampleSize: tile.sampleSize,
+      cropBorders: widget.cropBorders,
+    );
+    ffiImageDecoder.decodeRegionAsync(params, cancelToken: tile).then((
+      result,
+    ) async {
+      if (result == null) {
+        if (current()) tile.loading = false;
+        return;
+      }
+      if (result.pointerAddress == null && !current()) return;
+      if (result.pointerAddress != null) {
+        final int left = fileRect.left.toInt();
+        final int top = fileRect.top.toInt();
+        final int right = fileRect.right.toInt();
+        final int bottom = fileRect.bottom.toInt();
+        final int destWidth = (right - left) ~/ tile.sampleSize;
+        final int destHeight = (bottom - top) ~/ tile.sampleSize;
+
+        final pointer = Pointer<Uint8>.fromAddress(result.pointerAddress!);
+        final bytes = pointer.asTypedList(destWidth * destHeight * 4);
+
+        if (!current()) {
+          calloc.free(pointer);
+          return;
+        }
+
+        try {
+          final img = await rgbaImageGlitch(bytes, destWidth, destHeight);
+          if (!current()) {
+            img.dispose();
+            return;
+          }
+          tile.image = img;
+          tile.loading = false;
+          if (_loadState != LoadState.completed && engine.isBaseLayerReady()) {
+            _releaseRetainedImageGlitch();
+            _loadState = LoadState.completed;
+            _notifyStateChanged();
+            widget.onReady?.call();
+            widget.onImageLoaded?.call(_sWidth, _sHeight);
+          }
+          _scheduleBatchRebuild();
+        } catch (e) {
+          if (current()) {
+            tile.loading = false;
+            widget.onTileError?.call(e.toString());
+          }
+        } finally {
+          calloc.free(pointer);
+        }
+      } else {
+        tile.loading = false;
+        final msg = result.error ?? 'Unknown error';
+        if (msg != 'Cancelled') {
+          if (kDebugMode) {
+            debugPrint('SubsamplingScaleImageView: Tile decoding failed: $msg');
+          }
+          widget.onTileError?.call(msg);
+        }
+      }
+    });
+  }
+
+  void _retainImageGlitch(SubsamplingScaleImageView oldWidget) {
+    _resizeTimer?.cancel();
+    _resolvedFilePath = null;
+    final retain =
+        widget.imageIdentityGlitch != null &&
+        widget.imageIdentityGlitch == oldWidget.imageIdentityGlitch;
+    if (retain && _isInitialized && _loadState == LoadState.completed) {
+      _releaseRetainedImageGlitch();
+      _retainedImageGlitch = SubsamplingImageRenderWidget(
+        tilingEngine: _tilingEngine,
+        scale: _scale,
+        vTranslate: _vTranslate,
+        rotation: oldWidget.rotation,
+        sWidth: _sWidth,
+        sHeight: _sHeight,
+        showDebug: false,
+        color: oldWidget.color,
+        colorBlendMode: oldWidget.colorBlendMode,
+        filterQuality: oldWidget.filterQuality,
+        preferredSize: _viewSize,
+      );
+      _tilingEngine = TilingEngine();
+    } else if (!retain) {
+      _releaseRetainedImageGlitch();
+    }
+  }
+
+  void _releaseRetainedImageGlitch() {
+    final retained = _retainedImageGlitch;
+    _retainedImageGlitch = null;
+    if (retained != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => retained.tilingEngine.dispose(),
+      );
+    }
+  }
+
+  Widget? _retainedImageWidgetGlitch() {
+    final retained = _retainedImageGlitch;
+    return retained == null ? null : ClipRect(child: retained);
+  }
+
   // ── Batch Rebuild ──────────────────────────────────────────────────────────
 
   /// Coalesces multiple tile-completion setState calls into a single rebuild

@@ -2140,22 +2140,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get merge_library_nav_mobile => '모바일에서 보관함 내비게이션 병합';
 
   @override
-  String get enable_discord_rpc => 'Discord RPC 활성화';
-
-  @override
-  String get hide_discord_rpc_incognito => '시크릿 모드 중 Discord RPC 숨기기';
-
-  @override
-  String get rpc_show_reading_watching_progress =>
-      'Discord에 현재 진행 중인 화/에피소드 표시 (재시작 필요)';
-
-  @override
-  String get rpc_show_title => 'Discord에 현재 제목 표시';
-
-  @override
-  String get rpc_show_cover_image => 'Discord에 현재 표지 이미지 표시';
-
-  @override
   String get enable_mpv => 'mpv 셰이더 / 스크립트 활성화';
 
   @override
@@ -3937,9 +3921,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get group_network => '네트워크';
-
-  @override
-  String get group_discord => 'Discord';
 
   @override
   String invalid_url(String scheme) {

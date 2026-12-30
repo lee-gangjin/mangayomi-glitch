@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart';
-import 'package:mangayomi/glitch/services/http/hls_client_glitch.dart';
+import 'package:mangayomi/services/http/hls_proxy.dart';
 import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_tunnels_glitch.dart';

@@ -1,6 +1,5 @@
-import 'package:mangayomi/glitch/modules/library/widgets/custom_cover_image_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/cover_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/cached_network.dart'; // GLITCH
+import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

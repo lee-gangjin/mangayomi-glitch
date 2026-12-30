@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 
 class TranslationRequestsGlitch<T> {
   final _pending = <String, _Request<T>>{};

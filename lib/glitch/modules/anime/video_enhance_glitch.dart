@@ -284,14 +284,34 @@ class ShaderErrorGlitch {
 
 class ShaderOverrideGlitch {
   String? _saved;
+  bool _checked = false;
+
+  bool _bundled(String chain) {
+    if (!chain.contains('~~/shaders/')) return false;
+    for (final mode in [
+      VideoUpscaleModeGlitch.fsr,
+      ...VideoUpscaleModeGlitch.presets,
+    ]) {
+      final names = mode.shaders(mobile: false);
+      if (sameShaderListGlitch(
+        chain,
+        names.map((name) => '~~/shaders/$name').join(';'),
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   String target = '';
   bool get active => _saved != null;
 
   Future<void> set(NativePlayer native, String? shaders) async {
-    if (shaders == null && !active) return;
+    if (shaders == null && !active && _checked) return;
     const key = 'glsl-shaders';
     final before = await native.getProperty(key);
-    _saved ??= before;
+    _checked = true;
+    _saved ??= _bundled(before) ? '' : before;
     target = shaders ?? '';
     final desired = shaders ?? _saved!;
     if (!sameShaderListGlitch(before, desired)) {
@@ -729,7 +749,7 @@ class VideoEnhanceRuntimeGlitch {
         continue;
       }
       final target = File('${dir.path}/${file.name.substring(8)}');
-      if (target.existsSync()) continue;
+      if (await target.exists()) continue;
       await target.writeAsBytes(file.content as List<int>);
     }
     for (final name in ownShadersGlitch) {
@@ -753,7 +773,9 @@ class VideoEnhanceRuntimeGlitch {
       return '';
     }
     final files = names.map((name) => File('${dir.path}/$name')).toList();
-    if (files.any((f) => !f.existsSync())) return '';
+    if ((await Future.wait(files.map((f) => f.exists()))).contains(false)) {
+      return '';
+    }
     return files.map((f) => f.path).join(Platform.isWindows ? ';' : ':');
   }
 

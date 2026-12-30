@@ -1,4 +1,4 @@
-import 'dart:ui' show Locale;
+import 'dart:ui';
 
 import 'package:archive/archive.dart';
 import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
@@ -11,7 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;

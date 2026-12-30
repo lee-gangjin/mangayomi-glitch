@@ -10,6 +10,7 @@ import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_
 import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';
 import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/glitch_options_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/local_settings_glitch.dart';
@@ -17,6 +18,7 @@ import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/protocol_v3_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/share_groups_glitch.dart';
+import 'package:mangayomi/models/settings.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Paths extends PathProviderPlatform {
@@ -61,7 +63,18 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  const legacy = {
+  const retired = {
+    'enableDiscordRpc': true,
+    'hideDiscordRpcInIncognito': false,
+    'rpcShowReadingWatchingProgress': true,
+    'rpcShowTitle': true,
+    'rpcShowCoverImage': true,
+  };
+  final retiredSync = {
+    for (final entry in retired.entries) 'general.${entry.key}': entry.value,
+  };
+  final legacy = {
+    ...retiredSync,
     'manga_upscale': 'off',
     'download_upscale': 'off',
     'remote_upscale': {'enabled': false},
@@ -332,6 +345,24 @@ void main() {
       }
     },
   );
+
+  test('legacy backups and sync ignore retired presence settings', () {
+    final settings = Settings.fromJson({
+      ...Settings(incognitoMode: true, userAgent: 'before').toJson(),
+      ...retired,
+    });
+    expect(settings.incognitoMode, isTrue);
+    expect(settings.toJson().keys.where(retired.containsKey), isEmpty);
+    final values = {...retiredSync, 'general.userAgent': 'after'};
+    expect(applyLiveSyncAppSettingsGlitch(settings, values), {
+      'general.userAgent',
+    });
+    expect(settings.userAgent, 'after');
+    expect(
+      liveSyncAppSettingsGlitch(settings).keys.where(retiredSync.containsKey),
+      isEmpty,
+    );
+  });
 
   test('codec never sends retired settings or deletion replacements', () {
     final fields = LiveSyncCodecGlitch(journal)

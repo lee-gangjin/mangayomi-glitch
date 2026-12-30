@@ -18,6 +18,7 @@ import 'package:mangayomi/glitch/services/download_engine/assistant_transport_gl
 import 'package:mangayomi/glitch/services/download_engine/engine_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
 import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
@@ -305,6 +306,11 @@ void main() {
             'page_ocr': ?pageOcr,
             'translate': ?translateReady,
           });
+        case '/origin/split.m3u8':
+          response.write(
+            '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="missing.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=640x360,AUDIO="a"\n720p/index.m3u8\n',
+          );
+          return response.close();
         case '/origin/master.m3u8':
           response.write(
             '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\n720p/index.m3u8\n',
@@ -505,6 +511,23 @@ void main() {
     expect(logs, [warning]);
   });
 
+  test('a split playlist is never sent to a video-only assistant', () async {
+    await add(1);
+    final item = hls(1, 1);
+    item.files[0] = PageUrl(origin('split.m3u8'), fileName: output(1));
+    final file = File(output(1))..parent.createSync(recursive: true);
+    file.writeAsStringSync('silent');
+    await writeDownloadReceipt(item.files.single, file);
+    await expectLater(
+      assistant.transfer(item, fetch(), (_) {}),
+      throwsA(isA<DownloadRetryGlitch>()),
+    );
+    expect(puts, isEmpty);
+    expect(file.readAsStringSync(), 'silent');
+    expect(verifiedDownloadFile(item.receiptPage, file), isFalse);
+    expect(logs.join(), contains('separate HLS audio'));
+  });
+
   test('an HLS episode is registered by its media playlist, handed over, '
       'and the result comes back through the Dart transport', () async {
     await add(1);
@@ -517,7 +540,7 @@ void main() {
     final put = puts.single;
     expect(
       put['key'],
-      downloadAssistantKeyGlitch('identity-1', origin('master.m3u8')),
+      downloadAssistantKeyGlitch('identity-1', hls(1, 1).receiptPage.url),
     );
     expect(put['kind'], 'hls');
     expect(put['url'], origin('720p/index.m3u8'));
@@ -826,6 +849,11 @@ void main() {
               label: 'Inline',
             ),
             Track(file: origin('nolabel.srt'), label: ''),
+            Track(
+              file: origin('private.srt'),
+              label: 'Scoped',
+              headers: {'Cookie': 'private'},
+            ),
           ],
           files: [PageUrl(origin('video.mp4'), fileName: output(id))],
         );

@@ -868,7 +868,7 @@ abstract class ReaderSequence<E extends ReaderEntry> extends ChangeNotifier {
     return true;
   }
 
-  Widget _item(BuildContext context, ReaderItem item) {
+  Widget _item(BuildContext context, ReaderItem item, [int? pageIndex]) {
     final entry = entries[item.chapter]!;
     final isPage = item.kind == ReaderItemKind.page;
     final child = isPage
@@ -876,7 +876,7 @@ abstract class ReaderSequence<E extends ReaderEntry> extends ChangeNotifier {
         : boundary(context, entry, item.kind);
     return KeyedSubtree(
       key: keys.putIfAbsent(item, GlobalKey.new),
-      child: continuous
+      child: pageIndex == null
           ? (isPage
                 ? child
                 : SizedBox(
@@ -886,7 +886,7 @@ abstract class ReaderSequence<E extends ReaderEntry> extends ChangeNotifier {
                   ))
           : PageCurlItemGlitch(
               controller: pages,
-              index: items.indexOf(item),
+              index: pageIndex,
               on: curl,
               spread: spread,
               paper: paper,
@@ -920,7 +920,7 @@ abstract class ReaderSequence<E extends ReaderEntry> extends ChangeNotifier {
         final index = items.indexWhere((item) => keys[item] == key);
         return index < 0 ? null : index;
       },
-      itemBuilder: (context, index) => _item(context, items[index]),
+      itemBuilder: (context, index) => _item(context, items[index], index),
     ),
   );
 

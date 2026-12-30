@@ -16,7 +16,7 @@ class SourceArchiveTest(unittest.TestCase):
             for name, content in {
                 'lib/main.dart': 'void main() {}',
                 'LICENSE': 'license fixture',
-                'livesync-server/.env': 'PRIVATE_SENTINEL',
+                'config/.env': 'PRIVATE_SENTINEL',
                 'android/key.properties': 'PRIVATE_SENTINEL',
                 'android/upload.jks': 'PRIVATE_SENTINEL',
                 'ios/AuthKey.p8': 'PRIVATE_SENTINEL',
@@ -62,6 +62,7 @@ class SourceArchiveTest(unittest.TestCase):
                             str(output), 'https://example.invalid', '1.2.3'], check=True)
             page = (output / 'index.html').read_text()
             self.assertNotIn(name, page)
+            self.assertNotRegex(page.lower(), r'livesync|compose\.ya?ml|\.env\b')
             self.assertIn('<b>Linux · AppImage</b><small>mangayomi-glitch-v1.2.3-linux-x86_64.AppImage</small>', page)
             result = subprocess.run(['sh', str(ROOT / 'tool/source_archive_glitch.sh'),
                                      str(output), '../escape'], cwd=repo)

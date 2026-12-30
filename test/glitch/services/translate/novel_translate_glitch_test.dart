@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'serve_glitch.dart';
 
 import 'package:html/parser.dart' as parser;
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/utils/extension_request.dart';
 import 'package:mangayomi/glitch/services/translate/novel_translate_glitch.dart';
 
 void main() {

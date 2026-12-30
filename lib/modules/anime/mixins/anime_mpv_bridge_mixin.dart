@@ -1,5 +1,6 @@
 import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/anime/utils/android_font_glitch.dart'; // GLITCH
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
@@ -42,7 +43,6 @@ mixin AnimeMpvBridgeMixin<T extends riv.ConsumerStatefulWidget>
   ValueNotifier<List<CustomButton>?> get mpvCustomButtons;
   ValueNotifier<List<(String, int)>> get mpvChapterMarks;
   ValueNotifier<int?> get mpvCurrentChapterMark;
-  ValueNotifier<String> get mpvSelectedShader;
   TextEditingController get mpvSubDelayController;
   TextEditingController get mpvSubSpeedController;
   TextEditingController get mpvAudioDelayController;
@@ -335,10 +335,6 @@ mixin AnimeMpvBridgeMixin<T extends riv.ConsumerStatefulWidget>
               .toList();
         }
         break;
-      case "mangayomi/selected_shader":
-        final text = _readMpvString(value);
-        mpvSelectedShader.value = text ?? '';
-        break;
     }
   }
 
@@ -417,7 +413,9 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       );
       malloc.free(namePtr);
       malloc.free(valuePtr);
-      unawaited(subtitleTranslationPlayerGlitch(mpvBridgePlayer).refreshClock()); // GLITCH
+      unawaited(
+        subtitleTranslationPlayerGlitch(mpvBridgePlayer).refreshClock(),
+      ); // GLITCH
     }
   }
 
@@ -454,16 +452,21 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       );
       malloc.free(namePtr);
       malloc.free(valuePtr);
-      unawaited(subtitleTranslationPlayerGlitch(mpvBridgePlayer).refreshClock()); // GLITCH
+      unawaited(
+        subtitleTranslationPlayerGlitch(mpvBridgePlayer).refreshClock(),
+      ); // GLITCH
     }
   }
 
-  Future<void> loadAndroidFont({bool externalGlitch = false}) async { // GLITCH
+  Future<void> loadAndroidFont({bool externalGlitch = false}) async {
+    // GLITCH
     if (Platform.isAndroid && (mpvUseLibass || externalGlitch)) {
       try {
         final subDir = await getApplicationDocumentsDirectory();
         final fontPath = path.join(subDir.path, 'subfont.ttf');
-        final data = await rootBundle.load('assets/fonts/subfont.ttf');
+        final data = await rootBundle.load(
+          'packages/shiori/assets/fonts/DroidSansFallback/DroidSansFallback.ttf',
+        );
         final bytes = data.buffer.asInt8List(
           data.offsetInBytes,
           data.lengthInBytes,

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/misc.dart' show AsyncProviderListenable; // GLITCH
 import 'package:mangayomi/utils/error_toast.dart'; // GLITCH
 import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/isolate_service_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/headers.dart'; // GLITCH
 import 'dart:async';
 
@@ -44,7 +43,6 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:mangayomi/modules/widgets/tv_menu.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 
-part '../../../glitch/modules/manga/home/manga_home_glitch.dart'; // GLITCH
 
 class MangaHomeScreen extends ConsumerStatefulWidget {
   final Source source;
@@ -76,7 +74,7 @@ class TypeMangaSelector {
   TypeMangaSelector(this.icon, this.title);
 }
 
-class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseMetadataStateGlitch { // GLITCH
+class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> { // GLITCH
   bool _isLoading = false;
   final ScrollController _scrollController = ScrollController();
   int _page = 1;
@@ -154,7 +152,10 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
   @override
   void initState() {
     super.initState();
-    _openOnGenre();
+    // GLITCH
+    _isFiltering = widget.genre != null || widget.initialFiltersGlitch != null;
+    if (widget.isSearch || _isFiltering) _selectedIndex = 2;
+    unawaited(prepareMetadataGlitch());
     _scrollController.addListener(_onScroll);
     _mangaStreamSub = mangaRepository
         .watchBySourceAndLang(source.name, source.lang)
@@ -186,6 +187,8 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
     _textEditingController.dispose();
     _searchFieldFocus.dispose();
     _postSearchFocus.dispose();
+    listingCancellationGlitch.cancel(); // GLITCH
+    _metadataCancellation?.cancel();
     super.dispose();
   }
 
@@ -713,5 +716,198 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
         ],
       )), // GLITCH
     );
+  }
+
+  // GLITCH
+  List<dynamic> filterListGlitch = [];
+  bool openingGenreGlitch = false;
+  bool latestSupportedGlitch = false;
+  bool metadataReadyGlitch = false;
+  bool genreAppliedGlitch = false;
+  bool _initialFiltersApplied = false;
+  Object? _metadataKey;
+  Object? _metadataError;
+  int _metadataGeneration = 0;
+  GlitchRequestCancellation? _metadataCancellation;
+  GlitchRequestCancellation listingCancellationGlitch =
+      GlitchRequestCancellation();
+  Object? _listingKey;
+
+  void prepareListingGlitch(Object key, {bool force = false}) {
+    if (!force && key == _listingKey) return;
+    listingCancellationGlitch.cancel();
+    listingCancellationGlitch = GlitchRequestCancellation();
+    _listingKey = key;
+    this
+      .._mangaList.clear()
+      .._page = 1
+      .._hasNextPage = true
+      .._isLoading = false;
+  }
+
+  Future<void> prepareMetadataGlitch({bool force = false}) async {
+    final target = source;
+    var headerKey = headersKeyGlitch(target);
+    var key = headerKey;
+    if (!force && metadataReadyGlitch && key == _metadataKey) return;
+    final generation = ++_metadataGeneration;
+    _metadataCancellation?.cancel();
+    final cancellation = _metadataCancellation = GlitchRequestCancellation();
+    setState(() {
+      metadataReadyGlitch = false;
+      latestSupportedGlitch = false;
+      _metadataError = null;
+    });
+    try {
+      late final List<dynamic> defaults;
+      late final bool latest;
+      if (isLocal) {
+        defaults = [];
+        latest = true;
+      } else if (!glitchRunsInWorker(target)) {
+        defaults = getFilterList(source: target);
+        latest = ref.read(supportsLatestProvider(source: target));
+      } else {
+        var metadata = await getIsolateService.get<BrowseMetadataGlitch>(
+          source: target,
+          serviceType: 'getBrowseMetadataGlitch',
+          cancellation: cancellation,
+        );
+        if (!mounted || generation != _metadataGeneration) return;
+        var updatedKey = headersKeyGlitch(target);
+        if (updatedKey != headerKey) {
+          headerKey = updatedKey;
+          key = headerKey;
+          metadata = await getIsolateService.get<BrowseMetadataGlitch>(
+            source: target,
+            serviceType: 'getBrowseMetadataGlitch',
+            cancellation: cancellation,
+          );
+          if (!mounted || generation != _metadataGeneration) return;
+          updatedKey = headersKeyGlitch(target);
+        }
+        defaults = metadata.filters;
+        latest = metadata.supportsLatest;
+        if (updatedKey == headerKey) {
+          primeHeadersGlitch(headerKey, target, metadata.headers);
+        }
+        ref.invalidate(
+          headersProvider(
+            source: target.name!,
+            lang: target.lang!,
+            sourceId: target.id,
+          ),
+        );
+      }
+      if (!mounted || generation != _metadataGeneration) return;
+      setState(() {
+        filters =
+            !_initialFiltersApplied && widget.initialFiltersGlitch != null
+            ? FilterList.fromJson(
+                FilterList(widget.initialFiltersGlitch!).toJson(),
+              ).filters
+            : defaults;
+        _initialFiltersApplied = true;
+        filterListGlitch = FilterList.fromJson(FilterList(defaults).toJson())
+            .filters;
+        latestSupportedGlitch = latest;
+        // Resolve the requested tab before the listing key or any provider is read.
+        if (!latest && _selectedIndex == 1) {
+          _selectedIndex = 0;
+        }
+        metadataReadyGlitch = true;
+        _metadataKey = key;
+        applyGenreGlitch();
+      });
+    } catch (error) {
+      if (mounted && generation == _metadataGeneration) {
+        setState(() => _metadataError = error);
+      }
+    }
+  }
+
+  Future<void> resetFiltersGlitch(
+    BuildContext context,
+    StateSetter update,
+  ) async {
+    try {
+      final defaults = glitchRunsInWorker(source)
+          ? await getIsolateService.get<List<dynamic>>(
+              source: source,
+              serviceType: 'getFiltersGlitch',
+              cancellation: _metadataCancellation,
+            )
+          : getFilterList(source: source);
+      if (context.mounted) update(() => filters = defaults);
+    } catch (error) {
+      if (context.mounted) toastError(error, source: 'browse filters');
+    }
+  }
+
+  Widget metadataLoadingGlitch(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(source.name ?? '')),
+    body: _metadataError == null
+        ? const ProgressCenter()
+        : Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_metadataError.toString(), textAlign: TextAlign.center),
+                TextButton(
+                  onPressed: () => prepareMetadataGlitch(force: true),
+                  child: Text(context.l10n.retry),
+                ),
+              ],
+            ),
+          ),
+  );
+
+  bool get usesFiltersGlitch =>
+      (_selectedIndex == 2 && _isSearch && _query.isNotEmpty) || _isFiltering;
+
+  bool get needsMetadataGlitch => _selectedIndex == 1 || usesFiltersGlitch;
+
+  Object get listingKeyGlitch => (
+    source,
+    _selectedIndex,
+    _query,
+    _isFiltering,
+    usesFiltersGlitch ? filters : null,
+  );
+
+  void applyGenreGlitch() {
+    if (widget.genre == null || genreAppliedGlitch) return;
+    genreAppliedGlitch = true;
+    _isFiltering = false;
+    openingGenreGlitch = true;
+    _openOnGenre();
+    openingGenreGlitch = false;
+  }
+
+  Widget? prepareBuildGlitch(BuildContext context) {
+    if (!metadataReadyGlitch && needsMetadataGlitch) {
+      return metadataLoadingGlitch(context);
+    }
+    prepareListingGlitch(listingKeyGlitch);
+    return null;
+  }
+
+  Future<void> onSourceChangedGlitch(StateSetter update) async {
+    final previousMetadata = _metadataKey;
+    await prepareMetadataGlitch();
+    if (mounted && previousMetadata != _metadataKey) {
+      update(() => prepareListingGlitch(listingKeyGlitch, force: true));
+    }
+  }
+
+  Future<void> refreshListingGlitch(StateSetter update) async {
+    update(() => prepareListingGlitch(listingKeyGlitch, force: true));
+    // The widget subscribes to the new cancellation key before its auto-disposed future is read, even when a cached result completes at once.
+    final request = listingCancellationGlitch;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !identical(request, listingCancellationGlitch)) return;
+    try {
+      await ref.read(_listing(1).future);
+    } catch (_) {}
   }
 }

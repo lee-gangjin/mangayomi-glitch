@@ -319,6 +319,12 @@ class _AiApiScreenGlitchState extends ConsumerState<AiApiScreenGlitch> {
                   (String v) => setting.copyWith(mangaInstructions: v),
                 ),
                 (
+                  ko ? '애니 지침' : 'Anime instructions',
+                  setting.subtitleInstructions,
+                  aiApiDefaultAnimeInstructionsGlitch,
+                  (String v) => setting.copyWith(animeInstructions: v),
+                ),
+                (
                   ko ? '소설 지침' : 'Novel instructions',
                   setting.novelInstructions,
                   aiApiDefaultNovelInstructionsGlitch,
