@@ -1,8 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/image_view_vertical_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/image_view_vertical.dart';
+import 'package:mangayomi/modules/manga/reader/providers/color_filter_provider.dart';
+import 'package:mangayomi/providers/reader_state_provider.dart';
+import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/min_subsampling_image_view.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 
@@ -34,10 +37,9 @@ void main() {
     );
     Size? reported;
     var failed = false;
-    final image = MinSubsamplingImage(
+    final image = ImageViewVertical(
       data: original,
-      fit: BoxFit.contain,
-      cropBorders: true,
+      onLongPressData: (_) {},
       isHorizontal: true,
       rotation: 90,
       failedToLoadImage: (value) => failed = value,
@@ -46,9 +48,23 @@ void main() {
     late MangaUpscaleGlitch wrapper;
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          customColorFilterStateProvider.overrideWithBuild((_, _) => null),
+          colorFilterBlendModeStateProvider.overrideWithBuild((_, _) => ColorFilterBlendMode.values.first),
+          cropBordersStateProvider.overrideWithBuild((_, _) => true),
+          scaleTypeStateProvider.overrideWithBuild((_, _) => ScaleType.values.first),
+          invertColorsStateProvider.overrideWithBuild((_, _) => false),
+          grayscaleStateProvider.overrideWithBuild((_, _) => false),
+          readerBrightnessStateProvider.overrideWithBuild((_, _) => 0),
+          readerContrastStateProvider.overrideWithBuild((_, _) => 1),
+          readerSaturationStateProvider.overrideWithBuild((_, _) => 1),
+        ],
         child: Consumer(
-          builder: (_, ref, _) {
-            wrapper = image.upscaleVerticalGlitch(ref) as MangaUpscaleGlitch;
+          builder: (context, ref, _) {
+            final gesture = image.build(context, ref) as GestureDetector;
+            final layout = gesture.child! as LayoutBuilder;
+            final size = layout.builder(context, const BoxConstraints()) as SizedBox;
+            wrapper = size.child! as MangaUpscaleGlitch;
             return const SizedBox();
           },
         ),

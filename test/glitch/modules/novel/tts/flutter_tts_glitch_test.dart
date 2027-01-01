@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/novel/tts/flutter_tts_glitch.dart';
-import 'package:mangayomi/glitch/providers/tts_engine_glitch.dart';
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
+import 'package:mangayomi/modules/novel/tts/flutter_tts_glitch.dart';
+import 'package:mangayomi/providers/tts_engine_glitch.dart';
+import 'package:mangayomi/services/novel_defaults_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

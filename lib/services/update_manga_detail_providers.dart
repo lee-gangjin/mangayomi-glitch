@@ -1,17 +1,17 @@
-import 'package:mangayomi/glitch/providers/chapter_access_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/chapter_access_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/library_update_concurrency_glitch.dart'; // GLITCH
 import 'package:mangayomi/eval/model/m_manga.dart'; // GLITCH
 import 'package:mangayomi/eval/model/m_chapter.dart'; // GLITCH
 import 'package:flutter/foundation.dart'; // GLITCH
 import 'package:mangayomi/models/source.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/atomic_json_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/atomic_json.dart'; // GLITCH
 import 'dart:io'; // GLITCH
 import 'dart:convert'; // GLITCH
 import 'dart:async'; // GLITCH
 import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
-import 'package:mangayomi/glitch/models/source_read_progress_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/source_read_context_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart'; // GLITCH
+import 'package:mangayomi/models/source_read_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/source_read_context_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/detail_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/update.dart';

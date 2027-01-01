@@ -5,11 +5,11 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart' as cast;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/cast/assistant_relay_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/cast_foreground_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/transport_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/cast/assistant_relay_glitch.dart';
+import 'package:mangayomi/services/cast/cast_foreground_glitch.dart';
+import 'package:mangayomi/services/cast/controller_glitch.dart';
+import 'package:mangayomi/services/cast/transport_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 import 'package:wakelock_plus_platform_interface/messages.g.dart';
 
 import '../upscale/fake_assistant_token_glitch.dart';

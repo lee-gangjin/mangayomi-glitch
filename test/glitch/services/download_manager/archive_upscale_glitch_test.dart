@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:mangayomi/glitch/services/download_manager/archive_upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/download_manager/archive_upscale_glitch.dart';
+import 'package:mangayomi/services/download_manager/upscaled_image_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 
 void main() {
   late Directory root;

@@ -1,17 +1,17 @@
-import "package:mangayomi/glitch/services/translate/ai_api_glitch.dart";
+import "package:mangayomi/services/translate/ai_api_glitch.dart";
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_translate_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_translate_settings_glitch.dart';
+import 'package:mangayomi/services/translate/device_ocr_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/settings_glitch.dart';
 
 import '../../services/translate/title_translate_fake_glitch.dart';
 

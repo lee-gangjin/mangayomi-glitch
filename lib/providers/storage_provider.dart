@@ -1,9 +1,9 @@
 // ignore_for_file: depend_on_referenced_packages
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/isar_size_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/shared_storage_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/storage_directory_glitch.dart'; // GLITCH
+import 'package:mangayomi/models/live_sync_record_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/isar_size_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/shared_storage_glitch.dart'; // GLITCH
+import 'package:mangayomi/models/sync_chapter_alias_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/storage_directory_glitch.dart'; // GLITCH
 import 'dart:io';
 import 'package:crypto/crypto.dart'; // GLITCH
 

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/upscale/png_black_check_glitch.dart';
+import 'package:mangayomi/services/upscale/png_black_check_glitch.dart';
 
 Uint8List encodePng({
   required int width,

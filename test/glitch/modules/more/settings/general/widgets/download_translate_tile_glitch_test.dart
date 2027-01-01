@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/download_translate_tile_glitch.dart';
-import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/download_translate_tile_glitch.dart';
+import 'package:mangayomi/providers/download_translate_setting_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 

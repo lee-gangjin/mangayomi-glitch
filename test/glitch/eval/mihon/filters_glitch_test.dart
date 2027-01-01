@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/eval/mihon/filters_glitch.dart';
+import 'package:mangayomi/eval/mihon/filters_glitch.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart';
 
 void main() {

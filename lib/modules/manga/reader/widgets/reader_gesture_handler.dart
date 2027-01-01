@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/modules/reader_common/widgets/l_shaped_navigation_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/widgets/both_edges_navigation_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/reader_common/scroll_stop_tap_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/widgets/l_shaped_navigation_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/widgets/both_edges_navigation_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/scroll_stop_tap_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 

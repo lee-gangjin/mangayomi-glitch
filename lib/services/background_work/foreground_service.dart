@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/cast/cast_foreground_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/cast/cast_foreground_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 

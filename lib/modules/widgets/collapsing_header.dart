@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/widgets/collapse_room_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/collapse_room_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 

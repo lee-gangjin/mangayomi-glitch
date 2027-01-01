@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/modules/browse/extension/source_preference_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/extension_secret_glitch.dart';
+import 'package:mangayomi/modules/browse/extension/source_preference_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/extension_secret_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';

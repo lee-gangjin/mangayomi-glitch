@@ -11,7 +11,7 @@ import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
-import 'package:mangayomi/glitch/services/live_sync/backup_glitch.dart';
+import 'package:mangayomi/services/live_sync/backup_glitch.dart';
 
 void main() {
   test('paged backup preserves all rows, settings and encryption', () async {

@@ -13,8 +13,8 @@ import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/manga/reader/image_view_webtoon.dart';
 import 'package:mangayomi/modules/manga/reader/utils/webtoon_scroll_physics.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_interaction_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_interaction_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Paths extends PathProviderPlatform {

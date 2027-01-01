@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart';
-import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart';
+import 'package:mangayomi/eval/mihon/page_glitch.dart';
+import 'package:mangayomi/eval/mihon/source_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';

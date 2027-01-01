@@ -4,9 +4,9 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/reader_common/novel_translation_cache_tile_glitch.dart';
-import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
-import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
+import 'package:mangayomi/modules/reader_common/novel_translation_cache_tile_glitch.dart';
+import 'package:mangayomi/providers/novel_translation_queue_glitch.dart';
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Queue extends NovelTranslationQueueGlitch {

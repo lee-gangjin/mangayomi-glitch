@@ -3,7 +3,7 @@ import 'package:mangayomi/modules/widgets/error_state.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/glitch/services/tracker_calendar_glitch.dart';
+import 'package:mangayomi/services/tracker_calendar_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/modules/calendar/models/upcoming_ui_model.dart';

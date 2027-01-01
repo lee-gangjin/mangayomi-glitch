@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/cloudflare_headers_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/page_glitch.dart'; // GLITCH
 import 'package:mangayomi/services/reader/decoded_image_budget.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';

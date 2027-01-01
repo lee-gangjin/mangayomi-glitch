@@ -10,10 +10,10 @@ import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/glitch/modules/reader_common/translation_cache_manager_glitch.dart';
-import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
-import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
-import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
+import 'package:mangayomi/modules/reader_common/translation_cache_manager_glitch.dart';
+import 'package:mangayomi/providers/novel_translation_queue_glitch.dart';
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart';
+import 'package:mangayomi/repositories/page_translation_cache_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shiori/shiori.dart';
 

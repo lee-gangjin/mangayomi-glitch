@@ -1,12 +1,12 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
+import 'package:mangayomi/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/modules/more/settings/downloads/providers/downloads_state_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/download_engine/android_service_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/novel_translation_runtime_glitch.dart';
+import 'package:mangayomi/services/download_engine/android_service_glitch.dart';
+import 'package:mangayomi/services/translate/novel_translation_runtime_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

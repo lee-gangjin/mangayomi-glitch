@@ -1,5 +1,5 @@
 """Dump the Nova prefill inputs, rope tables and expected tokens of every text line on a page, replicating the Dart
-preprocessing of lib/glitch/services/translate/device_ocr_glitch.dart with the ONNX bundle on the ONNX Runtime CPU EP.
+preprocessing of lib/services/translate/device_ocr_glitch.dart with the ONNX bundle on the ONNX Runtime CPU EP.
 The android PageOcrBenchGlitchTest reads this directory from /data/local/tmp/ocr/<name>/.
 usage: python3 tool/dump_ocr_inputs_glitch.py <unzipped android-21 dir> <page png> <output dir> [--blocks]
 --blocks groups the regions into speech bubbles like groupOcrRectsGlitch and dumps one crop per readable bubble instead of one per line.

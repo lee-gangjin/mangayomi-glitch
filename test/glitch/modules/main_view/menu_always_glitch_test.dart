@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
-import 'package:mangayomi/glitch/utils/duo_glitch.dart';
-import 'package:mangayomi/glitch/utils/toast_leading_glitch.dart';
+import 'package:mangayomi/providers/chrome_options_glitch.dart';
+import 'package:mangayomi/utils/duo_glitch.dart';
+import 'package:mangayomi/utils/toast_leading_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/modules/main_view/nav_groups.dart';

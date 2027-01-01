@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
-import 'package:mangayomi/glitch/services/live_sync/extension_preferences_glitch.dart';
+import 'package:mangayomi/services/live_sync/extension_preferences_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/browse/extension/widgets/source_preference_widget.dart';

@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/duo_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 
 /// Whether a viewport of this size is rail-shaped.

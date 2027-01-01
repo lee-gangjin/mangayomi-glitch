@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/glitch/modules/main_view/tv_back_glitch.dart';
+import 'package:mangayomi/modules/main_view/tv_back_glitch.dart';
 
 void main() {
   for (final keys in [true, false]) {

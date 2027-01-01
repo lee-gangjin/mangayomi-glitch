@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/upscale/model_catalog_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/model_store_glitch.dart';
+import 'package:mangayomi/services/upscale/model_catalog_glitch.dart';
+import 'package:mangayomi/services/upscale/model_store_glitch.dart';
 
 void main() {
   test('published packages preserve current two-times weights without QNN duplication', () {

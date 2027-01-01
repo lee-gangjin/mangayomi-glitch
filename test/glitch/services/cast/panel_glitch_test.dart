@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -6,11 +6,11 @@ import 'dart:io';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart' as cast;
-import 'package:mangayomi/glitch/services/cast/desktop_glitch.dart';
+import 'package:mangayomi/services/cast/desktop_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
+import 'package:mangayomi/modules/widgets/cast_glitch.dart';
+import 'package:mangayomi/services/cast/controller_glitch.dart';
 
 class TestCastController extends CastControllerGlitch {
   TestCastController({bool comic = false}) {

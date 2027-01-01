@@ -1,25 +1,25 @@
-import 'package:mangayomi/glitch/providers/page_curl_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/reader_background_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/page_curl_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/spread_status_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/reader_background_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/extensions/manga_extensions.dart'; // GLITCH
-import "package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
-import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
+import "package:mangayomi/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
+import 'package:mangayomi/providers/always_show_bars_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/extensions/others.dart'; // GLITCH
 import 'package:mangayomi/modules/widgets/custom_extended_image_provider.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/reader_common/widgets/reader_app_bar_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/duo_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart'; // GLITCH
 import 'package:mangayomi/modules/reader_common/engine/reader_remote_progress.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_interaction_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/reader_keys_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/upscale_interaction_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/reader_keys_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/cast_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/cast/controller_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart'; // GLITCH
 import 'package:mangayomi/modules/manga/reader/image_view_webtoon.dart';
 import 'package:mangayomi/modules/manga/reader/utils/webtoon_scroll_physics.dart';
 import 'package:mangayomi/modules/manga/reader/reader_pages.dart'; // GLITCH
 import 'dart:async';
-import 'package:mangayomi/glitch/providers/skip_chapter_page_glitch.dart';
+import 'package:mangayomi/providers/skip_chapter_page_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/chapter_transition_page.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/double_page_view.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/image_actions_dialog.dart';
@@ -31,7 +31,7 @@ import 'dart:math';
 import 'package:mangayomi/modules/reader_common/missing_chapters_warning.dart';
 import 'package:mangayomi/modules/reader_common/key_bindings.dart';
 import 'package:mangayomi/services/download_manager/delete_after_reading.dart';
-import 'package:mangayomi/glitch/modules/more/download_queue/download_ahead_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/download_queue/download_ahead_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/widgets/error_state.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart'
@@ -53,7 +53,6 @@ import 'package:mangayomi/modules/manga/reader/services/page_navigation_service.
 import 'package:mangayomi/modules/manga/reader/mixins/reader_memory_management.dart';
 import 'package:mangayomi/modules/manga/reader/mixins/reader_prefetch_mixin.dart';
 import 'package:mangayomi/modules/manga/reader/mixins/reader_zoom_control.dart';
-import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_auto_scroll_sheet.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_bottom_bar.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_overlays.dart';
@@ -79,7 +78,7 @@ import 'package:mangayomi/utils/system_ui.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_auto_scroll.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_session.dart';
-part '../../../glitch/modules/manga/reader/reader_view_glitch.dart'; // GLITCH
+part 'reader_surface.dart'; // GLITCH
 part 'manga_sequence.dart';
 
 class MangaReaderView extends ConsumerWidget {

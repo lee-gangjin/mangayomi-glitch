@@ -1,8 +1,8 @@
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_server_limit_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_server_limit_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_interaction_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_interaction_glitch.dart';
 
 void main() {
   testWidgets('touch, ballistic scroll and lifecycle keep SR idle', (

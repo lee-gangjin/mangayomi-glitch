@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/repositories/subtitle_translation_cache_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/subtitle_document_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/subtitle_translation_glitch.dart';
+import 'package:mangayomi/repositories/subtitle_translation_cache_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/subtitle_document_glitch.dart';
+import 'package:mangayomi/services/translate/subtitle_translation_glitch.dart';
 
 class _Cache extends SubtitleTranslationCacheGlitch {
   _Cache(super.directory);

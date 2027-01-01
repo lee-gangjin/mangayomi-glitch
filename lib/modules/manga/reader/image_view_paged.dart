@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mangayomi/glitch/services/cast/relay_glitch.dart';
+import 'package:mangayomi/services/cast/relay_glitch.dart';
 
 void main() {
   test('relay selects a local subnet address, never the remote TV address', () {

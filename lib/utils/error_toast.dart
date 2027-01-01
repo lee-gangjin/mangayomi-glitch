@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/eval/mihon/failure_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/wireguard/exit_error_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/failure_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_error_glitch.dart'; // GLITCH
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/core/navigation/app_navigator.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';

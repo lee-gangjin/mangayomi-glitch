@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/grid_extent_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/utils/platform_utils.dart';

@@ -1,9 +1,9 @@
-import 'package:mangayomi/glitch/services/live_sync/database_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
+import 'package:mangayomi/services/live_sync/database_glitch.dart';
+import 'package:mangayomi/services/live_sync/apply_glitch.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
-import 'package:mangayomi/glitch/modules/mass_migration/services/migration_glitch.dart';
-import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart';
-import 'package:mangayomi/glitch/eval/mihon/failure_glitch.dart';
+import 'package:mangayomi/modules/mass_migration/services/migration_glitch.dart';
+import 'package:mangayomi/eval/mihon/detail_glitch.dart';
+import 'package:mangayomi/eval/mihon/failure_glitch.dart';
 import 'package:mangayomi/eval/model/m_manga.dart';
 import 'package:mangayomi/eval/model/m_chapter.dart';
 import 'package:mangayomi/models/track.dart';
@@ -17,15 +17,15 @@ import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/codec_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/update.dart';
-import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
+import 'package:mangayomi/models/sync_chapter_alias_glitch.dart';
 
 void main() {
   late Isar db;

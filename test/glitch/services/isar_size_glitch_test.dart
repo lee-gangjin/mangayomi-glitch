@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/services/isar_size_glitch.dart';
+import 'package:mangayomi/services/isar_size_glitch.dart';
 
 void main() {
   final wide = sizeOf<IntPtr>() == 8;

@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart' show AppLifecycleState;
-import 'package:mangayomi/glitch/modules/manga/download/providers/downloads_glitch.dart';
+import 'package:mangayomi/modules/manga/download/providers/downloads_glitch.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/download_engine/engine_glitch.dart';
-import 'package:mangayomi/glitch/models/download_job_glitch.dart';
+import 'package:mangayomi/services/download_engine/engine_glitch.dart';
+import 'package:mangayomi/models/download_job_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/repositories/download_repository.dart';

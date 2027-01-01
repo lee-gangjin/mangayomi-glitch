@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/engine_workers_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/native_memory_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/engine_workers_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/native_memory_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';

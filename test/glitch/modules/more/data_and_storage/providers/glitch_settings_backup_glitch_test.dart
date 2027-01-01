@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
 
 void main() {
   test('glitch settings round-trip through the backup section', () async {

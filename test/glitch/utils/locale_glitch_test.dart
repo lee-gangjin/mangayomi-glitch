@@ -1,10 +1,10 @@
 import 'dart:ui';
 import 'dart:isolate';
 
-import 'package:mangayomi/glitch/eval/mihon/failure_glitch.dart';
+import 'package:mangayomi/eval/mihon/failure_glitch.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/utils/locale_glitch.dart';
+import 'package:mangayomi/utils/locale_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 

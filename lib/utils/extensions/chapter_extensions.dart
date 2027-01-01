@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/download_engine/control_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/extensions/download_leftovers_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/download_engine/control_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/extensions/download_leftovers_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';

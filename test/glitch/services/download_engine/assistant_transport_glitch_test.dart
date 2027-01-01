@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_context_glitch.dart';
 
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/translate/delegated_image_glitch.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -13,15 +13,15 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
-import 'package:mangayomi/glitch/models/download_job_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/engine_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/models/download_job_glitch.dart';
+import 'package:mangayomi/services/download_engine/assistant_transport_glitch.dart';
+import 'package:mangayomi/services/download_engine/engine_glitch.dart';
+import 'package:mangayomi/services/download_engine/fetch_glitch.dart';
+import 'package:mangayomi/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_client_glitch.dart';
+import 'package:mangayomi/services/translate/download_translate_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';

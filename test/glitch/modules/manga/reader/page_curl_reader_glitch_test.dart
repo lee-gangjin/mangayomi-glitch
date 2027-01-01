@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/reader_common/page_physics_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_physics_glitch.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -10,10 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/spread_status_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
-import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/spread_status_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/providers/page_curl_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/models/chapter.dart';

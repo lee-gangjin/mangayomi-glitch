@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/library/tv_home_options_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/library/tv_home_options_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';

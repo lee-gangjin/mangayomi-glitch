@@ -54,7 +54,7 @@ flowchart TD
   - When a repository mutation needs to record a sync delta, it uses the `liveGlitch` collection hooks within the transaction.
 
 #### 2B. Domain & Infrastructure Services (`lib/services/`, `lib/eval/`)
-- **Responsibility:** Extension runtime execution (`lib/eval/`), HTTP/WebView networking (`lib/services/http/`), background library updates, chapter/video extraction, local archive scanning, tracker OAuth/API clients (`lib/services/trackers/`), and Live Sync (`lib/glitch/services/live_sync/`).
+- **Responsibility:** Extension runtime execution (`lib/eval/`), HTTP/WebView networking (`lib/services/http/`), background library updates, chapter/video extraction, local archive scanning, tracker OAuth/API clients (`lib/services/trackers/`), and Live Sync (`lib/services/live_sync/`).
 - **Contract:**
   - May depend on `lib/models/`, `lib/repositories/`, `lib/utils/`, `lib/eval/`, and shared application providers in `lib/providers/`.
   - May use Riverpod `Ref` (inside `@riverpod` functions/notifiers), **never** `WidgetRef` (which belongs exclusively to Flutter `ConsumerWidget` / `ConsumerStatefulWidget`).

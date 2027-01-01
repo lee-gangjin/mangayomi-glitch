@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_repositories_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart';

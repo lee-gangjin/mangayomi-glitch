@@ -1,45 +1,45 @@
-import 'package:mangayomi/glitch/utils/locale_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/novel/tts/novel_tts_background_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/novel/tts/novel_tts_continuation_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_boundary_theme_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/locale_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/novel/tts/novel_tts_background_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/novel/tts/novel_tts_continuation_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/novel/widgets/novel_boundary_theme_glitch.dart'; // GLITCH
 import 'package:mangayomi/services/reader/decoded_image_budget.dart'; // GLITCH
 import "package:mangayomi/utils/chapter_gaps.dart"; // GLITCH
-import "package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
+import "package:mangayomi/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
 import "package:mangayomi/modules/novel/utils/novel_paginator.dart"; // GLITCH
 import "package:mangayomi/utils/extensions/manga_extensions.dart"; // GLITCH
-import "package:mangayomi/glitch/modules/more/download_queue/download_ahead_glitch.dart"; // GLITCH
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/custom_fonts_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
-import 'package:mangayomi/glitch/providers/page_curl_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/reader_common/widgets/reader_app_bar_glitch.dart'; // GLITCH
+import "package:mangayomi/modules/more/download_queue/download_ahead_glitch.dart"; // GLITCH
+import 'package:mangayomi/modules/novel/widgets/novel_remote_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/custom_fonts_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/novel_defaults_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/always_show_bars_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/providers/page_curl_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/duo_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart'; // GLITCH
 import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
 import 'package:mangayomi/modules/reader_common/engine/reader_remote_progress.dart';
 import 'package:mangayomi/modules/reader_common/engine/reader_sequence.dart';
 import 'package:mangayomi/modules/reader_common/widgets/reader_interactive_region.dart';
 
-import '../../glitch/modules/novel/novel_translate_view_glitch.dart'; // GLITCH
-import '../../glitch/modules/novel/widgets/novel_reader_surface_glitch.dart'; // GLITCH
-import '../../glitch/modules/novel/widgets/novel_settings_glitch.dart'; // GLITCH
+import 'novel_translate_view_glitch.dart'; // GLITCH
+import 'widgets/novel_reader_surface_glitch.dart'; // GLITCH
+import 'widgets/novel_settings_glitch.dart'; // GLITCH
 
 import 'package:collection/collection.dart'; // GLITCH
 import 'package:mangayomi/utils/extensions/dom_extensions.dart'; // GLITCH
 
-import '../../glitch/modules/novel/widgets/novel_page_text_scale_glitch.dart'; // GLITCH
+import 'widgets/novel_page_text_scale_glitch.dart'; // GLITCH
 
 import 'package:flutter/foundation.dart';
 
-import '../../glitch/modules/novel/utils/novel_menu_system_ui_glitch.dart'; // GLITCH
+import 'utils/novel_menu_system_ui_glitch.dart'; // GLITCH
 
-import 'package:mangayomi/glitch/modules/reader_common/scroll_stop_tap_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/reader_keys_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/scroll_stop_tap_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/reader_keys_glitch.dart'; // GLITCH
 
-import '../../glitch/modules/novel/novel_chapter_boundary_glitch.dart'; // GLITCH
+import 'novel_chapter_boundary_glitch.dart'; // GLITCH
 
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_tap_zones_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/novel/widgets/novel_tap_zones_glitch.dart'; // GLITCH
 import 'package:flutter_html/flutter_html.dart'; // GLITCH
 import 'package:html/dom.dart' as dom; // GLITCH
 import 'package:flutter/widgets.dart' as widgets; // GLITCH
@@ -61,7 +61,6 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_gestures.dart';
 import 'package:mangayomi/modules/reader_common/widgets/auto_scroll_button.dart';
-import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
 import 'package:mangayomi/modules/reader_common/widgets/reader_bottom_panel.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
@@ -87,20 +86,13 @@ import 'package:window_manager/window_manager.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_auto_scroll.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_session.dart';
 part 'novel_sequence.dart'; // GLITCH
-part '../../glitch/modules/novel/novel_sequence_tts_glitch.dart'; // GLITCH
-part '../../glitch/modules/novel/novel_tts_away_glitch.dart'; // GLITCH
-part '../../glitch/modules/novel/novel_scroll_view_glitch.dart'; // GLITCH
-part '../../glitch/modules/novel/novel_paged_view_glitch.dart'; // GLITCH
-part '../../glitch/modules/novel/novel_reader_view_glitch.dart'; // GLITCH
 
-class NovelReaderView extends ConsumerWidget {
+class NovelReaderView extends ConsumerStatefulWidget {
   final int chapterId;
   NovelReaderView({super.key, required this.chapterId});
   late final Chapter chapter = chapterRepository.getById(chapterId);
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _NovelReaderSession(chapterId: chapterId); // GLITCH
-  }
+  ConsumerState<NovelReaderView> createState() => _NovelReaderViewState();
 }
 
 class NovelWebView extends ConsumerStatefulWidget {
@@ -128,6 +120,683 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
         ReaderAutoScroll,
         NovelPaginationAndTtsMixin<NovelWebView>,
         ReaderSession<NovelWebView> {
+  void _novelReaderTapGlitch([double? offset]) => _novelScrollTapGlitch.run(
+    () => offset == null ? _isViewFunction() : _onBtnTapped(offset),
+    continuous: _readerMode.isContinuous,
+  );
+
+  Future<bool> _novelGoToChapterGlitch(
+    bool next, {
+    bool fromTts = false,
+  }) async {
+    if (!fromTts) _sequence.cancelTts(stop: true);
+    if (_sequence.restoring && !fromTts) return false;
+    if (next
+        ? !readerController.hasNextChapter
+        : !readerController.hasPreviousChapter) {
+      return false;
+    }
+    final target = next
+        ? readerController.getNextChapter()
+        : readerController.getPrevChapter();
+    if (next &&
+        !await confirmSkippingMissingChapters(
+          context,
+          readerController,
+          target,
+        )) {
+      return false;
+    }
+    if (!mounted || (fromTts && !_sequence.ttsContinuation.pending)) {
+      return false;
+    }
+    await _sequence.go(target, progress: next ? 0 : 1, fromTts: fromTts);
+    return true;
+  }
+  Widget _buildNovelHtmlWidget({
+    required BuildContext context,
+    required String htmlData,
+    required String? fontFamily,
+    required int fontSize,
+    required double lineHeight,
+    required int padding,
+    required TextAlign textAlign,
+    required int paragraphSpacing,
+    required Color textColor,
+    required Color backgroundColor,
+    required bool showTts,
+    EpubNovel? measureBookGlitch,
+    required Chapter sequenceChapterGlitch,
+    bool measureOnlyGlitch = false, // GLITCH
+    bool scrollFragmentGlitch = false, // GLITCH
+  }) {
+    final illustrations =
+        _sequence.entries[sequenceChapterGlitch.id]!.illustrations;
+    final width = _sequence.width;
+    final column = _sequence.spread && !_readerMode.isContinuous
+        ? (width - 1) / 2
+        : width;
+    final decodeWidth = max(
+      1,
+      (column * View.of(context).devicePixelRatio).ceil(),
+    );
+    Widget html(({int paragraph, int wordStart, int wordEnd})? tts) {
+      final showTts = tts != null;
+      final imageHeaders = novelImageHeadersGlitch(ref, sequenceChapterGlitch);
+      final imagePage = measureOnlyGlitch || !_readerMode.isContinuous
+          ? max(1.0, _sequence.height - 2 * padding - novelImagePageInsetGlitch)
+          : null;
+      return NovelRetainedHtmlGlitch(
+        // GLITCH
+        revision: (
+          htmlData,
+          illustrations,
+          decodeWidth,
+          fontFamily,
+          fontSize,
+          lineHeight,
+          padding,
+          textAlign,
+          paragraphSpacing,
+          textColor,
+          backgroundColor,
+          tts,
+          measureOnlyGlitch,
+          scrollFragmentGlitch,
+          _readerMode,
+          _sequence.height,
+          measureBookGlitch,
+          imageHeaders,
+        ),
+        builder: (context) => novelPageTextScaleGlitch(
+          // GLITCH
+          context: context,
+          fontSize: fontSize.toDouble(),
+          paged: measureOnlyGlitch || !_readerMode.isContinuous, // GLITCH
+          pageHeight: measureOnlyGlitch || _readerMode.isContinuous
+              ? null
+              : _sequence.height, // GLITCH
+          builder: (effectiveFontSize) => Html(
+            data:
+                !measureOnlyGlitch &&
+                    (!_readerMode.isContinuous || scrollFragmentGlitch) &&
+                    showTts
+                ? NovelTtsService.instance.highlightPageGlitch(
+                    htmlData,
+                    tts.paragraph,
+                    tts.wordStart,
+                    tts.wordEnd,
+                  )
+                : htmlData, // GLITCH
+            style: {
+              "body": Style(
+                fontFamily: fontFamily,
+                fontSize: FontSize(effectiveFontSize), // GLITCH
+                color: textColor,
+                backgroundColor: backgroundColor,
+                margin: Margins.zero,
+                padding: scrollFragmentGlitch
+                    ? HtmlPaddings.symmetric(horizontal: padding.toDouble())
+                    : HtmlPaddings.all(padding.toDouble()), // GLITCH
+                lineHeight: LineHeight(lineHeight),
+                textAlign: textAlign,
+              ),
+              "p": Style(
+                fontFamily: fontFamily,
+                margin: Margins.only(bottom: paragraphSpacing.toDouble()),
+                fontSize: FontSize(effectiveFontSize), // GLITCH
+                lineHeight: LineHeight(lineHeight),
+                textAlign: textAlign,
+              ),
+              "div": Style(
+                fontFamily: fontFamily,
+                fontSize: FontSize(effectiveFontSize), // GLITCH
+                lineHeight: LineHeight(lineHeight),
+                textAlign: textAlign,
+              ),
+              "span": Style(
+                fontFamily: fontFamily,
+                fontSize: _readerMode.isContinuous && !measureOnlyGlitch
+                    ? FontSize(effectiveFontSize)
+                    : null, // GLITCH
+                lineHeight: LineHeight(lineHeight),
+              ),
+              "h1, h2, h3, h4, h5, h6": Style(
+                fontFamily: fontFamily,
+                color: textColor,
+                lineHeight: LineHeight(lineHeight),
+                textAlign: textAlign,
+              ),
+              // shiori: document styling on the user-selected book background
+              "a": Style(
+                color: Colors.blue, // shiori: document colours on the reader-selected book background
+                textDecoration: TextDecoration.underline,
+              ),
+              // shiori: document styling on the user-selected book background
+              "img": Style(
+                width: Width(100, Unit.percent),
+                height: Height.auto(),
+              ),
+              // shiori: document styling on the user-selected book background
+              "table": Style(
+                border: Border.all(color: Colors.grey, width: 1), // shiori: document colours on the reader-selected book background
+                margin: Margins.symmetric(vertical: 10),
+              ),
+              // shiori: document styling on the user-selected book background
+              "td, th": Style(
+                border: Border.all(color: Colors.grey, width: 0.5), // shiori: document colours on the reader-selected book background
+                padding: HtmlPaddings.all(8),
+              ),
+              // shiori: document styling on the user-selected book background
+              "th": Style(
+                fontWeight: FontWeight.bold,
+                backgroundColor: Colors.grey.withValues(alpha: 0.2), // shiori: document colours on the reader-selected book background
+              ),
+              // shiori: document styling on the user-selected book background
+              "blockquote": Style(
+                border: Border(left: BorderSide(color: Colors.grey, width: 4)), // shiori: document colours on the reader-selected book background
+                padding: HtmlPaddings.only(left: 15),
+                margin: Margins.symmetric(vertical: 10),
+                fontStyle: FontStyle.italic,
+              ),
+              // shiori: document styling on the user-selected book background
+              "pre, code": Style(
+                backgroundColor: Colors.grey.withValues(alpha: 0.2), // shiori: document colours on the reader-selected book background
+                padding: HtmlPaddings.all(8),
+                fontFamily: 'monospace',
+              ),
+              "hr": Style(margin: Margins.symmetric(vertical: 20)),
+              if (showTts && tts.paragraph >= 0)
+                "[data-tts-active]": Style(
+                  // shiori: TTS paragraph wash, same value as the upstream continuous view
+                  backgroundColor: context.shiori.color.accentInk.withValues(
+                    alpha: 0.10,
+                  ),
+                  border: (!_readerMode.isContinuous || scrollFragmentGlitch)
+                      ? null
+                      : Border(
+                          // GLITCH
+                          left: BorderSide(
+                            color: context.shiori.color.accentInk,
+                            width: 3,
+                          ),
+                        ),
+                  padding: (!_readerMode.isContinuous || scrollFragmentGlitch)
+                      ? null
+                      : HtmlPaddings.only(left: 8), // GLITCH
+                ),
+              if (showTts && tts.paragraph >= 0)
+                "[data-tts-word]": Style(
+                  // shiori: TTS word wash, same value as the upstream continuous view
+                  backgroundColor: context.shiori.color.accentInk.withValues(
+                    alpha: 0.35,
+                  ),
+                  textDecoration: TextDecoration.underline,
+                  textDecorationColor: context.shiori.color.accentInk,
+                ),
+            },
+            extensions: [
+              TagExtension(
+                tagsToExtend: {"img", "source"},
+                builder: (extensionContext) {
+                  final element = extensionContext.node as dom.Element;
+                  final customWidget = _buildCustomWidgets(
+                    element,
+                    measureBookGlitch,
+                    illustrations,
+                    imagePage,
+                    measureOnlyGlitch,
+                  );
+                  if (customWidget != null) {
+                    return customWidget;
+                  }
+                  return novelRemoteImageGlitch(
+                        element,
+                        headers: imageHeaders,
+                        pageHeight: imagePage,
+                        measureOnly: measureOnlyGlitch,
+                        owner: illustrations,
+                        decodeWidth: decodeWidth,
+                      ) ??
+                      const SizedBox.shrink();
+                },
+              ),
+            ],
+            onLinkTap: (url, attributes, element) {
+              if (url != null) {
+                context.push(
+                  "/mangawebview",
+                  extra: {'url': url, 'title': url},
+                );
+              }
+            },
+          ),
+        ),
+      ); // GLITCH
+    }
+
+    return !showTts || measureOnlyGlitch
+        ? html(null)
+        : _spokenParagraph(htmlData, html);
+  }
+
+  Widget? _buildCustomWidgets(
+    dom.Element element,
+    EpubNovel? book,
+    NovelIllustrationsGlitch owner,
+    double? pageHeight,
+    bool measureOnly,
+  ) {
+    if (book == null) return null;
+
+    if (element.localName == "img" && element.getSrc != null) {
+      final src = element.getSrc!;
+      final fileName = src.split("/").last;
+      final image = book.images
+          .firstWhereOrNull(
+            (img) =>
+                img.name.endsWith(fileName) ||
+                img.name.contains(fileName.replaceAll('%20', ' ')),
+          )
+          ?.content;
+
+      if (image != null) {
+        // A picture in a page view is one page high, as a remote one is, so its height is known before it is decoded.
+        if (measureOnly) return SizedBox(height: pageHeight);
+        return Container(
+          height: pageHeight,
+          width: pageHeight == null ? null : double.infinity,
+          padding: pageHeight == null
+              ? const EdgeInsets.symmetric(vertical: 8.0)
+              : null,
+          child: widgets.Image(
+            errorBuilder: (context, error, stackTrace) => Container(
+              padding: const EdgeInsets.all(8),
+              color: context.shiori.color.error.background,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Symbols.broken_image_rounded,
+                    color: context.shiori.color.error.foreground,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Image not loaded: $fileName',
+                      style: context.shiori.text.meta.copyWith(
+                        color: context.shiori.color.error.foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            fit: BoxFit.contain,
+            image: ResizeImage(
+              MemoryImage(image),
+              width: View.of(context).physicalSize.width.round(),
+            ).retainReaderImageGlitch(owner),
+          ),
+        );
+      }
+    }
+
+    return null;
+  }
+  Widget _novelScaffoldGlitch(BuildContext context, Widget body) =>
+      NovelReaderInsetGlitch(child: scaffoldWith(context, body));
+
+  Widget _readerSurfaceGlitch(
+    BuildContext context,
+    PageMode effectivePageMode,
+    BackgroundColor backgroundColor,
+    bool showProgress,
+  ) {
+    return ReaderChapterTurnGlitch(
+      turn: _goToChapter,
+      select: (target) => _sequence.go(
+        target,
+        progress: target.id == chapter.id
+            ? offset
+            : double.tryParse(
+                    chapterRepository.getById(target.id!).lastPageRead ?? '',
+                  ) ??
+                  0,
+      ),
+      child: _withNovelProgressGlitch(
+        ReaderKeyboardHandler(
+          // GLITCH
+          onEscape: () => _goBack(context),
+          onFullScreen: () => _setFullScreen(),
+          onNextChapter: () => _goToChapter(true),
+          onPreviousChapter: () => _goToChapter(false),
+          onNextPage: () => _onBtnTapped(100),
+          onPreviousPage: () => _onBtnTapped(-100),
+          onToggleUI: _isViewFunction,
+          onShowShortcuts: () => showReaderShortcuts(
+            context,
+            zoom: false,
+            bindings: ref.read(keyBindingsStateProvider),
+          ),
+          bindings: ref.watch(keyBindingsStateProvider),
+        ).wrapWithKeyboardListener(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification is ScrollStartNotification) {
+                if (notification.dragDetails != null) {
+                  isUserDragging = true;
+                  _sequence.cancelNavigation();
+                }
+              } else if (notification is ScrollEndNotification) {
+                isUserDragging = false;
+                _sequence.settled();
+              }
+              if (notification is UserScrollNotification) {
+                if (notification.direction == ScrollDirection.idle) {
+                  if (_isView) {
+                    _isViewFunction();
+                  }
+                }
+              }
+              return true;
+            },
+            child: ReaderVolumeKeysGlitch(
+              // GLITCH
+              scroll: _readerMode.isContinuous ? scrollController : null,
+              onPage: (forward) => _onBtnTapped(forward ? 100 : -100),
+              child: _novelScrollTapGlitch.wrap(
+                // GLITCH
+                continuous: _readerMode.isContinuous,
+                controller: scrollController,
+                child: NovelReaderSurfaceGlitch(
+                  // GLITCH
+                  child: NovelReaderSafeAreaGlitch(
+                    // GLITCH
+                    top: !DuoGlitch.current, // GLITCH
+                    bottom: !duoFoldedGlitch(
+                      MediaQuery.sizeOf(context),
+                    ), // GLITCH
+                    right: readerPageRightSafeGlitch(context), // GLITCH
+                    child:
+                        (_sequence.ready
+                                ? AsyncData(
+                                    _sequence.entries[chapter.id]!.content!,
+                                  )
+                                : widget.result)
+                            .when(
+                              data: (initialData) {
+                                final data =
+                                    _sequence.entries[chapter.id]?.content ??
+                                    initialData;
+                                return Stack(
+                                  children: [
+                                    Consumer(
+                                      builder: (context, ref, _) {
+                                        epubBook = data.$2;
+                                        currentHtmlContent = data.$1;
+                                        chapterMinutes ??= readingMinutes(
+                                          data.$1,
+                                        ); // GLITCH
+
+                                        final padding = ref.watch(
+                                          novelReaderPaddingStateProvider,
+                                        );
+                                        final lineHeight = ref.watch(
+                                          novelReaderLineHeightStateProvider,
+                                        );
+                                        final textAlign = ref.watch(
+                                          novelTextAlignStateProvider,
+                                        );
+                                        final (paragraphSpacing, _) = ref.watch(
+                                          novelDefaultsGlitchProvider.select(
+                                            (settings) => (
+                                              settings.paragraphSpacing,
+                                              settings.skipChapterPage,
+                                            ),
+                                          ),
+                                        );
+                                        final customBackgroundColor = ref.watch(
+                                          novelReaderThemeStateProvider,
+                                        );
+                                        final customTextColor = ref.watch(
+                                          novelReaderTextColorStateProvider,
+                                        );
+                                        final fontKey = ref.watch(
+                                          novelFontFamilyStateProvider,
+                                        );
+                                        final fontFamily =
+                                            resolveNovelFontFamily(fontKey) ??
+                                            CustomFontsGlitch.familyFor(
+                                              fontKey,
+                                            ) ??
+                                            ref.watch(
+                                              appFontFamilyProvider.select(
+                                                (t) => t.$2,
+                                              ),
+                                            );
+                                        final fontSize = ref.watch(
+                                          novelFontSizeStateProvider,
+                                        );
+                                        final parsedTextColor = parseNovelColor(
+                                          customTextColor,
+                                          fallback: Colors.white,
+                                        );
+                                        final parsedBackgroundColor =
+                                            parseNovelColor(
+                                              customBackgroundColor,
+                                              // shiori: the book's own styles, set against whatever page colour the reader chose
+                                              fallback: const Color(0xFF292832),
+                                            );
+                                        final textAlignEnum = getNovelTextAlign(
+                                          textAlign,
+                                        );
+
+                                        return _sequence.view(
+                                          layoutRevision: (
+                                            fontSize,
+                                            lineHeight,
+                                            padding,
+                                            fontFamily,
+                                            paragraphSpacing,
+                                            textAlignEnum,
+                                          ),
+                                          paged: !_readerMode.isContinuous,
+                                          spread:
+                                              effectivePageMode ==
+                                              PageMode.doublePage,
+                                          sheet: (item, child) =>
+                                              NovelReaderInsetGlitch(
+                                                child: _menu(
+                                                  (
+                                                    menu,
+                                                  ) => NovelReaderBodyGlitch(
+                                                    isUiVisible: menu,
+                                                    progress: showProgress
+                                                        ? _novelProgressBannerGlitch(
+                                                            effectivePageMode,
+                                                            item,
+                                                          )
+                                                        : null,
+                                                    child: child,
+                                                  ),
+                                                ),
+                                              ),
+                                          curl: pageCurlOnGlitch(
+                                            context,
+                                            ref,
+                                            _readerMode,
+                                            novel: true,
+                                          ),
+                                          builder:
+                                              (
+                                                sourceChapter,
+                                                book,
+                                                html,
+                                                measure,
+                                              ) => _buildNovelHtmlWidget(
+                                                context: context,
+                                                htmlData: html,
+                                                fontFamily: fontFamily,
+                                                fontSize: fontSize,
+                                                lineHeight: lineHeight,
+                                                padding: padding,
+                                                textAlign: textAlignEnum,
+                                                paragraphSpacing:
+                                                    paragraphSpacing,
+                                                textColor: parsedTextColor,
+                                                backgroundColor:
+                                                    parsedBackgroundColor,
+                                                showTts:
+                                                    sourceChapter.id ==
+                                                        chapter.id &&
+                                                    showTts,
+                                                measureOnlyGlitch: measure,
+                                                measureBookGlitch: book,
+                                                sequenceChapterGlitch:
+                                                    sourceChapter,
+                                                scrollFragmentGlitch:
+                                                    _readerMode.isContinuous,
+                                              ),
+                                        );
+                                      },
+                                    ),
+                                    Positioned.fill(
+                                      child: NovelReaderInsetGlitch(
+                                        child: Stack(
+                                          children: [
+                                            ReaderInteractiveHitTestBlocker(
+                                              child: NovelTapZonesGlitch(
+                                                // GLITCH
+                                                isRTL:
+                                                    _readerMode.isRTL, // GLITCH
+                                                usePageTapZones: ref.watch(
+                                                  novelTapToScrollStateProvider,
+                                                ),
+                                                isContinuousMode:
+                                                    _readerMode.isContinuous,
+                                                onPageStep:
+                                                    _novelReaderTapGlitch,
+                                                onToggleUi: () =>
+                                                    _novelReaderTapGlitch(),
+                                              ),
+                                            ),
+
+                                            _menu((_) => _appBar()),
+                                            _menu(
+                                              (_) => _bottomBar(
+                                                backgroundColor,
+                                                effectivePageMode,
+                                              ),
+                                            ),
+                                            _menu(
+                                              (menu) => ReaderAutoScrollButton(
+                                                isContinuousMode:
+                                                    _readerMode.isContinuous,
+                                                isUiVisible: menu,
+                                                autoScrollPage: _autoScrollPage,
+                                                autoScroll: _autoScroll,
+                                                onToggle: () {
+                                                  _autoScroll.value =
+                                                      !_autoScroll.value;
+                                                },
+                                              ),
+                                            ),
+                                            if (ttsSupported &&
+                                                showTts &&
+                                                currentHtmlContent != null)
+                                              _menu(
+                                                (menu) => Positioned(
+                                                  bottom: menu
+                                                      ? ReaderBottomPanel.heightAbove(
+                                                          context,
+                                                        )
+                                                      : 0,
+                                                  left: 0,
+                                                  right: 0,
+                                                  child: TtsPlayerBar(
+                                                    htmlContent:
+                                                        currentHtmlContent!,
+                                                    onClose: () {
+                                                      if (mounted) {
+                                                        setState(
+                                                          () => showTts = false,
+                                                        );
+                                                      }
+                                                    },
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                              loading: () => _novelScaffoldGlitch(
+                                context,
+                                const ShioriLoading(),
+                              ),
+                              error: (err, stack) {
+                                if (widget.result.isRefreshing ||
+                                    widget.result.isReloading) {
+                                  return _novelScaffoldGlitch(
+                                    context,
+                                    const ShioriLoading(),
+                                  );
+                                }
+                                return _novelScaffoldGlitch(
+                                  context,
+                                  ErrorState(
+                                    detail: err.toString(),
+                                    onRetry: () => ref.invalidate(
+                                      novelChapterContentProviderGlitch(
+                                        widget.chapter.id!,
+                                      ), // GLITCH
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                  ),
+                ),
+              ), // GLITCH
+            ), // GLITCH
+          ),
+          focusNode: _keyboardFocusNode,
+        ),
+      ),
+    ); // GLITCH
+  }
+
+  void _onBtnTapped(double value) {
+    if (!_readerMode.isContinuous) {
+      _sequence.turn(value > 0);
+      return;
+    }
+    if (scrollController.hasClients) {
+      final currentOffset = scrollController.offset;
+      final maxScroll = scrollController.position.maxScrollExtent;
+
+      final newOffset = currentOffset + value;
+      scrollController.animateTo(
+        min(newOffset, maxScroll),
+        duration: ShioriMotion.of(context, ShioriMotion.fast),
+        curve: Curves.linear,
+      );
+    }
+  }
+
+  void _isViewFunction() {
+    final fullScreenReader = ref.read(fullScreenReaderStateProvider);
+    if (mounted) _menuVisible.value = !_isView;
+    // GLITCH
+    updateNovelMenuSystemUiGlitch(
+      fullScreenReader: fullScreenReader,
+      menuVisible: _isView,
+    );
+  }
   @override
   ValueNotifier<bool> get autoScrollEnabled => _autoScroll;
   @override
@@ -402,7 +1071,6 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
     Navigator.pop(context);
   }
 
-  void _onBtnTapped(double value) => _onBtnTappedGlitch(value); // GLITCH
 
   Widget _appBar() {
     return ReaderAppBar(
@@ -556,7 +1224,6 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
     );
   }
 
-  void _isViewFunction() => _isViewFunctionGlitch(); // GLITCH
 
   // GLITCH
   Widget _menu(Widget Function(bool menu) build) => ValueListenableBuilder(

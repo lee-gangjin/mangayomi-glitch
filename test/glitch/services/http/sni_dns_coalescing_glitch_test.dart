@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
 
 void main() {

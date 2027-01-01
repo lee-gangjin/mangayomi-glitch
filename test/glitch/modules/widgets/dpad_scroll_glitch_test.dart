@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/dpad_scroll_glitch.dart';
+import 'package:mangayomi/modules/widgets/dpad_scroll_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

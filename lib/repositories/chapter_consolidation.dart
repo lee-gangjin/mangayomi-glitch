@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart'; // GLITCH
 
 import 'dart:io';
 

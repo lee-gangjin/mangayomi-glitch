@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/eval/mihon/runtime_glitch.dart';
+import 'package:mangayomi/eval/mihon/runtime_glitch.dart';
 import 'package:mangayomi/models/source.dart';
 
 void main() {

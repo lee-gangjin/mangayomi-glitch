@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/eval/javascript/media_input_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/javascript/media_input_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,7 +10,6 @@ import 'package:http/http.dart' as http;
 import 'package:mangayomi/src/rust/api/epub.dart';
 import 'package:path/path.dart' as p;
 import 'package:http_interceptor/http/intercepted_client.dart';
-import 'package:js_packer/js_packer.dart';
 import 'package:mangayomi/eval/http_response_extensions.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
@@ -50,8 +49,6 @@ class JsUtils {
     });
     runtime.onMessage('unpackJs', (dynamic args) {
       return MBridge.unpackJs(args[0]) ?? ""; // GLITCH
-      // ignore: dead_code
-      return JSPacker(args[0]).unpack() ?? "";
     });
     runtime.onMessage('parseDates', (dynamic args) {
       final list = args[0] as List? ?? [];

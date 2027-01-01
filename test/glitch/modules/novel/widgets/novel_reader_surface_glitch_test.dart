@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/glitch/utils/duo_glitch.dart';
-import 'package:mangayomi/glitch/utils/duo_reserved_regions_glitch.dart';
+import 'package:mangayomi/utils/duo_glitch.dart';
+import 'package:mangayomi/utils/duo_reserved_regions_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_reader_surface_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/widgets/reader_app_bar_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_reader_surface_glitch.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 
 class _ReaderTheme extends NovelReaderThemeState {

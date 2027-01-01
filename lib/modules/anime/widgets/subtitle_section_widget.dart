@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:mangayomi/glitch/utils/locale_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/widgets/subtitle_translation_tiles_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/locale_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/widgets/subtitle_translation_tiles_glitch.dart'; // GLITCH
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';

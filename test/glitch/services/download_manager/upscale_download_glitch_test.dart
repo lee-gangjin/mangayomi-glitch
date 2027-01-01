@@ -1,13 +1,13 @@
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_server_limit_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_server_limit_glitch.dart';
 
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/remote_upscale_glitch.dart';
 
 import '../upscale/fake_assistant_token_glitch.dart';
 
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_limit_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_limit_glitch.dart';
 
 import 'dart:ui' as ui;
 
@@ -16,10 +16,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mangayomi/modules/manga/download/providers/convert_to_cbz.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/upscale_download_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/services/download_manager/upscale_download_glitch.dart';
+import 'package:mangayomi/services/download_manager/upscaled_image_glitch.dart';
+import 'package:mangayomi/services/download_manager/download_receipt_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/utils/downloaded_page_file.dart';
 import 'package:mangayomi/utils/reg_exp_matcher.dart';

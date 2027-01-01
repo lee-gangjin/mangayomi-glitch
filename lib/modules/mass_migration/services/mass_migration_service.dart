@@ -1,4 +1,4 @@
-import '../../../glitch/modules/mass_migration/services/migration_glitch.dart'; // GLITCH
+import 'migration_glitch.dart'; // GLITCH
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_manga.dart';
 import 'package:mangayomi/models/chapter.dart';

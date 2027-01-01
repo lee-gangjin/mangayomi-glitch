@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/widgets/cover_hero_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/cover_hero.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:mangayomi/modules/widgets/tv_pill.dart';

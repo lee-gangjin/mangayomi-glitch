@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart';
-import 'package:mangayomi/glitch/services/http/media_request_glitch.dart';
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/http/certificate_policy_glitch.dart';
+import 'package:mangayomi/services/http/media_request_glitch.dart';
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

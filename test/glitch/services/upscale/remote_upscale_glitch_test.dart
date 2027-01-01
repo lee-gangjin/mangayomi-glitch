@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 
 const _url = 'http://10.0.0.2:8787';
 const _token = 'assistant-token-TTTT';

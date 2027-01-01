@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/main_view/menu_always_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -68,7 +68,7 @@ final class GetAllMangaStreamProvider
   }
 }
 
-String _$getAllMangaStreamHash() => r'fa653138f177f504773cf560ea0bcc2a60e920dd';
+String _$getAllMangaStreamHash() => r'eeed209912247e892cd9c2807f6bb99efaf5b709';
 
 final class GetAllMangaStreamFamily extends $Family
     with
@@ -156,7 +156,7 @@ final class GetAllMangaWithoutCategoriesStreamProvider
 }
 
 String _$getAllMangaWithoutCategoriesStreamHash() =>
-    r'efd85fb8f511b134af6d436550a209eb8b7218a7';
+    r'ef904bcccf4c64c6f76642106907d56dab64d7ef';
 
 final class GetAllMangaWithoutCategoriesStreamFamily extends $Family
     with $FunctionalFamilyOverride<Stream<List<Manga>>, ItemType> {

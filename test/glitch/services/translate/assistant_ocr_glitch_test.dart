@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_ocr_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_ocr_glitch.dart';
 
 void main() {
   for (final entry in <String, dynamic>{

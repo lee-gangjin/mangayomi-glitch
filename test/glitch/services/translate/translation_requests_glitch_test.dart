@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/translate/translation_requests_glitch.dart';
+import 'package:mangayomi/services/translate/translation_requests_glitch.dart';
 
 void main() {
   test('one cancelled owner leaves the shared request running', () async {

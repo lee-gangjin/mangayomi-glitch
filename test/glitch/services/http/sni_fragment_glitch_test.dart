@@ -5,10 +5,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
-import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart';
-import 'package:mangayomi/glitch/services/http/extension_client_glitch.dart';
-import 'package:mangayomi/glitch/services/http/media_request_glitch.dart';
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
+import 'package:mangayomi/services/http/certificate_policy_glitch.dart';
+import 'package:mangayomi/services/http/extension_client_glitch.dart';
+import 'package:mangayomi/services/http/media_request_glitch.dart';
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart';
 
 Uint8List clientHello(String host, {int padExtensions = 0}) {
   final name = host.codeUnits;

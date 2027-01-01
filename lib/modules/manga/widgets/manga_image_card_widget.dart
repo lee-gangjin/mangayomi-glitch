@@ -1,6 +1,6 @@
 // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/browse_cover_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/repositories/browse_identity_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/browse_cover_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/browse_identity_glitch.dart'; // GLITCH
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/widgets/in_library_badge.dart';

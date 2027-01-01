@@ -1,21 +1,21 @@
-import 'package:mangayomi/glitch/services/upscale/janai_auto_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_server_limit_glitch.dart';
+import 'package:mangayomi/services/upscale/janai_auto_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_server_limit_glitch.dart';
 
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/remote_upscale_glitch.dart';
 
 import 'fake_assistant_token_glitch.dart';
 
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_budget_glitch.dart';
-import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_prefetch_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_limit_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_status_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_budget_glitch.dart';
+import 'package:mangayomi/providers/neural_engine_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_prefetch_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_limit_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_status_glitch.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 
 int _copy((String, String, int, int, String) request) {

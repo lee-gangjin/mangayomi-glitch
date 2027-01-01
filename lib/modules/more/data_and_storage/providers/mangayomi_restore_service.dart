@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/extensions_backup_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/data_and_storage/providers/extensions_backup_glitch.dart'; // GLITCH
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';

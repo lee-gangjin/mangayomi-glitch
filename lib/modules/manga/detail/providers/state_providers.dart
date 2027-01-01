@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/source_read_progress_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';

@@ -6,7 +6,7 @@ import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/repositories/download_status_glitch.dart';
+import 'package:mangayomi/repositories/download_status_glitch.dart';
 
 void main() {
   late Isar database;

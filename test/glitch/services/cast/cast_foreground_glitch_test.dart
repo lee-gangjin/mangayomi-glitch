@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/cast/cast_foreground_glitch.dart';
+import 'package:mangayomi/services/cast/cast_foreground_glitch.dart';
 
 void main() {
   tearDown(() {

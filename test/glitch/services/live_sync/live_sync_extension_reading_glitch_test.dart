@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/extension_reading_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/glitch_options_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
+import 'package:mangayomi/services/extension_reading_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/glitch_options_glitch.dart';
+import 'package:mangayomi/services/live_sync/settings_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
 
 class _MemoryStore extends ExtensionReadingStoreGlitch {

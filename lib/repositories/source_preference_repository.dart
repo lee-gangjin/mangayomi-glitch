@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/repositories/db.dart';
-import 'package:mangayomi/glitch/repositories/source_preference_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/source_preference_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/utils/error_toast.dart';

@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/modules/reader_common/reader_motion_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
 import 'package:shiori/shiori.dart';

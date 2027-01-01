@@ -1,14 +1,15 @@
 import 'dart:io';
+import 'package:mangayomi/modules/more/settings/general/gamepad_setting.dart';
 
 // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/chapter_number_notice_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/reader_settings_reset_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/grid_extent_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/library_update_concurrency_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/exit_sources_screen_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/wireguard_screen_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/sni_fragment_tile_glitch.dart';
+import 'package:mangayomi/modules/more/settings/chapter_number_notice_glitch.dart';
+import 'package:mangayomi/modules/more/settings/reader_settings_reset_glitch.dart';
+import 'package:mangayomi/modules/more/settings/detail_visibility_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/grid_extent_tile_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/library_update_concurrency_tile_glitch.dart';
+import 'package:mangayomi/modules/more/settings/exit_sources_screen_glitch.dart';
+import 'package:mangayomi/modules/more/settings/wireguard_screen_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/sni_fragment_tile_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,7 +28,6 @@ import 'package:mangayomi/services/http/doh/doh_providers.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/modules/onboarding/providers/onboarding_state_provider.dart';
 
-part '../../../../glitch/modules/more/settings/general/general_screen_glitch.dart'; // GLITCH
 
 class GeneralScreen extends ConsumerStatefulWidget {
   const GeneralScreen({super.key});
@@ -37,6 +37,17 @@ class GeneralScreen extends ConsumerStatefulWidget {
 }
 
 class _GeneralStateScreen extends ConsumerState<GeneralScreen> {
+  void _listenWeightsGlitch() {
+    ref.listen(algorithmWeightsStateProvider, (_, weights) {
+      setState(() {
+        _genre = weights.genre!;
+        _setting = weights.setting!;
+        _synopsis = weights.synopsis!;
+        _theme = weights.theme!;
+      });
+    });
+  }
+
   int _genre = 0;
   int _setting = 0;
   int _synopsis = 0;
@@ -222,6 +233,7 @@ class _GeneralStateScreen extends ConsumerState<GeneralScreen> {
           ShioriSettingsGroup(
             title: l10n.other,
             children: [
+              if (Platform.isLinux) const GamepadSetting(),
               // Linux only: url_launcher can only reach the OS default handler,
               // so this is the one platform where a named browser is possible.
               // Re-scan on open so a browser installed since the last visit

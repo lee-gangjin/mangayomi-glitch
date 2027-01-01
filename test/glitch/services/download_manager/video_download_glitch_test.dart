@@ -6,7 +6,7 @@ import 'package:http/io_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mangayomi/models/video.dart';
-import 'package:mangayomi/glitch/services/download_manager/video_download_glitch.dart';
+import 'package:mangayomi/services/download_manager/video_download_glitch.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 
 void main() {

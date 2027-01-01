@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/modules/widgets/text_field_focus_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/hangul_keyboard_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/text_field_focus_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/hangul_keyboard_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
+import 'package:mangayomi/services/library_update_concurrency_glitch.dart';
 import 'package:mangayomi/services/library_updater.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';

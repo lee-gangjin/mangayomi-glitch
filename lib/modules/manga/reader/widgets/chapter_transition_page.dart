@@ -1,5 +1,5 @@
-import "package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
-import '../../../../glitch/modules/manga/reader/widgets/chapter_transition_glitch.dart'; // GLITCH
+import "package:mangayomi/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
+import 'chapter_transition_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/reader_common/reader_chapter_navigation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

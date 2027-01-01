@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_metalfx_glitch.dart';
+import 'package:mangayomi/providers/video_enhance_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_metalfx_glitch.dart';
 
 void main() {
   test(

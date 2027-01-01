@@ -6,15 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:mangayomi/main.dart' as app;
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/reader_settings_reset_glitch.dart';
-import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/modules/more/settings/reader_settings_reset_glitch.dart';
+import 'package:mangayomi/services/library_update_concurrency_glitch.dart';
+import 'package:mangayomi/providers/detail_visibility.dart';
 
 class DelayedStore extends LibraryUpdateConfigStoreGlitch {
   DelayedStore() : super(() async => Directory.systemTemp);

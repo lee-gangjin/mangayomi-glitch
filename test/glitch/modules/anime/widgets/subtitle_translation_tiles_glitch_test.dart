@@ -5,9 +5,9 @@ import 'package:mangayomi/modules/anime/widgets/subtitle_section_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart';
-import 'package:mangayomi/glitch/modules/anime/widgets/subtitle_translation_tiles_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/subtitle_document_glitch.dart';
+import 'package:mangayomi/modules/anime/subtitle_translation_player_glitch.dart';
+import 'package:mangayomi/modules/anime/widgets/subtitle_translation_tiles_glitch.dart';
+import 'package:mangayomi/services/translate/subtitle_document_glitch.dart';
 
 class _Player extends Fake implements Player {
   @override

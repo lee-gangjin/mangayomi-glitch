@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
-import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/modules/reader_common/reader_motion_glitch.dart';
+import 'package:mangayomi/services/page_turn_glitch.dart';
 
 void main() {
   tearDown(() => PageTurnGlitch.skipLtr = false);

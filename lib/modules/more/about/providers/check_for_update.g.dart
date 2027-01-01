@@ -116,4 +116,4 @@ final class CheckForUpdateProvider
   }
 }
 
-String _$checkForUpdateHash() => r'7134bb3c6ac01bc16fecf975195a5231d57c6148';
+String _$checkForUpdateHash() => r'3baf9a49503a73ec72b64606423fbaad53006b91';

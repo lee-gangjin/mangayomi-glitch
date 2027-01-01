@@ -6,11 +6,11 @@ import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/upscale/model_catalog_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/model_store_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
-import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
+import 'package:mangayomi/services/upscale/model_catalog_glitch.dart';
+import 'package:mangayomi/services/upscale/model_store_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/providers/neural_engine_glitch.dart';
 
 class _NeuralEnabled extends NeuralEngineNotifierGlitch {
   @override

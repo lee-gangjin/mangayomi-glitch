@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_client_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_context_glitch.dart';
 
 import 'serve_glitch.dart';
 

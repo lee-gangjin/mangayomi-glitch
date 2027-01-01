@@ -1,5 +1,3 @@
-import 'package:mangayomi/glitch/eval/javascript/preferences_glitch.dart'; // GLITCH
-
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/extension_preferences_service.dart';
@@ -12,8 +10,6 @@ class JsPreferences {
   void init() {
     runtime.onMessage('get', (dynamic args) {
       return getPreferenceValueGlitch(source!, args[0]); // GLITCH
-      // ignore: dead_code
-      return getPreferenceValue(source!.id!, args[0], source: source);
     });
     runtime.onMessage('getString', (dynamic args) {
       return getSourcePreferenceStringValue(source!.id!, args[0], args[1]);
@@ -44,5 +40,13 @@ class SharedPreferences {
     }
 }
 ''');
+  }
+}
+
+dynamic getPreferenceValueGlitch(Source source, String key) {
+  try {
+    return getPreferenceValue(source.id!, key, source: source);
+  } on String catch (message) {
+    throw StateError('$message: $key');
   }
 }

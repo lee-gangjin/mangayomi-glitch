@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/upscale/npu_prepare_glitch.dart';
+import 'package:mangayomi/services/upscale/npu_prepare_glitch.dart';
 
 void main() {
   late Directory root;

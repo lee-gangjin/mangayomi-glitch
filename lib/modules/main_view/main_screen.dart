@@ -1,7 +1,7 @@
-import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/main_view/tv_back_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/main_view/menu_always_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/main_view/tv_back_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/duo_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/live_sync/runtime_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';

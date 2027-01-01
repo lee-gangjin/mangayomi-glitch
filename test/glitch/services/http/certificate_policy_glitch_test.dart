@@ -4,10 +4,10 @@ import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
-import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart';
+import 'package:mangayomi/services/http/certificate_policy_glitch.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

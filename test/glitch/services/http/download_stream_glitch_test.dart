@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/download_stream_glitch.dart';
+import 'package:mangayomi/services/http/download_stream_glitch.dart';
 
 void main() {
   late Directory dir;

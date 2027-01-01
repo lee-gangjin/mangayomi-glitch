@@ -22,7 +22,7 @@ SKIP = re.compile(r'libQnn(Gpu|Dsp.*|HtpV6[68].*)\.so|libonnxruntime4j_jni\.so')
 
 
 def pin(name):
-    source = (ROOT / 'lib/glitch/services/upscale/npu_prepare_glitch.dart').read_text()
+    source = (ROOT / 'lib/services/upscale/npu_prepare_glitch.dart').read_text()
     return re.search(r"const " + name + r" =\s*'?([^';]+)'?;", source).group(1)
 
 

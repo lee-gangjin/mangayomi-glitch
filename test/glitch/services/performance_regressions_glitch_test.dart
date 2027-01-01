@@ -2,7 +2,7 @@ import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/history_repository.dart';
 import 'package:mangayomi/modules/history/providers/isar_providers.dart';
 import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
-import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
+import 'package:mangayomi/services/live_sync/apply_glitch.dart';
 import 'package:mangayomi/models/track.dart';
 
 import 'dart:io';
@@ -16,15 +16,15 @@ import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/codec_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/update.dart';
-import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
+import 'package:mangayomi/models/sync_chapter_alias_glitch.dart';
 
 void main() {
   late Isar db;

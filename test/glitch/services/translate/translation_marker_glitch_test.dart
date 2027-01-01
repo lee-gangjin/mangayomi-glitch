@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
+import 'package:mangayomi/repositories/page_translation_cache_glitch.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
+import 'package:mangayomi/services/translate/download_translate_glitch.dart';
 
 void main() {
   test(

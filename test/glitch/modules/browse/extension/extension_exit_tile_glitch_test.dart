@@ -4,16 +4,16 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/glitch/modules/browse/extension/extension_exit_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/browse/extension/extension_reading_tile_glitch.dart';
-import 'package:mangayomi/glitch/services/extension_reading_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/modules/browse/extension/extension_exit_tile_glitch.dart';
+import 'package:mangayomi/modules/browse/extension/extension_reading_tile_glitch.dart';
+import 'package:mangayomi/services/extension_reading_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 
 import '../../../services/upscale/fake_assistant_token_glitch.dart';
 
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_tunnels_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/wireguard_tunnel_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_tunnels_glitch.dart';
+import 'package:mangayomi/services/wireguard/wireguard_tunnel_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/models/manga.dart';

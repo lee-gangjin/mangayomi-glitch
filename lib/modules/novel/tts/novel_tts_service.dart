@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/novel/tts/flutter_tts_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/novel/tts/flutter_tts_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:html/dom.dart' as dom;
-part '../../../glitch/modules/novel/tts/novel_page_tts_glitch.dart'; // GLITCH
+part 'novel_page_tts_glitch.dart'; // GLITCH
 
 enum TtsState { stopped, playing, paused }
 

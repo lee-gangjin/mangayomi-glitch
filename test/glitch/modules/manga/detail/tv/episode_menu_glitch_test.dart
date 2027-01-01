@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_menu_glitch.dart';
+import 'package:mangayomi/modules/manga/detail/tv/episode_menu_glitch.dart';
 
 void main() {
   KeyEvent down(LogicalKeyboardKey k) => KeyDownEvent(

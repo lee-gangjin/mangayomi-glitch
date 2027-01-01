@@ -6,14 +6,17 @@ import 'package:mangayomi/repositories/source_preference_repository.dart';
 import 'package:mangayomi/services/extension_preferences_service.dart';
 
 import 'package:crypto/crypto.dart';
-import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/installed_extensions_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/extension_preferences_glitch.dart';
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
+import 'package:mangayomi/eval/mihon/source_glitch.dart';
+import 'package:mangayomi/services/live_sync/installed_extensions_glitch.dart';
+import 'package:mangayomi/services/live_sync/extension_preferences_glitch.dart';
+import 'package:mangayomi/services/extension_repositories_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_glitch.dart';
 
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -22,19 +25,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/services/library_update_concurrency_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
+import 'package:mangayomi/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_cookies_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_secrets_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_devices_glitch.dart';
+import 'package:mangayomi/services/live_sync/runtime_glitch.dart';
+import 'package:mangayomi/services/live_sync/settings_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/download.dart';
@@ -54,6 +59,9 @@ const _secret = 'sk-compat-SECRET-1234';
 class _Server {
   _Server({this.readerSettings = false, this.devices = false});
   final bool devices;
+  bool stateKnown = false;
+  final knownBodies = <Map<String, dynamic>>[];
+  int unchangedStates = 0;
   bool offline = false;
   int encryptedRequests = 0;
   final vault = <String, dynamic>{
@@ -69,6 +77,7 @@ class _Server {
   final bool readerSettings;
   final url = 'http://127.0.0.1:9';
   final states = <String, Map<String, dynamic>>{};
+  bool allSettings = false;
   bool repositories = false;
   bool extensions = false;
   bool preferences = false;
@@ -102,7 +111,32 @@ class _Server {
     };
   }
 
+  final requests = <String, int>{};
+  int sentBytes = 0, receivedBytes = 0;
+  Duration latency = Duration.zero;
+  int requestMicros = 0;
   late final client = MockClient((request) async {
+    final watch = Stopwatch()..start();
+    final path = request.url.path.split('/').last;
+    requests.update(path, (n) => n + 1, ifAbsent: () => 1);
+    sentBytes += request.bodyBytes.length;
+    if (latency != Duration.zero) await Future<void>.delayed(latency);
+    final response = await _respond(request);
+    receivedBytes += response.bodyBytes.length;
+    requestMicros += watch.elapsedMicroseconds;
+    return response;
+  });
+
+  void measure(String phase, Stopwatch watch) {
+    debugPrintSynchronously(
+      'SETTINGS_METRIC ${jsonEncode({'phase': phase, 'requests': requests, 'sent_bytes': sentBytes, 'received_bytes': receivedBytes, 'elapsed_ms': watch.elapsedMilliseconds, 'request_ms': requestMicros / 1000})}',
+    );
+    requests.clear();
+    sentBytes = receivedBytes = requestMicros = 0;
+    watch.reset();
+  }
+
+  Future<http.Response> _respond(http.Request request) async {
     final path = request.url.path.split('/').last;
     if (request.url.path.contains('/e2ee-fresh/')) encryptedRequests++;
     if (path == 'account') return http.Response('{}', 200);
@@ -114,10 +148,16 @@ class _Server {
           'capabilities': [
             'sync_v3',
             'accounts',
+            if (stateKnown) 'e2ee_state_known_v1',
             if (repositories || extensions || preferences) 'settings_groups',
             if (preferences) 'extension_preferences',
             if (extensions) ...['glitch_settings_2', 'extension_versions'],
             'client_settings',
+            if (allSettings) ...[
+              'settings_groups',
+              'extended_settings',
+              'glitch_settings_2',
+            ],
             if (devices) ...[e2eeSasGlitch, e2eeVaultDomainGlitch],
             if (readerSettings) ...[
               'page_translate',
@@ -131,6 +171,30 @@ class _Server {
     }
     if (devices && path == 'state') {
       if (offline) return http.Response('{}', 503);
+      final body = Map<String, dynamic>.from(jsonDecode(request.body));
+      knownBodies.add(body);
+      if (stateKnown && body['known'] is Map && vault['generation'] != 0) {
+        final known = body['known'] as Map;
+        if (known['generation'] == vault['generation'] &&
+            known['version'] == vault['version'] &&
+            known['hash'] == E2eeSnapshotGlitch(vault).knownHash) {
+          unchangedStates++;
+          return http.Response(
+            jsonEncode({
+              for (final key in [
+                'domain',
+                'generation',
+                'version',
+                'requests',
+                'approvals',
+              ])
+                key: vault[key],
+              'unchanged': true,
+            }),
+            200,
+          );
+        }
+      }
       return http.Response(
         jsonEncode({
           ...vault,
@@ -216,7 +280,7 @@ class _Server {
       }),
       200,
     );
-  });
+  }
 }
 
 class _Device {
@@ -388,6 +452,243 @@ class _Device {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('settings startup, incremental, unchanged, reconnect and queued adoption metrics', () async {
+    await Isar.initializeIsarCore(download: true);
+    final overrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = overrides);
+    final root = Directory.systemTemp.createTempSync('live_menu_metrics');
+    final server = _Server()
+      ..repositories = true
+      ..latency = const Duration(milliseconds: 20);
+    final a = _Device('metrics', root, server);
+    await a.open();
+    addTearDown(() async {
+      await a.close();
+      await a.db.close(deleteFromDisk: true);
+      E2eeSecretsGlitch.reset();
+      root.deleteSync(recursive: true);
+      for (final channel in [
+        'plugins.flutter.io/path_provider',
+        'plugins.it_nomads.com/flutter_secure_storage',
+      ]) {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(MethodChannel(channel), null);
+      }
+    });
+    final watch = Stopwatch()..start();
+    var runtime = await a.use();
+    await a.waitFor(() => server.sent.isNotEmpty, 'initial settings push');
+    await a.settle();
+    server.measure('initial', watch);
+    await a.container!
+        .read(libraryUpdateConfigGlitchProvider.notifier)
+        .updateValues(hideToast: true);
+    runtime.wake(immediate: true);
+    await a.waitFor(
+      () => server.value('client.library_update_hide_toast') == true,
+      'incremental push',
+    );
+    await a.settle();
+    server.measure('incremental', watch);
+    runtime.wake(immediate: true);
+    await a.settle();
+    expect(server.requests['push'] ?? 0, 0);
+    server.measure('unchanged', watch);
+    await a.close();
+    runtime = await a.use();
+    await a.settle();
+    expect(server.requests['push'] ?? 0, 0);
+    server.measure('reconnect', watch);
+    await a.close();
+    a
+        .file('glitch_live_sync_settings.json')
+        .writeAsStringSync(
+          jsonEncode({
+            'version': 2,
+            'disabled': [
+              'sni_fragmentation',
+              'ignore_certificate_errors',
+              'library_update',
+              'reader_keys',
+            ],
+          }),
+        );
+    a.db.writeTxnSync(() {
+      a.journal.records.putSync(
+        a.journal.row('control', 'setting_starts', {
+          'sni_fragmentation': true,
+          'ignore_certificate_errors': true,
+          'library_update': true,
+          'reader_keys': true,
+        }),
+      );
+    });
+    runtime = await a.use();
+    await a.waitFor(
+      () => runtime.settingStartsGlitch.value.isEmpty,
+      'queued settings enabled',
+    );
+    await a.settle();
+    server.measure('queued_adoption', watch);
+  });
+
+  for (final legacy in [true, false]) {
+    test(
+      'pending parent adoption respects selection format legacy=$legacy',
+      () async {
+        final overrides = HttpOverrides.current;
+        HttpOverrides.global = null;
+        await Isar.initializeIsarCore(download: true);
+        final root = Directory.systemTemp.createTempSync('live_menu_upgrade');
+        final server = _Server()..allSettings = true;
+        final a = _Device('upgrade', root, server);
+        await a.open();
+        addTearDown(() async {
+          await a.close();
+          await a.db.close(deleteFromDisk: true);
+          E2eeSecretsGlitch.reset();
+          root.deleteSync(recursive: true);
+          HttpOverrides.global = overrides;
+          for (final channel in [
+            'plugins.flutter.io/path_provider',
+            'plugins.it_nomads.com/flutter_secure_storage',
+          ]) {
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                .setMockMethodCallHandler(MethodChannel(channel), null);
+          }
+        });
+        a
+            .file('glitch_live_sync_settings.json')
+            .writeAsStringSync(
+              jsonEncode({
+                if (!legacy) 'version': 2,
+                'disabled': ['general_settings', 'network_settings'],
+              }),
+            );
+        a.db.writeTxnSync(
+          () => a.journal.records.putSync(
+            a.journal.row('control', 'setting_starts', {
+              'general_settings': false,
+            }),
+          ),
+        );
+        final runtime = await a.use();
+        await a.waitFor(
+          () => runtime.settingStartsGlitch.value.isEmpty,
+          'pending parent',
+        );
+        await a.settle();
+        final selected = await a.container!.read(
+          liveSyncSettingsProviderGlitch.future,
+        );
+        expect(selected, contains('general_settings'));
+        expect(selected.contains('network_settings'), legacy);
+        await a.close();
+        await a.use();
+        await a.settle();
+        expect(
+          (await a.container!.read(liveSyncSettingsProviderGlitch.future))
+              .contains('network_settings'),
+          legacy,
+        );
+      },
+    );
+  }
+
+  test('split switches gate sending and receiving independently', () async {
+    final overrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    await Isar.initializeIsarCore(download: true);
+    final root = Directory.systemTemp.createTempSync('live_menu_selection');
+    final server = _Server()..allSettings = true;
+    final a = _Device('selection', root, server);
+    await a.open();
+    final incoming = <String, dynamic>{
+      'general.userAgent': 'peer-agent',
+      'general.autoLibraryUpdateInterval': 24,
+      'appearance.useFloatingNavigationBar': true,
+      'library.showUpdatesBadge': false,
+      'general.hideNotificationContent': true,
+      'general.clearChapterCacheOnAppLaunch': true,
+      'general.checkForAppUpdates': false,
+      'general.updateProgressAfterReading': false,
+    };
+    final groups = incoming.keys.map(liveSyncSettingGroupGlitch).toSet();
+    a
+        .file('glitch_live_sync_settings.json')
+        .writeAsStringSync(
+          jsonEncode({'version': 2, 'disabled': groups.toList()}),
+        );
+    for (final entry in incoming.entries) {
+      server.set(
+        {'kind': 'settings', 'url': 'glitch'},
+        'preference.${entry.key}',
+        entry.value,
+      );
+    }
+    addTearDown(() async {
+      await a.close();
+      await a.db.close(deleteFromDisk: true);
+      E2eeSecretsGlitch.reset();
+      root.deleteSync(recursive: true);
+      HttpOverrides.global = overrides;
+      for (final channel in [
+        'plugins.flutter.io/path_provider',
+        'plugins.it_nomads.com/flutter_secure_storage',
+      ]) {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(MethodChannel(channel), null);
+      }
+    });
+    final defaults = liveSyncAppSettingsGlitch(a.db.settings.getSync(227)!);
+    final runtime = await a.use();
+    await a.settle();
+    for (final key in incoming.keys) {
+      expect(
+        liveSyncAppSettingsGlitch(a.db.settings.getSync(227)!)[key],
+        defaults[key],
+        reason: key,
+      );
+    }
+    expect(
+      server.sent.where(
+        (m) => incoming.containsKey(
+          (m['field'] as String).substring('preference.'.length),
+        ),
+      ),
+      isEmpty,
+    );
+    for (final entry in incoming.entries) {
+      final group = liveSyncSettingGroupGlitch(entry.key);
+      await runtime.enableSetting(group, preferServer: true);
+      await a.settle();
+      expect(
+        liveSyncAppSettingsGlitch(a.db.settings.getSync(227)!)[entry.key],
+        entry.value,
+        reason: entry.key,
+      );
+      groups.remove(group);
+      final selection = a.container!
+          .read(liveSyncSettingsProviderGlitch)
+          .requireValue;
+      expect(selection.intersection(groups), isEmpty);
+      a.db.writeTxnSync(() {
+        final settings = a.db.settings.getSync(227)!;
+        applyLiveSyncAppSettingsGlitch(settings, {
+          entry.key: defaults[entry.key],
+        });
+        settingsRepository.putSyncIn(a.db, settings);
+      });
+      runtime.wake(immediate: true);
+      await a.waitFor(
+        () => server.value(entry.key) == defaults[entry.key],
+        'selected change ${entry.key}',
+      );
+      await a.settle();
+    }
+  });
 
   test(
     'installed extensions survive a missing repository and a restart',
@@ -1117,7 +1418,7 @@ void main() {
       HttpOverrides.global = null;
       await Isar.initializeIsarCore(download: true);
       final root = Directory.systemTemp.createTempSync('live_ai_api');
-      final server = _Server(devices: true);
+      final server = _Server(devices: true)..stateKnown = true;
       final a = _Device('a', root, server), b = _Device('b', root, server);
       addTearDown(() async {
         await a.close();
@@ -1289,6 +1590,15 @@ void main() {
       expect(jsonEncode(server.vault), isNot(contains(_secret)));
       expect(archive.migrated, isTrue);
       expect(previous.getSync('control', 'migrated'), isNotNull);
+      final unchangedBefore = server.unchangedStates;
+      await vault.sync();
+      expect(server.unchangedStates, greaterThan(unchangedBefore));
+      expect(
+        server.knownBodies.last['known']['hash'],
+        E2eeSnapshotGlitch(server.vault).knownHash,
+      );
+      expect(jsonEncode(server.knownBodies), isNot(contains(_secret)));
+
       await a.settle();
       await a.container!
           .read(liveSyncSettingsProviderGlitch.notifier)

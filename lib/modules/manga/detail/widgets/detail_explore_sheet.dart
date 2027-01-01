@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/detail_visibility.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';

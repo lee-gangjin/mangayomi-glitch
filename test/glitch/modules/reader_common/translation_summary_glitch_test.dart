@@ -4,12 +4,12 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/chapter.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/glitch/modules/reader_common/translation_summary_glitch.dart';
+import 'package:mangayomi/modules/reader_common/translation_summary_glitch.dart';
 
 class _FailedPaths extends PathProviderPlatform {
   @override

@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/video_enhance_tiles_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

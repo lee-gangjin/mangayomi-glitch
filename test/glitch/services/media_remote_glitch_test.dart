@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/media_remote_glitch.dart';
+import 'package:mangayomi/services/media_remote_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

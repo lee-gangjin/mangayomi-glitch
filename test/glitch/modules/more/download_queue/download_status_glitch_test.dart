@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/download_queue/download_status_glitch.dart';
+import 'package:mangayomi/modules/more/download_queue/download_status_glitch.dart';
 import 'package:mangayomi/models/download.dart';
 
 void main() {

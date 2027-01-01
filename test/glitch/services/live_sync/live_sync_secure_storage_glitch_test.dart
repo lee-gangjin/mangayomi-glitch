@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_secrets_glitch.dart';
 import 'package:mangayomi/services/secure_storage.dart';
 
 void main() {

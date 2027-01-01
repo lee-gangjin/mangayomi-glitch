@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
 
 void main() {
   test(
     'anime instructions use the AI API group with bounded plain settings',
     () {
-      expect(liveSyncSettingGroupGlitch('client.anime_instructions'), 'ai_api');
+      expect(liveSyncSettingGroupGlitch('client.anime_instructions'), 'ai_models');
       for (final text in ['', 'anime rules', 'a' * 16384]) {
         expect(
           validLiveSyncSettingGlitch('client.anime_instructions', text),

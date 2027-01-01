@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/desktop_update_glitch.dart';
-import 'package:mangayomi/glitch/services/linux_update_glitch.dart';
+import 'package:mangayomi/services/desktop_update_glitch.dart';
+import 'package:mangayomi/services/linux_update_glitch.dart';
 
 void main() {
   test('Linux metadata requires exact version, architecture, origin and hash', () {

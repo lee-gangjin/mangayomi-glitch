@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/extensions_backup_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/live_sync/backup_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/data_and_storage/providers/extensions_backup_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/live_sync/backup_glitch.dart'; // GLITCH
 import 'dart:io';
 import 'dart:isolate';
 

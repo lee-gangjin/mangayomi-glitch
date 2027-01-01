@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/eval/mihon/drawing_glitch.dart';
-import 'package:mangayomi/glitch/eval/mihon/text_page_glitch.dart';
+import 'package:mangayomi/eval/mihon/drawing_glitch.dart';
+import 'package:mangayomi/eval/mihon/text_page_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

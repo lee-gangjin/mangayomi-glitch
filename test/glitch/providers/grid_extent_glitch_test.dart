@@ -1,6 +1,6 @@
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart';
+import 'package:mangayomi/providers/grid_extent_glitch.dart';
 import 'package:mangayomi/modules/widgets/gridview_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';

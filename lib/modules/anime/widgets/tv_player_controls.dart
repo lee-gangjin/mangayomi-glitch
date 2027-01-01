@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/anime/widgets/tv_seek_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/widgets/tv_seek_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';

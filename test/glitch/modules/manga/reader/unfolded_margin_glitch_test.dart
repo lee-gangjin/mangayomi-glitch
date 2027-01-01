@@ -4,8 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart';
-import 'package:mangayomi/glitch/utils/duo_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/unfolded_margin_glitch.dart';
+import 'package:mangayomi/utils/duo_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';

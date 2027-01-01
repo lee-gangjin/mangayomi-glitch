@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/manga/download/tv_download_menu_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/download/tv_download_menu_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/models/chapter.dart';

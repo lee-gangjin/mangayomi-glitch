@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'serve_glitch.dart';
 
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_client_glitch.dart';
 
 void main() {
   test('sequential requests reuse one connection', () async {

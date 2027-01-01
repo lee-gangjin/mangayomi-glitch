@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/eval/model/m_chapter.dart';
-import 'package:mangayomi/glitch/models/source_read_progress_glitch.dart';
+import 'package:mangayomi/models/source_read_progress_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 
 void main() {

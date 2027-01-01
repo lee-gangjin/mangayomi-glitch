@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/chapter_number_notice_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/source_read_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/chapter_number_notice_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/missing_chapters_label.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/chapter_selection_reset_scope.dart';

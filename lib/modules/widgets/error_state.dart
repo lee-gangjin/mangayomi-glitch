@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/wireguard/exit_error_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_error_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/platform_utils.dart';

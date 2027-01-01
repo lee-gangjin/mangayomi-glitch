@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/utils/extensions/download_leftovers_glitch.dart';
+import 'package:mangayomi/utils/extensions/download_leftovers_glitch.dart';
 
 void main() {
   test('the receipt, partial file, resume meta and subtitles of an episode '

@@ -1,5 +1,5 @@
 // GLITCH
-import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart';
+import 'package:mangayomi/modules/anime/subtitle_translation_player_glitch.dart';
 /// This file is a part of media_kit (https://github.com/media-kit/media-kit).
 ///
 /// Copyright © 2021 & onwards, Hitesh Kumar Saini <saini123hitesh@gmail.com>.

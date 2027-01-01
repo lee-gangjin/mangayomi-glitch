@@ -9,9 +9,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:mangayomi/utils/extension_request.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/translate_prefetch_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/translate_status_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 
 class _Paths extends PathProviderPlatform {

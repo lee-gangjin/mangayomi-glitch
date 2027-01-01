@@ -4,7 +4,7 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/glitch/modules/more/settings/track/track_glitch.dart';
+import 'package:mangayomi/modules/more/settings/track/track_glitch.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/repositories/track_repository.dart';

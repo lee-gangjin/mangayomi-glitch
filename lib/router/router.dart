@@ -1,21 +1,20 @@
 // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/model_settings_glitch.dart';
-import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/main_view/duo_chrome_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/exit_sources_screen_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/wireguard_screen_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/webview/webview_exit_gate_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/router/shell_hero_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/custom_fonts_screen_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/router/route_extra_codec_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/model_settings_glitch.dart';
+import 'package:mangayomi/modules/main_view/menu_always_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/main_view/duo_chrome_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/exit_sources_screen_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/wireguard_screen_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/webview/webview_exit_gate_glitch.dart'; // GLITCH
+import 'package:mangayomi/router/shell_hero_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/custom_fonts_screen_glitch.dart'; // GLITCH
+import 'package:mangayomi/router/route_extra_codec_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/library/providers/isar_providers.dart' show libraryActivityGlitchProvider; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/assistant_screen_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/ai_api_screen_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/live_sync_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/novel/novel_route_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/reader_common/back_dead_zone_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/downloaded_works_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/assistant_screen_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/ai_api_screen_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/live_sync_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/novel/novel_route_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/back_dead_zone_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/downloaded_works_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/more/settings/keyboard_shortcuts/keyboard_shortcuts_screen.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:bot_toast/bot_toast.dart';

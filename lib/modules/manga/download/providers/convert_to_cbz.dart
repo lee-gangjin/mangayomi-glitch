@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/download_manager/download_receipt_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 

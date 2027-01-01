@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/http/linux_webview_sandbox_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/linux_webview_sandbox_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 

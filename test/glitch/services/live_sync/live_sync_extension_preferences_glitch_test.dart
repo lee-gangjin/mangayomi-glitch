@@ -1,8 +1,11 @@
+import 'package:mangayomi/eval/javascript/service.dart';
+import 'package:mangayomi/repositories/db.dart' as app;
+
 import 'dart:io';
 import 'dart:convert';
 
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
@@ -10,7 +13,7 @@ import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/glitch/services/live_sync/extension_preferences_glitch.dart';
+import 'package:mangayomi/services/live_sync/extension_preferences_glitch.dart';
 
 void main() {
   test(
@@ -37,6 +40,82 @@ void main() {
       expect(p.listPreference!.valueIndex, 1);
     },
   );
+  test('settings arriving before installation survive restart and reach the JS engine', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await Isar.initializeIsarCore(download: false);
+    final root = Directory.systemTemp.createTempSync('live_sync_engine');
+    final schemas = [
+      SourceSchema,
+      SourcePreferenceSchema,
+      SourcePreferenceStringValueSchema,
+      LiveSyncRecordGlitchSchema,
+    ];
+    var db = await Isar.open(schemas, directory: root.path, name: 'engine');
+    addTearDown(() async {
+      await db.close(deleteFromDisk: true);
+      root.deleteSync(recursive: true);
+    });
+    final source =
+        Source(
+            id: 891,
+            name: 'Synthetic',
+            lang: 'ko',
+            isAdded: true,
+            repo: Repo(jsonUrl: 'https://synthetic.invalid/index.json'),
+          )
+          ..sourceCodeLanguage = SourceCodeLanguage.javascript
+          ..sourceCode = '''
+      class DefaultExtension extends MProvider {
+        getSourcePreferences() { return [{key:"quality", listPreference:{title:"Quality", entries:["Low","High"], entryValues:["low","high"], valueIndex:0}}]; }
+        getHeaders() { return {"x-choice":new SharedPreferences().get("quality")}; }
+      }
+      ''';
+    final identity = extensionPreferenceSourceGlitch(source);
+    final key = extensionPreferenceKeyGlitch(identity, 'quality');
+    var journal = LiveSyncJournalGlitch(db, 'synthetic');
+    db.writeTxnSync(
+      () => applyDeferredExtensionPreferencesGlitch(journal, {
+        key: {
+          'source': identity,
+          'key': 'quality',
+          'type': 'list',
+          'value': 'high',
+        },
+      }),
+    );
+    expect(journal.getSync('control', 'extension_preferences'), isNotNull);
+    await db.close();
+    db = await Isar.open(schemas, directory: root.path, name: 'engine');
+    app.isar = db;
+    journal = LiveSyncJournalGlitch(db, 'synthetic');
+    expect(journal.getSync('control', 'extension_preferences'), isNotNull);
+    db.writeTxnSync(() => db.sources.putSync(source));
+    var engine = JsExtensionService(source);
+    try {
+      final definitions = engine.getSourcePreferences();
+      db.writeTxnSync(() {
+        db.sourcePreferences.putAllSync(definitions);
+        expect(applyDeferredExtensionPreferencesGlitch(journal, {}), {
+          source.id,
+        });
+      });
+      expect(engine.getHeaders(), {'x-choice': 'high'});
+      expect(journal.getSync('control', 'extension_preferences'), isNull);
+    } finally {
+      engine.dispose();
+    }
+    await db.close();
+    db = await Isar.open(schemas, directory: root.path, name: 'engine');
+    app.isar = db;
+    engine = JsExtensionService(db.sources.getSync(source.id!)!);
+    try {
+      expect(engine.getHeaders(), {'x-choice': 'high'});
+    } finally {
+      engine.dispose();
+    }
+    await Future<void>.delayed(Duration.zero);
+  });
+
   test('registered values round trip and isolate repositories', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final overrides = HttpOverrides.current;

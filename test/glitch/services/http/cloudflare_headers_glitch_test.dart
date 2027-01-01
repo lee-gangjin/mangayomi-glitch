@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
+import 'package:mangayomi/services/http/cloudflare_headers_glitch.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/constant.dart';
 

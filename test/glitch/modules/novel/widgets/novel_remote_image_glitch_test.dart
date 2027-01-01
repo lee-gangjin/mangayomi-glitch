@@ -5,7 +5,7 @@ import '../../../utils/thumbnail_provider_glitch_test.dart' show png, decoded;
 import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as parser;
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_remote_image_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

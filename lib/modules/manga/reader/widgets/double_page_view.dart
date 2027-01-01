@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/modules/manga/reader/double_page_zoom_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:mangayomi/modules/manga/reader/image_view_vertical.dart';
@@ -127,7 +126,7 @@ class _DoublePageViewState extends State<DoublePageView>
     ScaleEndDetails details,
     PhotoViewControllerValue controllerValue,
   ) {
-    if (controllerValue.doublePageScaleGlitch < 1) { // GLITCH
+    if ((controllerValue.scale ?? 1.0) < 1) { // GLITCH
       _photoViewScaleStateController.reset();
     }
   }
@@ -164,7 +163,7 @@ class _DoublePageViewState extends State<DoublePageView>
       _zoomSubscription = _photoViewController.outputStateStream.listen((
         value,
       ) {
-        final isZoomed = value.doublePageScaleGlitch > 1.01; // GLITCH
+        final isZoomed = (value.scale ?? 1.0) > 1.01; // GLITCH
         widget.onZoomChanged?.call(isZoomed);
       });
 

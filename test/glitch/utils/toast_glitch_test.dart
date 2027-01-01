@@ -2,7 +2,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/router/router.dart';
-import 'package:mangayomi/glitch/utils/toast_glitch.dart';
+import 'package:mangayomi/utils/toast_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 void main() {

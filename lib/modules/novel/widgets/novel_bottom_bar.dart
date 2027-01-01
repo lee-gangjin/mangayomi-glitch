@@ -1,4 +1,4 @@
-import "package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
+import "package:mangayomi/modules/reader_common/reader_chapter_turn_glitch.dart"; // GLITCH
 
 import 'dart:math';
 

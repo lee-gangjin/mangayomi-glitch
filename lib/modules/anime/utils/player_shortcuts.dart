@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/providers/player_input_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/player_input_glitch.dart'; // GLITCH
 import 'package:flutter/widgets.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/modules/reader_common/key_bindings.dart';

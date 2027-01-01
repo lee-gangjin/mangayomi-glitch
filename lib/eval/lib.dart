@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart'; // GLITCH
 import 'dart:convert'; // GLITCH
 import 'package:mangayomi/eval/interface.dart';
 import 'package:mangayomi/models/source.dart';

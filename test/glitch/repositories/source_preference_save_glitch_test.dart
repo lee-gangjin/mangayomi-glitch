@@ -7,7 +7,7 @@ import 'package:mangayomi/eval/model/source_preference.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/repositories/db.dart';
 import 'package:mangayomi/repositories/source_preference_repository.dart';
-import 'package:mangayomi/glitch/eval/mihon/preference_values_glitch.dart';
+import 'package:mangayomi/eval/mihon/preference_values_glitch.dart';
 
 void main() {
   for (final language in [

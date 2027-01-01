@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/providers/browse_layout_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/repositories/source_size_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/browse_layout_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/source_size_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

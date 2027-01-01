@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/glitch/modules/anime/player_input_tiles_glitch.dart';
+import 'package:mangayomi/modules/anime/player_input_tiles_glitch.dart';
 
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/glitch/providers/player_input_glitch.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/mobile_seek_shortcuts_glitch.dart';
+import 'package:mangayomi/providers/player_input_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/mobile_seek_shortcuts_glitch.dart';
 import 'package:mangayomi/modules/reader_common/key_bindings.dart';
 import 'package:mangayomi/modules/anime/utils/player_shortcuts.dart';
 import 'package:mangayomi/l10n/generated/app_localizations_en.dart';

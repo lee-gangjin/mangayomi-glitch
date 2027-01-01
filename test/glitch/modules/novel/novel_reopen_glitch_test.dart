@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart';
+import 'package:mangayomi/providers/page_curl_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/modules/reader_common/widgets/page_transition_row_glitch.dart';
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -8,16 +8,16 @@ import 'dart:ui' as ui;
 import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:mangayomi/modules/novel/utils/novel_paginator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_route_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_route_glitch.dart';
 import 'package:mangayomi/models/source.dart';
-import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/services/live_sync/codec_glitch.dart';
 
 import 'package:mangayomi/modules/novel/widgets/novel_bottom_bar.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart';
 
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_chapter_boundary_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/apply_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_chapter_boundary_glitch.dart';
 
 import 'package:mangayomi/src/rust/api/epub.dart';
 
@@ -37,8 +37,8 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/novel/novel_reader_controller_provider.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_settings_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_settings_glitch.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,10 +1,10 @@
-import 'package:mangayomi/glitch/services/http/loopback_server_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/loopback_server_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/certificate_policy_glitch.dart'; // GLITCH
 import 'package:http/io_client.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/hls_owner_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/media_request_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/hls_owner_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/media_request_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/hls_key_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -12,7 +12,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-part '../../glitch/services/http/hls_input_glitch.dart'; // GLITCH
+part 'hls_input_glitch.dart'; // GLITCH
 
 enum HlsProxyResourceType { playlist, fmp4, transportStream, subtitle, key }
 

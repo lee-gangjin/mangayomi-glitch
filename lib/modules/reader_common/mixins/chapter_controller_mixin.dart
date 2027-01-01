@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/modules/reader_common/history_manga_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/app_exit_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/history_manga_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/app_exit_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';

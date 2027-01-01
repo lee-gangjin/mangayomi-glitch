@@ -6,8 +6,8 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/settings/ai_api_screen_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/modules/more/settings/ai_api_screen_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:material_ui/material_ui.dart';
 

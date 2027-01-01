@@ -6,13 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/diagnostics_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/unsynced_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/runtime_glitch.dart';
+import 'package:mangayomi/services/live_sync/diagnostics_glitch.dart';
+import 'package:mangayomi/services/live_sync/outbox_glitch.dart';
+import 'package:mangayomi/services/live_sync/unsynced_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 
 import 'offline_http_glitch.dart';
@@ -110,6 +110,7 @@ void main() {
     });
     final capabilities = ['sync_v3', 'accounts'];
     final paths = <String>[];
+    final snapshotRequests = <Map<String, dynamic>>[];
     final features = <String?>{};
     final sent = <Map<String, dynamic>>[];
     var poison = 0;
@@ -161,6 +162,9 @@ void main() {
               200,
             );
           case 'snapshot':
+            snapshotRequests.add(
+              jsonDecode(request.body) as Map<String, dynamic>,
+            );
             return http.Response(
               jsonEncode({
                 'cursor': 'cursor',
@@ -350,6 +354,29 @@ void main() {
     await run(() => sent.any((m) => m['entity']['url'] == 'manga/later'));
     expect(handshakes(), before + 1);
     expect(reasons(), ['invalid_field']);
+
+    // A replacement server may accept the cursor that triggered a snapshot.
+    // The saved snapshot must still finish before normal sync continues.
+    container.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    db.writeTxnSync(
+      () => journal.records.putSync(
+        journal.row('control', 'snapshot', {
+          'id': 'interrupted',
+          'protocol': 3,
+          'page': 'saved-page',
+        }),
+      ),
+    );
+    paths.clear();
+    snapshotRequests.clear();
+    container = create();
+    await run(() => paths.contains('pull'));
+    expect(snapshotRequests, [
+      {'page': 'saved-page'},
+    ]);
+    expect(journal.getSync('control', 'snapshot'), isNull);
+    expect(paths.indexOf('snapshot'), lessThan(paths.indexOf('pull')));
   });
 
   test('restore pause drops the unacknowledged batch with its rows', () async {

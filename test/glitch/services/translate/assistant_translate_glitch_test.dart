@@ -8,8 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'serve_glitch.dart';
 
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_translate_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 
 void main() {
   Future<HttpServer> serve(

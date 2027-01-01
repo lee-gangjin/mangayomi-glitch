@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_curl_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 const _size = Size(80, 60);

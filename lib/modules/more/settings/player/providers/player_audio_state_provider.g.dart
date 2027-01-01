@@ -201,7 +201,7 @@ final class VolumeBoostCapStateProvider
 }
 
 String _$volumeBoostCapStateHash() =>
-    r'be8a8ca12f14d70fac9c035f7d862ed213d17a27';
+    r'0ee4d696b16a7e0c422701d4ce25c0f27a65add0';
 
 abstract class _$VolumeBoostCapState extends $Notifier<int> {
   int build();
@@ -253,7 +253,7 @@ final class AudioDelayStateProvider
   }
 }
 
-String _$audioDelayStateHash() => r'b35dc7cfb7e1309216f5a2ccc27bbf26ef9a0e10';
+String _$audioDelayStateHash() => r'c93eec6746ae911479a1b1f096ef67c2616768b4';
 
 abstract class _$AudioDelayState extends $Notifier<int> {
   int build();

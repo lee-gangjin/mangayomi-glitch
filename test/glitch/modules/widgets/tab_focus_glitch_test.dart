@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/tab_focus_glitch.dart';
+import 'package:mangayomi/modules/widgets/tab_focus_glitch.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
 

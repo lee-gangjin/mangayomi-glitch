@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/models/download_plan_glitch.dart';
+import 'package:mangayomi/models/download_plan_glitch.dart';
 import 'package:mangayomi/models/page.dart';
-import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/services/download_manager/download_receipt_glitch.dart';
 
 void main() {
   test(

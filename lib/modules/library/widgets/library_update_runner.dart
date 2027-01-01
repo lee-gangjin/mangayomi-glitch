@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/library/widgets/library_update_toast_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/library/widgets/library_update_toast_glitch.dart'; // GLITCH
 import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

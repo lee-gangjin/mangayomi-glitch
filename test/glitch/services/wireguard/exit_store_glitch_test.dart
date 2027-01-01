@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_tunnels_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/wireguard_tunnel_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_tunnels_glitch.dart';
+import 'package:mangayomi/services/wireguard/wireguard_tunnel_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/video.dart';

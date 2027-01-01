@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/device_name_glitch.dart';
+import 'package:mangayomi/services/live_sync/device_name_glitch.dart';
 
 void main() {
   test(

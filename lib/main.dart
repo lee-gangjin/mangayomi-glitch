@@ -1,29 +1,30 @@
 import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/hls_owner_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/main_view/post_launch_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/sni_webview_proxy_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/wireguard/exit_tunnels_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/main_view/duo_chrome_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/app_exit_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/extension_reading_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/stretch_overscroll_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/download/providers/downloads_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/hls_owner_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/repository_labels_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/video_enhance_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/main_view/post_launch_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/grid_extent_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/sni_webview_proxy_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_tunnels_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/always_show_bars_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/duo_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/main_view/duo_chrome_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/chrome_options_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/app_exit_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/novel_translation_queue_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/translate/download_translate_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_reading_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/stretch_overscroll_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/download/providers/downloads_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart'; // GLITCH
 import 'package:mangayomi/services/reader/decoded_image_budget.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/back_key_up_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/text_field_focus_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/system_bars_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/back_key_up_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/text_field_focus_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/system_bars_glitch.dart'; // GLITCH
 import 'dart:async';
+import 'package:mangayomi/modules/widgets/gamepad_input.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -515,7 +516,7 @@ class _MyAppState extends ConsumerState<MyApp>
             ref.watch(appLockEnabledStateProvider) &&
             !ref.watch(appUnlockedStateProvider);
         return AppLayers(
-          app: withBackHandler,
+          app: GamepadInput(router: router, child: withBackHandler),
           covers: [
             if (locked) const AppLockScreen(key: ValueKey(AppLockScreen)),
             // Above the lock screen, because a measurement is not worth

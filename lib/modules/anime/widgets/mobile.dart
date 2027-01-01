@@ -1,7 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
-import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/player_chrome_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/duo_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/always_show_bars_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/player_chrome_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:flutter/services.dart';

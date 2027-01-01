@@ -1,12 +1,12 @@
 import 'dart:io';
 // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/skip_chapter_page_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/back_dead_zone_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/system_bars_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/unfolded_margin_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/skip_chapter_page_tile_glitch.dart';
+import 'package:mangayomi/modules/reader_common/back_dead_zone_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart';
+import 'package:mangayomi/modules/more/settings/system_bars_tile_glitch.dart';
+import 'package:mangayomi/modules/reader_common/widgets/page_transition_row_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/widgets/tap_layout_row_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/more/settings/reader/reader_switches.dart';

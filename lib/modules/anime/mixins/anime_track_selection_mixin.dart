@@ -1,10 +1,10 @@
-import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_startup_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/playback_network_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/subtitle_startup_glitch.dart'; // GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart'; // GLITCH
 import 'package:mangayomi/eval/model/m_bridge.dart' show botToast; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_sync_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/subtitle_sync_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/subtitle_tracks_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -18,7 +18,7 @@ import 'package:mangayomi/modules/anime/utils/video_prefs.dart';
 import 'package:mangayomi/modules/anime/widgets/tv_player_pills.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:media_kit/media_kit.dart';
-part '../../../glitch/modules/anime/mixins/anime_track_selection_glitch.dart'; // GLITCH
+part 'anime_track_selection_glitch.dart'; // GLITCH
 
 /// Manages audio and subtitle track resolution, language preference matching,
 /// libmpv active track synchronization, audio decoder fallback recovery,

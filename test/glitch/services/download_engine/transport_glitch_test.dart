@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
-import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
-import 'package:mangayomi/glitch/models/download_job_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/download/share_download_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/downloaded_video_glitch.dart';
+import 'package:mangayomi/services/download_engine/fetch_glitch.dart';
+import 'package:mangayomi/models/download_job_glitch.dart';
+import 'package:mangayomi/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/modules/manga/download/share_download_glitch.dart';
+import 'package:mangayomi/services/download_manager/downloaded_video_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 
 void main() {

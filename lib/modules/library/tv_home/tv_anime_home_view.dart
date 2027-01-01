@@ -1,5 +1,5 @@
 import 'package:mangayomi/modules/library/widgets/continue_shelf.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/main_view/tv_back_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/main_view/tv_back_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter/services.dart';

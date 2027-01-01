@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/widgets/navigation_bottom_space_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/navigation_bottom_space_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/cached_network.dart'; // GLITCH
 import 'dart:async';
 

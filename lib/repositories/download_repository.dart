@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/repositories/download_repository_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart';
 import 'dart:async';
 
 import 'package:isar_community/isar.dart';
@@ -123,7 +123,35 @@ class DownloadRepository {
     () => isar.writeTxnSync(() => isar.downloads.deleteSync(id)),
   );
 
-  Future<void> deleteAll(List<int> ids) => deleteDownloadsGlitch(ids); // GLITCH
+  Future<void> deleteAll(List<int> ids) => dbWriteQueue.run(() async {
+    final novels = <(int, int)>[];
+    for (var start = 0; start < ids.length; start += 512) {
+      final end = start + 512 < ids.length ? start + 512 : ids.length;
+      final batch = ids.sublist(start, end);
+      final entries = isar.downloads.getAllSync(batch);
+      final chapters = isar.chapters.getAllSync([
+        for (var i = 0; i < batch.length; i++)
+          if (entries[i] != null) batch[i],
+      ]).whereType<Chapter>();
+      final parents = isar.mangas.getAllSync({
+        for (final chapter in chapters)
+          if (chapter.mangaId != null) chapter.mangaId!,
+      }.toList());
+      final novelIds = {
+        for (final parent in parents)
+          if (parent?.itemType == ItemType.novel) parent!.id,
+      };
+      for (final chapter in chapters) {
+        if (novelIds.contains(chapter.mangaId)) {
+          novels.add((chapter.mangaId!, chapter.id!));
+        }
+      }
+    }
+    isar.writeTxnSync(() => isar.downloads.deleteAllSync(ids));
+    for (final (mangaId, chapterId) in novels) {
+      await novelTranslationStoreGlitch.removeChapter(mangaId, chapterId);
+    }
+  });
 
   // Escape hatch for download-rooted read transactions too specific to name.
   Future<T> transaction<T>(T Function() body) =>

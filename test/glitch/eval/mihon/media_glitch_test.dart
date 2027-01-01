@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/eval/mihon/media_glitch.dart';
+import 'package:mangayomi/eval/mihon/media_glitch.dart';
 
 void main() {
   test('old temporary page URLs do not survive a cache refresh', () {

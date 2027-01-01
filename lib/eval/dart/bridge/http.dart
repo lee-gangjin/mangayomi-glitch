@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/eval/response_text_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/response_text_glitch.dart'; // GLITCH
 import 'dart:convert';
 
 import 'package:d4rt/d4rt.dart';

@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/providers/ocr_preload_setting_glitch.dart';
+import 'package:mangayomi/services/translate/device_ocr_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../services/translate/device_ocr_fake_glitch.dart';

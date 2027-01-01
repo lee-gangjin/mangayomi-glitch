@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/utils/toast_leading_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/toast_leading_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:typed_data';
 

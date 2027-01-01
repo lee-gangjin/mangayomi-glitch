@@ -1,4 +1,5 @@
-import 'package:mangayomi/glitch/modules/manga/reader/image_view_vertical_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/utils/extensions/others.dart';
 import 'package:mangayomi/modules/manga/reader/reader_pages.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,18 +35,28 @@ class ImageViewVertical extends ConsumerWidget {
     final (colorBlendMode, color) = chapterColorFIlterValues(context, ref);
     final cropBorders = ref.watch(cropBordersStateProvider);
 
-    final imageWidget = MinSubsamplingImage(
+    final fit = getBoxFit(ref.watch(scaleTypeStateProvider));
+    final imageWidget = MangaUpscaleGlitch(
       data: data,
-      fit: getBoxFit(ref.watch(scaleTypeStateProvider)),
-      color: color,
-      colorBlendMode: colorBlendMode,
       cropBorders: cropBorders,
-      isHorizontal: isHorizontal,
-      failedToLoadImage: failedToLoadImage,
-      loadStateChanged: loadStateChanged,
-      rotation: rotation,
-      onImageLoaded: onImageLoaded,
-    ).upscaleVerticalGlitch(ref); // GLITCH
+      image: data.getImageProvider(ref, false),
+      builder: (page, scale, ready) => MinSubsamplingImage(
+        data: page,
+        imageIdentityGlitch: data,
+        fit: fit,
+        color: color,
+        colorBlendMode: colorBlendMode,
+        cropBorders: cropBorders && scale == 1,
+        isHorizontal: isHorizontal,
+        failedToLoadImage: failedToLoadImage,
+        loadStateChanged: loadStateChanged,
+        rotation: rotation,
+        onImageLoaded: (width, height) {
+          ready();
+          onImageLoaded?.call(width / scale, height / scale);
+        },
+      ),
+    );
 
     return applyReaderColorFilter(
       GestureDetector(

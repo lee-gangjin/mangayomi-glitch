@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
-import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart';
+import 'package:mangayomi/modules/reader_common/widgets/tap_layout_row_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 void main() {

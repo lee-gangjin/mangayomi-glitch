@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart';
+import 'package:mangayomi/services/extension_repositories_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/providers/browse_state_provider.dart';

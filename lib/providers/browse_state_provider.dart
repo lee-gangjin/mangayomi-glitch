@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_repositories_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 

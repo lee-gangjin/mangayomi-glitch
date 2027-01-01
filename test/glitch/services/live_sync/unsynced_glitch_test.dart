@@ -1,17 +1,18 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
-import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/unsynced_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/database_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/diagnostics_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/models/sync_chapter_alias_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/apply_glitch.dart';
+import 'package:mangayomi/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/services/live_sync/unsynced_glitch.dart';
+import 'package:mangayomi/services/live_sync/database_glitch.dart';
+import 'package:mangayomi/services/live_sync/diagnostics_glitch.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/category.dart';
@@ -140,6 +141,129 @@ void main() {
       .where()
       .scopeKindEqualTo(journal.scope, 'outbox')
       .findAllSync();
+
+  test(
+    'batched apply resumes after interruption and preserves a local edit',
+    () async {
+      final manga = work('/resume', 'resume');
+      final chapters = <Chapter>[];
+      final changes = <Map<String, dynamic>>[];
+      final apply = LiveSyncApplyGlitch(journal);
+      final workEntity =
+          state('/resume', '1', 'resume')['entity'] as Map<String, dynamic>;
+      db.writeTxnSync(() {
+        db.settings.putSync(Settings());
+        db.mangas.putSync(manga);
+        apply.map(workEntity, 'work/${manga.id}');
+        apply.remember(manga);
+        for (var i = 0; i < 130; i++) {
+          final chapter = Chapter(
+            mangaId: manga.id,
+            name: '$i',
+            url: '/resume/$i',
+            lastPageRead: '1',
+          );
+          db.chapters.putSync(chapter);
+          chapters.add(chapter);
+          final entity = {
+            'kind': 'chapter',
+            'source_key': workEntity['source_key'],
+            'work_url': '/resume',
+            'url': chapter.url,
+          };
+          apply.map(entity, 'chapter/${chapter.id}');
+          apply.remember(chapter);
+          final base = {
+            'id': 'resume-$i',
+            'entity': entity,
+            'generation': '1',
+            'work_generation': '1',
+            'read_generation': '1',
+            'lifecycle_revision': '1',
+            'revision': '1',
+            'deleted': false,
+            'fields': {
+              'bookmark': {'revision': '1', 'value': false},
+              'progress': {
+                'revision': '1',
+                'value': {'kind': 'page', 'position': 1, 'total': 40},
+              },
+            },
+          };
+          journal.records.putAllSync([
+            journal.row('server', 'chapter/${chapter.id}', base),
+            journal.row('remote', 'chapter/${chapter.id}', base),
+          ]);
+          changes.add({
+            ...base,
+            'revision': '2',
+            'fields': {
+              'bookmark': {'revision': '1', 'value': false},
+              'progress': {
+                'revision': '2',
+                'value': {'kind': 'page', 'position': 17, 'total': 40},
+              },
+            },
+          });
+        }
+      });
+      final database = LiveSyncDatabaseGlitch(journal, dbWriteQueue.run);
+      await database.stageChanges({
+        'changes': changes,
+        'next_cursor': 'complete',
+      });
+      var writes = 0;
+      int? editedId;
+      Future<T> interrupted<T>(FutureOr<T> Function() action) async {
+        writes++;
+        if (writes == 3) throw StateError('interrupted');
+        if (writes == 2) {
+          db.writeTxnSync(() {
+            final remaining = chapters.firstWhere(
+              (c) => db.chapters.getSync(c.id!)!.lastPageRead == '1',
+            );
+            editedId = remaining.id;
+            final local = db.chapters.getSync(editedId!)!..isBookmarked = true;
+            db.chapters.putSync(local);
+            journal.captureSync(local);
+          });
+        }
+        return dbWriteQueue.run(action);
+      }
+
+      await expectLater(
+        LiveSyncDatabaseGlitch(journal, interrupted).apply(),
+        throwsStateError,
+      );
+      expect(
+        db.chapters
+            .where()
+            .findAllSync()
+            .where((c) => c.lastPageRead == '1')
+            .length,
+        greaterThan(1),
+      );
+      expect(
+        journal.getSync('control', 'cursor')!.data,
+        jsonEncode('complete'),
+      );
+      await LiveSyncDatabaseGlitch(
+        LiveSyncJournalGlitch(db, scope),
+        dbWriteQueue.run,
+      ).apply();
+      for (var i = 0; i < chapters.length; i++) {
+        final current = db.chapters.getSync(chapters[i].id!)!;
+        expect(
+          current.lastPageRead,
+          current.id == editedId ? '1' : '17',
+          reason: '$i',
+        );
+        if (current.id == editedId) expect(current.isBookmarked, true);
+      }
+      expect(outbox(), isNotEmpty);
+      expect(outbox().any((row) => row.entity == 'chapter/$editedId'), true);
+    },
+  );
 
   test('received apply backlog is distinct from unsynced items and logs only reasons', () async {
     final logs = <String>[];

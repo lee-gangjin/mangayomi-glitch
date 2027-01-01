@@ -1,18 +1,18 @@
-import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/external_display_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/download_queue/download_ahead_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/player_exit_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/player_orientation_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/playback_start_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/media_remote_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/always_on_top_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/external_display_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/download_queue/download_ahead_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/player_exit_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/player_orientation_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/always_show_bars_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/playback_network_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/playback_start_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/media_remote_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/cast_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/cast/controller_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/always_on_top_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/video_enhance_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/video_enhance_tiles_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/subtitle_tracks_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 

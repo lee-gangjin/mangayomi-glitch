@@ -1,6 +1,6 @@
-import '../../../../glitch/modules/more/about/providers/desktop_update_dialog_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/shared_storage_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/download_stream_glitch.dart'; // GLITCH
+import 'desktop_update_dialog_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/shared_storage_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/download_stream_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;

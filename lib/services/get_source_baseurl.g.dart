@@ -66,7 +66,7 @@ final class SourceBaseUrlProvider
   }
 }
 
-String _$sourceBaseUrlHash() => r'f7eef303b5c28ca3eaa6ae77e0069afdda5a10af';
+String _$sourceBaseUrlHash() => r'1afc43d3027fe156d3489b25e43c2cf023ac07d3';
 
 final class SourceBaseUrlFamily extends $Family
     with $FunctionalFamilyOverride<String, Source> {

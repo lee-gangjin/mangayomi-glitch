@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,8 +6,8 @@ import 'package:cryptography/cryptography.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_devices_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,6 +67,7 @@ void main() {
             body: body,
             token: s.accessToken,
           ),
+          supportsStateKnown: (info['capabilities'] as List).contains('e2ee_state_known_v1'),
         );
       }
 
@@ -133,6 +135,7 @@ void main() {
 
       expect((await push(1, '0')).first['reason'], 'e2ee_sas_required');
       final state = await a.state(), seed = newE2eeCodeGlitch();
+      expect((await a.state(known: state)).generation, 0);
       final race = await Future.wait([
         for (final d in [a, b])
           d
@@ -158,6 +161,43 @@ void main() {
       final stored = await b.state();
       expect((await b.read(stored, seed))[setting], 'fake-2');
       expect(stored.data.containsKey('legacy'), false);
+      if ((info['capabilities'] as List).contains('e2ee_state_known_v1')) {
+        final compact = await api.request(
+          server,
+          'e2ee-fresh/state',
+          token: sessions[1].accessToken,
+          body: {
+            'known': {
+              'generation': stored.generation,
+              'version': stored.version,
+              'hash': stored.knownHash,
+            },
+          },
+        );
+        expect(compact['unchanged'], true);
+        for (final key in ['verify_key', 'vault', 'recovery']) {
+          expect(compact.containsKey(key), false);
+        }
+        final restored = await b.state(known: stored);
+        expect(await b.read(restored, seed), await b.read(stored, seed));
+        final mismatch = await api.request(
+          server,
+          'e2ee-fresh/state',
+          token: sessions[1].accessToken,
+          body: {
+            'known': {
+              'generation': stored.generation,
+              'version': stored.version,
+              'hash': base64UrlEncode(List.filled(32, 0)).replaceAll('=', ''),
+            },
+          },
+        );
+        expect(mismatch['unchanged'], isNot(true));
+        expect(mismatch['vault'], stored.vault);
+        debugPrintSynchronously(
+          'E2EE_KNOWN_METRICS full=${utf8.encode(jsonEncode(stored.data)).length} unchanged=${utf8.encode(jsonEncode(compact)).length}',
+        );
+      }
       final cancelled = await b.request(stored);
       await b.cancel(cancelled);
       final mismatch = await b.request(stored);
@@ -174,7 +214,7 @@ void main() {
       await a.reject(await a.state(), seed, rejected);
       expect((await b.state()).approvals, isEmpty);
       final invite = await b.request(stored);
-      final pending = await a.state();
+      final pending = await a.state(known: stored);
       final pair = await a.challenge(pending, seed, pending.requests.single);
       await b.advance(await b.state(), invite);
       await a.advance(await a.state(), pair);
@@ -189,7 +229,7 @@ void main() {
       expect(await b.accept(await b.state(), invite), seed);
       final next = newE2eeCodeGlitch();
       await a.commit(stored, seed, await a.read(stored, seed), newSeed: next);
-      final rotated = await b.state();
+      final rotated = await b.state(known: stored);
       expect(rotated.data.containsKey('legacy'), false);
       await expectLater(
         b.read(rotated, seed),

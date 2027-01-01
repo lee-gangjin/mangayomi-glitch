@@ -64,7 +64,7 @@ final class MangaReaderProvider
   }
 }
 
-String _$mangaReaderHash() => r'9da0ffe2111395e34df6edbc9d4d57240eed723d';
+String _$mangaReaderHash() => r'1072b6ff8bc0502d9edd2e798aee6f4b6c772844';
 
 final class MangaReaderFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<ChapterWithPages>, int> {

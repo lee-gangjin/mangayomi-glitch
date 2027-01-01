@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/loopback_server_glitch.dart';
+import 'package:mangayomi/services/http/loopback_server_glitch.dart';
 
 void main() {
   late LoopbackServerGlitch bridge;

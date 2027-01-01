@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mangayomi/services/http/hls_proxy.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/playback_network_glitch.dart';
 
 List<Uri> _uris(Iterable<String> names) =>
     names.map((s) => Uri.parse('https://cdn.example/$s')).toList();

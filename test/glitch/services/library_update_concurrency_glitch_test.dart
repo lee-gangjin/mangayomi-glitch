@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart';
+import 'package:mangayomi/services/library_update_concurrency_glitch.dart';
 
 Manga manga(int id, int sourceId) => Manga(
   id: id,

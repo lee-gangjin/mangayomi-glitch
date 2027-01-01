@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/source_read_progress_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

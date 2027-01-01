@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_metalfx_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_server_limit_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_metalfx_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_server_limit_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

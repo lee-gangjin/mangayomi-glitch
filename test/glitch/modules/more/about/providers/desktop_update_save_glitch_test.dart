@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/glitch/modules/more/about/providers/desktop_update_dialog_glitch.dart';
-import 'package:mangayomi/glitch/services/app_exit_glitch.dart';
-import 'package:mangayomi/glitch/services/desktop_update_glitch.dart';
+import 'package:mangayomi/modules/more/about/providers/desktop_update_dialog_glitch.dart';
+import 'package:mangayomi/services/app_exit_glitch.dart';
+import 'package:mangayomi/services/desktop_update_glitch.dart';
 
 class _Updater extends DesktopUpdaterGlitch {
   int installs = 0;

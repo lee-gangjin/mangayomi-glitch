@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/modules/more/about/error_reports_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter/services.dart';
@@ -6,11 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/crash_report.dart';
-import 'package:mangayomi/services/crash_report_issue.dart';
-import 'package:mangayomi/utils/device_description.dart';
-import 'package:mangayomi/services/external_browser.dart';
 
-/// The errors the app caught, and the one button that matters: report it.
 class ErrorReportsScreen extends ConsumerStatefulWidget {
   const ErrorReportsScreen({super.key});
 
@@ -62,7 +57,6 @@ class _ErrorReportsScreenState extends ConsumerState<ErrorReportsScreen> {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) => _ReportTile(
                 report: reports[index],
-                onReported: () => setState(() {}),
               ),
             ),
     );
@@ -70,12 +64,9 @@ class _ErrorReportsScreenState extends ConsumerState<ErrorReportsScreen> {
 }
 
 class _ReportTile extends StatelessWidget {
-  const _ReportTile({required this.report, required this.onReported});
+  const _ReportTile({required this.report});
 
   final CrashReport report;
-
-  /// Lets the list redraw once a fault has been sent, so the button says so.
-  final VoidCallback onReported;
 
   @override
   Widget build(BuildContext context) {
@@ -141,19 +132,6 @@ class _ReportTile extends StatelessWidget {
           spacing: ShioriSpace.s8,
           runSpacing: ShioriSpace.s8,
           children: [
-            // Network and extension failures do not belong in this
-            // repository, and a fault already sent does not need sending
-            // twice (#917, #918).
-            if (scope == CrashReportScope.app && errorReportsUpstreamButtonGlitch) // GLITCH
-              ShioriButton(
-                onPressed: CrashReports.wasReported(report)
-                    ? null
-                    : () => _report(context),
-                icon: Symbols.bug_report_rounded,
-                label: CrashReports.wasReported(report)
-                    ? l10n.error_reports_already_reported
-                    : l10n.error_reports_report,
-              ),
             ShioriButton.quiet(
               onPressed: () async {
                 await Clipboard.setData(
@@ -172,19 +150,6 @@ class _ReportTile extends StatelessWidget {
     );
   }
 
-  Future<void> _report(BuildContext context) async {
-    CrashReports.markReported(report);
-    onReported();
-    final url = buildIssueUrl(
-      report,
-      appVersion: await appVersionDescription(),
-      device: await deviceDescription(),
-      logs: recentErrorsText(CrashReports.reports),
-    );
-    if (!await ExternalBrowser.open(url.toString())) {
-      await Clipboard.setData(ClipboardData(text: url.toString()));
-    }
-  }
 }
 
 /// Says whose fault a report probably is, above its details.

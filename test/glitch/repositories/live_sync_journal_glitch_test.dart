@@ -1,7 +1,7 @@
 import 'package:mangayomi/repositories/chapter_consolidation.dart';
-import 'package:mangayomi/glitch/services/live_sync/setting_start_glitch.dart';
+import 'package:mangayomi/services/live_sync/setting_start_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
 import 'package:mangayomi/providers/theme_mode_state_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/modules/more/settings/player/providers/player_state_provider.dart';
@@ -11,33 +11,33 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:image/image.dart' as img;
-import 'package:mangayomi/glitch/utils/custom_cover_glitch.dart';
+import 'package:mangayomi/utils/custom_cover_glitch.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive_io.dart';
-import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart';
+import 'package:mangayomi/services/reader/reading_session_glitch.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
-import 'package:mangayomi/glitch/services/live_sync/worker_glitch.dart';
+import 'package:mangayomi/services/live_sync/worker_glitch.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
-import 'package:mangayomi/glitch/services/live_sync/cleanup_glitch.dart';
+import 'package:mangayomi/services/live_sync/cleanup_glitch.dart';
 import 'package:mangayomi/models/history.dart';
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/codec_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_journal_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/outbox_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/apply_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/catalog_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/codec_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_journal_glitch.dart';
+import 'package:mangayomi/services/live_sync/outbox_glitch.dart';
+import 'package:mangayomi/services/live_sync/apply_glitch.dart';
+import 'package:mangayomi/services/live_sync/catalog_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/update.dart';
-import 'package:mangayomi/glitch/models/sync_chapter_alias_glitch.dart';
+import 'package:mangayomi/models/sync_chapter_alias_glitch.dart';
 
 List<Map<String, dynamic>> _mutations(Map<String, dynamic> body) => [
   for (final group in body['groups'] as List)

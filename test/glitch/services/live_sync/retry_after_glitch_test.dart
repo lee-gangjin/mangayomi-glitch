@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

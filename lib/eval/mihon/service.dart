@@ -1,8 +1,8 @@
-import 'package:mangayomi/glitch/eval/mihon/page_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/filters_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/runtime_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/listing_page_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/page_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/detail_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/filters_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/runtime_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/listing_page_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:math';
 

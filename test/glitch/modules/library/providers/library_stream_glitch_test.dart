@@ -341,14 +341,10 @@ void main() {
     });
 
     test('the library tree never reads a list left out of the signature', () {
-      final sources =
-          [
-                Directory('lib/modules/library'),
-                Directory('lib/glitch/modules/library'),
-              ]
-              .expand((dir) => dir.listSync(recursive: true))
-              .whereType<File>()
-              .where((file) => file.path.endsWith('.dart'));
+      final sources = [Directory('lib/modules/library')]
+          .expand((dir) => dir.listSync(recursive: true))
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.dart'));
       expect(sources.length, greaterThan(20));
       final unreadCount =
           RegExp(

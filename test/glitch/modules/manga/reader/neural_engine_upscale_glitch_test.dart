@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_server_limit_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_metalfx_glitch.dart';
+import 'package:mangayomi/providers/neural_engine_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_server_limit_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_metalfx_glitch.dart';
 
 int _rust((String, String, int, int, String) request) {
   File('${request.$1}.rust').writeAsStringSync('${request.$4}');

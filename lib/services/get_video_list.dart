@@ -1,7 +1,7 @@
-import 'package:mangayomi/glitch/services/download_manager/downloaded_video_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/download_manager/offline_subtitles_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/video_inputs_glitch.dart'; // GLITCH
-export 'package:mangayomi/glitch/services/video_inputs_glitch.dart' show videoInputsGlitch, retainVideoInputsGlitch; // GLITCH
+import 'package:mangayomi/services/download_manager/downloaded_video_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/download_manager/offline_subtitles_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/video_inputs_glitch.dart'; // GLITCH
+export 'package:mangayomi/services/video_inputs_glitch.dart' show videoInputsGlitch, retainVideoInputsGlitch; // GLITCH
 import 'dart:async';
 import 'dart:io';
 

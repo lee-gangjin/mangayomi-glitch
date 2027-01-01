@@ -3,14 +3,13 @@ import 'package:mangayomi/modules/more/about/providers/check_for_update.dart';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mangayomi/glitch/utils/version_glitch.dart';
+import 'package:mangayomi/utils/version_glitch.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart'
     show compareVersions;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mangayomi/glitch/modules/more/about/providers/check_for_update_glitch.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 
 void main() {

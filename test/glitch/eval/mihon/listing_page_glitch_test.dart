@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/eval/mihon/listing_page_glitch.dart';
+import 'package:mangayomi/eval/mihon/listing_page_glitch.dart';
 
 void main() {
   test('the first listing page of a Mihon source is page 1', () {

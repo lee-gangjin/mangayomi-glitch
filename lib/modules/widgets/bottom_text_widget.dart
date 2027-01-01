@@ -1,4 +1,3 @@
-import '../../glitch/modules/widgets/bottom_text_widget_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 
@@ -90,3 +89,7 @@ class BottomTextWidget extends StatelessWidget {
     );
   }
 }
+
+const coverTitleShadowsGlitch = <Shadow>[
+  Shadow(color: ShioriScrim.shadow, offset: Offset(0, 1)),
+];

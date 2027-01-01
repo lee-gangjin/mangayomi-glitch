@@ -1,11 +1,11 @@
-import 'package:mangayomi/glitch/services/upscale/janai_auto_glitch.dart';
+import 'package:mangayomi/services/upscale/janai_auto_glitch.dart';
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/remote_upscale_glitch.dart';
 
 import '../../../services/upscale/fake_assistant_token_glitch.dart';
 

@@ -1,6 +1,6 @@
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -18,9 +18,9 @@ import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/manga/reader/reader_view.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
-import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart';
+import 'package:mangayomi/modules/widgets/cast_glitch.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
+import 'package:mangayomi/services/cast/controller_glitch.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
 
 import '../../repositories/settle_database_glitch.dart';

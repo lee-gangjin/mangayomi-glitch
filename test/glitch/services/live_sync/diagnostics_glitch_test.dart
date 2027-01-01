@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/diagnostics_glitch.dart';
+import 'package:mangayomi/services/live_sync/diagnostics_glitch.dart';
 
 void main() {
   late void Function(String) original;

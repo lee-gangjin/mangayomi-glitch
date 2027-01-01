@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
+import 'package:mangayomi/services/cast/controller_glitch.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 // ignore: implementation_imports
 import 'package:media_kit_video/src/video_controller/android_video_controller/android_video_controller.dart';
-import 'package:mangayomi/glitch/modules/anime/external_display_glitch.dart';
+import 'package:mangayomi/modules/anime/external_display_glitch.dart';
 
 class _Cast extends Fake with ChangeNotifier implements CastControllerGlitch {
   @override

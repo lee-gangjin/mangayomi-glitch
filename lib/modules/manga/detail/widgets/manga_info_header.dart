@@ -1,7 +1,7 @@
 import 'package:mangayomi/utils/cached_network.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/cover_hero_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/chapter_access_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/detail_visibility.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/cover_hero.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +25,6 @@ import 'package:mangayomi/modules/manga/detail/widgets/read_action.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/readmore.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/split_chapters_dialog.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/tracking_menu.dart';
-import 'package:mangayomi/modules/widgets/cover_hero.dart';
 import 'package:mangayomi/modules/widgets/custom_extended_image_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/repositories/track_repository.dart';

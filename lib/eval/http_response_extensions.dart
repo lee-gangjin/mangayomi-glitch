@@ -5,7 +5,7 @@
 // maps. Pure data mapping, so unlike the rest of that glue - which differs
 // per backend in argument order and client-caching strategy - this part is
 // safe to share.
-import 'package:mangayomi/glitch/eval/response_text_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/response_text_glitch.dart'; // GLITCH
 import 'package:http/http.dart';
 
 extension ResponseExtexsion on Response {

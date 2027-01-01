@@ -1,12 +1,13 @@
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
+import 'package:mangayomi/providers/detail_visibility.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/settings_glitch.dart';
 
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart';
+import 'package:mangayomi/modules/more/settings/detail_visibility_glitch.dart';
 
 void main() {
   test('detail visibility sync accepts only booleans', () {

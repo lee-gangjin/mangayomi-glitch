@@ -1,6 +1,6 @@
 // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/downloaded_works_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/download_assistant_tile_glitch.dart';
+import 'package:mangayomi/modules/more/settings/downloaded_works_glitch.dart';
+import 'package:mangayomi/modules/more/settings/download_assistant_tile_glitch.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';

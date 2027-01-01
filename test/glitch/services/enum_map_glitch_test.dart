@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/enum_map_glitch.dart';
+import 'package:mangayomi/utils/enum_map.dart';
 
 enum _Mode { first, second }
 

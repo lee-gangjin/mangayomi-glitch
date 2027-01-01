@@ -8,7 +8,7 @@ import 'package:isar_community/isar.dart';
 import 'package:mangayomi/eval/javascript/service.dart';
 import 'package:mangayomi/eval/lib.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
-import 'package:mangayomi/glitch/services/source_read_progress_glitch.dart';
+import 'package:mangayomi/services/source_read_progress_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';

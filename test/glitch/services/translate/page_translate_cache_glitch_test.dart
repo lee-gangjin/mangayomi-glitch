@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_client_glitch.dart';
 
 import 'dart:io';
 
@@ -11,9 +11,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/download_translate_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import 'serve_glitch.dart';

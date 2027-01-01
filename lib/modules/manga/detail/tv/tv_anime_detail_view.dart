@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_download_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/tv/episode_download_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_menu_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/tv/episode_menu_glitch.dart'; // GLITCH
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';

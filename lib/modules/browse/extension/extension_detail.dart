@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/browse/extension/extension_reading_tile_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/browse/extension/extension_reading_tile_glitch.dart'; // GLITCH
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';

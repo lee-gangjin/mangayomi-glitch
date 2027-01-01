@@ -1,9 +1,9 @@
 import 'package:mangayomi/modules/browse/global_search/global_search_screen.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/eval/model/filter.dart';
-import 'package:mangayomi/glitch/modules/manga/detail/widgets/author_link_glitch.dart';
+import 'package:mangayomi/modules/manga/detail/widgets/author_link_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 import 'dart:io';

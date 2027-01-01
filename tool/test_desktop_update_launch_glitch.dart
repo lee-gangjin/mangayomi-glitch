@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 // ignore: avoid_relative_lib_imports
-import '../lib/glitch/services/desktop_update_launch_glitch.dart';
+import '../lib/services/desktop_update_launch_glitch.dart';
 
 Future<void> main(List<String> args) async {
   if (!Platform.isWindows) throw StateError('Windows is required');

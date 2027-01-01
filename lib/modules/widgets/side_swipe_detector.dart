@@ -1,4 +1,3 @@
-import 'package:mangayomi/glitch/modules/widgets/side_swipe_detector_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -96,4 +95,12 @@ class _SideSwipeDetectorState extends State<SideSwipeDetector> {
       ),
     );
   }
+}
+
+double bounceOverscrollGlitch(double current, ScrollUpdateNotification n) {
+  final m = n.metrics;
+  if (m.pixels >= m.minScrollExtent && m.pixels <= m.maxScrollExtent) {
+    return current;
+  }
+  return current + (n.dragDetails?.primaryDelta ?? 0);
 }

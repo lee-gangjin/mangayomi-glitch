@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
 
 import 'serve_glitch.dart';
 

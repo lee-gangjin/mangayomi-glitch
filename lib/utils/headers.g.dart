@@ -22,13 +22,7 @@ final class HeadersProvider
     with $Provider<Map<String, String>> {
   HeadersProvider._({
     required HeadersFamily super.from,
-    required ({
-      String source,
-      String lang,
-      int? sourceId,
-    // GLITCH
-    })
-    super.argument,
+    required ({String source, String lang, int? sourceId}) super.argument,
   }) : super(
          retry: null,
          name: r'headersProvider',
@@ -56,13 +50,7 @@ final class HeadersProvider
   @override
   Map<String, String> create(Ref ref) {
     final argument =
-        this.argument
-            as ({
-              String source,
-              String lang,
-              int? sourceId,
-            // GLITCH
-            });
+        this.argument as ({String source, String lang, int? sourceId});
     return headers(
       ref,
       source: argument.source,
@@ -90,18 +78,13 @@ final class HeadersProvider
   }
 }
 
-String _$headersHash() => r'81bebd7f6a244cf3fde26815906c1ef1f9af5755';
+String _$headersHash() => r'f5fd5551579d443c49d866f7d2bf23f80bd9f38d';
 
 final class HeadersFamily extends $Family
     with
         $FunctionalFamilyOverride<
           Map<String, String>,
-          ({
-            String source,
-            String lang,
-            int? sourceId,
-          // GLITCH
-          })
+          ({String source, String lang, int? sourceId})
         > {
   HeadersFamily._()
     : super(
@@ -116,13 +99,8 @@ final class HeadersFamily extends $Family
     required String source,
     required String lang,
     required int? sourceId,
-  // GLITCH
   }) => HeadersProvider._(
-    argument: (
-      source: source,
-      lang: lang,
-      sourceId: sourceId,
-    ),
+    argument: (source: source, lang: lang, sourceId: sourceId),
     from: this,
   );
 

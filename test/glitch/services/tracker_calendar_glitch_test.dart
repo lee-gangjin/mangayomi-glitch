@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/tracker_calendar_glitch.dart';
+import 'package:mangayomi/services/tracker_calendar_glitch.dart';
 
 void main() {
   test('TrackerAiringEventGlitch.badge formats season/episode and source', () {

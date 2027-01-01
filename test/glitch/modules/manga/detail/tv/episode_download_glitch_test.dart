@@ -2,11 +2,11 @@ import 'package:mangayomi/l10n/l10n_delegates.dart';
 
 import 'dart:async';
 
-import 'package:mangayomi/glitch/repositories/download_status_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_download_glitch.dart';
+import 'package:mangayomi/repositories/download_status_glitch.dart';
+import 'package:mangayomi/modules/manga/detail/tv/episode_download_glitch.dart';
 import 'package:mangayomi/modules/manga/detail/tv/widgets/tv_detail_episodes_panel.dart';
-import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
-import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
+import 'package:mangayomi/providers/novel_translation_queue_glitch.dart';
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart';
 
 import 'dart:io';
 
@@ -25,7 +25,7 @@ import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/download_quick_menu.dart';
-import 'package:mangayomi/glitch/modules/manga/download/tv_download_menu_glitch.dart';
+import 'package:mangayomi/modules/manga/download/tv_download_menu_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 class _NoTranslations extends NovelTranslationQueueGlitch {

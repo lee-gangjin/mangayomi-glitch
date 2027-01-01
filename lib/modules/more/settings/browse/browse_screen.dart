@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/utils/repository_labels_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/browse/sources/source_layout_glitch.dart';
+import 'package:mangayomi/utils/repository_labels_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/browse/sources/source_layout_glitch.dart';
 
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';

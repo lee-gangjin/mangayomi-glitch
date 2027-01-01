@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/toast_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/providers/player_input_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/video_enhance_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/toast_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/player_input_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:bot_toast/bot_toast.dart';

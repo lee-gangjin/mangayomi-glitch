@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/webview/webview_exit_gate_glitch.dart';
+import 'package:mangayomi/modules/webview/webview_exit_gate_glitch.dart';
 
 void main() {
   test('a WebView takes the exit of the source it was opened for', () {

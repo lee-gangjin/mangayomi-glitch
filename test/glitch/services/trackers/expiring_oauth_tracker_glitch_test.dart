@@ -5,34 +5,25 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/services/trackers/expiring_oauth_tracker_glitch.dart';
+import 'package:mangayomi/services/trackers/expiring_oauth_tracker.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/oauth.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/providers/track_providers.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
-import 'package:mangayomi/services/trackers/expiring_oauth_tracker.dart';
 
 class _Tracker extends Object
-    with ExpiringOAuthTracker, ExpiringOAuthTrackerGlitch {
+    with ExpiringOAuthTracker {
   final result = Completer<OAuth?>();
   int calls = 0;
   @override
   int get syncId => 1;
   @override
-  dynamic get widgetRef => throw UnimplementedError();
-  @override
-  String get trackerName => 'test';
-  @override
   Future<OAuth?> refreshOAuth(OAuth expired) {
     calls++;
     return result.future;
   }
-
-  @override
-  Future<void> saveRefreshedOAuth(OAuth oAuth) =>
-      throw StateError('Profile request must not gate saving a rotated token');
 }
 
 void main() {

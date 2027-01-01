@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/modules/reader_common/widgets/l_shaped_navigation_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/widgets/both_edges_navigation_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/widgets/l_shaped_navigation_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/widgets/both_edges_navigation_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:shiori/shiori.dart';

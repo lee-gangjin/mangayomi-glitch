@@ -6,21 +6,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/repositories/live_sync_journal_glitch.dart';
-import 'package:mangayomi/glitch/models/live_sync_record_glitch.dart';
+import 'package:mangayomi/repositories/live_sync_journal_glitch.dart';
+import 'package:mangayomi/models/live_sync_record_glitch.dart';
 import 'package:isar_community/isar.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/glitch/services/live_sync/share_groups_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/live_sync_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/account_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
+import 'package:mangayomi/services/live_sync/share_groups_glitch.dart';
+import 'package:mangayomi/modules/more/settings/live_sync_glitch.dart';
+import 'package:mangayomi/services/live_sync/runtime_glitch.dart';
+import 'package:mangayomi/services/live_sync/account_glitch.dart';
+import 'package:mangayomi/services/live_sync/settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_secrets_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_devices_glitch.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/l10n/generated/app_localizations.dart';
+import 'package:mangayomi/l10n/l10n_delegates.dart';
+import 'package:flex_color_scheme/flex_color_scheme.dart';
 
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 
 import 'device_server_glitch.dart';
 
@@ -261,6 +264,9 @@ void main() {
       final later = liveSyncSettingKeysGlitch.difference({
         ...liveSyncListFormatKeysGlitch,
         ...liveSyncOptInKeysGlitch,
+        ...liveSyncSelectionParentsGlitch.keys.where(
+          (key) => key != 'ai_models',
+        ),
       });
       expect(await container.read(liveSyncSettingsProviderGlitch.future), {
         'sni_fragmentation',
@@ -273,6 +279,7 @@ void main() {
       );
       await notifier.select('ignore_certificate_errors', true);
       expect(jsonDecode(file.readAsStringSync()), {
+        'version': 2,
         'disabled': liveSyncSettingKeysGlitch.difference({
           'ignore_certificate_errors',
           'sni_fragmentation',
@@ -319,11 +326,75 @@ void main() {
         liveSyncSettingKeysGlitch.difference({'reader_keys'}),
       );
       expect(jsonDecode(file.readAsStringSync()), {
+        'version': 2,
         'disabled': ['reader_keys'],
         'enabled': ['extension_cookies'],
       });
     },
   );
+
+  for (final language in ['ko', 'en']) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'menu stays usable at 200 percent on a narrow screen: $language $brightness',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(320, 640));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          final container = ProviderContainer(
+            overrides: [
+              liveSyncSettingsProviderGlitch.overrideWith(_MemorySelection.new),
+              liveSyncRuntimeProviderGlitch.overrideWith(_IdleRuntime.new),
+              liveSyncAccountProviderGlitch.overrideWith(
+                () => _SupportedServer(3, groups: true),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                locale: Locale(language),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: appLocalizationsDelegates,
+                theme: buildShioriTheme(
+                  brightness: brightness,
+                  colors: brightness == Brightness.light
+                      ? FlexColor.schemesList[2].light
+                      : FlexColor.schemesList[2].dark,
+                  tintSurfaces: false,
+                  blendLevel: 10,
+                  density: ShioriDensity.phone,
+                ),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: const TextScaler.linear(2)),
+                  child: child!,
+                ),
+                home: const LiveSyncSettingsScreenGlitch(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          for (final group in liveSyncShareGroupsGlitch) {
+            final finder = find.byKey(ValueKey('live-sync-share-${group.id}'));
+            await tester.scrollUntilVisible(finder, 300);
+            await tester.pumpAndSettle();
+            final row = tester.widget<ShioriSwitchRow>(finder);
+            expect(row.title, group.label(language == 'ko'));
+            expect(row.subtitle, isNull);
+            expect(row.value, false);
+            expect(tester.takeException(), isNull);
+          }
+          await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('live-sync-e2ee')),
+            300,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 
   testWidgets('cancel and failed server adoption leave sharing disabled', (
     tester,
@@ -349,7 +420,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final tile = find.byKey(const ValueKey('live-sync-share-app'));
+    final tile = find.byKey(
+      const ValueKey('live-sync-share-sni_fragmentation'),
+    );
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -374,7 +447,7 @@ void main() {
     testWidgets('group switches handle server protocol $protocol', (
       tester,
     ) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1500));
+      await tester.binding.setSurfaceSize(const Size(800, 6000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final container = ProviderContainer(
         overrides: [
@@ -414,7 +487,9 @@ void main() {
       (container.read(liveSyncRuntimeProviderGlitch.notifier) as _IdleRuntime)
           .busy(false);
       expect(container.read(liveSyncSettingsProviderGlitch).value, isEmpty);
-      final app = find.byKey(const ValueKey('live-sync-share-app'));
+      final app = find.byKey(
+        const ValueKey('live-sync-share-sni_fragmentation'),
+      );
       await tester.tap(app);
       await tester.pumpAndSettle();
       if (protocol == 3) {
@@ -423,7 +498,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       final appKeys = liveSyncShareGroupsGlitch
-          .singleWhere((g) => g.id == 'app')
+          .singleWhere((g) => g.id == 'sni_fragmentation')
           .keys
           .toSet();
       expect(
@@ -447,7 +522,7 @@ void main() {
     testWidgets(
       'every group requires its capabilities and stays independent: $supported',
       (tester) async {
-        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.physicalSize = const Size(800, 6000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -472,24 +547,27 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final expected = <String>{};
         for (final group in liveSyncShareGroupsGlitch) {
           BotToast.cleanAll();
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(ValueKey('live-sync-share-${group.id}')));
           await tester.pumpAndSettle();
-          if (supported) {
+          if (group.keys.every(
+            container
+                .read(liveSyncAccountProviderGlitch.notifier)
+                .supportsSharedSettingGlitch,
+          )) {
             await tester.tap(find.text('Use server'));
             await tester.pumpAndSettle();
+            expected.addAll(group.keys);
           }
         }
         final all = {
           for (final group in liveSyncShareGroupsGlitch) ...group.keys,
         };
         expect(all, liveSyncSettingKeysGlitch);
-        expect(
-          container.read(liveSyncSettingsProviderGlitch).value,
-          supported ? all : <String>{},
-        );
+        expect(container.read(liveSyncSettingsProviderGlitch).value, expected);
         if (!supported) {
           expect(
             find.text('Update the server to share these settings.'),
@@ -498,16 +576,13 @@ void main() {
           BotToast.cleanAll();
           await tester.pump(const Duration(milliseconds: 300));
         } else {
-          await tester.tap(find.byKey(const ValueKey('live-sync-share-app')));
+          await tester.tap(
+            find.byKey(const ValueKey('live-sync-share-sni_fragmentation')),
+          );
           await tester.pumpAndSettle();
           expect(
             container.read(liveSyncSettingsProviderGlitch).value,
-            all.difference({
-              'video_enhance',
-              'sni_fragmentation',
-              'ignore_certificate_errors',
-              'extension_exit',
-            }),
+            all.difference({'sni_fragmentation'}),
           );
         }
         await tester.pumpWidget(const SizedBox());
@@ -518,7 +593,7 @@ void main() {
   testWidgets('a group switch is on only when every key is selected', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    await tester.binding.setSurfaceSize(const Size(800, 6000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final container = ProviderContainer(
       overrides: [
@@ -550,20 +625,20 @@ void main() {
     bool checked(String id) => tester
         .widget<ShioriSwitchRow>(find.byKey(ValueKey('live-sync-share-$id')))
         .value;
-    expect(checked('extensions'), isTrue);
+    expect(checked('installed_extensions'), isTrue);
     expect(checked('extension_preferences'), isFalse);
-    expect(checked('browse'), isFalse);
+    expect(checked('browse_settings'), isFalse);
     await settings.select('extension_preferences', true);
     await settings.select('installed_extensions', false);
     await tester.pump();
-    expect(checked('extensions'), isFalse);
+    expect(checked('installed_extensions'), isFalse);
     expect(checked('extension_preferences'), isTrue);
-    expect(checked('browse'), isFalse);
-    final reader = find.byKey(const ValueKey('live-sync-share-reader'));
-    expect(tester.widget<ShioriSwitchRow>(reader).value, isFalse);
+    expect(checked('browse_settings'), isFalse);
+    final reader = find.byKey(const ValueKey('live-sync-share-reader_keys'));
+    expect(tester.widget<ShioriSwitchRow>(reader).value, isTrue);
     for (final key
         in liveSyncShareGroupsGlitch
-            .singleWhere((g) => g.id == 'reader')
+            .singleWhere((g) => g.id == 'reader_keys')
             .keys) {
       await settings.select(key, true);
     }
@@ -572,7 +647,7 @@ void main() {
     expect(
       tester
           .widget<ShioriSwitchRow>(
-            find.byKey(const ValueKey('live-sync-share-library')),
+            find.byKey(const ValueKey('live-sync-share-library_update')),
           )
           .value,
       isFalse,
@@ -592,6 +667,7 @@ void main() {
       }
       final source = Settings(
         themeIsDark: true,
+        useFloatingNavigationBar: true,
         defaultReaderMode: ReaderMode.rtl,
         pagePreloadAmount: 12,
         novelFontSize: 24,
@@ -758,7 +834,7 @@ void main() {
   testWidgets('E2EE requires explicit confirmation after passkey or password', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    await tester.binding.setSurfaceSize(const Size(800, 6000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     E2eeSecretsGlitch.reset();
     addTearDown(E2eeSecretsGlitch.reset);
@@ -813,7 +889,7 @@ void main() {
     expect(row('extension_cookies').icon, Symbols.lock_rounded);
     expect(row('extension_cookies').title, 'Extension cookies');
     expect(row('extension_cookies').subtitle, isNull);
-    expect(row('reader').icon, isNull);
+    expect(row('reader_keys').icon, isNull);
     expect(find.byType(Divider), findsOneWidget);
     expect(tester.widget<ShioriSwitchRow>(e2ee).title, 'E2EE sync');
     await tester.ensureVisible(e2ee);

@@ -16,6 +16,7 @@ void main(List<String> args) async {
       includes: ['lib/ffi/'],
       flags: [
         if (input.config.code.targetOS == OS.android) '-Wl,--no-undefined', // GLITCH
+        if (input.config.code.targetOS == OS.android) '-fno-exceptions',
         if (input.config.code.targetOS == OS.iOS ||
             input.config.code.targetOS == OS.macOS) ...[
           // GLITCH

@@ -4,9 +4,9 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_curl_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_physics_glitch.dart';
-import 'package:mangayomi/glitch/services/app_exit_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_curl_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_physics_glitch.dart';
+import 'package:mangayomi/services/app_exit_glitch.dart';
 import 'package:shiori/shiori.dart';
 
 const _size = Size(800, 600);

@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart';
+import 'package:mangayomi/repositories/page_translation_cache_glitch.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
+import 'package:mangayomi/services/translate/page_context_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Paths extends PathProviderPlatform {

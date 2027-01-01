@@ -1,5 +1,5 @@
-import '../../../glitch/modules/more/download_queue/download_status_glitch.dart'; // GLITCH
-import '../../../glitch/modules/more/download_queue/pretranslate_queue_glitch.dart'; // GLITCH
+import 'download_status_glitch.dart'; // GLITCH
+import 'pretranslate_queue_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:mangayomi/glitch/utils/custom_cover_glitch.dart';
+import 'package:mangayomi/utils/custom_cover_glitch.dart';
 
 void main() {
   List<int> page(int width, int height) {

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart';
+import 'package:mangayomi/services/http/webview_fetch_glitch.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 
 class _LocalClient extends HttpOverrides {}

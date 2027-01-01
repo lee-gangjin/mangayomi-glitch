@@ -1,0 +1,190 @@
+{
+  "lib/modules/calendar/widgets/upcoming_item.dart": [
+    "l10n.every_n_days"
+  ],
+  "lib/modules/reader_common/utils/reader_orientation.dart": [
+    "l10n.screen_brightness_system"
+  ],
+  "lib/modules/library/widgets/library_dialogs.dart": [
+    "l10n.split_epub_chapters_description"
+  ],
+  "lib/modules/updates/widgets/series_updates.dart": [
+    "l10n.n_new_chapters"
+  ],
+  "lib/modules/more/settings/reader/reader_screen.dart": [
+    "l10n.fullscreen_wayland_info",
+    "l10n.page_preload_amount_subtitle"
+  ],
+  "lib/modules/more/settings/track/track.dart": [
+    "l10n.local_tracking_desc",
+    "l10n.tracking_warning_info"
+  ],
+  "lib/modules/more/settings/track/manage_trackers/manage_trackers.dart": [
+    "l10n.n_tracked"
+  ],
+  "lib/modules/more/settings/track/widgets/track_listile.dart": [
+    "l10n.log_out",
+    "l10n.login"
+  ],
+  "lib/modules/more/settings/security/security_screen.dart": [
+    "l10n.app_lock_description",
+    "l10n.biometric_or_device_credential_not_available",
+    "l10n.hide_notification_content_subtitle",
+    "l10n.require_biometric_or_device_credential",
+    "l10n.secure_screen_subtitle"
+  ],
+  "lib/modules/more/settings/general/general_screen.dart": [
+    "l10n.auto_library_update_subtitle",
+    "l10n.auto_library_update_wifi_only_subtitle",
+    "l10n.cloudflare_bypass_proxy_hint",
+    "l10n.custom",
+    "l10n.custom_dns_system",
+    "l10n.library_update_restrictions_none",
+    "l10n.memory_overlay_subtitle",
+    "l10n.no_browsers_detected",
+    "l10n.onboarding_replay_subtitle",
+    "l10n.show_nav_double_tap_tooltip_subtitle"
+  ],
+  "lib/modules/more/settings/settings_screen.dart": [
+    "l10n.reader_subtitle",
+    "l10n.settings_appearance_summary",
+    "l10n.settings_browse_summary",
+    "l10n.settings_downloads_summary",
+    "l10n.settings_general_summary",
+    "l10n.settings_keyboard_shortcuts_summary",
+    "l10n.settings_novel_reader_summary",
+    "l10n.settings_player_summary",
+    "l10n.settings_security_summary",
+    "l10n.settings_syncing_summary",
+    "l10n.settings_tracking_summary"
+  ],
+  "lib/modules/more/settings/appearance/appearance_screen.dart": [
+    "l10n.app_ui_scale_subtitle",
+    "l10n.default0",
+    "l10n.floating_navigation_bar_description",
+    "l10n.reorder_navigation_description",
+    "l10n.show_updates_badge_description",
+    "l10n.tint_surfaces_with_palette_subtitle",
+    "l10n.tv_home_beta_subtitle"
+  ],
+  "lib/modules/more/settings/appearance/custom_navigation_settings.dart": [
+    "l10n.anime_only_beta_subtitle",
+    "l10n.group_nav_destinations_subtitle"
+  ],
+  "lib/modules/more/settings/browse/source_repositories.dart": [
+    "l10n.n_sources"
+  ],
+  "lib/modules/more/settings/browse/browse_screen.dart": [
+    "l10n.anime_only_beta_subtitle",
+    "l10n.auto_extensions_updates_subtitle",
+    "l10n.clear_all_sources_msg",
+    "l10n.developer_mode_subtitle",
+    "l10n.nsfw_sources_info"
+  ],
+  "lib/modules/more/settings/keyboard_shortcuts/keyboard_shortcuts_screen.dart": [
+    "l10n.shortcut_press_key"
+  ],
+  "lib/modules/more/settings/downloads/downloads_screen.dart": [
+    "l10n.allow_concurrent_downloads_subtitle",
+    "l10n.delete_after_reading_slot_subtitle",
+    "l10n.download_delay_subtitle"
+  ],
+  "lib/modules/more/settings/downloads/widgets/auto_download_group.dart": [
+    "l10n.download_ahead_subtitle",
+    "l10n.download_new_chapters_subtitle"
+  ],
+  "lib/modules/more/settings/player/player_audio_screen.dart": [
+    "l10n.audio_delay_subtitle",
+    "l10n.enable_audio_pitch_correction_info"
+  ],
+  "lib/modules/more/settings/player/player_advanced_screen.dart": [
+    "l10n.mpv_info",
+    "l10n.mpv_redownload_info"
+  ],
+  "lib/modules/more/settings/player/player_screen.dart": [
+    "l10n.aniskip_requires_info",
+    "l10n.forceLandscapeModeSubtitle",
+    "l10n.full_screen_player_info",
+    "l10n.fullscreen_wayland_info",
+    "l10n.remember_player_volume_subtitle",
+    "l10n.subtitles_on_by_default_info",
+    "l10n.use_libass_info"
+  ],
+  "lib/modules/more/settings/player/player_decoder_screen.dart": [
+    "l10n.enable_gpu_next_info",
+    "l10n.enable_hardware_accel_info",
+    "l10n.use_yuv420p_info"
+  ],
+  "lib/modules/more/settings/player/player_overview_screen.dart": [
+    "l10n.advanced_info",
+    "l10n.custom_buttons_info",
+    "l10n.decoder_info",
+    "l10n.internal_player_info",
+    "l10n.tv_player_beta_subtitle",
+    "l10n.video_audio_info"
+  ],
+  "lib/modules/more/about/about_screen.dart": [
+    "l10n.error_reports_subtitle",
+    "l10n.open_source_licenses_subtitle"
+  ],
+  "lib/modules/more/about/licenses_screen.dart": [
+    "l10n.open_source_licenses_subtitle"
+  ],
+  "lib/modules/more/data_and_storage/data_and_storage.dart": [
+    "l10n.backup_and_restore_warning_info",
+    "l10n.compression_info",
+    "l10n.download_location_info",
+    "l10n.encrypt_backups_info"
+  ],
+  "lib/modules/more/data_and_storage/widgets/rollback_last_change_tile.dart": [
+    "l10n.roll_back_available_count",
+    "l10n.roll_back_last_change_subtitle"
+  ],
+  "lib/modules/more/data_and_storage/widgets/source_management_tiles.dart": [
+    "l10n.delete_source_result_message",
+    "l10n.delete_source_subtitle",
+    "l10n.merge_manga_chapters_subtitle",
+    "l10n.merge_manga_result_message",
+    "l10n.merge_manga_subtitle",
+    "l10n.missing_source_check_subtitle"
+  ],
+  "lib/modules/more/data_and_storage/widgets/library_cleanup_rows.dart": [
+    "l10n.clean_database_desc",
+    "l10n.clear_library_desc",
+    "l10n.clear_local_library_desc"
+  ],
+  "lib/modules/more/data_and_storage/widgets/unified_restore.dart": [
+    "l10n.import_mode_keep_existing_subtitle",
+    "l10n.import_mode_replace_subtitle"
+  ],
+  "lib/modules/more/categories/categories_screen.dart": [
+    "l10n.skip_updates"
+  ],
+  "lib/modules/more/widgets/downloaded_only_widget.dart": [
+    "l10n!.downloaded_only_description"
+  ],
+  "lib/modules/more/widgets/incognito_mode_widget.dart": [
+    "l10n!.incognito_mode_description"
+  ],
+  "lib/modules/manga/detail/widgets/detail_explore_sheet.dart": [
+    "l10n.explore_recommendations_subtitle",
+    "l10n.explore_related_subtitle",
+    "l10n.explore_sequels_subtitle",
+    "l10n.explore_watch_order_subtitle"
+  ],
+  "lib/modules/mass_migration/mass_migration_preview_screen.dart": [
+    "l10n.n_selected"
+  ],
+  "lib/modules/mass_migration/mass_migration_source_selection_screen.dart": [
+    "l10n.mass_migration_item_count"
+  ],
+  "lib/modules/mass_migration/mass_migration_destination_screen.dart": [
+    "l10n.mass_migration_installed"
+  ],
+  "lib/modules/anime/widgets/anime_screenshot_sheet.dart": [
+    "l10n.include_subtitles"
+  ],
+  "lib/modules/anime/widgets/player_settings_sections.dart": [
+    "l10n.override_ass_subtitles_info"
+  ]
+}

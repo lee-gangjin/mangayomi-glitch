@@ -1,10 +1,10 @@
-import 'package:mangayomi/glitch/eval/mihon/preferences_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/mihon/runtime_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/extension_catalog_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/version_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/repositories/source_size_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/preferences_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/source_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/runtime_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_catalog_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/version_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/source_size_glitch.dart'; // GLITCH
 import 'dart:convert';
 
 import 'package:mangayomi/eval/model/filter.dart';

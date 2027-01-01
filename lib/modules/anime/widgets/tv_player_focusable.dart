@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/anime/widgets/tv_control_keys_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/widgets/tv_control_keys_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter/services.dart';

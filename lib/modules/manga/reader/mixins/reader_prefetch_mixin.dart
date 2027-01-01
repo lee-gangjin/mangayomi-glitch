@@ -1,23 +1,23 @@
-import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart'
+import 'package:mangayomi/modules/manga/reader/translate_prefetch_glitch.dart'
     show translatePrefetchAmountProviderGlitch; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/translate_status_glitch.dart'; // GLITCH
 import 'package:mangayomi/providers/l10n_providers.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/translate/page_translate_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/extension_request.dart'; // GLITCH
 
 import 'dart:collection'; // GLITCH
 
 import 'package:mangayomi/models/chapter.dart'; // GLITCH
-import 'package:mangayomi/glitch/repositories/page_translation_cache_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_status_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/page_translation_cache_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/download_manager/upscaled_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/upscale_status_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart'; // GLITCH
 
 import 'dart:math'; // GLITCH
 
-import 'package:mangayomi/glitch/providers/upscale_prefetch_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/upscale_prefetch_glitch.dart'; // GLITCH
 
 import 'dart:async';
 

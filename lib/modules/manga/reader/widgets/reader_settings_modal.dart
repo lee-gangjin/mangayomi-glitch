@@ -1,9 +1,9 @@
-import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/locale_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/widgets/page_transition_row_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/locale_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/chapter.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart'; // GLITCH
-import '../../../../glitch/modules/manga/reader/widgets/reader_settings_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/widgets/tap_layout_row_glitch.dart'; // GLITCH
+import 'reader_settings_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/reader_common/key_bindings.dart';
 import 'package:mangayomi/modules/more/settings/reader/reader_switches.dart';

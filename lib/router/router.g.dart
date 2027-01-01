@@ -48,7 +48,7 @@ final class RouterProvider
   }
 }
 
-String _$routerHash() => r'6daf693ca79d1b1e8e8c4dbd65ee7c19f9d1fbc9';
+String _$routerHash() => r'adb45fd457120f6eef464973657b5e4d4a2eb224';
 
 @ProviderFor(RouterCurrentLocationState)
 final routerCurrentLocationStateProvider =

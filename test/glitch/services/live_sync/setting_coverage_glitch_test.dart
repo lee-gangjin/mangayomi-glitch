@@ -1,12 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/client_settings_glitch.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/client_settings_glitch.dart';
 
 const _device = 'differs by device';
-const _undecided = 'undecided';
 
 const _synced = <String, Object>{
   'glitch_manga_upscale': _device,
@@ -29,13 +28,13 @@ const _synced = <String, Object>{
   'glitch_duo_reader_rail': _device,
   'glitch_live_sync_settings.json': _device,
   'glitch_exit_nodes.json': 'holds server addresses, stays on the device',
-  'glitch_translate_prefetch': _undecided,
-  'glitch_menu_always': _undecided,
-  'glitch_download_translate': _undecided,
-  'glitch_system_bars.json': _undecided,
-  'glitch_player_input.json': _undecided,
-  'glitch_cast_assistant': _undecided,
-  'glitch_download_assistant': _undecided,
+  'glitch_translate_prefetch': _device,
+  'glitch_menu_always': _device,
+  'glitch_download_translate': _device,
+  'glitch_system_bars.json': _device,
+  'glitch_player_input.json': _device,
+  'glitch_cast_assistant': _device,
+  'glitch_download_assistant': _device,
   'glitch_remote_upscale.json': ['assistant'],
   'glitch_seek_hide': ['client.player_seek_hide'],
   'glitch_page_turn.json': ['client.novel_skip_ltr_animation'],
@@ -122,10 +121,7 @@ void main() {
   test('every glitch setting file is backed up or says why not', () {
     final name = RegExp(r"""['/](glitch_[A-Za-z0-9_]+(?:\.json)?)'""");
     final found = <String>{
-      for (final file in [
-        ...Directory('lib/glitch').listSync(recursive: true),
-        File('lib/services/http/hls_proxy.dart'),
-      ])
+      for (final file in [...Directory('lib').listSync(recursive: true)])
         if (file is File && file.path.endsWith('.dart'))
           for (final match in name.allMatches(file.readAsStringSync()))
             match[1]!,

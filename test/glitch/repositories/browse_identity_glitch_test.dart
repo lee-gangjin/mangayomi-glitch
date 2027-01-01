@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/repositories/browse_identity_glitch.dart';
-import 'package:mangayomi/glitch/utils/live_sync_url_glitch.dart';
+import 'package:mangayomi/repositories/browse_identity_glitch.dart';
+import 'package:mangayomi/utils/live_sync_url_glitch.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/providers/storage_provider.dart';

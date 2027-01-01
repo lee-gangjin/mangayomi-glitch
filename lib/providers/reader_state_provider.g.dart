@@ -96,7 +96,7 @@ final class AnimatePageTransitionsStateProvider
 }
 
 String _$animatePageTransitionsStateHash() =>
-    r'2306d7ca1e417a1148ec4a5550e69fdc76bf6987';
+    r'8afb45723bad48430772042fc5b04b46c2c98943';
 
 abstract class _$AnimatePageTransitionsState extends $Notifier<bool> {
   bool build();
@@ -307,7 +307,7 @@ final class PagePreloadAmountStateProvider
 }
 
 String _$pagePreloadAmountStateHash() =>
-    r'd6d99a681ea3e499ea911040321ebd39bbf117a2';
+    r'60744821f6125de3fb9811a9a32803b7c6d89dc0';
 
 abstract class _$PagePreloadAmountState extends $Notifier<int> {
   int build();
@@ -923,7 +923,7 @@ final class NovelFontSizeStateProvider
 }
 
 String _$novelFontSizeStateHash() =>
-    r'936d26f6f6d4f5db39d5f5b7618ed4de42353432';
+    r'6e852ea97adc7aacb492241064f634bd4bf66fee';
 
 abstract class _$NovelFontSizeState extends $Notifier<int> {
   int build();
@@ -1135,7 +1135,7 @@ final class NovelReaderPaddingStateProvider
 }
 
 String _$novelReaderPaddingStateHash() =>
-    r'b9017b6741fb725e05a414f3e528f514923538f0';
+    r'3abcb71d28ddce2f0f0383f59509e0200ea1e997';
 
 abstract class _$NovelReaderPaddingState extends $Notifier<int> {
   int build();
@@ -1189,7 +1189,7 @@ final class NovelReaderLineHeightStateProvider
 }
 
 String _$novelReaderLineHeightStateHash() =>
-    r'8614713b5407d697d200d3d8e14b7653fe5424bf';
+    r'71eb0e5f1d1567b8df178d1eed33f4e2758d289a';
 
 abstract class _$NovelReaderLineHeightState extends $Notifier<double> {
   double build();
@@ -1564,7 +1564,7 @@ final class WebtoonSidePaddingStateProvider
 }
 
 String _$webtoonSidePaddingStateHash() =>
-    r'2e3551345e1b6b7ba37bc1050a9831e89e6e1781';
+    r'734102eafc1cada14e362f26da6f0c95c4478d57';
 
 abstract class _$WebtoonSidePaddingState extends $Notifier<int> {
   int build();
@@ -1827,7 +1827,7 @@ final class ReaderBrightnessStateProvider
 }
 
 String _$readerBrightnessStateHash() =>
-    r'9a5e298363f4ec6b96f9cf9777fb808fb0052217';
+    r'd51c865568ac08e28cb5645fbcc4e28a34488444';
 
 abstract class _$ReaderBrightnessState extends $Notifier<double> {
   double build();
@@ -1880,7 +1880,7 @@ final class ReaderContrastStateProvider
 }
 
 String _$readerContrastStateHash() =>
-    r'8af00e6759e8a0c8db63d9e09b7cdcde21abeab9';
+    r'05269c056646c684089cd27e95800d1909c51700';
 
 abstract class _$ReaderContrastState extends $Notifier<double> {
   double build();
@@ -1933,7 +1933,7 @@ final class ReaderSaturationStateProvider
 }
 
 String _$readerSaturationStateHash() =>
-    r'83cc480f8a84dea239902954fb35b133b5b8c20b';
+    r'2c242ee217735c8d93bc954f45276bc65df9228a';
 
 abstract class _$ReaderSaturationState extends $Notifier<double> {
   double build();
@@ -2040,7 +2040,7 @@ final class TtsSpeechRateStateProvider
 }
 
 String _$ttsSpeechRateStateHash() =>
-    r'a6a202fe0e2e43d95704d0df9567043124cb25f4';
+    r'6d6189ea5fbcaf5d35bbd939e3239a646c41e96c';
 
 abstract class _$TtsSpeechRateState extends $Notifier<double> {
   double build();
@@ -2092,7 +2092,7 @@ final class TtsPitchStateProvider
   }
 }
 
-String _$ttsPitchStateHash() => r'b2d21c6a0a6f082bf217a1cc367e344cdb132017';
+String _$ttsPitchStateHash() => r'94e64f4f19274a3952a0d2065902084e9d55e129';
 
 abstract class _$TtsPitchState extends $Notifier<double> {
   double build();
@@ -2834,7 +2834,7 @@ final class FlashDurationStateProvider
 }
 
 String _$flashDurationStateHash() =>
-    r'dfb8cc81ac37ccf821e7fff309e6b798a5413135';
+    r'4bfedd8f4796f4e105fab237c81faf811e6919a9';
 
 abstract class _$FlashDurationState extends $Notifier<int> {
   int build();
@@ -2887,7 +2887,7 @@ final class FlashIntervalStateProvider
 }
 
 String _$flashIntervalStateHash() =>
-    r'2bee7e673f9a2f3dad62c6450e9dbe71d342eaa0';
+    r'832617f5d1125ffd5ef5a6ccaf041d6003e7820b';
 
 abstract class _$FlashIntervalState extends $Notifier<int> {
   int build();

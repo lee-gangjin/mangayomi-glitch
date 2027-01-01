@@ -3,13 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 
 import '../upscale/fake_assistant_token_glitch.dart';
 
-import 'package:mangayomi/glitch/services/wireguard/exit_assistant_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_assistant_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart';
 
 void main() {
   HttpOverrides.global = null;

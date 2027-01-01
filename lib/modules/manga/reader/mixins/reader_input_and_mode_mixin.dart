@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/providers/page_curl_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/page_curl_glitch.dart'; // GLITCH
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';

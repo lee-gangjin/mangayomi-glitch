@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
+import 'package:mangayomi/services/translate/device_ocr_glitch.dart';
 
 import 'device_ocr_fake_glitch.dart';
 

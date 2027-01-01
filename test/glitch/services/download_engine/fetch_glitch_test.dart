@@ -5,11 +5,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
-import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
-import 'package:mangayomi/glitch/models/download_job_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
-import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
+import 'package:mangayomi/services/download_engine/fetch_glitch.dart';
+import 'package:mangayomi/models/download_job_glitch.dart';
+import 'package:mangayomi/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/services/download_manager/download_receipt_glitch.dart';
+import 'package:mangayomi/services/http/request_pace_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 
 void main() {

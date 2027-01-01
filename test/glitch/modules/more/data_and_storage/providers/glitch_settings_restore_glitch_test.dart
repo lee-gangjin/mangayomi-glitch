@@ -1,8 +1,8 @@
-import 'package:mangayomi/glitch/providers/cast_assistant_glitch.dart';
-import 'package:mangayomi/glitch/providers/download_assistant_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/assistant_relay_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/providers/cast_assistant_glitch.dart';
+import 'package:mangayomi/providers/download_assistant_glitch.dart';
+import 'package:mangayomi/services/cast/assistant_relay_glitch.dart';
+import 'package:mangayomi/services/download_engine/assistant_transport_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
 
 import 'dart:io';
 
@@ -12,18 +12,18 @@ import 'package:isar_community/isar.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_restore_glitch.dart';
-import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart';
-import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
-import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
-import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
-import 'package:mangayomi/glitch/providers/player_input_glitch.dart';
-import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
-import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_limit_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_restore_glitch.dart';
+import 'package:mangayomi/providers/always_show_bars_glitch.dart';
+import 'package:mangayomi/providers/download_translate_setting_glitch.dart';
+import 'package:mangayomi/providers/ocr_preload_setting_glitch.dart';
+import 'package:mangayomi/providers/neural_engine_glitch.dart';
+import 'package:mangayomi/providers/player_input_glitch.dart';
+import 'package:mangayomi/providers/seek_hide_glitch.dart';
+import 'package:mangayomi/services/novel_defaults_glitch.dart';
+import 'package:mangayomi/services/page_turn_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_limit_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../../../../services/upscale/fake_assistant_token_glitch.dart';

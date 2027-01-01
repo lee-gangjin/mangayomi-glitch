@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/cover_hero_glitch.dart';
+import 'package:mangayomi/modules/widgets/cover_hero.dart';
 
 void main() {
   test('clip cut follows how far the box sits above the bar', () {

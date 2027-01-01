@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/eval/mihon/source_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/extension_repositories_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/source_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_repositories_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

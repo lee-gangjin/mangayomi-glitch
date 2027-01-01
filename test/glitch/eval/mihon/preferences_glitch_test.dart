@@ -5,7 +5,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
-import 'package:mangayomi/glitch/eval/mihon/preferences_glitch.dart';
+import 'package:mangayomi/eval/mihon/preferences_glitch.dart';
 
 void main() {
   SourcePreference choice(List<String> options, int? index) => SourcePreference(

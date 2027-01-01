@@ -42,7 +42,7 @@ final class SubtitleSettingsStateProvider
 }
 
 String _$subtitleSettingsStateHash() =>
-    r'8d1cd1cceeaa0133bb83e01a7a02294156290033';
+    r'c3af05bcaea48db605624709c824f728d0055c79';
 
 abstract class _$SubtitleSettingsState
     extends $Notifier<PlayerSubtitleSettings> {

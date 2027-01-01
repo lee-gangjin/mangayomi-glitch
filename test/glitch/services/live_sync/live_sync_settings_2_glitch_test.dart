@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/glitch_options_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/installed_extensions_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/more_app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/glitch_options_glitch.dart';
+import 'package:mangayomi/services/live_sync/installed_extensions_glitch.dart';
+import 'package:mangayomi/services/live_sync/more_app_settings_glitch.dart';
 
 void main() {
   test('every new Mangayomi key captures a value its own rule accepts', () {

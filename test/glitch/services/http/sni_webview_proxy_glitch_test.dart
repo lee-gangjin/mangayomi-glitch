@@ -1,7 +1,7 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/sni_webview_proxy_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/http/sni_webview_proxy_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
 
 void main() {
   group('webview proxy settings', () {

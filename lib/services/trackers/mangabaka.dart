@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:http_interceptor/http_interceptor.dart';
-import 'package:mangayomi/glitch/repositories/track_preference_glitch.dart';
+import 'package:mangayomi/repositories/track_preference_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';

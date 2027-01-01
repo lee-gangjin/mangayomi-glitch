@@ -1,16 +1,16 @@
 import 'package:mangayomi/services/http/doh/doh_resolver.dart'; // GLITCH
 import 'package:mangayomi/src/rust/frb_generated.dart' show RustLib; // GLITCH
-import 'package:mangayomi/glitch/services/http/cookie_host_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/live_sync/e2ee_secrets_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/sni_webview_proxy_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart'; // GLITCH
-import '../../glitch/services/http/loopback_server_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart'; // GLITCH
-import '../../glitch/services/http/cloudflare_resolution_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/cookie_host_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/live_sync/e2ee_cookies_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/live_sync/e2ee_secrets_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/sni_webview_proxy_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/webview_fetch_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart'; // GLITCH
+import 'loopback_server_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/certificate_policy_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/cloudflare_headers_glitch.dart'; // GLITCH
+import 'cloudflare_resolution_glitch.dart'; // GLITCH
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -38,9 +38,8 @@ import 'package:mangayomi/services/http/cf_proxy_store.dart';
 import 'package:mangayomi/utils/localized_message.dart';
 import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/error_toast.dart';
-part '../../glitch/services/http/cloudflare_webview_glitch.dart'; // GLITCH
-part '../../glitch/services/http/webview_bridge_glitch.dart'; // GLITCH
-part '../../glitch/services/http/m_client_glitch.dart'; // GLITCH
+part 'cloudflare_webview_glitch.dart'; // GLITCH
+part 'webview_bridge_glitch.dart'; // GLITCH
 
 flutter_inappwebview.WebViewEnvironment? webViewEnvironment;
 String? customDns;
@@ -742,3 +741,25 @@ class SharedClientGlitch extends BaseClient {
   @override
   void close() {}
 }
+
+Client defaultClientGlitch() => GlitchCertificateClient(
+  (ignoreErrors, exitPort) => IOClient(
+    glitchConfigureCertificateValidation(
+      HttpClient()
+        ..connectionTimeout = const Duration(seconds: 15)
+        ..findProxy = exitFindProxyGlitch(exitPort),
+      ignoreErrors,
+    ),
+  ),
+);
+
+Client httpClientGlitch({
+  Map<String, dynamic>? reqcopyWith,
+  rhttp.ClientSettings? settings,
+}) => GlitchCertificateClient(
+  (ignoreErrors, _) => MClient._httpClient(
+    reqcopyWith: reqcopyWith,
+    settings: settings,
+    ignoreErrors: ignoreErrors,
+  ),
+);

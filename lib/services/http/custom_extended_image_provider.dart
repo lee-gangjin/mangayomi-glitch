@@ -1,10 +1,10 @@
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart'; // GLITCH
 import 'package:mangayomi/services/http/m_client.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/cloudflare_headers_glitch.dart'; // GLITCH
 // ignore_for_file: non_nullable_equals_parameter, depend_on_referenced_packages, implementation_imports
-import 'package:mangayomi/glitch/eval/mihon/text_page_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/text_page_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/request_pace_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/webview_fetch_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

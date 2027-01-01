@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/mobile_seek_shortcuts_glitch.dart';
-import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/mobile_seek_shortcuts_glitch.dart';
+import 'package:mangayomi/providers/seek_hide_glitch.dart';
 import 'package:mangayomi/modules/reader_common/key_bindings.dart';
 
 void main() {

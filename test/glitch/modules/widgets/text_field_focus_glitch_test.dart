@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/text_field_focus_glitch.dart';
+import 'package:mangayomi/modules/widgets/text_field_focus_glitch.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/modules/library/widgets/search_text_form_field.dart';
 import 'package:material_ui/material_ui.dart';

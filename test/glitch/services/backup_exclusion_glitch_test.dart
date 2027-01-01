@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/backup_exclusion_glitch.dart';
+import 'package:mangayomi/services/backup_exclusion_glitch.dart';
 
 void main() {
   test('the folder carries the system backup exclusion', () {

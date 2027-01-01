@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/hangul_keyboard_glitch.dart';
+import 'package:mangayomi/modules/widgets/hangul_keyboard_glitch.dart';
 
 void main() {
   Future<TextEditingController> pump(

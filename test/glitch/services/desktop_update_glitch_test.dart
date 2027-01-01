@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/desktop_update_glitch.dart';
+import 'package:mangayomi/services/desktop_update_glitch.dart';
 
 void main() {
   test('desktop metadata accepts only the expected verified public package', () {

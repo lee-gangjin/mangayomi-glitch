@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_tap_zones_glitch.dart';
+import 'package:mangayomi/services/novel_defaults_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_tap_zones_glitch.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 
 import 'dart:io';

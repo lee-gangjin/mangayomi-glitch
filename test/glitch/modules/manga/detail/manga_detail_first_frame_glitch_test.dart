@@ -6,7 +6,7 @@ import 'package:isar_community/isar.dart';
 import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/modules/manga/detail/manga_detail_first_frame_glitch.dart';
+import 'package:mangayomi/modules/manga/detail/manga_detail_first_frame_glitch.dart';
 import 'package:mangayomi/repositories/db.dart';
 
 Manga _manga(String name) => Manga(

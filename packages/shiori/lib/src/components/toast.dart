@@ -95,16 +95,13 @@ class ShioriToastCard extends StatelessWidget {
               ShioriSpace.s12,
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: actions.isEmpty
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               spacing: ShioriSpace.s12,
               children: [
                 if (showIcon)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child:
-                        leading ??
-                        Icon(icon, size: tokens.scaled(20), color: tint),
-                  ),
+                  leading ?? Icon(icon, size: tokens.scaled(20), color: tint),
                 Expanded(
                   // As tall as the message and its actions: the overlay
                   // gives the card the whole screen's height to fill.

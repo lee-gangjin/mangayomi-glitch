@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_page_text_scale_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_page_text_scale_glitch.dart';
 
 void main() {
   testWidgets('continuous mode retains its original text scaling', (

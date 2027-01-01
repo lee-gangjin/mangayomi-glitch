@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/router/route_extra_codec_glitch.dart';
+import 'package:mangayomi/router/route_extra_codec_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/library/library_screen.dart';

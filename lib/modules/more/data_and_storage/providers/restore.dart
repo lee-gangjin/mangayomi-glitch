@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/services/live_sync/runtime_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_restore_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/live_sync/runtime_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_restore_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:archive/archive_io.dart';

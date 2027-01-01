@@ -1,8 +1,8 @@
-import 'package:mangayomi/glitch/modules/manga/download/share_download_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/download/tv_download_menu_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/download/novel_translation_status_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/repositories/download_status_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/download/pretranslate_request_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/download/share_download_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/download/tv_download_menu_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/download/novel_translation_status_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/download_status_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/download/pretranslate_request_glitch.dart'; // GLITCH
 
 import 'dart:io';
 

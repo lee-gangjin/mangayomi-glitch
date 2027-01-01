@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:archive/archive.dart';
-import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
+import 'package:mangayomi/services/translate/download_translate_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/services/downloaded_chapter.dart';
@@ -15,8 +15,8 @@ import 'package:mangayomi/utils/extension_request.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Paths extends PathProviderPlatform {

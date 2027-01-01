@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/playback_network_glitch.dart';
 import 'package:mangayomi/services/crash_report.dart';
 
 void main() {

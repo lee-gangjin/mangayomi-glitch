@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/widgets/tab_focus_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/tab_focus_glitch.dart'; // GLITCH
 import 'package:flutter/foundation.dart';
 
 import 'dart:ui' show lerpDouble;

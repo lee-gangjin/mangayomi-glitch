@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/eval/mihon/detail_glitch.dart';
-import 'package:mangayomi/glitch/eval/mihon/failure_glitch.dart';
+import 'package:mangayomi/eval/mihon/detail_glitch.dart';
+import 'package:mangayomi/eval/mihon/failure_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
 
 void main() {

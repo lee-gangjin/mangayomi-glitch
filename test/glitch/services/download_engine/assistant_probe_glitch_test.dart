@@ -4,10 +4,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
-import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/download_engine/assistant_transport_glitch.dart';
+import 'package:mangayomi/services/download_engine/fetch_glitch.dart';
+import 'package:mangayomi/services/download_engine/transport_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/models/page.dart';
 
 import '../translate/serve_glitch.dart';

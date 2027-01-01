@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/library/tv_home_options_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/library/tv_home_options_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/library/widgets/active_filter_chips.dart';
 import 'package:mangayomi/modules/library/widgets/continue_shelf.dart';

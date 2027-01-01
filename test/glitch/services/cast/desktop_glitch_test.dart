@@ -8,9 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart' as cast;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wakelock_plus_platform_interface/messages.g.dart';
-import 'package:mangayomi/glitch/services/cast/channel_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/desktop_glitch.dart';
+import 'package:mangayomi/services/cast/channel_glitch.dart';
+import 'package:mangayomi/services/cast/controller_glitch.dart';
+import 'package:mangayomi/services/cast/desktop_glitch.dart';
 
 const receiver = 'urn:x-cast:com.google.cast.receiver';
 const media = 'urn:x-cast:com.google.cast.media';

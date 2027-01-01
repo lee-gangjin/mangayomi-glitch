@@ -10,7 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:media_kit_video/src/video_controller/android_video_controller/android_video_controller.dart';
 // ignore: depend_on_referenced_packages
 import 'package:synchronized/synchronized.dart';
-import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart';
+import 'package:mangayomi/modules/anime/video_enhance_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 // ignore: depend_on_referenced_packages

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/settings_glitch.dart';
 
 void isolateSyncSettingsGlitch(Directory dir, {bool enabled = false}) {
   const channel = MethodChannel('plugins.flutter.io/path_provider');

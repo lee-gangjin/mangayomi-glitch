@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/modules/more/settings/downloaded_works_glitch.dart';
+import 'package:mangayomi/modules/more/settings/downloaded_works_glitch.dart';
 
 Manga _manga(int id, String name) => Manga(
   source: null,

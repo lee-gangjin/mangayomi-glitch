@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/novel/tts/novel_tts_continuation_glitch.dart';
+import 'package:mangayomi/modules/novel/tts/novel_tts_continuation_glitch.dart';
 
 void main() {
   for (final delay in [3]) {

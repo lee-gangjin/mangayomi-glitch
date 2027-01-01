@@ -1,4 +1,4 @@
-import '../../../../glitch/modules/browse/sources/widgets/source_latest_glitch.dart'; // GLITCH
+import 'source_latest_glitch.dart'; // GLITCH
 import 'package:mangayomi/utils/cached_network.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';

@@ -4,12 +4,11 @@ import 'novel_reader_harness_glitch.dart';
 import '../../repositories/settle_database_glitch.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_tap_zones_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/widgets/reader_app_bar_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_tap_zones_glitch.dart';
+import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/modules/novel/novel_reader_view.dart';
-import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_server_limit_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_server_limit_glitch.dart';
 
 void main() {
   const config = RemoteUpscaleConfigGlitch(

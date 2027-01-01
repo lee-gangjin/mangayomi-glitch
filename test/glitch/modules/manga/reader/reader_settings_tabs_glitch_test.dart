@@ -1,13 +1,13 @@
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/glitch/modules/reader_common/widgets/page_transition_row_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/extended_app_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/live_sync/client_settings_glitch.dart';
-import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
+import 'package:mangayomi/modules/reader_common/widgets/page_transition_row_glitch.dart';
+import 'package:mangayomi/services/live_sync/extended_app_settings_glitch.dart';
+import 'package:mangayomi/services/live_sync/client_settings_glitch.dart';
+import 'package:mangayomi/services/page_turn_glitch.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/page_translate_settings_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/translation_summary_glitch.dart';
-import 'package:mangayomi/glitch/providers/page_curl_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/translate_prefetch_glitch.dart';
+import 'package:mangayomi/modules/reader_common/page_translate_settings_glitch.dart';
+import 'package:mangayomi/modules/reader_common/translation_summary_glitch.dart';
+import 'package:mangayomi/providers/page_curl_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 
@@ -22,8 +22,8 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_settings_modal.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/widgets/reader_settings_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/widgets/reader_settings_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Paths extends PathProviderPlatform {

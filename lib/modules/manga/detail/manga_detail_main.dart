@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/modules/manga/detail/manga_detail_first_frame_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/widgets/cast_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/manga_detail_first_frame_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/widgets/cast_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/library_update_concurrency_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

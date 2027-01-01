@@ -1,4 +1,3 @@
-import '../../glitch/core/files_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -46,7 +45,6 @@ final _allowFile = RegExp(r'//\s*shiori-file:\s*\S');
 void main() {
   final files = Directory('lib/modules')
       .listSync(recursive: true)
-      .followedBy(glitchDirectoryEntries('lib/modules')) // GLITCH
       .whereType<File>()
       .where(
         (f) =>

@@ -1,7 +1,7 @@
 import 'package:flutter/rendering.dart';
-import 'package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart';
+import 'package:mangayomi/modules/reader_common/reader_chapter_turn_glitch.dart';
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
+import 'package:mangayomi/services/novel_defaults_glitch.dart';
 
 import 'dart:io';
 

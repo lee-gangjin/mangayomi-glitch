@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/modules/more/about/providers/check_for_update_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/more/about/about_discord_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/about/providers/check_for_update.dart'; // GLITCH
+import 'package:mangayomi/modules/more/about/about_discord_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,7 +8,6 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
-import 'package:mangayomi/modules/more/about/providers/check_for_update.dart';
 import 'package:mangayomi/modules/more/about/providers/download_file_screen.dart';
 import 'package:mangayomi/modules/more/about/providers/get_package_info.dart';
 import 'package:mangayomi/modules/more/about/providers/logs_state.dart';

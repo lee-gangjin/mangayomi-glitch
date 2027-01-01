@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/back_key_up_glitch.dart';
+import 'package:mangayomi/modules/widgets/back_key_up_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

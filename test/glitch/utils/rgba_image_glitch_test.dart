@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/utils/rgba_image_glitch.dart';
+import 'package:mangayomi/utils/rgba_image_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/tts_engine_tile_glitch.dart';
-import 'package:mangayomi/glitch/providers/tts_engine_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/tts_engine_tile_glitch.dart';
+import 'package:mangayomi/providers/tts_engine_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/manga/download/providers/downloads_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/download/providers/downloads_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:ui';
 

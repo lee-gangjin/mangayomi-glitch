@@ -5,10 +5,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/playback_network_glitch.dart';
-import 'package:mangayomi/glitch/services/cast/assistant_relay_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
-import 'package:mangayomi/glitch/services/http/hls_owner_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/playback_network_glitch.dart';
+import 'package:mangayomi/services/cast/assistant_relay_glitch.dart';
+import 'package:mangayomi/services/download_engine/fetch_glitch.dart';
+import 'package:mangayomi/services/http/hls_owner_glitch.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:mangayomi/services/http/hls_proxy.dart';
 

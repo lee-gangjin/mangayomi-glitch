@@ -992,7 +992,7 @@ final class MangaFilterSourceStateProvider
 }
 
 String _$mangaFilterSourceStateHash() =>
-    r'045578db4403b26946889e57243603c9f3196d4f';
+    r'022685c47def76380546bb4017e7f5860d3bbd46';
 
 final class MangaFilterSourceStateFamily extends $Family
     with
@@ -1986,7 +1986,7 @@ final class MangasListStateProvider
   }
 }
 
-String _$mangasListStateHash() => r'61c6477ea43c6113caa89ef13984cd4370d303ee';
+String _$mangasListStateHash() => r'9b236b7fcc4f78e8ad01dae17ff3f34ea3ea0712';
 
 abstract class _$MangasListState extends $Notifier<Set<int>> {
   Set<int> build();
@@ -2056,7 +2056,7 @@ final class MangasSetIsReadStateProvider
 }
 
 String _$mangasSetIsReadStateHash() =>
-    r'06defa0ca5ca63076c1e92d143bcbab0848558c0';
+    r'24c260b5d55227e8fc98b141ed8e02433706e47a';
 
 final class MangasSetIsReadStateFamily extends $Family
     with

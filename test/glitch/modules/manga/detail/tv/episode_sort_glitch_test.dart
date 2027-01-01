@@ -16,7 +16,7 @@ import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
-import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_sort_glitch.dart';
+import 'package:mangayomi/modules/manga/detail/tv/episode_sort_glitch.dart';
 import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 
 void main() {

@@ -6,10 +6,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/ocr_compute_units_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/model_catalog_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/model_store_glitch.dart';
+import 'package:mangayomi/providers/ocr_compute_units_glitch.dart';
+import 'package:mangayomi/services/translate/device_ocr_glitch.dart';
+import 'package:mangayomi/services/upscale/model_catalog_glitch.dart';
+import 'package:mangayomi/services/upscale/model_store_glitch.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 
 class DeviceOcrFakeGlitch {

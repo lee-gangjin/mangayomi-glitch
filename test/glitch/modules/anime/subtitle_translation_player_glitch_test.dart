@@ -5,14 +5,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart';
+import 'package:mangayomi/modules/anime/subtitle_translation_player_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/subtitle_tracks_glitch.dart';
 import 'package:mangayomi/models/video.dart' as vid;
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/subtitle_document_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/subtitle_document_glitch.dart';
 
 import '../../services/translate/serve_glitch.dart';
 

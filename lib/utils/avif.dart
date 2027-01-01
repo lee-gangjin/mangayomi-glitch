@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/utils/rgba_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/rgba_image_glitch.dart'; // GLITCH
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 

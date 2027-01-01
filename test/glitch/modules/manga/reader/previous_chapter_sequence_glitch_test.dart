@@ -5,12 +5,12 @@ import 'package:archive/archive.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:mangayomi/glitch/providers/skip_chapter_page_glitch.dart';
+import 'package:mangayomi/providers/skip_chapter_page_glitch.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:mangayomi/modules/manga/reader/widgets/chapter_transition_page.dart';
 import 'package:mangayomi/modules/reader_common/engine/reader_page_controller.dart';
-import 'package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart';
+import 'package:mangayomi/modules/reader_common/reader_chapter_turn_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_bottom_bar.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_content.dart';
 import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
@@ -24,8 +24,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiori/shiori.dart';
 import 'package:isar_community/isar.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
-import 'package:mangayomi/glitch/services/extension_reading_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/services/extension_reading_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/models/chapter.dart';

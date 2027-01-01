@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/providers/novel_epub_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/novel_epub_glitch.dart'; // GLITCH
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart'; // GLITCH
 import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
 import 'dart:io';
 

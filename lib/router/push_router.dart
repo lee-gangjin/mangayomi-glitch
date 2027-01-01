@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/modules/anime/external_display_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/player_orientation_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/external_display_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/reader/reading_session_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/player_orientation_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';

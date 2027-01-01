@@ -11,7 +11,7 @@ import 'package:mangayomi/models/video.dart' as vid;
 import 'package:mangayomi/modules/anime/mixins/anime_track_selection_mixin.dart';
 import 'package:mangayomi/modules/anime/utils/video_prefs.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/subtitle_tracks_glitch.dart';
 
 class _Player extends Fake implements Player {
   bool fail = false;

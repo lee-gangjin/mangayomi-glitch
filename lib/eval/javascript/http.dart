@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/eval/javascript/runtime_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/eval/response_text_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/javascript/runtime_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/response_text_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 

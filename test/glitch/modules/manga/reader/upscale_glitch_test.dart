@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:image/image.dart' as img;
-import 'package:mangayomi/glitch/services/download_manager/upscaled_image_glitch.dart';
-import 'package:mangayomi/glitch/services/extension_upscale_glitch.dart';
+import 'package:mangayomi/services/download_manager/upscaled_image_glitch.dart';
+import 'package:mangayomi/services/extension_upscale_glitch.dart';
 
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -12,15 +12,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/remote_upscale_glitch.dart';
 
 import '../../../services/upscale/fake_assistant_token_glitch.dart';
 
-import 'package:mangayomi/glitch/services/upscale/upscale_engine_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_prefetch_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_options_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/upscale_status_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_engine_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_prefetch_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_options_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/upscale_status_glitch.dart';
 
 class _TestPaths extends PathProviderPlatform {
   _TestPaths(this.path);

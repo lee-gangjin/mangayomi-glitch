@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/download_ahead_tile_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/more/settings/general/widgets/download_ahead_tile_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/category.dart';

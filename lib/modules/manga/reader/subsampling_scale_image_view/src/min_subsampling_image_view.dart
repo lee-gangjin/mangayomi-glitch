@@ -1,8 +1,8 @@
 import 'tiling_engine.dart' show boundedPageSampleGlitch, sampleSizeForWidthGlitch, webtoonDecodeWidthCapGlitch; // GLITCH
 import 'package:mangayomi/services/reader/decoded_image_budget.dart'; // GLITCH
 import 'package:flutter/widgets.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/utils/rgba_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/rgba_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/manga/reader/reader_pages.dart'; // GLITCH
 import 'package:mangayomi/modules/widgets/custom_extended_image_provider.dart'; // GLITCH
 import 'dart:async';

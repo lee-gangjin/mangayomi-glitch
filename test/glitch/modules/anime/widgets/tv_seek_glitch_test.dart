@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/anime/widgets/tv_seek_glitch.dart';
+import 'package:mangayomi/modules/anime/widgets/tv_seek_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
 KeyEvent _down(LogicalKeyboardKey k) => KeyDownEvent(

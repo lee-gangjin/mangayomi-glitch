@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/eval/javascript/runtime_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/javascript/runtime_glitch.dart'; // GLITCH
 import 'dart:collection';
 import 'dart:convert';
 
@@ -19,9 +19,43 @@ import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/video.dart';
 
 import '../interface.dart';
-part '../../glitch/eval/javascript/service_glitch.dart'; // GLITCH
 
 class JsExtensionService implements ExtensionService {
+  bool get supportsReadProgressGlitch {
+    _init();
+    return runtime
+            .evaluate('typeof extention.setReadProgress === "function"')
+            .stringResult ==
+        'true';
+  }
+
+  Future<bool> setReadProgressGlitch(
+    String url,
+    Map<String, dynamic> progress,
+  ) async {
+    if (!supportsReadProgressGlitch) return false;
+    final result = await runtime.evaluateAsync(
+      '(async () => { try { await extention.setReadProgress(${jsonEncode(url)}, ${jsonEncode(progress)}); return true; } catch (_) { return false; } })()',
+    );
+    _throwIfError(result, 'setReadProgress');
+    return result.stringResult == 'true';
+  }
+
+  String sourceBaseUrlGlitch() {
+    final fallback = source.baseUrl ?? '';
+    try {
+      final value = _extensionCall<String>('baseUrl', fallback).trim();
+      final uri = Uri.tryParse(value);
+      if (uri != null &&
+          (uri.scheme == 'https' || uri.scheme == 'http') &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty) {
+        return value;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
   late JavascriptRuntime runtime;
   @override
   late Source source;

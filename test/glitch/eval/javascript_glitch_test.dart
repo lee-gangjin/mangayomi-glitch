@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/eval/javascript/dom_selector.dart';
-import 'package:mangayomi/glitch/eval/javascript/runtime_glitch.dart';
+import 'package:mangayomi/eval/javascript/runtime_glitch.dart';
 import 'package:mangayomi/eval/javascript/service.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/eval/model/filter.dart';

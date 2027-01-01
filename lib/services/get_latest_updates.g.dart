@@ -74,7 +74,7 @@ final class GetLatestUpdatesProvider
   }
 }
 
-String _$getLatestUpdatesHash() => r'a1e60a5a6058118dcf41093b41ce474e46e2aab5';
+String _$getLatestUpdatesHash() => r'c648d013d02bc2f07d5e0801799c2e7d5f29eacc';
 
 final class GetLatestUpdatesFamily extends $Family
     with

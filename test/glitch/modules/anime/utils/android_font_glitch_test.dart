@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/android_font_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/android_font_glitch.dart';
 
 void main() {
   test('an existing font of the same size is not rewritten', () async {

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/compressed_glitch.dart';
+import 'package:mangayomi/services/live_sync/compressed_glitch.dart';
 
 class _TrackedBytes extends ListBase<int> {
   _TrackedBytes(this.bytes);

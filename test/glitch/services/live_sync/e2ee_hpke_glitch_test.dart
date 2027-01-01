@@ -1,6 +1,6 @@
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_hpke_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_hpke_glitch.dart';
 
 void main() {
   test('RFC 9180 Appendix A.1.2, first message', () async {

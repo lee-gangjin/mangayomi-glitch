@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/always_on_top_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/always_on_top_glitch.dart';
 
 class PinPage extends StatefulWidget {
   const PinPage({super.key});

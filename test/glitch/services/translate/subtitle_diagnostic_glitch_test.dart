@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_diagnostic_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/subtitle_diagnostic_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_diagnostic_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/subtitle_diagnostic_glitch.dart';
 import 'package:mangayomi/services/crash_report.dart';
 
 import 'serve_glitch.dart';

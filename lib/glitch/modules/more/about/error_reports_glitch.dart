@@ -1,1 +1,0 @@
-const errorReportsUpstreamButtonGlitch = false;

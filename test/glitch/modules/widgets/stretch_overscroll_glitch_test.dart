@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/widgets/stretch_overscroll_glitch.dart';
+import 'package:mangayomi/modules/widgets/stretch_overscroll_glitch.dart';
 
 void main() {
   testWidgets('pulling past the top stretches with a plain transform', (

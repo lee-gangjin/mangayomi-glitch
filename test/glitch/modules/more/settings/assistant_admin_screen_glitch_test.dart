@@ -6,11 +6,11 @@ import 'package:shiori/shiori.dart';
 import '../../../services/translate/serve_glitch.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_client_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/settings/assistant_admin_screen_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/modules/more/settings/assistant_admin_screen_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 
 class _Config extends RemoteUpscaleConfigNotifierGlitch {
   _Config(this.config);

@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/wireguard/wireguard_tunnel_glitch.dart';
+import 'package:mangayomi/services/wireguard/wireguard_tunnel_glitch.dart';
 
 void main() {
   group('service with fake native functions', () {

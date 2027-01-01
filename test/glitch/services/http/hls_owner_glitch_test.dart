@@ -2,10 +2,10 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/hls_owner_glitch.dart';
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
+import 'package:mangayomi/services/http/hls_owner_glitch.dart';
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart';
 import 'package:mangayomi/services/http/hls_proxy.dart';
 
 const _media =

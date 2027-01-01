@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/repositories/subtitle_translation_cache_glitch.dart';
+import 'package:mangayomi/repositories/subtitle_translation_cache_glitch.dart';
 
 void main() {
   test('concurrent updates merge, corrupt caches miss and retained entries are bounded', () async {

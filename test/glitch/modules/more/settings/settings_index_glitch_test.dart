@@ -1,9 +1,11 @@
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
+import 'dart:io';
+
+import 'package:mangayomi/services/cast/controller_glitch.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/l10n/generated/app_localizations_en.dart';
 import 'package:mangayomi/l10n/generated/app_localizations_ko.dart';
-import 'package:mangayomi/glitch/modules/more/settings/settings_index_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart';
+import 'package:mangayomi/modules/more/settings/settings_index.dart';
+import 'package:mangayomi/modules/more/settings/settings_screen.dart';
 import 'package:mangayomi/modules/more/settings/settings_search.dart';
 
 void main() {
@@ -191,6 +193,22 @@ void main() {
     final sni = searchSettings('SNI', AppLocalizationsEn()).single;
     expect(sni.route, '/general');
     expect(sni.extra, isNull);
+    final gamepad = settingsIndexGlitch
+        .where((e) => e.title(AppLocalizationsEn()) == 'Direct gamepad input')
+        .toList();
+    expect(gamepad, hasLength(Platform.isLinux ? 1 : 0));
+    if (Platform.isLinux) {
+      expect(gamepad.single.route, '/general');
+      expect(gamepad.single.extra, isNull);
+      expect(
+        gamepad.single.section(AppLocalizationsEn()),
+        '${AppLocalizationsEn().general} › ${AppLocalizationsEn().other}',
+      );
+      expect(
+        gamepad.single.section(AppLocalizationsKo()),
+        '${AppLocalizationsKo().general} › ${AppLocalizationsKo().other}',
+      );
+    }
     for (final entry in settingsIndexGlitch.where(
       (e) =>
           const [
@@ -198,7 +216,8 @@ void main() {
             '/glitchWireguard',
             '/glitchExitSources',
           ].contains(e.route) &&
-          e.section(AppLocalizationsEn()) != 'General › Library',
+          e.section(AppLocalizationsEn()) != 'General › Library' &&
+          !gamepad.contains(e),
     )) {
       expect(entry.section(AppLocalizationsEn()), 'General › Network');
       expect(entry.section(AppLocalizationsKo()), '일반 › 네트워크');

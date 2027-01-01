@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
-import 'package:mangayomi/glitch/providers/download_assistant_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/assistant_transport_glitch.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
+import 'package:mangayomi/providers/download_assistant_glitch.dart';
+import 'package:mangayomi/services/download_engine/assistant_transport_glitch.dart';
 
 void main() {
   test('delegation switch persists per device and is backed up', () async {

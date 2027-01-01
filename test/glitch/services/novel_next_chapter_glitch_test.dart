@@ -1,5 +1,5 @@
 import 'package:mangayomi/l10n/l10n_delegates.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_chapter_boundary_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_chapter_boundary_glitch.dart';
 import 'package:mangayomi/services/get_html_content.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart';
 import 'package:shiori/shiori.dart';

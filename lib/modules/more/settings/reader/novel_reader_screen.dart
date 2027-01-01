@@ -1,9 +1,9 @@
 // GLITCH
-import 'package:mangayomi/glitch/modules/more/settings/custom_fonts_screen_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/novel_tts_tiles_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/tts_engine_tile_glitch.dart';
-import 'package:mangayomi/glitch/providers/tts_engine_glitch.dart';
+import 'package:mangayomi/modules/more/settings/custom_fonts_screen_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/novel_tts_tiles_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/tts_engine_tile_glitch.dart';
+import 'package:mangayomi/providers/tts_engine_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';

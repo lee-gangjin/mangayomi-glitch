@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/manga/detail/widgets/chapter_translate_mark_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/widgets/chapter_translate_mark_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/haptics.dart';
 import 'package:flutter/services.dart';

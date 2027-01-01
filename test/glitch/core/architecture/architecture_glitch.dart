@@ -1,162 +1,150 @@
 const architectureImportsGlitch = <(String, String)>{
   (
-    'lib/glitch/services/source_read_context_glitch.dart',
+    'lib/services/source_read_context_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
   (
-    'lib/glitch/services/source_read_progress_glitch.dart',
+    'lib/services/source_read_progress_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
   (
-    'lib/glitch/eval/mihon/jellyfin_origin_glitch.dart',
+    'lib/eval/mihon/jellyfin_origin_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
   (
-    'lib/glitch/repositories/live_sync_journal_glitch.dart',
-    'package:mangayomi/glitch/services/live_sync/e2ee_journal_glitch.dart',
+    'lib/repositories/live_sync_journal_glitch.dart',
+    'package:mangayomi/services/live_sync/e2ee_journal_glitch.dart',
   ),
   (
-    'lib/glitch/repositories/page_translation_cache_glitch.dart',
-    'package:mangayomi/glitch/services/atomic_json_glitch.dart',
-  ),
-  (
-    'lib/glitch/repositories/subtitle_translation_cache_glitch.dart',
-    'package:mangayomi/glitch/services/atomic_json_glitch.dart',
-  ),
-  (
-    'lib/glitch/modules/novel/widgets/novel_tap_zones_glitch.dart',
+    'lib/modules/novel/widgets/novel_tap_zones_glitch.dart',
     'package:mangayomi/modules/manga/reader/widgets/navigation_overlay.dart',
   ),
   (
-    'lib/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart',
-    'package:mangayomi/glitch/modules/manga/reader/widgets/both_edges_navigation_glitch.dart',
+    'lib/modules/reader_common/widgets/tap_layout_row_glitch.dart',
+    'package:mangayomi/modules/manga/reader/widgets/both_edges_navigation_glitch.dart',
   ),
   (
-    'lib/glitch/modules/novel/widgets/novel_tap_zones_glitch.dart',
+    'lib/modules/novel/widgets/novel_tap_zones_glitch.dart',
     'package:mangayomi/modules/manga/reader/widgets/reader_gesture_handler.dart',
   ),
   (
-    'lib/glitch/modules/reader_common/page_curl_glitch.dart',
+    'lib/modules/reader_common/page_curl_glitch.dart',
     'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/src/subsampling_image_painter.dart',
   ),
   (
-    'lib/glitch/modules/mass_migration/services/migration_glitch.dart',
+    'lib/modules/mass_migration/services/migration_glitch.dart',
     'package:mangayomi/main.dart',
   ),
   (
-    'lib/glitch/modules/novel/novel_chapter_boundary_glitch.dart',
+    'lib/modules/novel/novel_chapter_boundary_glitch.dart',
     'package:mangayomi/modules/manga/reader/widgets/chapter_transition_page.dart',
   ),
   (
-    'lib/glitch/services/live_sync/app_settings_glitch.dart',
+    'lib/services/live_sync/app_settings_glitch.dart',
     'package:mangayomi/modules/more/providers/algorithm_weights_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/app_settings_glitch.dart',
+    'lib/services/live_sync/app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/general/providers/doh_provider_notifier.dart',
   ),
   (
-    'lib/glitch/services/live_sync/extended_app_settings_glitch.dart',
+    'lib/services/live_sync/extended_app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/appearance/providers/app_ui_scale_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/extended_app_settings_glitch.dart',
+    'lib/services/live_sync/extended_app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/player/providers/player_decoder_state_provider.dart',
   ),
   (
-    'lib/glitch/providers/novel_translation_queue_glitch.dart',
+    'lib/providers/novel_translation_queue_glitch.dart',
     'package:mangayomi/modules/more/settings/downloads/providers/downloads_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/extended_app_settings_glitch.dart',
+    'lib/services/live_sync/extended_app_settings_glitch.dart',
     'package:mangayomi/modules/anime/providers/state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/extended_app_settings_glitch.dart',
+    'lib/services/live_sync/extended_app_settings_glitch.dart',
     'package:mangayomi/modules/main_view/providers/tv_mode_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/extended_app_settings_glitch.dart',
+    'lib/services/live_sync/extended_app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/player/providers/player_audio_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/extended_app_settings_glitch.dart',
+    'lib/services/live_sync/extended_app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/player/providers/player_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/anime/providers/auto_play_next_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/anime/providers/state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/anime/utils/video_filters.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/library/providers/library_source_badge_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/library/providers/library_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/library/widgets/continue_shelf.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/main_view/nav_groups.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/main_view/providers/tv_mode_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/manga/reader/providers/color_filter_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/more/about/providers/check_for_update.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/more/data_and_storage/providers/storage_usage.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/downloads/providers/downloads_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/player/providers/player_audio_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/more_app_settings_glitch.dart',
+    'lib/services/live_sync/more_app_settings_glitch.dart',
     'package:mangayomi/modules/more/settings/player/providers/player_state_provider.dart',
   ),
   (
-    'lib/glitch/services/live_sync/runtime_glitch.dart',
-    'package:mangayomi/glitch/modules/more/settings/detail_visibility_glitch.dart',
+    'lib/services/live_sync/runtime_glitch.dart',
+    'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart',
   ),
   (
-    'lib/glitch/services/live_sync/runtime_glitch.dart',
-    'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart',
-  ),
-  (
-    'lib/glitch/services/live_sync/runtime_glitch.dart',
+    'lib/services/live_sync/runtime_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
   (
-    'lib/glitch/services/live_sync/worker_glitch.dart',
+    'lib/services/live_sync/worker_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
   (
-    'lib/glitch/services/sync/sync_chapters_glitch.dart',
+    'lib/services/sync/sync_chapters_glitch.dart',
     'package:mangayomi/repositories/db.dart',
   ),
   ('lib/utils/headers.dart', 'package:mangayomi/repositories/db.dart'),
@@ -170,7 +158,6 @@ bool architectureImportGlitch(String path, String uri) =>
     architectureImportsGlitch.contains((path, uri));
 
 bool architectureHookLinesGlitch(String path, int lines) => switch (path) {
-  'lib/modules/manga/reader/reader_view.dart' => lines <= 1504,
   'lib/modules/manga/reader/subsampling_scale_image_view/src/subsampling_scale_image_view.dart' =>
     lines <= 1404,
   _ => false,

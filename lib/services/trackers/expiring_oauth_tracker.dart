@@ -1,34 +1,29 @@
 import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
-import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/models/oauth.dart';
-import 'package:mangayomi/providers/track_providers.dart';
-import 'package:mangayomi/utils/localized_message.dart';
+import 'package:mangayomi/repositories/track_repository.dart';
 
-/// Access token handling for trackers whose OAuth tokens expire and are
-/// renewed with a refresh token (MyAnimeList, Trakt).
-///
-/// Only one refresh runs at a time: while one is in flight, other callers
-/// keep using the current token. A refresh that fails logs the account out.
+bool trackerRefreshAcceptedGlitch(int status, String body) {
+  if (status == 200) return true;
+  if (status == 400 || status == 401) {
+    try {
+      final error = jsonDecode(body);
+      if (error is Map &&
+          const {'invalid_grant', 'invalid_client'}.contains(error['error'])) {
+        return false;
+      }
+    } on FormatException {
+      // Non-JSON error body from gateway/proxy: treat as transient failure.
+    }
+  }
+  throw StateError('Tracker token refresh failed ($status)');
+}
+
 mixin ExpiringOAuthTracker {
   int get syncId;
-  dynamic get widgetRef;
-
-  /// Shown in the "token expired" message.
-  String get trackerName;
-
-  /// Trades [expired]'s refresh token for a new token, or null if the
-  /// tracker refused it.
   @protected
   Future<OAuth?> refreshOAuth(OAuth expired);
 
-  /// Stores a refreshed token along with the account it belongs to.
-  @protected
-  Future<void> saveRefreshedOAuth(OAuth oAuth);
-
-  /// An [OAuth] from a token response, with `expires_in` turned into an
-  /// absolute expiry and the client id that issued it.
   @protected
   OAuth buildExpiringOAuth(Map<String, dynamic> json, String clientId) {
     return OAuth.fromJson(json)
@@ -38,35 +33,37 @@ mixin ExpiringOAuthTracker {
       ..clientId = clientId;
   }
 
-  @protected
-  Future<String> getAccessToken({bool bypass = false}) async {
-    final track = widgetRef.read(tracksProvider(syncId: syncId));
-    final oAuth = OAuth.fromJson(
-      jsonDecode(track!.oAuth!) as Map<String, dynamic>,
-    );
-    final expiresIn = DateTime.fromMillisecondsSinceEpoch(oAuth.expiresIn!);
-    if (DateTime.now().isBefore(expiresIn)) return oAuth.accessToken!;
-    if (!bypass &&
-        (widgetRef.read(tracksProvider(syncId: syncId))?.refreshing ?? false)) {
-      return oAuth.accessToken!;
+  static final _pending = <int, Future<String>>{};
+
+  Future<String> getAccessToken({bool bypass = false}) =>
+      _pending[syncId] ??= _refreshGlitch().whenComplete(() {
+        _pending.remove(syncId);
+      });
+
+  Future<String> _refreshGlitch() async {
+    final before = trackRepository.getPreferenceById(syncId)?.oAuth;
+    if (before == null) throw StateError('Tracker account is not logged in');
+    final old = OAuth.fromJson(jsonDecode(before) as Map<String, dynamic>);
+    if (DateTime.now().millisecondsSinceEpoch < (old.expiresIn ?? 0)) {
+      return old.accessToken!;
     }
-    widgetRef.read(tracksProvider(syncId: syncId).notifier).setRefreshing(true);
-    try {
-      final refreshed = await refreshOAuth(oAuth);
-      if (refreshed == null) {
-        widgetRef.read(tracksProvider(syncId: syncId).notifier).logout();
-        botToast(
-          localizedMessage((l10n) => l10n.tracker_token_expired(trackerName)),
-        );
-        throw Exception("Token expired");
+    final refreshed = await refreshOAuth(old);
+    if (refreshed == null) throw StateError('Tracker token was rejected');
+    if (refreshed.accessToken?.isNotEmpty != true ||
+        refreshed.expiresIn == null) {
+      throw StateError('Invalid tracker token response');
+    }
+    refreshed.refreshToken ??= old.refreshToken;
+    await trackRepository.writeTransaction(() {
+      final current = trackRepository.getPreferenceById(syncId);
+      if (current == null || current.oAuth != before) {
+        throw StateError('Tracker account changed during refresh');
       }
-      await saveRefreshedOAuth(refreshed);
-      await Future.delayed(Duration(seconds: 3));
-      return refreshed.accessToken!;
-    } finally {
-      widgetRef
-          .read(tracksProvider(syncId: syncId).notifier)
-          .setRefreshing(false);
-    }
+      current
+        ..oAuth = jsonEncode(refreshed.toJson())
+        ..refreshing = false;
+      trackRepository.putAllPreferencesSync([current]);
+    });
+    return refreshed.accessToken!;
   }
 }

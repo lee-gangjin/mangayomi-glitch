@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/reader_common/reader_motion_glitch.dart';
+import 'package:mangayomi/modules/reader_common/reader_motion_glitch.dart';
 
 void main() {
   test('default physics', () {

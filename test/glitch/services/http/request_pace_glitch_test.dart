@@ -4,8 +4,8 @@ import 'dart:math';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
-import 'package:mangayomi/glitch/services/http/cloudflare_headers_glitch.dart';
-import 'package:mangayomi/glitch/services/http/request_pace_glitch.dart';
+import 'package:mangayomi/services/http/cloudflare_headers_glitch.dart';
+import 'package:mangayomi/services/http/request_pace_glitch.dart';
 
 void main() {
   const second = Duration(seconds: 1);

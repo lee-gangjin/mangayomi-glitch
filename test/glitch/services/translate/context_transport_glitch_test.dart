@@ -1,13 +1,13 @@
-import 'package:mangayomi/glitch/services/translate/assistant_novel_job_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_novel_job_glitch.dart';
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_context_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_translate_glitch.dart';
+import 'package:mangayomi/services/translate/page_context_glitch.dart';
 
 import 'serve_glitch.dart';
 

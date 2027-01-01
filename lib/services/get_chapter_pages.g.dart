@@ -70,7 +70,7 @@ final class GetChapterPagesProvider
   }
 }
 
-String _$getChapterPagesHash() => r'f3390ce7f61e642e35166fa5fb7ddc2cba39d6c9';
+String _$getChapterPagesHash() => r'2d230a26fe62f71f79ca65e8268e59f13a357fa1';
 
 final class GetChapterPagesFamily extends $Family
     with

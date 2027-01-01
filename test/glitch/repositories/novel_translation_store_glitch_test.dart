@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart';
 
 void main() {
   late Directory dir;

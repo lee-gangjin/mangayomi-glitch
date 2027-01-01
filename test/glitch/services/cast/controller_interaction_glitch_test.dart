@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/cast/controller_glitch.dart';
+import 'package:mangayomi/services/cast/controller_glitch.dart';
 
 class _Controller extends CastControllerGlitch {
   _Controller({super.preferencesFile});

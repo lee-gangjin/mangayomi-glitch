@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../core/integrated_files.dart';
+
 const _patterns = {
   'named colour (Colors.*)':
       r'\bColors\.(?!black\b|white\b|transparent\b)[a-zA-Z]\w*',
@@ -20,8 +22,8 @@ final _allowFile = RegExp(r'//\s*shiori-file:\s*\S');
 void main() {
   final files =
       [
-        for (final root in ['lib/glitch', 'packages/shiori/lib'])
-          ...Directory(root).listSync(recursive: true),
+        ...integratedFiles(),
+        ...Directory('packages/shiori/lib').listSync(recursive: true),
       ].whereType<File>().where(
         (f) =>
             f.path.endsWith('.dart') &&

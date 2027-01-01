@@ -7,11 +7,11 @@ usage: export_ocr_models_glitch.py <work dir> [--skip-convert] [--onnx-only]
                       tensor stays inside the fp16 range on QNN HTP; no Div with a static operand, which the
                       ONNX Runtime 1.29 QNN EP turns into an fp16 Reciprocal tensor with a float32 buffer)
   --onnx-only         skip the Core ML conversion (no coremltools / xcrun); apple-20 is not rebuilt
-  work/catalog.json   entries for lib/glitch/services/upscale/model_catalog_glitch.dart
+  work/catalog.json   entries for lib/services/upscale/model_catalog_glitch.dart
   work/converted/nova_*.mlpackage  specification without weights, copied to assets/ocr_spec_glitch for on-device compilation
 
 Requires: python 3.12, torch, transformers, coremltools>=9, onnx, onnxruntime, onnx2torch, huggingface_hub, xcrun (macOS).
-Fixed shapes: 256 patches, 128 vision tokens, 256 KV slots (see lib/glitch/services/translate/device_ocr_glitch.dart).
+Fixed shapes: 256 patches, 128 vision tokens, 256 KV slots (see lib/services/translate/device_ocr_glitch.dart).
 """
 import argparse
 import hashlib

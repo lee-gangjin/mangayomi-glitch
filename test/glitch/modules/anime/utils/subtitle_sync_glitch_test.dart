@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_sync_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/subtitle_sync_glitch.dart';
 import 'package:media_kit/media_kit.dart';
 
 void main() {

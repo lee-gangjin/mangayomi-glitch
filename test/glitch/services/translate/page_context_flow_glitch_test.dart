@@ -1,14 +1,14 @@
-import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
-import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/translate_prefetch_glitch.dart';
+import 'package:mangayomi/modules/manga/reader/translate_status_glitch.dart';
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
 import 'package:isar_community/isar.dart';
 
 import 'dart:ui';
 
 import 'package:mangayomi/models/chapter.dart';
-import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/glitch/modules/reader_common/translation_summary_glitch.dart';
+import 'package:mangayomi/modules/reader_common/translation_summary_glitch.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -18,14 +18,14 @@ import 'package:crypto/crypto.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_context_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/assistant_context_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/delegated_image_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/novel_translate_glitch.dart';
+import 'package:mangayomi/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/translate/page_context_glitch.dart';
+import 'package:mangayomi/services/translate/assistant_context_glitch.dart';
+import 'package:mangayomi/services/translate/delegated_image_glitch.dart';
+import 'package:mangayomi/services/translate/novel_translate_glitch.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 

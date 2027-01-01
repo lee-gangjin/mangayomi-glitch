@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/npu_prepare_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_metalfx_glitch.dart';
+import 'package:mangayomi/providers/neural_engine_glitch.dart';
+import 'package:mangayomi/services/upscale/npu_prepare_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_metalfx_glitch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

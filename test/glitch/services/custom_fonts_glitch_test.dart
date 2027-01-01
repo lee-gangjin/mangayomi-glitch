@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/custom_fonts_glitch.dart';
+import 'package:mangayomi/services/custom_fonts_glitch.dart';
 
 void main() {
   late Directory temp;

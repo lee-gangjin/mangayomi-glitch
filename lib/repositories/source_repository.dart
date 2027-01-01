@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/eval/mihon/jellyfin_origin_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/jellyfin_origin_glitch.dart'; // GLITCH
 
 import 'dart:async';
 

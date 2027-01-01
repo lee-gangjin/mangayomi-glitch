@@ -10,7 +10,7 @@ import 'package:http/testing.dart';
 import 'package:mangayomi/eval/dart/bridge/http.dart';
 import 'package:mangayomi/eval/javascript/http.dart' as js;
 import 'package:mangayomi/eval/lnreader/http.dart' as lnreader;
-import 'package:mangayomi/glitch/eval/response_text_glitch.dart';
+import 'package:mangayomi/eval/response_text_glitch.dart';
 
 import 'mihon/native_library_glitch.dart';
 

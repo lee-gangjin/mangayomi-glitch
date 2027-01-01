@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/models/download_job_glitch.dart';
-import 'package:mangayomi/glitch/services/download_manager/offline_subtitles_glitch.dart';
+import 'package:mangayomi/models/download_job_glitch.dart';
+import 'package:mangayomi/services/download_manager/offline_subtitles_glitch.dart';
 import 'package:mangayomi/models/video.dart';
 import 'package:path/path.dart' as p;
 

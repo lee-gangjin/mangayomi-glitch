@@ -3,8 +3,8 @@ import 'package:mangayomi/services/get_html_content.dart'; // GLITCH
 import 'package:mangayomi/modules/novel/utils/novel_paginator.dart'; // GLITCH
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // GLITCH
 import 'dart:async'; // GLITCH
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/reader/novel_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/novel_defaults_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/reader/novel_progress_glitch.dart'; // GLITCH
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/models/chapter.dart';

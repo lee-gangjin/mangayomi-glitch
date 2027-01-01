@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
-import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
-import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
+import 'package:mangayomi/providers/download_translate_setting_glitch.dart';
+import 'package:mangayomi/providers/neural_engine_glitch.dart';
+import 'package:mangayomi/providers/seek_hide_glitch.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.path);

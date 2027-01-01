@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart';
+import 'package:mangayomi/services/http/hls_key_glitch.dart';
 import 'package:mangayomi/services/http/hls_proxy.dart';
 
 void main() {

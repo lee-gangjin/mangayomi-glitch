@@ -1,15 +1,14 @@
-import 'package:mangayomi/glitch/modules/more/about/providers/check_for_update_glitch.dart'; // GLITCH
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
-import 'package:mangayomi/services/fetch_sources_list.dart';
-import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:ffi' show Abi;
+import 'package:http/http.dart' as http;
+import 'package:mangayomi/utils/log/logger.dart';
+
 part 'check_for_update.g.dart';
 
 @riverpod
@@ -82,120 +81,179 @@ UpdateAsset? pickApk(
 @riverpod
 Future<UpdateInfo?> checkForUpdate(Ref ref) async {
   if (!ref.read(checkForAppUpdatesProvider)) return null;
-  return _getUpdateIfAvailable();
+  return glitchGetUpdateIfAvailable();
 }
 
-/// Compares the running version against the latest release.
-/// Returns [UpdateInfo] when an update is available and assets for the current
-/// platform are ready, or `null` when already up-to-date or assets are still building.
-Future<UpdateInfo?> _getUpdateIfAvailable() async {
-  return glitchGetUpdateIfAvailable(); // GLITCH
-  // ignore: dead_code
-  final info = await PackageInfo.fromPlatform();
-  if (kDebugMode) {
-    log(info.data.toString());
+Future<UpdateInfo?> performManualUpdateCheck() => glitchGetUpdateIfAvailable();
+
+const String glitchReleaseFeedUrl =
+    'https://github.com/lee-gangjin/mangayomi-glitch/releases/download/toonviewer-feed/latest.json';
+
+String glitchNormalizeVersion(String version, String buildNumber) {
+  final v = version.trim();
+  if (v.contains('-glitch.')) return v;
+  final build = int.tryParse(buildNumber.trim());
+  if (build == null || build < 1000) return v;
+  final components = v.split('+').first.split('.');
+  if (build >= 12830 && components.length == 3) return v;
+  final numbers = v
+      .split('+')
+      .first
+      .split(RegExp(r'[^0-9]+'))
+      .where((p) => p.isNotEmpty)
+      .take(3)
+      .toList();
+  while (numbers.length < 3) {
+    numbers.add('0');
   }
-  final latest = await _fetchLatestRelease();
-  if (latest == null) {
-    return null;
-  }
-  if (compareVersions(info.version, latest.version) >= 0) {
-    return null;
-  }
-  if (!_hasPlatformAssets(latest.assets)) {
-    return null;
-  }
-  return latest;
+  final upstream = numbers.join('.');
+  const bases = {'0.9.9': 12700, '0.9.10': 12800};
+  final explicit = components.length == 4
+      ? int.tryParse(components.last)
+      : null;
+  final base = bases[upstream];
+  final rev = explicit ?? (base == null ? 0 : build - base);
+  if (rev <= 0) return v;
+  return '${numbers.join('.')}-glitch.$rev';
 }
 
-/// Validates that release assets for the current platform are present.
-/// Avoids notifying users while CI build workflows are still running.
-bool _hasPlatformAssets(List<UpdateAsset> assets) {
-  if (assets.isEmpty) return false;
+@visibleForTesting
+(List<int>, int) glitchParseVersion(String version) {
+  final v = version.trim().replaceFirst(RegExp(r'^[vV]'), '').split('+').first;
+  final parts = v.split('-');
+  final numbers = parts.first
+      .split('.')
+      .map((p) => int.tryParse(p) ?? 0)
+      .toList();
+  var rev = 0;
+  if (parts.length > 1) {
+    final m = RegExp(r'^glitch\.(\d+)$').firstMatch(parts[1]);
+    if (m != null) rev = int.parse(m.group(1)!);
+  }
+  return (numbers, rev);
+}
 
-  final assetUrls = assets.map((asset) => asset.url.toLowerCase()).toList();
+int glitchCompareVersions(String a, String b) {
+  final (na, ra) = glitchParseVersion(a);
+  final (nb, rb) = glitchParseVersion(b);
+  final n = na.length > nb.length ? na.length : nb.length;
+  for (var i = 0; i < n; i++) {
+    final x = i < na.length ? na[i] : 0;
+    final y = i < nb.length ? nb[i] : 0;
+    if (x != y) return x.compareTo(y);
+  }
+  return ra.compareTo(rb);
+}
 
-  if (Platform.isAndroid) {
-    if (isTv) {
-      return assetUrls.any(
-        (url) => url.endsWith('.apk') && url.contains('android-tv'),
-      );
+@visibleForTesting
+const glitchAndroidAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
+
+String glitchCurrentAndroidAbi() => switch (Abi.current()) {
+  Abi.androidArm64 => 'arm64-v8a',
+  Abi.androidArm => 'armeabi-v7a',
+  Abi.androidX64 => 'x86_64',
+  Abi.androidIA32 => 'x86',
+  _ => '',
+};
+
+bool glitchAssetFitsPlatform(
+  String url, {
+  bool? android,
+  bool? ios,
+  bool? macos,
+  bool? windows,
+  bool? linux,
+  String? abi,
+}) {
+  final u = url.toLowerCase();
+  final isAndroid = android ?? (!kIsWeb && Platform.isAndroid);
+  final isIos = ios ?? (!kIsWeb && Platform.isIOS);
+  final isMac = macos ?? (!kIsWeb && Platform.isMacOS);
+  final isWin = windows ?? (!kIsWeb && Platform.isWindows);
+  final isLinux = linux ?? (!kIsWeb && Platform.isLinux);
+  if (isAndroid) {
+    if (!u.endsWith('.apk') || (!isTv && u.contains('android-tv'))) {
+      return false;
     }
-    return assetUrls.any(
-      (url) => url.endsWith('.apk') && !url.contains('android-tv'),
-    );
-  } else if (Platform.isIOS) {
-    return assetUrls.any((url) => url.endsWith('.ipa'));
-  } else if (Platform.isMacOS) {
-    return assetUrls.any((url) => url.endsWith('.dmg') || url.endsWith('.pkg'));
-  } else if (Platform.isWindows) {
-    return assetUrls.any(
-      (url) =>
-          url.endsWith('.exe') ||
-          url.endsWith('.msix') ||
-          (url.endsWith('.zip') && url.contains('windows')),
-    );
-  } else if (Platform.isLinux) {
-    return assetUrls.any(
-      (url) =>
-          url.endsWith('.appimage') ||
-          url.endsWith('.deb') ||
-          url.endsWith('.rpm') ||
-          (url.endsWith('.zip') && url.contains('linux')),
-    );
+    final tagged = glitchAndroidAbis.where((a) => u.contains('-$a.apk'));
+    if (tagged.isEmpty) return true;
+    final current = abi ?? glitchCurrentAndroidAbi();
+    return current.isNotEmpty && tagged.contains(current);
   }
-  return true;
+  if (isIos) {
+    return u.endsWith('.ipa');
+  }
+  if (isMac) {
+    return u.endsWith('.dmg') || u.endsWith('.pkg') || u.contains('-macos');
+  }
+  if (isWin) {
+    return u.endsWith('.exe') || u.endsWith('.msix') || u.contains('-windows');
+  }
+  if (isLinux) {
+    return u.endsWith('.appimage') ||
+        u.endsWith('.deb') ||
+        u.endsWith('.rpm') ||
+        u.contains('-linux');
+  }
+  return false;
 }
 
-/// Performs an update check unconditionally, ignoring the auto-update setting.
-Future<UpdateInfo?> performManualUpdateCheck() => _getUpdateIfAvailable();
-
-Future<UpdateInfo?> _fetchLatestRelease() async {
+@visibleForTesting
+Future<UpdateInfo?> glitchUpdateFromFeed(
+  http.Client client,
+  String currentVersion, {
+  bool Function(String url)? assetFits,
+}) async {
   try {
-    final http = MClient.init(reqcopyWith: {'useDartHttpClient': true});
-    final res = await http.get(
-      Uri.parse(
-        'https://api.github.com/repos/kodjodevf/Mangayomi/releases/latest',
-      ),
-      headers: {'Accept': 'application/vnd.github.v3+json'},
-    );
+    final res = await client
+        .get(Uri.parse(glitchReleaseFeedUrl))
+        .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
-      if (kDebugMode) {
-        log('GitHub releases check failed with status: ${res.statusCode}');
-      }
+      AppLogger.log(
+        'Update check: feed returned ${res.statusCode}',
+        logLevel: LogLevel.warning,
+      );
       return null;
     }
-    final release = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-    final tagName =
-        (release['tag_name'] as String?) ?? (release['name'] as String?) ?? '';
-    final cleanVersion = tagName
-        .trim()
-        .replaceFirst(RegExp(r'^[vV]'), '')
-        .split('+')
-        .first;
-    if (cleanVersion.isEmpty) return null;
-
-    final body = (release['body'] as String?) ?? '';
-    final htmlUrl = (release['html_url'] as String?) ?? '';
-    final rawAssets = release['assets'] as List<dynamic>? ?? [];
-    final assets = <UpdateAsset>[
-      for (final asset in rawAssets.cast<Map<String, dynamic>>())
-        if (asset['browser_download_url'] case final Object url)
-          UpdateAsset('$url', size: (asset['size'] as num?)?.toInt() ?? 0),
-    ];
-
+    final json = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final version = (json['version'] as String?)?.trim() ?? '';
+    if (version.isEmpty) return null;
+    if (glitchCompareVersions(currentVersion, version) >= 0) return null;
+    final assets = ((json['assets'] as List?) ?? const [])
+        .whereType<String>()
+        .where(assetFits ?? glitchAssetFitsPlatform)
+        .toList();
+    if (assets.isEmpty) return null;
+    final sizes = {
+      for (final package in ((json['packages'] as Map?) ?? const {}).values)
+        if (package is Map)
+          '${package['url']}': (package['size'] as num?)?.toInt() ?? 0,
+    };
     return UpdateInfo(
-      version: cleanVersion,
-      notes: body,
-      pageUrl: htmlUrl,
-      assets: assets,
-      publishedAt: DateTime.tryParse((release['published_at'] as String?) ?? '')
+      version: version,
+      notes: (json['notes'] as String?) ?? '',
+      pageUrl: (json['htmlUrl'] as String?) ?? '',
+      assets: [
+        for (final url in assets) UpdateAsset(url, size: sizes[url] ?? 0),
+      ],
+      publishedAt: DateTime.tryParse((json['publishedAt'] as String?) ?? '')
           ?.toLocal(),
     );
-  } catch (e, st) {
-    if (kDebugMode) {
-      log('Error fetching latest release: $e\n$st');
-    }
+  } catch (e) {
+    AppLogger.log('Update check failed: $e', logLevel: LogLevel.warning);
     return null;
+  }
+}
+
+Future<UpdateInfo?> glitchGetUpdateIfAvailable() async {
+  final info = await PackageInfo.fromPlatform();
+  final client = http.Client();
+  try {
+    return await glitchUpdateFromFeed(
+      client,
+      glitchNormalizeVersion(info.version, info.buildNumber),
+    );
+  } finally {
+    client.close();
   }
 }

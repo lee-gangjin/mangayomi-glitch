@@ -739,7 +739,7 @@ final class ChapterSetIsReadStateProvider
 }
 
 String _$chapterSetIsReadStateHash() =>
-    r'99684a54942f0e2f944245af177237c6fe9aa507';
+    r'afc008e4da77873d46f80359f549566a7f7cd1bd';
 
 final class ChapterSetIsReadStateFamily extends $Family
     with $ClassFamilyOverride<ChapterSetIsReadState, void, void, void, Manga> {

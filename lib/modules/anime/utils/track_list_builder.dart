@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/subtitle_tracks_glitch.dart'; // GLITCH
 import 'package:mangayomi/models/video.dart' as vid;
 import 'package:mangayomi/modules/anime/utils/audio_track_label.dart';
 import 'package:mangayomi/modules/anime/utils/video_prefs.dart';

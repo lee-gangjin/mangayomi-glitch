@@ -28,6 +28,7 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        System.loadLibrary("subsampling_scale_image_view")
         BackgroundDownloadsGlitch.attach(this, flutterEngine) // GLITCH
         VolumeKeysGlitch.attach(flutterEngine.dartExecutor.binaryMessenger) // GLITCH
         MediaRemoteGlitch.attach(this, flutterEngine.dartExecutor.binaryMessenger) // GLITCH

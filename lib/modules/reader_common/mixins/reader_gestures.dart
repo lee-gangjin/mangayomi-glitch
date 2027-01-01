@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/reader_common/reader_keyboard_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/reader_common/reader_keyboard_glitch.dart'; // GLITCH
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';

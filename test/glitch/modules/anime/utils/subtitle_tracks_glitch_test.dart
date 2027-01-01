@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mangayomi/glitch/services/http/media_request_glitch.dart';
+import 'package:mangayomi/services/http/media_request_glitch.dart';
 import 'package:mangayomi/utils/extension_request.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
 
 import 'package:mangayomi/models/video.dart' as vid;
 import 'package:mangayomi/modules/anime/utils/track_list_builder.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:mangayomi/glitch/modules/anime/utils/subtitle_tracks_glitch.dart';
+import 'package:mangayomi/modules/anime/utils/subtitle_tracks_glitch.dart';
 
 class _Player extends Fake implements Player {
   @override

@@ -199,7 +199,7 @@ final class FilteredLibraryMangaProvider
 }
 
 String _$filteredLibraryMangaHash() =>
-    r'becbf65f7e047b2f63add14becc22ac020a7289e';
+    r'667866ea762a99e76842a4d9205886589f9ec335';
 
 /// Filters and sorts a list of [Manga] based on library filter/sort settings.
 

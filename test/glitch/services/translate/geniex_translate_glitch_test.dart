@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/translate/geniex_translate_glitch.dart';
+import 'package:mangayomi/services/translate/geniex_translate_glitch.dart';
 
 void main() {
   test('model metadata constants are well-formed', () {

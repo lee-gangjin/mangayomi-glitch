@@ -254,7 +254,7 @@ final class ConcurrentDownloadsStateProvider
 }
 
 String _$concurrentDownloadsStateHash() =>
-    r'faa9d5cd82f792be68820dd4a464033f9f42406e';
+    r'84fb83225bdcb3406abf580139a217e073870989';
 
 abstract class _$ConcurrentDownloadsState extends $Notifier<int> {
   int build();
@@ -361,7 +361,7 @@ final class DownloadDelaySecondsStateProvider
 }
 
 String _$downloadDelaySecondsStateHash() =>
-    r'b7ac759dfb05e52600b1e432425995dcb1517ec3';
+    r'1689ffa455e828607043cbef13c8181db4db6640';
 
 abstract class _$DownloadDelaySecondsState extends $Notifier<int> {
   int build();

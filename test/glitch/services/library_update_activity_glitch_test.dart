@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/library_update_activity_glitch.dart';
+import 'package:mangayomi/services/library_update_activity_glitch.dart';
 
 void main() {
   test('reports are throttled and a new run always shows its start', () async {

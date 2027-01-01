@@ -9,7 +9,6 @@ part of 'browse_state_provider.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-// GLITCH
 @ProviderFor(OnlyIncludePinnedSourceState)
 final onlyIncludePinnedSourceStateProvider =
     OnlyIncludePinnedSourceStateProvider._();
@@ -220,7 +219,7 @@ final class ExtensionsRepoStateProvider
 }
 
 String _$extensionsRepoStateHash() =>
-    r'f2b58963761600458e0ff0544e0f76a2f341fc07';
+    r'1252a375b712b38f15c02893867ab1e71eb99273';
 
 final class ExtensionsRepoStateFamily extends $Family
     with
@@ -424,7 +423,7 @@ final class GetRepoInfosProvider
   }
 }
 
-String _$getRepoInfosHash() => r'3bb175fd2be99ad6c0764de12caf1ff2f200f82a';
+String _$getRepoInfosHash() => r'b06436e2f9a701cc6ee554b914400b30ed81c14d';
 
 final class GetRepoInfosFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<Repo?>, String> {

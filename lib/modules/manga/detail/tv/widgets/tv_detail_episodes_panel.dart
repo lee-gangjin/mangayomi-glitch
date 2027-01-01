@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_download_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/detail/tv/episode_menu_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/tv/episode_download_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/detail/tv/episode_menu_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:mangayomi/models/chapter.dart';

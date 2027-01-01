@@ -8,7 +8,7 @@ import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
-import 'package:mangayomi/glitch/modules/library/tv_resume_glitch.dart';
+import 'package:mangayomi/modules/library/tv_resume_glitch.dart';
 
 void main() {
   test(

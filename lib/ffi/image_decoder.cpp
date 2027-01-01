@@ -263,7 +263,8 @@ static void free_bmp_decoder(BmpDecoderContext* ctx) {
 
 enum DecoderType {
     TYPE_BMP,
-    TYPE_NATIVE
+    TYPE_NATIVE,
+    TYPE_ANDROID_LEGACY
 };
 
 #ifdef _WIN32
@@ -303,6 +304,7 @@ struct ImageDecoderContext {
         } apple_ctx;
         #endif
         #ifdef __ANDROID__
+        void* android_legacy;
         struct {
             unsigned char* file_bytes;      // Raw image bytes loaded once into RAM
             size_t file_size;
@@ -652,6 +654,8 @@ static bool resolve_imagedecoder_symbols_glitch() { // GLITCH
 static const bool imagedecoder_available_glitch = resolve_imagedecoder_symbols_glitch(); // GLITCH
 static bool load_imagedecoder_symbols() { return imagedecoder_available_glitch; }
 
+#include "image_decoder_android_legacy_glitch.h"
+
 static void perform_android_autocrop(ImageDecoderContext* ctx) {
     int w = ctx->width;
     int h = ctx->height;
@@ -747,7 +751,7 @@ ImageDecoderContext* init_decoder(const char* file_path, bool crop_borders, int*
     }
 
     if (!load_imagedecoder_symbols()) {
-        return NULL;
+        return init_android_legacy_decoder(file_path, crop_borders, out_width, out_height);
     }
 
     FILE* f = fopen(file_path, "rb");
@@ -830,6 +834,10 @@ bool decode_region(ImageDecoderContext* ctx, int left, int top, int right, int b
         return decode_bmp_region(ctx->bmp_ctx, raw_left, raw_top, raw_right, raw_bottom, sample_size, out_rgba_buffer);
     }
 
+    if (ctx->type == TYPE_ANDROID_LEGACY) {
+        return decode_android_legacy_region(ctx, raw_left, raw_top, raw_right, raw_bottom, sample_size, out_rgba_buffer);
+    }
+
     if (!ctx->android_mem.file_bytes || !load_imagedecoder_symbols()) return false;
 
     int dest_width  = (raw_right  - raw_left) / sample_size;
@@ -885,6 +893,8 @@ void free_decoder(ImageDecoderContext* ctx) {
     if (ctx) {
         if (ctx->type == TYPE_BMP) {
             free_bmp_decoder(ctx->bmp_ctx);
+        } else if (ctx->type == TYPE_ANDROID_LEGACY) {
+            free_android_legacy_decoder(ctx);
         } else {
             if (ctx->android_mem.cached_decoder) {
                 pAImageDecoder_delete(ctx->android_mem.cached_decoder);

@@ -3,12 +3,12 @@ import 'package:mangayomi/utils/extension_request.dart'; // GLITCH
 export 'package:mangayomi/utils/extension_request.dart'; // GLITCH
 import 'package:mangayomi/eval/interface.dart'; // GLITCH
 import 'package:mangayomi/eval/javascript/service.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/engine_workers_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/http/webview_fetch_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/extension_progress_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/engine_workers_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/http/webview_fetch_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/extension_progress_glitch.dart'; // GLITCH
 
 import 'dart:async';
 import 'dart:isolate';

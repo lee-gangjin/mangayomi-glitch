@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/manga/reader/unfolded_margin_glitch.dart'; // GLITCH
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/reader_common/utils/reader_motion.dart';

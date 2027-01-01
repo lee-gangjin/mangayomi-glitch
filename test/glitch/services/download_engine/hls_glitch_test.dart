@@ -7,10 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/fetch_glitch.dart';
-import 'package:mangayomi/glitch/services/download_engine/hls_glitch.dart';
-import 'package:mangayomi/glitch/models/download_job_glitch.dart';
+import 'package:mangayomi/services/http/hls_key_glitch.dart';
+import 'package:mangayomi/services/download_engine/fetch_glitch.dart';
+import 'package:mangayomi/services/download_engine/hls_glitch.dart';
+import 'package:mangayomi/models/download_job_glitch.dart';
 
 void main() {
   test('segments carry the key, IV and sequence in force where they stand', () {

@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/wireguard/exit_store_glitch.dart'; // GLITCH
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

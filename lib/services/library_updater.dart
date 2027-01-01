@@ -1,7 +1,7 @@
 import 'dart:async'; // GLITCH
 import 'dart:collection'; // GLITCH
-import 'package:mangayomi/glitch/services/library_update_concurrency_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/services/library_update_activity_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/library_update_concurrency_glitch.dart'; // GLITCH
+import 'package:mangayomi/services/library_update_activity_glitch.dart'; // GLITCH
 import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/storage_directory_glitch.dart';
+import 'package:mangayomi/providers/storage_directory_glitch.dart';
 import 'package:path/path.dart' as path;
 
 void main() {

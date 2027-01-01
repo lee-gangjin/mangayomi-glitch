@@ -1,5 +1,5 @@
-import 'package:mangayomi/glitch/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/android_font_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/subtitle_translation_player_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/android_font_glitch.dart'; // GLITCH
 
 import 'dart:async';
 import 'dart:convert';

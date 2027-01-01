@@ -4,12 +4,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mangayomi/glitch/services/http/certificate_policy_glitch.dart';
+import 'package:mangayomi/services/http/certificate_policy_glitch.dart';
 import 'package:mangayomi/services/http/hls_proxy.dart';
-import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/exit_tunnels_glitch.dart';
-import 'package:mangayomi/glitch/services/wireguard/wireguard_tunnel_glitch.dart';
+import 'package:mangayomi/services/http/sni_fragment_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_route_glitch.dart';
+import 'package:mangayomi/services/wireguard/exit_tunnels_glitch.dart';
+import 'package:mangayomi/services/wireguard/wireguard_tunnel_glitch.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 

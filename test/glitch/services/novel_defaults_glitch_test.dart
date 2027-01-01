@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
-import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
+import 'package:mangayomi/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
 
 import 'package:mangayomi/l10n/l10n_delegates.dart';
-import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart';
+import 'package:mangayomi/modules/reader_common/widgets/tap_layout_row_glitch.dart';
 
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:shiori/shiori.dart';
@@ -13,8 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:mangayomi/glitch/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
-import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
+import 'package:mangayomi/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
+import 'package:mangayomi/services/novel_defaults_glitch.dart';
 
 class _MemoryStore extends NovelDefaultsStoreGlitch {
   _MemoryStore(this.initial) : super(() async => Directory.systemTemp);

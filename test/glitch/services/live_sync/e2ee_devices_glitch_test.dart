@@ -3,11 +3,106 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/services/live_sync/e2ee_devices_glitch.dart';
+import 'package:mangayomi/services/live_sync/e2ee_devices_glitch.dart';
 
 import 'device_server_glitch.dart';
 
 void main() {
+  test('server supplied known hash vectors match raw ciphertext strings', () {
+    final snapshot = E2eeSnapshotGlitch({
+      'domain': e2eeVaultDomainGlitch,
+      'generation': 1,
+      'version': 1,
+      'verify_key': 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
+      'vault': 'c3ludGhldGljLXZhdWx0LTAwMDFzeW50aGV0aWMtdmF1bHQtMDAwMXN5bnRoZXRpYy12YXVsdC0wMDAx',
+      'recovery': 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7',
+      'requests': <Map<String, dynamic>>[],
+      'approvals': <Map<String, dynamic>>[],
+    });
+    expect(snapshot.knownHash, 'TLjVAtYfAHgJjx2kxK328EDpDHRNq9QVqZ7DXtPtt5g');
+    snapshot.data['recovery'] = '';
+    expect(snapshot.knownHash, 'drW8P3wvWgEO07ypo8HTnrNgTw9p1BB02fDJuG3IIhY');
+    expect(
+      () => E2eeSnapshotGlitch(snapshot.data),
+      throwsA(isA<E2eeFailureGlitch>()),
+    );
+  });
+
+  test(
+    'known ciphertext hash and unchanged metadata use the verified cache',
+    () async {
+      String bytes(int value, int length) =>
+          base64UrlEncode(List.filled(length, value)).replaceAll('=', '');
+      final cached = E2eeSnapshotGlitch({
+        'domain': e2eeVaultDomainGlitch,
+        'generation': 1,
+        'version': 3,
+        'verify_key': bytes(1, 32),
+        'vault': bytes(2, 32),
+        'recovery': bytes(3, 60),
+        'requests': <Map<String, dynamic>>[],
+        'approvals': <Map<String, dynamic>>[],
+      });
+      expect(cached.knownHash, 'pIvEzATe0BoOvWDXvHYerf5wdRnuRZTptT50o6jAeZo');
+      for (final supported in [true, false]) {
+        final calls = <Map<String, dynamic>>[];
+        final device = E2eeDeviceGlitch('server', 'account', 'device', (
+          path,
+          body,
+        ) async {
+          calls.add(body);
+          return supported
+              ? {
+                  'domain': e2eeVaultDomainGlitch,
+                  'generation': 1,
+                  'version': 3,
+                  'unchanged': true,
+                  'requests': <Map<String, dynamic>>[
+                    {'id': 'fresh-request'},
+                  ],
+                  'approvals': <Map<String, dynamic>>[],
+                }
+              : cached.data;
+        }, supportsStateKnown: supported);
+        final state = await device.state(known: cached);
+        expect(
+          calls.single,
+          supported
+              ? {
+                  'known': {
+                    'generation': 1,
+                    'version': 3,
+                    'hash': cached.knownHash,
+                  },
+                }
+              : {},
+        );
+        expect(state.vault, cached.vault);
+        if (supported) expect(state.requests.single['id'], 'fresh-request');
+      }
+      for (final known in [cached, null]) {
+        var requests = 0;
+        final device = E2eeDeviceGlitch('server', 'account', 'device', (
+          _,
+          body,
+        ) async {
+          requests++;
+          if (requests == 1) {
+            return {
+              'domain': e2eeVaultDomainGlitch,
+              'generation': 1,
+              'version': 4,
+              'unchanged': true,
+            };
+          }
+          expect(body, isEmpty);
+          return cached.data;
+        }, supportsStateKnown: true);
+        expect((await device.state(known: known)).vault, cached.vault);
+        expect(requests, 2);
+      }
+    },
+  );
   test(
     'shared LiveSync X25519, HKDF, direction MAC and decimal vector',
     () async {

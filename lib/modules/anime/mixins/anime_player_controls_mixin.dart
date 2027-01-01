@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/providers/player_input_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/mobile_seek_shortcuts_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/anime/utils/always_on_top_glitch.dart'; // GLITCH
+import 'package:mangayomi/providers/player_input_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/mobile_seek_shortcuts_glitch.dart'; // GLITCH
+import 'package:mangayomi/modules/anime/utils/always_on_top_glitch.dart'; // GLITCH
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';

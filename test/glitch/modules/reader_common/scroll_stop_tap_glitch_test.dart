@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_gesture_handler.dart';
-import 'package:mangayomi/glitch/modules/reader_common/scroll_stop_tap_glitch.dart';
+import 'package:mangayomi/modules/reader_common/scroll_stop_tap_glitch.dart';
 
 void main() {
   for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {

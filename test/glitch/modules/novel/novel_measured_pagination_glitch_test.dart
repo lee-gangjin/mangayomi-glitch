@@ -7,8 +7,8 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:mangayomi/modules/novel/utils/novel_paginator.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_page_text_scale_glitch.dart';
-import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_page_text_scale_glitch.dart';
+import 'package:mangayomi/modules/novel/widgets/novel_remote_image_glitch.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
 

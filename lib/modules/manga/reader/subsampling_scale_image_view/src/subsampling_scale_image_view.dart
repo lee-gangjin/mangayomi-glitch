@@ -1,6 +1,6 @@
-import 'package:mangayomi/glitch/utils/rgba_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/utils/rgba_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/widgets/custom_extended_image_provider.dart'; // GLITCH
-import '../../../../../glitch/modules/manga/reader/subsampling_scale_image_view/src/page_drag_glitch.dart'; // GLITCH
+import 'page_drag_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:math';

@@ -2,10 +2,10 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/glitch/modules/anime/player_chrome_glitch.dart';
-import 'package:mangayomi/glitch/utils/duo_glitch.dart';
-import 'package:mangayomi/glitch/utils/duo_reserved_regions_glitch.dart';
-import 'package:mangayomi/glitch/utils/page_header_glitch.dart';
+import 'package:mangayomi/modules/anime/player_chrome_glitch.dart';
+import 'package:mangayomi/utils/duo_glitch.dart';
+import 'package:mangayomi/utils/duo_reserved_regions_glitch.dart';
+import 'package:mangayomi/utils/page_header_glitch.dart';
 
 void main() {
   tearDown(() {

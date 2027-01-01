@@ -1,8 +1,8 @@
 // GLITCH
-import 'package:mangayomi/glitch/modules/anime/player_input_tiles_glitch.dart';
-import 'package:mangayomi/glitch/modules/anime/seek_hide_tile_glitch.dart';
-import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart';
-import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart';
+import 'package:mangayomi/modules/anime/player_input_tiles_glitch.dart';
+import 'package:mangayomi/modules/anime/seek_hide_tile_glitch.dart';
+import 'package:mangayomi/modules/anime/video_enhance_glitch.dart';
+import 'package:mangayomi/modules/anime/video_enhance_tiles_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -21,7 +21,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/modules/manga/widgets/manga_image_card_widget.dart';
-import 'package:mangayomi/glitch/repositories/browse_identity_glitch.dart';
+import 'package:mangayomi/repositories/browse_identity_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/providers/reader_controller_provider.dart';
 import 'package:mangayomi/services/update_manga_detail_providers.dart';
 import 'package:mangayomi/services/get_detail.dart';

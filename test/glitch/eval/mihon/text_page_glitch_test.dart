@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/eval/mihon/text_page_glitch.dart';
+import 'package:mangayomi/eval/mihon/text_page_glitch.dart';
 import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-import '../../../glitch/modules/anime/video_enhance_tiles_glitch.dart'; // GLITCH
+import '../video_enhance_tiles_glitch.dart'; // GLITCH
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';

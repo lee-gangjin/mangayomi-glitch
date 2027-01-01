@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,10 +42,15 @@ const _valuesAndStates = <String>{
 
 void main() {
   test('Glitch options show a name and a value, never a description', () {
+    final legacy = jsonDecode(
+      File('test/core/design/legacy_option_copy.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final found = <String>{
-      for (final entity in Directory('lib/glitch').listSync(recursive: true))
+      for (final entity in Directory('lib').listSync(recursive: true))
         if (entity is File && entity.path.endsWith('.dart'))
-          ...optionCopyGlitch(entity.readAsStringSync()),
+          ...optionCopyGlitch(entity.readAsStringSync()).difference(
+            ((legacy[entity.path] as List?) ?? const []).cast<String>().toSet(),
+          ),
     };
     expect(
       found.difference(_valuesAndStates),
@@ -55,6 +61,19 @@ void main() {
           'may be listed in _valuesAndStates.',
     );
     expect(_valuesAndStates.difference(found), isEmpty);
+  });
+
+  test('original option descriptions remain unchanged', () {
+    final legacy = jsonDecode(
+      File('test/core/design/legacy_option_copy.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final entry in legacy.entries) {
+      expect(
+        optionCopyGlitch(File(entry.key).readAsStringSync()),
+        containsAll((entry.value as List).cast<String>()),
+        reason: entry.key,
+      );
+    }
   });
 
   test('a new description under an option is caught', () {

@@ -1,4 +1,4 @@
-import 'package:mangayomi/glitch/eval/mihon/media_glitch.dart'; // GLITCH
+import 'package:mangayomi/eval/mihon/media_glitch.dart'; // GLITCH
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

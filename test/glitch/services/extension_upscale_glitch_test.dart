@@ -2,13 +2,13 @@ import 'package:mangayomi/l10n/l10n_delegates.dart';
 
 import 'dart:io';
 
-import 'package:mangayomi/glitch/services/live_sync/glitch_options_glitch.dart';
+import 'package:mangayomi/services/live_sync/glitch_options_glitch.dart';
 
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
-import 'package:mangayomi/glitch/modules/browse/extension/extension_reading_tile_glitch.dart';
+import 'package:mangayomi/modules/browse/extension/extension_reading_tile_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -16,9 +16,9 @@ import 'package:shiori/shiori.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';
-import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
+import 'package:mangayomi/providers/video_enhance_glitch.dart';
+import 'package:mangayomi/modules/anime/video_enhance_tiles_glitch.dart';
+import 'package:mangayomi/services/upscale/upscale_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _Paths extends PathProviderPlatform {

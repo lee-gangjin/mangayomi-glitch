@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/providers/ocr_compute_units_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
+import 'package:mangayomi/providers/ocr_compute_units_glitch.dart';
+import 'package:mangayomi/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 
 import '../services/translate/device_ocr_fake_glitch.dart';

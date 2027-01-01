@@ -1,7 +1,7 @@
-import 'package:mangayomi/glitch/services/translate/novel_translate_glitch.dart';
-import 'package:mangayomi/glitch/repositories/download_store_glitch.dart';
+import 'package:mangayomi/services/translate/novel_translate_glitch.dart';
+import 'package:mangayomi/repositories/download_store_glitch.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mangayomi/glitch/services/translate/novel_translation_runtime_glitch.dart';
+import 'package:mangayomi/services/translate/novel_translation_runtime_glitch.dart';
 import 'package:mangayomi/models/source.dart';
 
 import 'dart:async';
@@ -11,10 +11,10 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
-import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
-import 'package:mangayomi/glitch/repositories/novel_translation_store_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/providers/novel_translation_queue_glitch.dart';
+import 'package:mangayomi/repositories/novel_translation_store_glitch.dart';
+import 'package:mangayomi/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/manga.dart';

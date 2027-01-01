@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mangayomi/glitch/utils/hangul_composer_glitch.dart';
+import 'package:mangayomi/utils/hangul_composer_glitch.dart';
 
 String typed(String keys, {String committed = ''}) {
   final composer = HangulComposerGlitch()..committed = committed;

@@ -1,8 +1,8 @@
-import 'package:mangayomi/glitch/modules/novel/novel_translate_view_glitch.dart';
-import 'package:mangayomi/glitch/modules/reader_common/reader_chapter_turn_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_translate_view_glitch.dart';
+import 'package:mangayomi/modules/reader_common/reader_chapter_turn_glitch.dart';
 
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/glitch/modules/novel/novel_route_glitch.dart';
+import 'package:mangayomi/modules/novel/novel_route_glitch.dart';
 
 import 'package:mangayomi/modules/novel/widgets/novel_bottom_bar.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart';
