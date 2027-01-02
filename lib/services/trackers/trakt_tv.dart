@@ -36,6 +36,8 @@ class TraktTv extends _$TraktTv
       '5520c7e24da0d8d73ec80315b61b9849483583b013cb7f296c6db723eb9886a1';
   static const _clientSecret =
       'b512565ad92d4179290de257b6e435d03ee47b2e4371b3bd918081beb6121734';
+  static final Map<String, ({String? title, String? overview})>
+  _koTranslationCache = {};
 
   String getFallbackClientId(String usedId) {
     return _clientId;
@@ -92,42 +94,45 @@ class TraktTv extends _$TraktTv
     );
     final result = await _makeGetRequest(url, accessToken);
     final data = jsonDecode(utf8.decode(result.bodyBytes)) as List?;
-    return data?.map((e) {
-          final type = isManga ? "movie" : "show";
-          final typeName = type == 'movie' ? 'movies' : 'shows';
-          return TrackSearch(
-            mediaId: e['ids']?['trakt'] ?? e[type]?['ids']?['trakt'],
-            summary:
-                e['overview'] ??
-                e[type]?['overview'] ??
-                'No summary available.',
-            totalChapter:
-                e['aired_episodes'] ?? e[type]?['aired_episodes'] ?? 1,
-            coverUrl: (e['images']?['fanart'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e['images']?['fanart'][0]}'
-                : (e[type]?['images']?['fanart'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e[type]?['images']?['fanart'][0]}'
-                : (e['images']?['poster'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e['images']?['poster'][0]}'
-                : (e[type]?['images']?['poster'] as List?)?.isNotEmpty ?? false
-                ? 'https://wsrv.nl/?url=${e[type]?['images']?['poster'][0]}'
-                : '',
-            title: e['title'] ?? e[type]?['title'] ?? 'Unknown Title',
-            score: double.tryParse(
-              (e["rating"] ?? e[type]?["rating"] as num?)
-                      ?.toDouble()
-                      .toStringAsFixed(2) ??
-                  "",
-            ),
-            startDate: e["first_aired"] ?? e[type]?["first_aired"] ?? "",
-            publishingType: type,
-            publishingStatus: e["status"] ?? e[type]?["status"],
-            trackingUrl:
-                "https://trakt.tv/$typeName/${e['ids']?['slug'] ?? e[type]?['ids']?['slug']}",
-            syncId: syncId,
-          );
-        }).toList() ??
-        [];
+    if (data == null || data.isEmpty) return [];
+    final entries = <(TrackSearch, bool)>[];
+    for (final e in data) {
+      final type = isManga ? "movie" : "show";
+      final typeName = type == 'movie' ? 'movies' : 'shows';
+      final media = e[type] is Map ? e[type] : e;
+      final available = media?['available_translations'];
+      final hasKorean = available is List && available.contains('ko');
+      final item = TrackSearch(
+        mediaId: e['ids']?['trakt'] ?? e[type]?['ids']?['trakt'],
+        summary:
+            e['overview'] ?? e[type]?['overview'] ?? 'No summary available.',
+        totalChapter: e['aired_episodes'] ?? e[type]?['aired_episodes'] ?? 1,
+        coverUrl: (e['images']?['fanart'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${e['images']?['fanart'][0]}'
+            : (e[type]?['images']?['fanart'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${e[type]?['images']?['fanart'][0]}'
+            : (e['images']?['poster'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${e['images']?['poster'][0]}'
+            : (e[type]?['images']?['poster'] as List?)?.isNotEmpty ?? false
+            ? 'https://wsrv.nl/?url=${e[type]?['images']?['poster'][0]}'
+            : '',
+        title: e['title'] ?? e[type]?['title'] ?? 'Unknown Title',
+        score: double.tryParse(
+          (e["rating"] ?? e[type]?["rating"] as num?)
+                  ?.toDouble()
+                  .toStringAsFixed(2) ??
+              "",
+        ),
+        startDate: e["first_aired"] ?? e[type]?["first_aired"] ?? "",
+        publishingType: type,
+        publishingStatus: e["status"] ?? e[type]?["status"],
+        trackingUrl:
+            "https://trakt.tv/$typeName/${e['ids']?['slug'] ?? e[type]?['ids']?['slug']}",
+        syncId: syncId,
+      );
+      entries.add((item, hasKorean));
+    }
+    return _applyKoreanTranslations(entries, accessToken);
   }
 
   @override
@@ -144,7 +149,10 @@ class TraktTv extends _$TraktTv
     final watchedData =
         (jsonDecode(utf8.decode(watchedResult.bodyBytes)) as List?) ?? [];
 
-    return _parseTraktItems(watchedData);
+    return _applyKoreanTranslations(
+      _parseTraktItemsWithFlag(watchedData),
+      accessToken,
+    );
   }
 
   // Watchlist backlog fetching
@@ -160,13 +168,16 @@ class TraktTv extends _$TraktTv
     final watchlistData =
         (jsonDecode(utf8.decode(watchlistResult.bodyBytes)) as List?) ?? [];
 
-    return _parseTraktItems(watchlistData);
+    return _applyKoreanTranslations(
+      _parseTraktItemsWithFlag(watchlistData),
+      accessToken,
+    );
   }
 
   // Shared parser helper that identifies items by inspecting JSON keys ('movie' vs 'show')
-  List<TrackSearch> _parseTraktItems(List items) {
+  List<(TrackSearch, bool)> _parseTraktItemsWithFlag(List items) {
     final Set<int> seenMediaIds = {};
-    final List<TrackSearch> resultList = [];
+    final List<(TrackSearch, bool)> resultList = [];
 
     for (final e in items) {
       final itemType = e['movie'] != null ? "movie" : "show";
@@ -174,8 +185,10 @@ class TraktTv extends _$TraktTv
       final mediaId = e[itemType]?['ids']?['trakt'] as int?;
       if (mediaId == null || seenMediaIds.contains(mediaId)) continue;
       seenMediaIds.add(mediaId);
+      final available = e[itemType]?['available_translations'];
+      final hasKorean = available is List && available.contains('ko');
 
-      resultList.add(
+      resultList.add((
         TrackSearch(
           mediaId: mediaId,
           summary: e[itemType]?['overview'] ?? 'No summary available.',
@@ -203,7 +216,8 @@ class TraktTv extends _$TraktTv
               "https://trakt.tv/$typeName/${e[itemType]?['ids']?['slug']}",
           syncId: syncId,
         ),
-      );
+        hasKorean,
+      ));
     }
     return resultList;
   }
@@ -330,16 +344,34 @@ class TraktTv extends _$TraktTv
       entries.add((item, hasKorean));
     }
 
-    // Fetch Korean title/overview only for results that advertise a `ko`
-    // translation (capped at 10 concurrent lookups to avoid rate limits).
-    final toTranslate = entries
-        .where((entry) => entry.$2 && entry.$1.mediaId != null)
-        .take(10)
-        .toList();
-    if (toTranslate.isNotEmpty) {
+    return _applyKoreanTranslations(entries, accessToken);
+  }
+
+  /// Fetches Korean `/translations/ko` entries for Trakt items advertising a
+  /// `ko` translation, with an in-memory cache and a cap of 12 remote lookups
+  /// per list call.
+  Future<List<TrackSearch>> _applyKoreanTranslations(
+    List<(TrackSearch, bool)> entries,
+    String accessToken,
+  ) async {
+    final toFetch = <(TrackSearch, String)>[];
+    for (final (item, hasKorean) in entries) {
+      if (!hasKorean || item.mediaId == null) continue;
+      final typePath = item.publishingType == 'movie' ? 'movies' : 'shows';
+      final cacheKey = '$typePath:${item.mediaId}';
+      final cached = _koTranslationCache[cacheKey];
+      if (cached != null) {
+        if (cached.title != null) item.title = cached.title;
+        if (cached.overview != null) item.summary = cached.overview;
+      } else if (toFetch.length < 12) {
+        toFetch.add((item, cacheKey));
+      }
+    }
+
+    if (toFetch.isNotEmpty) {
       await Future.wait(
-        toTranslate.map((entry) async {
-          final item = entry.$1;
+        toFetch.map((pair) async {
+          final (item, cacheKey) = pair;
           final typePath = item.publishingType == 'movie' ? 'movies' : 'shows';
           try {
             final tUrl = Uri.parse(
@@ -351,7 +383,13 @@ class TraktTv extends _$TraktTv
             ).timeout(const Duration(seconds: 4));
             if (tRes.statusCode >= 200 && tRes.statusCode < 300) {
               final decoded = jsonDecode(utf8.decode(tRes.bodyBytes));
+              final prevTitle = item.title;
+              final prevSummary = item.summary;
               applyKoreanTranslationPayload(item, decoded);
+              _koTranslationCache[cacheKey] = (
+                title: item.title != prevTitle ? item.title : null,
+                overview: item.summary != prevSummary ? item.summary : null,
+              );
             }
           } catch (_) {
             // Keep original English title/overview when translation lookup fails.

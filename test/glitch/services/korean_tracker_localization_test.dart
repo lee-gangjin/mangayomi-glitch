@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/track_search.dart';
+import 'package:mangayomi/modules/tracker_library/tracker_section_l10n_glitch.dart';
 import 'package:mangayomi/services/anilist_discovery.dart';
+import 'package:mangayomi/services/trackers/kitsu.dart';
 import 'package:mangayomi/services/trackers/mangabaka.dart';
+import 'package:mangayomi/services/trackers/myanimelist.dart';
 import 'package:mangayomi/services/trackers/trakt_tv.dart';
 
 void main() {
@@ -37,6 +40,87 @@ void main() {
         ),
         'Frieren',
       );
+    });
+
+    test('uses clean Korean synonym for non-Korean works when available', () {
+      expect(
+        preferredAniListTitle(
+          userPreferred: 'Sousou no Frieren',
+          english: 'Frieren: Beyond Journey\'s End',
+          native: '葬送のフリーレン',
+          countryOfOrigin: 'JP',
+          synonyms: ['フリーレン 한글', '장송의 프리렌'],
+        ),
+        '장송의 프리렌',
+      );
+      expect(
+        preferredAniListTitle(
+          userPreferred: 'Frieren',
+          native: '葬送のフリーレン',
+          countryOfOrigin: 'JP',
+          synonyms: ['Frieren', 'フリーレン'],
+        ),
+        'Frieren',
+      );
+    });
+  });
+
+  group('pickKoreanTitleGlitch', () {
+    test('returns first Hangul candidate without Japanese Kana', () {
+      expect(
+        pickKoreanTitleGlitch([null, '  ', 'English', 'テスト 한글', '귀멸의 칼날']),
+        '귀멸의 칼날',
+      );
+      expect(pickKoreanTitleGlitch(['Only English', '日本語だけ']), isNull);
+    });
+  });
+
+  group('preferredKitsuTitle', () {
+    test('prefers Korean title keys over canonicalTitle', () {
+      expect(
+        preferredKitsuTitle(
+          {'en': 'Solo Leveling', 'ko_kr': '나 혼자만 레벨업'},
+          'Solo Leveling',
+        ),
+        '나 혼자만 레벨업',
+      );
+      expect(
+        preferredKitsuTitle({'ko': '전지적 독자 시점'}, 'Omniscient Reader'),
+        '전지적 독자 시점',
+      );
+      expect(
+        preferredKitsuTitle({'en': 'Frieren'}, 'Frieren'),
+        'Frieren',
+      );
+    });
+  });
+
+  group('preferredMalTitle', () {
+    test('prefers Korean synonym from alternative_titles', () {
+      expect(
+        preferredMalTitle(
+          {
+            'en': 'Jujutsu Kaisen',
+            'ja': '呪術廻戦',
+            'synonyms': ['JJK', '주술회전'],
+          },
+          'Jujutsu Kaisen',
+        ),
+        '주술회전',
+      );
+      expect(
+        preferredMalTitle({'en': 'Frieren', 'synonyms': ['Frieren']}, 'Frieren'),
+        'Frieren',
+      );
+    });
+  });
+
+  group('localizeTrackerSectionNameGlitch', () {
+    test('translates known English section headers and preserves others', () {
+      expect(localizeTrackerSectionNameGlitch('Continue reading'), '이어 읽기');
+      expect(localizeTrackerSectionNameGlitch('Trending Series'), '급상승 시리즈');
+      expect(localizeTrackerSectionNameGlitch('Search results'), '검색 결과');
+      expect(localizeTrackerSectionNameGlitch('읽는 중'), '읽는 중');
     });
   });
 

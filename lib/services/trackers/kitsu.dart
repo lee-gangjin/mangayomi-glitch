@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/models/oauth.dart';
 import 'package:mangayomi/providers/track_providers.dart';
+import 'package:mangayomi/services/anilist_discovery.dart'
+    show pickKoreanTitleGlitch;
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/localized_message.dart';
 
@@ -18,6 +20,28 @@ import 'tracker_account.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 part 'kitsu.g.dart';
+
+/// Prefers a Korean entry from Kitsu's `titles` map (`ko`, `ko_kr`, etc.),
+/// falling back to [canonicalTitle].
+String preferredKitsuTitle(Object? titles, String? canonicalTitle) {
+  if (titles is Map) {
+    final koCandidates = <String?>[];
+    for (final key in ['ko', 'ko_kr', 'ko_KR', 'ko-KR', 'ko-kr']) {
+      final v = titles[key];
+      if (v is String) koCandidates.add(v);
+    }
+    for (final entry in titles.entries) {
+      final key = entry.key.toString().toLowerCase();
+      if (key.startsWith('ko') && entry.value is String) {
+        koCandidates.add(entry.value as String);
+      }
+    }
+    final koTitle = pickKoreanTitleGlitch(koCandidates);
+    if (koTitle != null) return koTitle;
+  }
+  final trimmed = canonicalTitle?.trim();
+  return (trimmed != null && trimmed.isNotEmpty) ? trimmed : '';
+}
 
 @riverpod
 class Kitsu extends _$Kitsu implements BaseTracker {
@@ -35,7 +59,7 @@ class Kitsu extends _$Kitsu implements BaseTracker {
   final String _algoliaAppId = 'AWQO5J657S';
   String _algoliaFilter(bool isManga) =>
       '&facetFilters=%5B%22kind%3A${isManga ? 'manga' : 'anime'}%22%5D'
-      '&attributesToRetrieve=%5B%22synopsis%22%2C%22canonicalTitle%22%2C%22'
+      '&attributesToRetrieve=%5B%22synopsis%22%2C%22canonicalTitle%22%2C%22titles%22%2C%22'
       '${isManga ? 'chapter' : 'episode'}Count%22%2C%22posterImage%22%2C%22'
       'startDate%22%2C%22subtype%22%2C%22endDate%22%2C%20%22id%22%5D';
 
@@ -185,7 +209,10 @@ class Kitsu extends _$Kitsu implements BaseTracker {
             summary: jsonRes['synopsis'] ?? "",
             totalChapter: (jsonRes[totalChapter] ?? 0),
             coverUrl: jsonRes['posterImage']?['original'] ?? "",
-            title: jsonRes['canonicalTitle'],
+            title: preferredKitsuTitle(
+              jsonRes['titles'],
+              jsonRes['canonicalTitle'] as String?,
+            ),
             startDate: "",
             publishingType: (jsonRes["subtype"] ?? ""),
             publishingStatus: jsonRes['endDate'] == null
@@ -229,7 +256,10 @@ class Kitsu extends _$Kitsu implements BaseTracker {
         summary: attributes['synopsis'] ?? "",
         totalChapter: (attributes[totalChapter] ?? 0),
         coverUrl: attributes['posterImage']?['original'] ?? "",
-        title: attributes['canonicalTitle'],
+        title: preferredKitsuTitle(
+          attributes['titles'],
+          attributes['canonicalTitle'] as String?,
+        ),
         startDate: "",
         score: score,
         publishingType: (attributes['subtype'] ?? ""),
@@ -288,7 +318,10 @@ class Kitsu extends _$Kitsu implements BaseTracker {
           summary: included['synopsis'] ?? "",
           totalChapter: included[totalChapter] ?? 0,
           coverUrl: included['posterImage']?['original'] ?? "",
-          title: included['canonicalTitle'],
+          title: preferredKitsuTitle(
+            included['titles'],
+            included['canonicalTitle'] as String?,
+          ),
           startDate: "",
           publishingType: (included["subtype"] ?? ""),
           publishingStatus: included['endDate'] == null
@@ -376,7 +409,10 @@ class Kitsu extends _$Kitsu implements BaseTracker {
       ..totalChapter = included[totalChapter] ?? 0
       ..status = getKitsuTrackStatus(attributes["status"], type)
       ..score = ((attributes["ratingTwenty"] ?? 0) / 2).toInt()
-      ..title = included["canonicalTitle"]
+      ..title = preferredKitsuTitle(
+        included['titles'],
+        included['canonicalTitle'] as String?,
+      )
       ..lastChapterRead = attributes["progress"]
       ..startedReadingDate = _parseDate(attributes["startedAt"])
       ..finishedReadingDate = _parseDate(attributes["finishedAt"]);

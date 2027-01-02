@@ -1,0 +1,40 @@
+const Map<String, String> _koreanTrackerSectionNames = {
+  'Search results': '검색 결과',
+  'Continue reading': '이어 읽기',
+  'Continue watching': '이어 보기',
+  'Continue watching series': '이어 보기 (시리즈)',
+  'Continue watching movies': '이어 보기 (영화)',
+  'Plan to read': '읽을 예정',
+  'Plan to watch': '볼 예정',
+  'Watchlist series': '볼 목록 (시리즈)',
+  'Watchlist movies': '볼 목록 (영화)',
+  'Popular': '인기',
+  'Popular Anime': '인기 애니',
+  'Popular Manga': '인기 만화',
+  'Popular Series': '인기 시리즈',
+  'Popular Movies': '인기 영화',
+  'Trending Anime': '급상승 애니',
+  'Trending Manga': '급상승 만화',
+  'Trending Series': '급상승 시리즈',
+  'Trending Movies': '급상승 영화',
+  'Top Rated': '최고 평점',
+  'Best Rated Anime': '최고 평점 애니',
+  'Best Rated Manga': '최고 평점 만화',
+  'Top Series (All Time)': '역대 최고 시리즈',
+  'Top Movies (All Time)': '역대 최고 영화',
+  'Top Manga': '최고 만화',
+  'Top Manhwa': '최고 웹툰/만화 (KR)',
+  'Top Manhua': '최고 만화 (CN)',
+  'Latest': '최신',
+  'Latest Anime': '최신 애니',
+  'Latest Manga': '최신 만화',
+  'Upcoming Anime': '공개 예정 애니',
+  'Upcoming Manga': '공개 예정 만화',
+  'Airing Anime': '방영 중 애니',
+  'Airing Series': '방영 중 시리즈',
+};
+
+/// Translates hardcoded English tracker library section headers to Korean.
+/// Unknown labels (such as localized local-tracker statuses) pass through.
+String localizeTrackerSectionNameGlitch(String name) =>
+    _koreanTrackerSectionNames[name] ?? name;

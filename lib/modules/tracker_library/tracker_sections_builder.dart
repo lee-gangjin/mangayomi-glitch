@@ -5,6 +5,7 @@ import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/modules/manga/detail/providers/track_state_providers.dart';
 import 'package:mangayomi/modules/tracker_library/tracker_library_section.dart';
+import 'package:mangayomi/modules/tracker_library/tracker_section_l10n_glitch.dart'; // GLITCH
 import 'package:mangayomi/services/trackers/local_tracker.dart';
 import 'package:mangayomi/utils/constant.dart';
 
@@ -41,6 +42,12 @@ List<TrackLibrarySection> buildTrackerSections({
       ),
     );
   }
+
+  if (Localizations.maybeLocaleOf(context)?.languageCode == 'ko') {
+    for (final s in sections) {
+      s.name = localizeTrackerSectionNameGlitch(s.name);
+    }
+  } // GLITCH
 
   return sections;
 }

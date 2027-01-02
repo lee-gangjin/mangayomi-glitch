@@ -148,6 +148,7 @@ class Anilist extends _$Anilist implements BaseTracker {
           id
           countryOfOrigin
           title { userPreferred english romaji native }
+          synonyms
           coverImage { large }
           format
           status
@@ -196,6 +197,7 @@ class Anilist extends _$Anilist implements BaseTracker {
             id
             countryOfOrigin
             title { userPreferred english romaji native }
+            synonyms
             coverImage { large }
             format
             status
@@ -230,6 +232,7 @@ class Anilist extends _$Anilist implements BaseTracker {
         romaji: titleMap?['romaji'] as String?,
         native: titleMap?['native'] as String?,
         countryOfOrigin: media['countryOfOrigin'] as String?,
+        synonyms: (media['synonyms'] as List?)?.whereType<String>(),
       )
       ..score = jsonRes['scoreRaw'] as int?
       ..lastChapterRead = jsonRes['progress'] as int? ?? 0
@@ -254,6 +257,7 @@ class Anilist extends _$Anilist implements BaseTracker {
           id
           countryOfOrigin
           title { userPreferred english romaji native }
+          synonyms
           coverImage { large }
           format
           status
@@ -296,6 +300,7 @@ class Anilist extends _$Anilist implements BaseTracker {
       romaji: jsonRes['title']?['romaji'] as String?,
       native: jsonRes['title']?['native'] as String?,
       countryOfOrigin: jsonRes['countryOfOrigin'] as String?,
+      synonyms: (jsonRes['synonyms'] as List?)?.whereType<String>(),
     ),
     startDate:
         jsonRes["start_date"] ??
@@ -342,6 +347,7 @@ class Anilist extends _$Anilist implements BaseTracker {
             id
             countryOfOrigin
             title { userPreferred english romaji native }
+            synonyms
             coverImage { large }
             format
             status
@@ -379,6 +385,8 @@ class Anilist extends _$Anilist implements BaseTracker {
               romaji: jsonRes['media']['title']?['romaji'] as String?,
               native: jsonRes['media']['title']?['native'] as String?,
               countryOfOrigin: jsonRes['media']['countryOfOrigin'] as String?,
+              synonyms: (jsonRes['media']['synonyms'] as List?)
+                  ?.whereType<String>(),
             ),
             startDate:
                 jsonRes['media']["start_date"] ??

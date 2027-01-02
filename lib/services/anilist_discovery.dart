@@ -22,15 +22,33 @@ import 'package:mangayomi/utils/error_toast.dart';
 const String _anilistEndpoint = "https://graphql.anilist.co/";
 
 final RegExp _hangulPattern = RegExp(r'[\uAC00-\uD7A3]');
+final RegExp _kanaPattern = RegExp(r'[\u3040-\u30FF]');
+
+/// Returns the first trimmed non-empty candidate containing Hangul and no
+/// Japanese Kana, useful for extracting Korean titles from synonym lists.
+String? pickKoreanTitleGlitch(Iterable<String?> candidates) {
+  for (final raw in candidates) {
+    final trimmed = raw?.trim();
+    if (trimmed != null &&
+        trimmed.isNotEmpty &&
+        _hangulPattern.hasMatch(trimmed) &&
+        !_kanaPattern.hasMatch(trimmed)) {
+      return trimmed;
+    }
+  }
+  return null;
+}
 
 /// Prefers the Korean native title for Korean-origin (or Hangul-titled) works,
-/// otherwise falls back to [userPreferred], English, Romaji, or native.
+/// then a Korean title in [synonyms], otherwise falls back to [userPreferred],
+/// English, Romaji, or native.
 String preferredAniListTitle({
   String? userPreferred,
   String? english,
   String? romaji,
   String? native,
   String? countryOfOrigin,
+  Iterable<String?>? synonyms,
 }) {
   final trimmedNative = native?.trim();
   if (trimmedNative != null &&
@@ -38,6 +56,10 @@ String preferredAniListTitle({
       (countryOfOrigin?.toUpperCase() == 'KR' ||
           _hangulPattern.hasMatch(trimmedNative))) {
     return trimmedNative;
+  }
+  if (synonyms != null) {
+    final koSynonym = pickKoreanTitleGlitch(synonyms);
+    if (koSynonym != null) return koSynonym;
   }
   for (final candidate in [userPreferred, english, romaji, trimmedNative]) {
     final trimmed = candidate?.trim();
@@ -53,6 +75,7 @@ const String _mediaFields = '''
     idMal
     countryOfOrigin
     title { romaji english native }
+    synonyms
     coverImage { large color }
     bannerImage
     description(asHtml: false)
@@ -78,6 +101,7 @@ const String _searchFields = '''
     idMal
     countryOfOrigin
     title { romaji english native }
+    synonyms
     coverImage { large color }
     format
     episodes
@@ -313,6 +337,7 @@ class DiscoveryMedia {
   final String? romaji;
   final String? english;
   final String? native;
+  final List<String> synonyms;
   final String? coverImage;
   final String? coverColor;
   final String? bannerImage;
@@ -337,6 +362,7 @@ class DiscoveryMedia {
     this.romaji,
     this.english,
     this.native,
+    this.synonyms = const [],
     this.coverImage,
     this.coverColor,
     this.bannerImage,
@@ -354,13 +380,14 @@ class DiscoveryMedia {
     this.startMonth,
   });
 
-  /// Preferred display title: Korean native for Korean works, otherwise
-  /// English, Romaji, then Native.
+  /// Preferred display title: Korean native for Korean works, Korean synonym
+  /// when available, otherwise English, Romaji, then Native.
   String get title => preferredAniListTitle(
     english: english,
     romaji: romaji,
     native: native,
     countryOfOrigin: countryOfOrigin,
+    synonyms: synonyms,
   );
 
   /// AniList type is ANIME or MANGA (novels are MANGA with format NOVEL).
@@ -381,6 +408,8 @@ class DiscoveryMedia {
       romaji: t?["romaji"] as String?,
       english: t?["english"] as String?,
       native: t?["native"] as String?,
+      synonyms:
+          (json["synonyms"] as List?)?.whereType<String>().toList() ?? const [],
       coverImage: cover?["large"] as String?,
       coverColor: cover?["color"] as String?,
       bannerImage: json["bannerImage"] as String?,

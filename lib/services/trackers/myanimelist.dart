@@ -13,6 +13,8 @@ import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/models/oauth.dart';
 import 'package:mangayomi/providers/track_providers.dart';
+import 'package:mangayomi/services/anilist_discovery.dart'
+    show pickKoreanTitleGlitch;
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 
@@ -22,6 +24,26 @@ import 'tracker_account.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 part 'myanimelist.g.dart';
+
+/// Prefers a Korean title from MyAnimeList's `alternative_titles` payload
+/// (`synonyms`, `ja`, `en`), falling back to [fallback].
+String preferredMalTitle(Object? alternativeTitles, String? fallback) {
+  if (alternativeTitles is Map) {
+    final candidates = <String?>[
+      if (alternativeTitles['synonyms'] is List)
+        for (final s in alternativeTitles['synonyms'] as List)
+          if (s is String) s,
+      if (alternativeTitles['ja'] is String)
+        alternativeTitles['ja'] as String,
+      if (alternativeTitles['en'] is String)
+        alternativeTitles['en'] as String,
+    ];
+    final koTitle = pickKoreanTitleGlitch(candidates);
+    if (koTitle != null) return koTitle;
+  }
+  final trimmed = fallback?.trim();
+  return (trimmed != null && trimmed.isNotEmpty) ? trimmed : '';
+}
 
 @riverpod
 class MyAnimeList extends _$MyAnimeList
@@ -143,7 +165,7 @@ class MyAnimeList extends _$MyAnimeList
     final url = Uri.parse('$_baseApiUrl/$item/$id').replace(
       queryParameters: {
         'fields':
-            'id,title,synopsis,$contentUnit,main_picture,status,media_type,start_date,mean',
+            'id,title,alternative_titles,synopsis,$contentUnit,main_picture,status,media_type,start_date,mean',
       },
     );
 
@@ -156,7 +178,10 @@ class MyAnimeList extends _$MyAnimeList
       summary: res["synopsis"] ?? "",
       totalChapter: res[contentUnit],
       coverUrl: res["main_picture"]?["large"] ?? "",
-      title: res["title"],
+      title: preferredMalTitle(
+        res["alternative_titles"],
+        res["title"] as String?,
+      ),
       startDate: res["start_date"] ?? "",
       publishingType: res["media_type"].toString().replaceAll("_", " "),
       publishingStatus: res["status"].toString().replaceAll("_", " "),
@@ -179,7 +204,7 @@ class MyAnimeList extends _$MyAnimeList
         'ranking_type': rankingType,
         'limit': '15',
         'fields':
-            'id,title,synopsis,$contentUnit,main_picture,status,media_type,start_date,mean',
+            'id,title,alternative_titles,synopsis,$contentUnit,main_picture,status,media_type,start_date,mean',
       },
     );
     final result = await _makeGetRequest(url, accessToken);
@@ -196,7 +221,10 @@ class MyAnimeList extends _$MyAnimeList
               summary: node["synopsis"] ?? "",
               totalChapter: node[contentUnit],
               coverUrl: node["main_picture"]?["large"] ?? "",
-              title: node["title"],
+              title: preferredMalTitle(
+                node["alternative_titles"],
+                node["title"] as String?,
+              ),
               score: (node["mean"] as num?)?.toDouble(),
               startDate: node["start_date"] ?? "",
               publishingType: clean(node["media_type"].toString()),
@@ -220,7 +248,7 @@ class MyAnimeList extends _$MyAnimeList
         'sort': 'list_updated_at',
         'limit': '1000',
         'fields':
-            'id,title,synopsis,$contentUnit,main_picture,status,media_type,start_date,mean,list_status',
+            'id,title,alternative_titles,synopsis,$contentUnit,main_picture,status,media_type,start_date,mean,list_status',
       },
     );
     final result = await _makeGetRequest(url, accessToken);
@@ -238,7 +266,10 @@ class MyAnimeList extends _$MyAnimeList
               summary: node["synopsis"] ?? "",
               totalChapter: node[contentUnit],
               coverUrl: node["main_picture"]?["large"] ?? "",
-              title: node["title"],
+              title: preferredMalTitle(
+                node["alternative_titles"],
+                node["title"] as String?,
+              ),
               score: (node["mean"] as num?)?.toDouble(),
               startDate: node["start_date"] ?? "",
               publishingType: clean(node["media_type"].toString()),
