@@ -30,6 +30,7 @@ import 'package:mangayomi/modules/manga/reader/upscale_prefetch_glitch.dart';
 import 'package:mangayomi/modules/manga/reader/translate_prefetch_glitch.dart';
 import 'package:mangayomi/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
 import 'package:mangayomi/providers/detail_visibility.dart';
+import 'package:mangayomi/services/auto_track_glitch.dart';
 import 'package:mangayomi/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/services/library_update_concurrency_glitch.dart';
 import 'package:mangayomi/services/live_sync/settings_glitch.dart';
@@ -73,6 +74,7 @@ Future<void> restoreGlitchSettingsGlitch(
     await store.reload();
   }
   await GridExtentGlitch.reload();
+  resetAutoTrackSettingsCacheGlitch();
   RemoteUpscaleConfigStoreGlitch.reset();
   await RemoteUpscaleConfigStoreGlitch.read();
   await exitNodesFileGlitch.reload();

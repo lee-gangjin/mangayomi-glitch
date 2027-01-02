@@ -219,6 +219,25 @@ typedef TraktHintsGlitch = ({
   bool isMovie,
 });
 
+Future<TraktHintsGlitch> _fetchTraktHintsGlitch({
+  required TraktTv trakt,
+  required int mediaId,
+  required bool isMovie,
+  String? fallbackTitle,
+}) async {
+  final ext = await trakt
+      .fetchExternalIds(mediaId: mediaId, isMovie: isMovie)
+      .timeout(const Duration(seconds: 10));
+  return (
+    tmdb: ext.tmdb,
+    tvdb: ext.tvdb,
+    imdb: ext.imdb,
+    title: ext.title ?? fallbackTitle,
+    year: ext.year,
+    isMovie: isMovie,
+  );
+}
+
 /// Resolves a tracker entry using cross-tracker hints (`MangaBaka → AniList`,
 /// `Trakt → Simkl`) when available, falling back to exact title search.
 Future<
@@ -327,16 +346,11 @@ resolveTrackerMatchGlitch({
         ).notifier,
       );
       final isMovie = sourceTrackingUrl?.contains('/movies/') ?? false;
-      final ext = await trakt
-          .fetchExternalIds(mediaId: sourceMediaId, isMovie: isMovie)
-          .timeout(const Duration(seconds: 10));
-      hints = (
-        tmdb: ext.tmdb,
-        tvdb: ext.tvdb,
-        imdb: ext.imdb,
-        title: ext.title ?? title,
-        year: ext.year,
+      hints = await _fetchTraktHintsGlitch(
+        trakt: trakt,
+        mediaId: sourceMediaId,
         isMovie: isMovie,
+        fallbackTitle: title,
       );
       nextTraktHints = hints;
     }
@@ -370,16 +384,11 @@ resolveTrackerMatchGlitch({
     final isMovie = matched.publishingType == 'movie' ||
         (matched.trackingUrl?.contains('/movies/') ?? false);
     try {
-      final ext = await tracker
-          .fetchExternalIds(mediaId: matched.mediaId!, isMovie: isMovie)
-          .timeout(const Duration(seconds: 10));
-      nextTraktHints = (
-        tmdb: ext.tmdb,
-        tvdb: ext.tvdb,
-        imdb: ext.imdb,
-        title: ext.title ?? matched.title,
-        year: ext.year,
+      nextTraktHints = await _fetchTraktHintsGlitch(
+        trakt: tracker,
+        mediaId: matched.mediaId!,
         isMovie: isMovie,
+        fallbackTitle: matched.title,
       );
     } catch (e) {
       AppLogger.log(
@@ -623,19 +632,11 @@ Future<({int linked, List<String> failed, bool skipped})> autoTrackMangaGlitch({
           try {
             final isMovie =
                 existing.trackingUrl?.contains('/movies/') ?? false;
-            final ext = await tracker
-                .fetchExternalIds(
-                  mediaId: existing.mediaId!,
-                  isMovie: isMovie,
-                )
-                .timeout(const Duration(seconds: 10));
-            traktHints ??= (
-              tmdb: ext.tmdb,
-              tvdb: ext.tvdb,
-              imdb: ext.imdb,
-              title: ext.title ?? existing.title,
-              year: ext.year,
+            traktHints ??= await _fetchTraktHintsGlitch(
+              trakt: tracker,
+              mediaId: existing.mediaId!,
               isMovie: isMovie,
+              fallbackTitle: existing.title,
             );
           } catch (e) {
             AppLogger.log(

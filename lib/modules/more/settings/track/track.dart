@@ -164,7 +164,7 @@ class TrackScreen extends ConsumerWidget {
                       (e) =>
                           e.syncId != null &&
                           e.syncId != TrackerProviders.local.syncId,
-                    ))
+                    )) ...[
                       ShioriSettingRow(
                         icon: Symbols.sync_rounded,
                         title: '트래커 일괄 연동 (A → B)',
@@ -176,11 +176,6 @@ class TrackScreen extends ConsumerWidget {
                           entries,
                         ),
                       ),
-                    if (entries.any(
-                      (e) =>
-                          e.syncId != null &&
-                          e.syncId != TrackerProviders.local.syncId,
-                    ))
                       ShioriSettingRow(
                         icon: Symbols.link_rounded,
                         title: '미연동 작품 일괄 자동 연결',
@@ -192,6 +187,7 @@ class TrackScreen extends ConsumerWidget {
                           entries,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ],

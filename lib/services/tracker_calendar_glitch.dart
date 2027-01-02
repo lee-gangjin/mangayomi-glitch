@@ -86,13 +86,16 @@ Future<Map<int, TrackerAiringEventGlitch>> _fetchAniListAiringGlitch(
         break;
       }
       if (res.statusCode < 200 || res.statusCode >= 300) {
-        final decoded = res.bodyBytes.isNotEmpty
-            ? jsonDecode(utf8.decode(res.bodyBytes))
-            : null;
-        final refusal = anilistRefusal(
-          res.statusCode,
-          decoded is Map<String, dynamic> ? decoded : null,
-        );
+        Map<String, dynamic>? decodedMap;
+        if (res.bodyBytes.isNotEmpty) {
+          try {
+            final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+            if (decoded is Map<String, dynamic>) decodedMap = decoded;
+          } catch (_) {
+            // Non-JSON error body (e.g. HTML 502/503 page from upstream proxy).
+          }
+        }
+        final refusal = anilistRefusal(res.statusCode, decodedMap);
         if (refusal != null) {
           ServiceAvailability.markDown(DiscoveryService.anilist, refusal);
           break;

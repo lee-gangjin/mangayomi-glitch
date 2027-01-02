@@ -77,6 +77,23 @@ class TraktTv extends _$TraktTv
     }
   }
 
+  static String _extractCoverUrl(dynamic primary, dynamic secondary) {
+    String? pick(dynamic node) {
+      final images = node?['images'];
+      final fanart = images?['fanart'];
+      if (fanart is List && fanart.isNotEmpty) {
+        return 'https://wsrv.nl/?url=${fanart[0]}';
+      }
+      final poster = images?['poster'];
+      if (poster is List && poster.isNotEmpty) {
+        return 'https://wsrv.nl/?url=${poster[0]}';
+      }
+      return null;
+    }
+
+    return pick(primary) ?? pick(secondary) ?? '';
+  }
+
   @override
   Future<List<TrackSearch>> fetchGeneralData({
     bool isManga = true,
@@ -107,15 +124,7 @@ class TraktTv extends _$TraktTv
         summary:
             e['overview'] ?? e[type]?['overview'] ?? 'No summary available.',
         totalChapter: e['aired_episodes'] ?? e[type]?['aired_episodes'] ?? 1,
-        coverUrl: (e['images']?['fanart'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${e['images']?['fanart'][0]}'
-            : (e[type]?['images']?['fanart'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${e[type]?['images']?['fanart'][0]}'
-            : (e['images']?['poster'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${e['images']?['poster'][0]}'
-            : (e[type]?['images']?['poster'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${e[type]?['images']?['poster'][0]}'
-            : '',
+        coverUrl: _extractCoverUrl(e, e[type]),
         title: e['title'] ?? e[type]?['title'] ?? 'Unknown Title',
         score: double.tryParse(
           (e["rating"] ?? e[type]?["rating"] as num?)
@@ -193,17 +202,7 @@ class TraktTv extends _$TraktTv
           mediaId: mediaId,
           summary: e[itemType]?['overview'] ?? 'No summary available.',
           totalChapter: e[itemType]?['aired_episodes'] ?? 1,
-          coverUrl: (e['images']?['fanart'] as List?)?.isNotEmpty ?? false
-              ? 'https://wsrv.nl/?url=${e['images']?['fanart'][0]}'
-              : (e[itemType]?['images']?['fanart'] as List?)?.isNotEmpty ??
-                    false
-              ? 'https://wsrv.nl/?url=${e[itemType]?['images']?['fanart'][0]}'
-              : (e['images']?['poster'] as List?)?.isNotEmpty ?? false
-              ? 'https://wsrv.nl/?url=${e['images']?['poster'][0]}'
-              : (e[itemType]?['images']?['poster'] as List?)?.isNotEmpty ??
-                    false
-              ? 'https://wsrv.nl/?url=${e[itemType]?['images']?['poster'][0]}'
-              : '',
+          coverUrl: _extractCoverUrl(e, e[itemType]),
           title: e[itemType]?['title'] ?? 'Unknown Title',
           score: double.tryParse(
             (e[itemType]?["rating"] as num?)?.toDouble().toStringAsFixed(2) ??
@@ -319,15 +318,7 @@ class TraktTv extends _$TraktTv
         mediaId: media?['ids']?['trakt'],
         summary: media?['overview'] ?? 'No summary available.',
         totalChapter: media?['aired_episodes'] ?? 1,
-        coverUrl: (e['images']?['fanart'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${e['images']?['fanart'][0]}'
-            : (media?['images']?['fanart'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${media?['images']?['fanart'][0]}'
-            : (e['images']?['poster'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${e['images']?['poster'][0]}'
-            : (media?['images']?['poster'] as List?)?.isNotEmpty ?? false
-            ? 'https://wsrv.nl/?url=${media?['images']?['poster'][0]}'
-            : '',
+        coverUrl: _extractCoverUrl(e, media),
         title: media?['title'] ?? 'Unknown Title',
         score: double.tryParse(
           (e["rating"] ?? media?["rating"] as num?)

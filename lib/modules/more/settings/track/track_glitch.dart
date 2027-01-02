@@ -232,6 +232,131 @@ class _AutoTrackSwitchRowGlitchState extends State<AutoTrackSwitchRowGlitch> {
   }
 }
 
+Future<void> _showBatchTrackDialogGlitch({
+  required BuildContext context,
+  required String progressTitle,
+  required String resultTitle,
+  required Future<void> Function({
+    required bool Function() isCancelled,
+    required void Function(String currentTitle) onProgress,
+  })
+  run,
+  required String Function() progressText,
+  required List<String> Function() resultLines,
+  required List<String> failedItems,
+}) async {
+  var started = false;
+  var cancelled = false;
+  var done = false;
+  var currentTitle = '';
+
+  await showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        if (!started) {
+          started = true;
+          Future.microtask(() async {
+            await run(
+              isCancelled: () => cancelled,
+              onProgress: (title) {
+                currentTitle = title;
+                if (dialogContext.mounted) setState(() {});
+              },
+            );
+            if (dialogContext.mounted) {
+              setState(() => done = true);
+            }
+          });
+        }
+
+        if (!done) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && !cancelled) {
+                setState(() => cancelled = true);
+              }
+            },
+            child: ShioriDialog(
+              title: progressTitle,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShioriSpace.s12,
+                children: [
+                  Text(progressText()),
+                  if (currentTitle.isNotEmpty)
+                    Text(
+                      currentTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  const LinearProgressIndicator(),
+                ],
+              ),
+              actions: [
+                ShioriButton.quiet(
+                  label: cancelled ? '중단 중...' : '중단',
+                  onPressed: cancelled
+                      ? null
+                      : () => setState(() => cancelled = true),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final preview = failedItems.take(10).join('\n');
+        final extra = failedItems.length > 10
+            ? '\n...외 ${failedItems.length - 10}개'
+            : '';
+        return ShioriDialog(
+          title: resultTitle,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: ShioriSpace.s8,
+            children: [
+              for (final line in resultLines()) Text(line),
+              if (failedItems.isNotEmpty) ...[
+                const SizedBox(height: ShioriSpace.s4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 180),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      '$preview$extra',
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            if (failedItems.isNotEmpty)
+              ShioriButton.quiet(
+                label: '실패 목록 복사',
+                onPressed: () {
+                  unawaited(
+                    Clipboard.setData(
+                      ClipboardData(text: failedItems.join('\n')),
+                    ),
+                  );
+                },
+              ),
+            ShioriButton(
+              label: '확인',
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
 bool _trackerSupportsType(TrackerProviders provider, ItemType type) {
   if (provider == TrackerProviders.mangaBaka) {
     return type != ItemType.anime;
@@ -415,194 +540,96 @@ Future<void> showTrackerMigrateDialogGlitch(
   }
 
   final appRef = ref.read(trackerSyncProvider.notifier).appRef;
-  var started = false;
-  var cancelled = false;
-  var done = false;
   var processed = 0;
   var linked = 0;
-  var currentTitle = '';
   final unmatched = <String>[];
 
-  await showDialog(
+  await _showBatchTrackDialogGlitch(
     context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setState) {
-        Future<void> run() async {
-          for (final src in pending) {
-            if (cancelled) break;
-            final title = (src.title ?? '').trim();
-            final isManga = src.itemType != ItemType.anime;
-            if (dialogContext.mounted) {
-              setState(
-                () => currentTitle = title.isEmpty ? 'ID ${src.mediaId}' : title,
-              );
-            }
-            try {
-              final tracker = buildTrackerForGlitch(
-                target.syncId,
-                src.itemType,
-                appRef,
-              );
-              if (tracker == null) {
-                unmatched.add(title.isEmpty ? 'ID ${src.mediaId}' : title);
-                processed++;
-                if (dialogContext.mounted) setState(() {});
-                continue;
-              }
-
-              final res = await resolveTrackerMatchGlitch(
-                tracker: tracker,
-                targetSyncId: target.syncId,
-                title: title,
-                itemType: src.itemType,
-                isManga: isManga,
-                appRef: appRef,
-                sourceSyncId: source.syncId,
-                sourceMediaId: src.mediaId,
-                sourceTrackingUrl: src.trackingUrl,
-              );
-              final matched = res.matched;
-
-              if (matched == null || matched.mediaId == null) {
-                unmatched.add(
-                  '${title.isEmpty ? 'ID ${src.mediaId}' : title} (미매칭)',
-                );
-              } else {
-                final candidate = Track(
-                  mangaId: src.mangaId,
-                  syncId: target.syncId,
-                  mediaId: matched.mediaId,
-                  itemType: src.itemType,
-                  title: matched.title ?? title,
-                  trackingUrl: matched.trackingUrl,
-                  totalChapter: (matched.totalChapter ?? 0) > 0
-                      ? matched.totalChapter
-                      : (src.totalChapter ?? 0),
-                  status: src.status,
-                  lastChapterRead: src.lastChapterRead ?? 0,
-                  score: src.score ?? 0,
-                  startedReadingDate: src.startedReadingDate ?? 0,
-                  finishedReadingDate: src.finishedReadingDate ?? 0,
-                );
-                await syncTrackWithRemoteGlitch(
-                  tracker: tracker,
-                  candidate: candidate,
-                  isManga: isManga,
-                );
-                if (moveMode && src.id != null) {
-                  await trackRepository.delete(src);
-                }
-                linked++;
-              }
-            } catch (e) {
-              unmatched.add(
-                '${title.isEmpty ? 'ID ${src.mediaId}' : title} ($e)',
-              );
-            }
+    progressTitle: '${source.name} → ${target.name} 연동 중',
+    resultTitle: '${source.name} → ${target.name} 연동 결과',
+    progressText: () => '$processed / ${pending.length} 처리 중 (연동: $linked)',
+    resultLines: () => [
+      '새로 연동: $linked개',
+      '이미 연동됨: $alreadyLinked개',
+      '미매칭/실패: ${unmatched.length}개',
+    ],
+    failedItems: unmatched,
+    run: ({required isCancelled, required onProgress}) async {
+      for (final src in pending) {
+        if (isCancelled()) break;
+        final title = (src.title ?? '').trim();
+        final isManga = src.itemType != ItemType.anime;
+        onProgress(title.isEmpty ? 'ID ${src.mediaId}' : title);
+        try {
+          final tracker = buildTrackerForGlitch(
+            target.syncId,
+            src.itemType,
+            appRef,
+          );
+          if (tracker == null) {
+            unmatched.add(title.isEmpty ? 'ID ${src.mediaId}' : title);
             processed++;
-            if (dialogContext.mounted) {
-              setState(() {});
-            }
-            if (!cancelled && processed < pending.length) {
-              await Future<void>.delayed(const Duration(milliseconds: 250));
-            }
+            onProgress(title.isEmpty ? 'ID ${src.mediaId}' : title);
+            continue;
           }
-          if (dialogContext.mounted) {
-            setState(() => done = true);
+
+          final res = await resolveTrackerMatchGlitch(
+            tracker: tracker,
+            targetSyncId: target.syncId,
+            title: title,
+            itemType: src.itemType,
+            isManga: isManga,
+            appRef: appRef,
+            sourceSyncId: source.syncId,
+            sourceMediaId: src.mediaId,
+            sourceTrackingUrl: src.trackingUrl,
+          );
+          final matched = res.matched;
+
+          if (matched == null || matched.mediaId == null) {
+            unmatched.add(
+              '${title.isEmpty ? 'ID ${src.mediaId}' : title} (미매칭)',
+            );
+          } else {
+            final candidate = Track(
+              mangaId: src.mangaId,
+              syncId: target.syncId,
+              mediaId: matched.mediaId,
+              itemType: src.itemType,
+              title: matched.title ?? title,
+              trackingUrl: matched.trackingUrl,
+              totalChapter: (matched.totalChapter ?? 0) > 0
+                  ? matched.totalChapter
+                  : (src.totalChapter ?? 0),
+              status: src.status,
+              lastChapterRead: src.lastChapterRead ?? 0,
+              score: src.score ?? 0,
+              startedReadingDate: src.startedReadingDate ?? 0,
+              finishedReadingDate: src.finishedReadingDate ?? 0,
+            );
+            await syncTrackWithRemoteGlitch(
+              tracker: tracker,
+              candidate: candidate,
+              isManga: isManga,
+            );
+            if (moveMode && src.id != null) {
+              await trackRepository.delete(src);
+            }
+            linked++;
           }
-        }
-
-        if (!started) {
-          started = true;
-          Future.microtask(run);
-        }
-
-        if (!done) {
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop && !cancelled) {
-                setState(() => cancelled = true);
-              }
-            },
-            child: ShioriDialog(
-              title: '${source.name} → ${target.name} 연동 중',
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: ShioriSpace.s12,
-                children: [
-                  Text('$processed / ${pending.length} 처리 중 (연동: $linked)'),
-                  if (currentTitle.isNotEmpty)
-                    Text(
-                      currentTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  const LinearProgressIndicator(),
-                ],
-              ),
-              actions: [
-                ShioriButton.quiet(
-                  label: cancelled ? '중단 중...' : '중단',
-                  onPressed: cancelled
-                      ? null
-                      : () => setState(() => cancelled = true),
-                ),
-              ],
-            ),
+        } catch (e) {
+          unmatched.add(
+            '${title.isEmpty ? 'ID ${src.mediaId}' : title} ($e)',
           );
         }
-
-        final preview = unmatched.take(10).join('\n');
-        final extra = unmatched.length > 10
-            ? '\n...외 ${unmatched.length - 10}개'
-            : '';
-        return ShioriDialog(
-          title: '${source.name} → ${target.name} 연동 결과',
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: ShioriSpace.s8,
-            children: [
-              Text('새로 연동: $linked개'),
-              Text('이미 연동됨: $alreadyLinked개'),
-              Text('미매칭/실패: ${unmatched.length}개'),
-              if (unmatched.isNotEmpty) ...[
-                const SizedBox(height: ShioriSpace.s4),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 180),
-                  child: SingleChildScrollView(
-                    child: Text(
-                      '$preview$extra',
-                      style: Theme.of(dialogContext).textTheme.bodySmall,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            if (unmatched.isNotEmpty)
-              ShioriButton.quiet(
-                label: '실패 목록 복사',
-                onPressed: () {
-                  unawaited(
-                    Clipboard.setData(
-                      ClipboardData(text: unmatched.join('\n')),
-                    ),
-                  );
-                },
-              ),
-            ShioriButton(
-              label: '확인',
-              onPressed: () => Navigator.pop(dialogContext),
-            ),
-          ],
-        );
-      },
-    ),
+        processed++;
+        onProgress(title.isEmpty ? 'ID ${src.mediaId}' : title);
+        if (!isCancelled() && processed < pending.length) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+      }
+    },
   );
 }
 
@@ -769,152 +796,57 @@ Future<void> showBatchAutoTrackDialogGlitch(
   if (targets.isEmpty) return;
 
   final appRef = ref.read(trackerSyncProvider.notifier).appRef;
-  var started = false;
-  var cancelled = false;
-  var done = false;
   var processed = 0;
   var fullSuccess = 0;
   var partialSuccess = 0;
   var totalLinked = 0;
-  var currentTitle = '';
   final failedItems = <String>[];
 
-  await showDialog(
+  await _showBatchTrackDialogGlitch(
     context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setState) {
-        Future<void> run() async {
-          for (final manga in targets) {
-            if (cancelled) break;
-            final title = (manga.name ?? '').trim();
-            if (dialogContext.mounted) {
-              setState(() => currentTitle = title);
-            }
-            final selectedIds = manga.itemType == ItemType.anime
-                ? selectedAnimeIds
-                : selectedMangaIds;
-            final readCount = countReadChaptersGlitch(manga);
-            final res = await autoTrackMangaGlitch(
-              manga: manga,
-              selectedSyncIds: selectedIds,
-              readCount: readCount,
-              appRef: appRef,
-            );
-            totalLinked += res.linked;
-            if (!res.skipped) {
-              if (res.failed.isEmpty && res.linked > 0) {
-                fullSuccess++;
-              } else if (res.failed.isNotEmpty && res.linked > 0) {
-                partialSuccess++;
-                failedItems.add('$title (${res.failed.join(', ')})');
-              } else if (res.failed.isNotEmpty) {
-                failedItems.add('$title (${res.failed.join(', ')})');
-              }
-            }
-            processed++;
-            if (dialogContext.mounted) {
-              setState(() {});
-            }
-            if (!cancelled && processed < targets.length) {
-              await Future<void>.delayed(const Duration(milliseconds: 250));
-            }
-          }
-          if (dialogContext.mounted) {
-            setState(() => done = true);
-          }
-        }
-
-        if (!started) {
-          started = true;
-          Future.microtask(run);
-        }
-
-        if (!done) {
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop && !cancelled) {
-                setState(() => cancelled = true);
-              }
-            },
-            child: ShioriDialog(
-              title: '미연동 작품 일괄 자동 연결 중',
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: ShioriSpace.s12,
-                children: [
-                  Text('$processed / ${targets.length} 처리 중 (연결: $totalLinked건)'),
-                  if (currentTitle.isNotEmpty)
-                    Text(
-                      currentTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  const LinearProgressIndicator(),
-                ],
-              ),
-              actions: [
-                ShioriButton.quiet(
-                  label: cancelled ? '중단 중...' : '중단',
-                  onPressed: cancelled
-                      ? null
-                      : () => setState(() => cancelled = true),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final preview = failedItems.take(10).join('\n');
-        final extra = failedItems.length > 10
-            ? '\n...외 ${failedItems.length - 10}개'
-            : '';
-        return ShioriDialog(
-          title: '미연동 작품 일괄 자동 연결 결과',
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: ShioriSpace.s8,
-            children: [
-              Text('새로 연결된 트래커: $totalLinked건'),
-              Text('전체 연결 성공: $fullSuccess개'),
-              if (partialSuccess > 0) Text('일부 연결 성공: $partialSuccess개'),
-              Text('미매칭/실패: ${failedItems.length}개'),
-              if (failedItems.isNotEmpty) ...[
-                const SizedBox(height: ShioriSpace.s4),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 180),
-                  child: SingleChildScrollView(
-                    child: Text(
-                      '$preview$extra',
-                      style: Theme.of(dialogContext).textTheme.bodySmall,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            if (failedItems.isNotEmpty)
-              ShioriButton.quiet(
-                label: '실패 목록 복사',
-                onPressed: () {
-                  unawaited(
-                    Clipboard.setData(
-                      ClipboardData(text: failedItems.join('\n')),
-                    ),
-                  );
-                },
-              ),
-            ShioriButton(
-              label: '확인',
-              onPressed: () => Navigator.pop(dialogContext),
-            ),
-          ],
+    progressTitle: '미연동 작품 일괄 자동 연결 중',
+    resultTitle: '미연동 작품 일괄 자동 연결 결과',
+    progressText: () =>
+        '$processed / ${targets.length} 처리 중 (연결: $totalLinked건)',
+    resultLines: () => [
+      '새로 연결된 트래커: $totalLinked건',
+      '전체 연결 성공: $fullSuccess개',
+      if (partialSuccess > 0) '일부 연결 성공: $partialSuccess개',
+      '미매칭/실패: ${failedItems.length}개',
+    ],
+    failedItems: failedItems,
+    run: ({required isCancelled, required onProgress}) async {
+      for (final manga in targets) {
+        if (isCancelled()) break;
+        final title = (manga.name ?? '').trim();
+        onProgress(title);
+        final selectedIds = manga.itemType == ItemType.anime
+            ? selectedAnimeIds
+            : selectedMangaIds;
+        final readCount = countReadChaptersGlitch(manga);
+        final res = await autoTrackMangaGlitch(
+          manga: manga,
+          selectedSyncIds: selectedIds,
+          readCount: readCount,
+          appRef: appRef,
         );
-      },
-    ),
+        totalLinked += res.linked;
+        if (!res.skipped) {
+          if (res.failed.isEmpty && res.linked > 0) {
+            fullSuccess++;
+          } else if (res.failed.isNotEmpty && res.linked > 0) {
+            partialSuccess++;
+            failedItems.add('$title (${res.failed.join(', ')})');
+          } else if (res.failed.isNotEmpty) {
+            failedItems.add('$title (${res.failed.join(', ')})');
+          }
+        }
+        processed++;
+        onProgress(title);
+        if (!isCancelled() && processed < targets.length) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+      }
+    },
   );
 }
