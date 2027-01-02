@@ -176,6 +176,22 @@ class TrackScreen extends ConsumerWidget {
                           entries,
                         ),
                       ),
+                    if (entries.any(
+                      (e) =>
+                          e.syncId != null &&
+                          e.syncId != TrackerProviders.local.syncId,
+                    ))
+                      ShioriSettingRow(
+                        icon: Symbols.link_rounded,
+                        title: '미연동 작품 일괄 자동 연결',
+                        subtitle: '보관함에서 트래커가 없는 작품을 선택한 트래커에 자동 매칭',
+                        trailing: const Icon(Symbols.chevron_forward_rounded),
+                        onTap: () => showBatchAutoTrackDialogGlitch(
+                          context,
+                          ref,
+                          entries,
+                        ),
+                      ),
                   ],
                 ),
               ],

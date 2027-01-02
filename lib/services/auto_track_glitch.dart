@@ -474,6 +474,238 @@ Future<Track> syncTrackWithRemoteGlitch({
   return saved;
 }
 
+/// Builds a stable key combining [itemType] and [mangaId] so IDs from
+/// different media types never collide in lookup maps.
+String trackKeyGlitch(ItemType itemType, int mangaId) =>
+    '${itemType.index}:$mangaId';
+
+/// Selects library [favorites] that should be processed by batch auto-linking.
+///
+/// Local tracker entries (`TrackerProviders.local.syncId`) are ignored when
+/// deciding whether a work is already linked to an external tracker.
+/// When [includePartiallyLinked] is `false`, only works with no external
+/// tracker at all are returned. When `true`, works missing at least one of
+/// the selected trackers for their media type are also included.
+List<Manga> selectUntrackedMangasGlitch({
+  required List<Manga> favorites,
+  required Map<String, Set<int>> existingSyncIdsByKey,
+  required Set<int> mangaSyncIds,
+  required Set<int> animeSyncIds,
+  required bool includePartiallyLinked,
+}) {
+  final localId = TrackerProviders.local.syncId;
+  final result = <Manga>[];
+  for (final manga in favorites) {
+    final mangaId = manga.id;
+    final title = (manga.name ?? '').trim();
+    if (mangaId == null || title.isEmpty) continue;
+
+    final selectedIds = manga.itemType == ItemType.anime
+        ? animeSyncIds
+        : mangaSyncIds;
+    if (selectedIds.isEmpty) continue;
+
+    final existing =
+        existingSyncIdsByKey[trackKeyGlitch(manga.itemType, mangaId)] ??
+        const <int>{};
+    final hasExternal = existing.any((id) => id != localId);
+
+    if (!includePartiallyLinked) {
+      if (!hasExternal) result.add(manga);
+    } else if (selectedIds.any((id) => !existing.contains(id))) {
+      result.add(manga);
+    }
+  }
+  return result;
+}
+
+/// Safely counts read chapters/episodes for [manga].
+int countReadChaptersGlitch(Manga manga) {
+  final title = (manga.name ?? '').trim();
+  try {
+    if (!manga.chapters.isLoaded) {
+      manga.chapters.loadSync();
+    }
+    return manga.chapters.where((c) => c.isRead == true).length;
+  } catch (e) {
+    AppLogger.log(
+      'auto_track_glitch: failed to load chapters for "$title": $e',
+      logLevel: LogLevel.warning,
+    );
+    return 0;
+  }
+}
+
+/// Runs auto-linking for a single [manga] against the logged-in trackers in
+/// [selectedSyncIds], reusing cross-tracker hints (`MangaBaka → AniList`,
+/// `Trakt → Simkl`).
+Future<({int linked, List<String> failed, bool skipped})> autoTrackMangaGlitch({
+  required Manga manga,
+  required Set<int> selectedSyncIds,
+  required int readCount,
+  required dynamic appRef,
+}) async {
+  final mangaId = manga.id;
+  final title = (manga.name ?? '').trim();
+  if (mangaId == null || title.isEmpty) {
+    return (linked: 0, failed: const <String>[], skipped: true);
+  }
+
+  final isAnime = manga.itemType == ItemType.anime;
+  final candidates = autoTrackCandidatesForGlitch(isAnime: isAnime);
+  final targets = <(int, String, BaseTracker)>[];
+  for (final provider in candidates) {
+    if (!selectedSyncIds.contains(provider.syncId)) continue;
+    if (trackRepository.findPreferenceBySyncId(provider.syncId) == null) {
+      continue;
+    }
+    final tracker = buildTrackerForGlitch(provider.syncId, manga.itemType, appRef);
+    if (tracker != null) {
+      targets.add((provider.syncId, provider.name, tracker));
+    }
+  }
+  // Resolve MangaBaka before AniList, and Trakt before Simkl so cross-tracker
+  // ID and title hints can be reused.
+  int priority(int syncId) {
+    if (syncId == TrackerProviders.mangaBaka.syncId) return 0;
+    if (syncId == TrackerProviders.trakt.syncId) return 1;
+    return 2;
+  }
+  targets.sort((a, b) => priority(a.$1).compareTo(priority(b.$1)));
+  if (targets.isEmpty) {
+    return (linked: 0, failed: const <String>[], skipped: true);
+  }
+  if (!_inFlightMangaIds.add(mangaId)) {
+    return (linked: 0, failed: const <String>[], skipped: true);
+  }
+
+  try {
+    final isManga = !isAnime;
+    final initialStatus = readCount > 3
+        ? (isAnime ? TrackStatus.watching : TrackStatus.reading)
+        : (isAnime ? TrackStatus.planToWatch : TrackStatus.planToRead);
+
+    final existingBySyncId = <int, Track>{
+      for (final t in trackRepository.getAllByMangaIdItemType(
+        mangaId,
+        manga.itemType,
+      ))
+        if (t.syncId != null) t.syncId!: t,
+    };
+
+    var linked = 0;
+    final failed = <String>[];
+    int? aniListIdHint;
+    String? altTitleHint;
+    TraktHintsGlitch? traktHints;
+
+    for (final (syncId, label, tracker) in targets) {
+      final existing = existingBySyncId[syncId];
+      if (existing != null) {
+        if (syncId == TrackerProviders.mangaBaka.syncId &&
+            existing.mediaId != null &&
+            tracker is MangaBakaTracker) {
+          try {
+            final hints = await tracker
+                .fetchHintsById(existing.mediaId!)
+                .timeout(const Duration(seconds: 10));
+            aniListIdHint ??= hints.anilistId;
+            altTitleHint ??= hints.altTitle;
+          } catch (e) {
+            AppLogger.log(
+              'auto_track_glitch: MangaBaka hint lookup failed for "$title": $e',
+              logLevel: LogLevel.warning,
+            );
+          }
+        } else if (syncId == TrackerProviders.trakt.syncId &&
+            existing.mediaId != null &&
+            tracker is TraktTv) {
+          try {
+            final isMovie =
+                existing.trackingUrl?.contains('/movies/') ?? false;
+            final ext = await tracker
+                .fetchExternalIds(
+                  mediaId: existing.mediaId!,
+                  isMovie: isMovie,
+                )
+                .timeout(const Duration(seconds: 10));
+            traktHints ??= (
+              tmdb: ext.tmdb,
+              tvdb: ext.tvdb,
+              imdb: ext.imdb,
+              title: ext.title ?? existing.title,
+              year: ext.year,
+              isMovie: isMovie,
+            );
+          } catch (e) {
+            AppLogger.log(
+              'auto_track_glitch: Trakt hint lookup failed for "$title": $e',
+              logLevel: LogLevel.warning,
+            );
+          }
+        }
+        continue;
+      }
+      try {
+        final res = await resolveTrackerMatchGlitch(
+          tracker: tracker,
+          targetSyncId: syncId,
+          title: title,
+          itemType: manga.itemType,
+          isManga: isManga,
+          appRef: appRef,
+          aniListIdHint: aniListIdHint,
+          altTitleHint: altTitleHint,
+          traktHints: traktHints,
+        );
+        aniListIdHint = res.aniListIdHint;
+        altTitleHint = res.altTitleHint;
+        traktHints = res.traktHints;
+        final matched = res.matched;
+
+        if (matched == null || matched.mediaId == null) {
+          failed.add(label);
+          continue;
+        }
+
+        final candidate = Track(
+          mangaId: mangaId,
+          syncId: syncId,
+          mediaId: matched.mediaId,
+          itemType: manga.itemType,
+          title: matched.title ?? title,
+          trackingUrl: matched.trackingUrl,
+          totalChapter: matched.totalChapter ?? 0,
+          status: initialStatus,
+          lastChapterRead: readCount,
+          score: 0,
+          startedReadingDate: !_isPlannedStatus(initialStatus)
+              ? DateTime.now().millisecondsSinceEpoch
+              : 0,
+          finishedReadingDate: 0,
+        );
+
+        await syncTrackWithRemoteGlitch(
+          tracker: tracker,
+          candidate: candidate,
+          isManga: isManga,
+        );
+        linked++;
+      } catch (e) {
+        AppLogger.log(
+          'auto_track_glitch: $label failed for "$title": $e',
+          logLevel: LogLevel.warning,
+        );
+        failed.add(label);
+      }
+    }
+
+    return (linked: linked, failed: failed, skipped: false);
+  } finally {
+    _inFlightMangaIds.remove(mangaId);
+  }
+}
+
 /// Captures tracker notifiers synchronously using the keepAlive `appRef` so
 /// auto-linking remains safe even if the calling dialog closes right after
 /// adding the work to the library.
@@ -491,187 +723,38 @@ void triggerAutoTrackOnFavorite({
   final appRef = ref.read(trackerSyncProvider.notifier).appRef;
 
   // Read count snapshot before leaving the current frame.
-  var readCount = 0;
-  try {
-    if (!manga.chapters.isLoaded) {
-      manga.chapters.loadSync();
-    }
-    readCount = manga.chapters.where((c) => c.isRead == true).length;
-  } catch (e) {
-    AppLogger.log(
-      'auto_track_glitch: failed to load chapters for "$title": $e',
-      logLevel: LogLevel.warning,
-    );
-  }
+  final readCount = countReadChaptersGlitch(manga);
 
   Future<void>(() async {
     final settings = await loadAutoTrackSettingsGlitch();
     if (!settings.enabled) return;
 
     final selectedIds = isAnime ? settings.animeSyncIds : settings.mangaSyncIds;
-    final candidates = autoTrackCandidatesForGlitch(isAnime: isAnime);
-    final targets = <(int, String, BaseTracker)>[];
-    for (final provider in candidates) {
-      if (!selectedIds.contains(provider.syncId)) continue;
-      if (trackRepository.findPreferenceBySyncId(provider.syncId) == null) {
-        continue;
-      }
-      final tracker = buildTrackerForGlitch(provider.syncId, manga.itemType, appRef);
-      if (tracker != null) {
-        targets.add((provider.syncId, provider.name, tracker));
-      }
-    }
-    // Resolve MangaBaka before AniList, and Trakt before Simkl so cross-tracker
-    // ID and title hints can be reused.
-    int priority(int syncId) {
-      if (syncId == TrackerProviders.mangaBaka.syncId) return 0;
-      if (syncId == TrackerProviders.trakt.syncId) return 1;
-      return 2;
-    }
-    targets.sort((a, b) => priority(a.$1).compareTo(priority(b.$1)));
-    if (targets.isEmpty) return;
-    if (!_inFlightMangaIds.add(mangaId)) return;
+    final res = await autoTrackMangaGlitch(
+      manga: manga,
+      selectedSyncIds: selectedIds,
+      readCount: readCount,
+      appRef: appRef,
+    );
 
-    try {
-      final isManga = !isAnime;
-      final initialStatus = readCount > 3
-          ? (isAnime ? TrackStatus.watching : TrackStatus.reading)
-          : (isAnime ? TrackStatus.planToWatch : TrackStatus.planToRead);
-
-      final existingBySyncId = <int, Track>{
-        for (final t in trackRepository.getAllByMangaIdItemType(
-          mangaId,
-          manga.itemType,
-        ))
-          if (t.syncId != null) t.syncId!: t,
-      };
-
-      final failed = <String>[];
-      int? aniListIdHint;
-      String? altTitleHint;
-      TraktHintsGlitch? traktHints;
-
-      for (final (syncId, label, tracker) in targets) {
-        final existing = existingBySyncId[syncId];
-        if (existing != null) {
-          if (syncId == TrackerProviders.mangaBaka.syncId &&
-              existing.mediaId != null &&
-              tracker is MangaBakaTracker) {
-            try {
-              final hints = await tracker
-                  .fetchHintsById(existing.mediaId!)
-                  .timeout(const Duration(seconds: 10));
-              aniListIdHint ??= hints.anilistId;
-              altTitleHint ??= hints.altTitle;
-            } catch (e) {
-              AppLogger.log(
-                'auto_track_glitch: MangaBaka hint lookup failed for "$title": $e',
-                logLevel: LogLevel.warning,
-              );
-            }
-          } else if (syncId == TrackerProviders.trakt.syncId &&
-              existing.mediaId != null &&
-              tracker is TraktTv) {
-            try {
-              final isMovie =
-                  existing.trackingUrl?.contains('/movies/') ?? false;
-              final ext = await tracker
-                  .fetchExternalIds(
-                    mediaId: existing.mediaId!,
-                    isMovie: isMovie,
-                  )
-                  .timeout(const Duration(seconds: 10));
-              traktHints ??= (
-                tmdb: ext.tmdb,
-                tvdb: ext.tvdb,
-                imdb: ext.imdb,
-                title: ext.title ?? existing.title,
-                year: ext.year,
-                isMovie: isMovie,
-              );
-            } catch (e) {
-              AppLogger.log(
-                'auto_track_glitch: Trakt hint lookup failed for "$title": $e',
-                logLevel: LogLevel.warning,
-              );
-            }
-          }
-          continue;
-        }
-        try {
-          final res = await resolveTrackerMatchGlitch(
-            tracker: tracker,
-            targetSyncId: syncId,
-            title: title,
-            itemType: manga.itemType,
-            isManga: isManga,
-            appRef: appRef,
-            aniListIdHint: aniListIdHint,
-            altTitleHint: altTitleHint,
-            traktHints: traktHints,
-          );
-          aniListIdHint = res.aniListIdHint;
-          altTitleHint = res.altTitleHint;
-          traktHints = res.traktHints;
-          final matched = res.matched;
-
-          if (matched == null || matched.mediaId == null) {
-            failed.add(label);
-            continue;
-          }
-
-          final candidate = Track(
-            mangaId: mangaId,
-            syncId: syncId,
-            mediaId: matched.mediaId,
-            itemType: manga.itemType,
-            title: matched.title ?? title,
-            trackingUrl: matched.trackingUrl,
-            totalChapter: matched.totalChapter ?? 0,
-            status: initialStatus,
-            lastChapterRead: readCount,
-            score: 0,
-            startedReadingDate: !_isPlannedStatus(initialStatus)
-                ? DateTime.now().millisecondsSinceEpoch
-                : 0,
-            finishedReadingDate: 0,
-          );
-
-          await syncTrackWithRemoteGlitch(
-            tracker: tracker,
-            candidate: candidate,
-            isManga: isManga,
-          );
-        } catch (e) {
-          AppLogger.log(
-            'auto_track_glitch: $label failed for "$title": $e',
-            logLevel: LogLevel.warning,
-          );
-          failed.add(label);
-        }
-      }
-
-      if (failed.isNotEmpty && rootContext.mounted) {
-        await showDialog(
-          context: rootContext,
-          builder: (dialogContext) => ShioriDialog(
-            title: '자동 트래킹 미연동 안내',
-            content: Text(
-              '"$title" 작품을 다음 트래커에 자동으로 찾지 못했습니다:\n'
-              '${failed.join(', ')}\n\n'
-              '작품 상세 화면의 트래킹 메뉴에서 수동으로 연결해 주세요.',
-            ),
-            actions: [
-              ShioriButton(
-                label: '확인',
-                onPressed: () => Navigator.pop(dialogContext),
-              ),
-            ],
+    if (res.failed.isNotEmpty && rootContext.mounted) {
+      await showDialog(
+        context: rootContext,
+        builder: (dialogContext) => ShioriDialog(
+          title: '자동 트래킹 미연동 안내',
+          content: Text(
+            '"$title" 작품을 다음 트래커에 자동으로 찾지 못했습니다:\n'
+            '${res.failed.join(', ')}\n\n'
+            '작품 상세 화면의 트래킹 메뉴에서 수동으로 연결해 주세요.',
           ),
-        );
-      }
-    } finally {
-      _inFlightMangaIds.remove(mangaId);
+          actions: [
+            ShioriButton(
+              label: '확인',
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
+        ),
+      );
     }
   });
 }

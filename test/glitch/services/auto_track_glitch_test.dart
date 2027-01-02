@@ -175,4 +175,119 @@ void main() {
       expect(res.matched?.mediaId, 2);
     });
   });
+
+  group('selectUntrackedMangasGlitch', () {
+    Manga makeManga(int? id, String? name, ItemType itemType) => Manga(
+      id: id,
+      name: name,
+      itemType: itemType,
+      source: 'test',
+      author: '',
+      artist: '',
+      genre: const [],
+      imageUrl: '',
+      lang: 'ko',
+      link: '/work/${id ?? 0}',
+      status: Status.ongoing,
+      description: '',
+      sourceId: 1,
+    );
+
+    test('returns only works with no external tracker by default', () {
+      final localId = TrackerProviders.local.syncId;
+      final mbId = TrackerProviders.mangaBaka.syncId;
+      final alId = TrackerProviders.anilist.syncId;
+      final traktId = TrackerProviders.trakt.syncId;
+      final simklId = TrackerProviders.simkl.syncId;
+
+      final favorites = [
+        makeManga(1, 'Untracked Manga', ItemType.manga),
+        makeManga(2, 'Local Only Manga', ItemType.manga),
+        makeManga(3, 'Partially Linked Manga', ItemType.manga),
+        makeManga(4, 'Untracked Anime', ItemType.anime),
+        makeManga(5, 'Linked Anime', ItemType.anime),
+        makeManga(6, '   ', ItemType.manga),
+        makeManga(null, 'No Id', ItemType.manga),
+      ];
+      final existing = {
+        trackKeyGlitch(ItemType.manga, 2): {localId},
+        trackKeyGlitch(ItemType.manga, 3): {alId},
+        trackKeyGlitch(ItemType.anime, 5): {traktId},
+      };
+
+      final selected = selectUntrackedMangasGlitch(
+        favorites: favorites,
+        existingSyncIdsByKey: existing,
+        mangaSyncIds: {mbId, alId},
+        animeSyncIds: {traktId, simklId},
+        includePartiallyLinked: false,
+      );
+
+      expect(selected.map((m) => m.id).toList(), [1, 2, 4]);
+    });
+
+    test('includes partially linked works missing a selected tracker', () {
+      final mbId = TrackerProviders.mangaBaka.syncId;
+      final alId = TrackerProviders.anilist.syncId;
+      final traktId = TrackerProviders.trakt.syncId;
+      final simklId = TrackerProviders.simkl.syncId;
+
+      final favorites = [
+        makeManga(1, 'Fully Linked Manga', ItemType.manga),
+        makeManga(2, 'Missing MangaBaka', ItemType.manga),
+        makeManga(3, 'Untracked Anime', ItemType.anime),
+        makeManga(4, 'Missing Simkl', ItemType.anime),
+      ];
+      final existing = {
+        trackKeyGlitch(ItemType.manga, 1): {mbId, alId},
+        trackKeyGlitch(ItemType.manga, 2): {alId},
+        trackKeyGlitch(ItemType.anime, 4): {traktId},
+      };
+
+      final selected = selectUntrackedMangasGlitch(
+        favorites: favorites,
+        existingSyncIdsByKey: existing,
+        mangaSyncIds: {mbId, alId},
+        animeSyncIds: {traktId, simklId},
+        includePartiallyLinked: true,
+      );
+
+      expect(selected.map((m) => m.id).toList(), [2, 3, 4]);
+    });
+
+    test('keeps same id separated by itemType and skips unselected types', () {
+      final mbId = TrackerProviders.mangaBaka.syncId;
+      final favorites = [
+        makeManga(10, 'Manga Ten', ItemType.manga),
+        makeManga(10, 'Anime Ten', ItemType.anime),
+      ];
+      final existing = {
+        trackKeyGlitch(ItemType.manga, 10): {mbId},
+      };
+
+      final withAnime = selectUntrackedMangasGlitch(
+        favorites: favorites,
+        existingSyncIdsByKey: existing,
+        mangaSyncIds: {mbId},
+        animeSyncIds: {TrackerProviders.trakt.syncId},
+        includePartiallyLinked: false,
+      );
+      expect(
+        withAnime.map((m) => '${m.itemType.name}:${m.id}').toList(),
+        ['anime:10'],
+      );
+
+      final withoutAnime = selectUntrackedMangasGlitch(
+        favorites: favorites,
+        existingSyncIdsByKey: const {},
+        mangaSyncIds: {mbId},
+        animeSyncIds: const {},
+        includePartiallyLinked: false,
+      );
+      expect(
+        withoutAnime.map((m) => '${m.itemType.name}:${m.id}').toList(),
+        ['manga:10'],
+      );
+    });
+  });
 }

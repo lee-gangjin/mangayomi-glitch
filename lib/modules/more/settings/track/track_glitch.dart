@@ -8,6 +8,7 @@ import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/providers/track_state_providers.dart';
+import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/services/trackers/mangabaka.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -590,6 +591,319 @@ Future<void> showTrackerMigrateDialogGlitch(
                   unawaited(
                     Clipboard.setData(
                       ClipboardData(text: unmatched.join('\n')),
+                    ),
+                  );
+                },
+              ),
+            ShioriButton(
+              label: '확인',
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+Future<void> showBatchAutoTrackDialogGlitch(
+  BuildContext context,
+  WidgetRef ref,
+  List<TrackPreference> entries,
+) async {
+  final loggedInIds = {
+    for (final e in entries)
+      if (e.syncId != null && e.syncId != TrackerProviders.local.syncId)
+        e.syncId!,
+  };
+  if (loggedInIds.isEmpty) {
+    await showDialog(
+      context: context,
+      builder: (context) => ShioriDialog(
+        title: '미연동 작품 일괄 자동 연결',
+        content: const Text('로그인된 외부 트래커가 없습니다.'),
+        actions: [
+          ShioriButton(
+            label: '확인',
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
+
+  final savedSettings = await loadAutoTrackSettingsGlitch();
+  if (!context.mounted) return;
+
+  final mangaCandidates = autoTrackCandidatesForGlitch(isAnime: false);
+  final animeCandidates = autoTrackCandidatesForGlitch(isAnime: true);
+  final selectedMangaIds = savedSettings.mangaSyncIds
+      .where(loggedInIds.contains)
+      .toSet();
+  final selectedAnimeIds = savedSettings.animeSyncIds
+      .where(loggedInIds.contains)
+      .toSet();
+  var includePartiallyLinked = false;
+
+  final favorites = mangaRepository.getFavorites();
+  final existingSyncIdsByKey = <String, Set<int>>{};
+  for (final t in trackRepository.getAll()) {
+    final mangaId = t.mangaId;
+    final syncId = t.syncId;
+    if (mangaId == null || syncId == null) continue;
+    existingSyncIdsByKey
+        .putIfAbsent(trackKeyGlitch(t.itemType, mangaId), () => <int>{})
+        .add(syncId);
+  }
+
+  List<Manga> computeTargets() => selectUntrackedMangasGlitch(
+    favorites: favorites,
+    existingSyncIdsByKey: existingSyncIdsByKey,
+    mangaSyncIds: selectedMangaIds,
+    animeSyncIds: selectedAnimeIds,
+    includePartiallyLinked: includePartiallyLinked,
+  );
+
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        final targets = computeTargets();
+        final animeCount = targets
+            .where((m) => m.itemType == ItemType.anime)
+            .length;
+        final mangaCount = targets.length - animeCount;
+
+        Widget buildGroup(
+          String label,
+          List<TrackerProviders> providers,
+          Set<int> selectedIds,
+        ) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(dialogContext).textTheme.labelMedium,
+              ),
+              for (final provider in providers)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(provider.name),
+                  subtitle: loggedInIds.contains(provider.syncId)
+                      ? null
+                      : const Text('로그인 필요'),
+                  value: selectedIds.contains(provider.syncId),
+                  onChanged: loggedInIds.contains(provider.syncId)
+                      ? (checked) {
+                          setState(() {
+                            if (checked == true) {
+                              selectedIds.add(provider.syncId);
+                            } else {
+                              selectedIds.remove(provider.syncId);
+                            }
+                          });
+                        }
+                      : null,
+                ),
+            ],
+          );
+        }
+
+        return ShioriDialog(
+          title: '미연동 작품 일괄 자동 연결',
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShioriSpace.s8,
+                children: [
+                  buildGroup('만화 / 소설', mangaCandidates, selectedMangaIds),
+                  buildGroup('애니', animeCandidates, selectedAnimeIds),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('일부만 연동된 작품도 누락된 트래커에 추가 연결'),
+                    subtitle: const Text('해제 시 외부 트래커가 하나도 없는 작품만 대상'),
+                    value: includePartiallyLinked,
+                    onChanged: (v) =>
+                        setState(() => includePartiallyLinked = v ?? false),
+                  ),
+                  Text(
+                    '대상 작품: 만화/소설 $mangaCount개, 애니 $animeCount개 (총 ${targets.length}개)',
+                    style: Theme.of(dialogContext).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            ShioriButton.quiet(
+              label: '취소',
+              onPressed: () => Navigator.pop(dialogContext, false),
+            ),
+            ShioriButton(
+              label: '시작',
+              onPressed: targets.isNotEmpty
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+
+  final targets = computeTargets()
+    ..sort(
+      (a, b) => (a.name ?? '').toLowerCase().compareTo(
+        (b.name ?? '').toLowerCase(),
+      ),
+    );
+  if (targets.isEmpty) return;
+
+  final appRef = ref.read(trackerSyncProvider.notifier).appRef;
+  var started = false;
+  var cancelled = false;
+  var done = false;
+  var processed = 0;
+  var fullSuccess = 0;
+  var partialSuccess = 0;
+  var totalLinked = 0;
+  var currentTitle = '';
+  final failedItems = <String>[];
+
+  await showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        Future<void> run() async {
+          for (final manga in targets) {
+            if (cancelled) break;
+            final title = (manga.name ?? '').trim();
+            if (dialogContext.mounted) {
+              setState(() => currentTitle = title);
+            }
+            final selectedIds = manga.itemType == ItemType.anime
+                ? selectedAnimeIds
+                : selectedMangaIds;
+            final readCount = countReadChaptersGlitch(manga);
+            final res = await autoTrackMangaGlitch(
+              manga: manga,
+              selectedSyncIds: selectedIds,
+              readCount: readCount,
+              appRef: appRef,
+            );
+            totalLinked += res.linked;
+            if (!res.skipped) {
+              if (res.failed.isEmpty && res.linked > 0) {
+                fullSuccess++;
+              } else if (res.failed.isNotEmpty && res.linked > 0) {
+                partialSuccess++;
+                failedItems.add('$title (${res.failed.join(', ')})');
+              } else if (res.failed.isNotEmpty) {
+                failedItems.add('$title (${res.failed.join(', ')})');
+              }
+            }
+            processed++;
+            if (dialogContext.mounted) {
+              setState(() {});
+            }
+            if (!cancelled && processed < targets.length) {
+              await Future<void>.delayed(const Duration(milliseconds: 250));
+            }
+          }
+          if (dialogContext.mounted) {
+            setState(() => done = true);
+          }
+        }
+
+        if (!started) {
+          started = true;
+          Future.microtask(run);
+        }
+
+        if (!done) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && !cancelled) {
+                setState(() => cancelled = true);
+              }
+            },
+            child: ShioriDialog(
+              title: '미연동 작품 일괄 자동 연결 중',
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShioriSpace.s12,
+                children: [
+                  Text('$processed / ${targets.length} 처리 중 (연결: $totalLinked건)'),
+                  if (currentTitle.isNotEmpty)
+                    Text(
+                      currentTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  const LinearProgressIndicator(),
+                ],
+              ),
+              actions: [
+                ShioriButton.quiet(
+                  label: cancelled ? '중단 중...' : '중단',
+                  onPressed: cancelled
+                      ? null
+                      : () => setState(() => cancelled = true),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final preview = failedItems.take(10).join('\n');
+        final extra = failedItems.length > 10
+            ? '\n...외 ${failedItems.length - 10}개'
+            : '';
+        return ShioriDialog(
+          title: '미연동 작품 일괄 자동 연결 결과',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: ShioriSpace.s8,
+            children: [
+              Text('새로 연결된 트래커: $totalLinked건'),
+              Text('전체 연결 성공: $fullSuccess개'),
+              if (partialSuccess > 0) Text('일부 연결 성공: $partialSuccess개'),
+              Text('미매칭/실패: ${failedItems.length}개'),
+              if (failedItems.isNotEmpty) ...[
+                const SizedBox(height: ShioriSpace.s4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 180),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      '$preview$extra',
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            if (failedItems.isNotEmpty)
+              ShioriButton.quiet(
+                label: '실패 목록 복사',
+                onPressed: () {
+                  unawaited(
+                    Clipboard.setData(
+                      ClipboardData(text: failedItems.join('\n')),
                     ),
                   );
                 },
