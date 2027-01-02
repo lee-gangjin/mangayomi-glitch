@@ -14,6 +14,7 @@ import 'package:mangayomi/modules/main_view/widgets/nav_group_swipe.dart';
 import 'package:mangayomi/modules/main_view/widgets/nav_group_switcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mangayomi/models/category.dart'; // GLITCH
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/models/settings.dart';
@@ -472,7 +473,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final sortedData = [...data]
       ..sort((a, b) => (a.pos ?? 0).compareTo(b.pos ?? 0));
     final entr = visibleLibraryCategoriesGlitch(
-      sortedData,
+      sortedData.cast<Category>(),
       showHidden: ref.watch(showHiddenCategoriesGlitchProvider),
       onlyCategoryIds: ref.watch(onlyCategoryIdsGlitchProvider(widget.itemType)),
     ); // GLITCH
