@@ -78,20 +78,18 @@ class TraktTv extends _$TraktTv
   }
 
   static String _extractCoverUrl(dynamic primary, dynamic secondary) {
-    String? pick(dynamic node) {
-      final images = node?['images'];
-      final fanart = images?['fanart'];
-      if (fanart is List && fanart.isNotEmpty) {
-        return 'https://wsrv.nl/?url=${fanart[0]}';
-      }
-      final poster = images?['poster'];
-      if (poster is List && poster.isNotEmpty) {
-        return 'https://wsrv.nl/?url=${poster[0]}';
-      }
-      return null;
+    String? pick(dynamic node, String kind) {
+      final list = node?['images']?[kind];
+      return list is List && list.isNotEmpty
+          ? 'https://wsrv.nl/?url=${list[0]}'
+          : null;
     }
 
-    return pick(primary) ?? pick(secondary) ?? '';
+    return pick(primary, 'fanart') ??
+        pick(secondary, 'fanart') ??
+        pick(primary, 'poster') ??
+        pick(secondary, 'poster') ??
+        '';
   }
 
   @override
