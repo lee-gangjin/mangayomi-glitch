@@ -6,6 +6,7 @@ import 'package:mangayomi/services/auto_track_glitch.dart';
 import 'package:mangayomi/repositories/category_repository.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/modules/library/providers/hidden_categories_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/library/providers/library_state_provider.dart';
 import 'package:mangayomi/modules/library/widgets/list_tile_manga_category.dart';
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
@@ -28,6 +29,7 @@ void showCategorySelectionDialog({
   final l10n = l10nLocalizations(context)!;
   final bool isBulk = bulkMangas != null;
   final bool isFavorite = !isBulk && (singleManga!.favorite ?? false);
+  final bool showHidden = ref.read(showHiddenCategoriesGlitchProvider); // GLITCH
   List<int> categoryIds = [];
   if (!isBulk && isFavorite) {
     categoryIds = List<int>.from(singleManga.categories ?? []);
@@ -52,7 +54,7 @@ void showCategorySelectionDialog({
                 if (!snapshot.hasData || snapshot.data!.isEmpty) return empty;
                 var entries = (snapshot.data!
                   ..sort((a, b) => (a.pos ?? 0).compareTo(b.pos ?? 0)));
-                if (isFavorite || isBulk) {
+                if ((isFavorite || isBulk) && !showHidden) { // GLITCH
                   // When item is in library, hide hidden categories in list
                   entries = entries.where((e) => !(e.hide ?? false)).toList();
                 }

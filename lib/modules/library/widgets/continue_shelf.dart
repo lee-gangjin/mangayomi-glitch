@@ -1,3 +1,4 @@
+import 'package:mangayomi/modules/library/providers/hidden_categories_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/library/providers/library_filter_provider.dart'; // GLITCH
 import 'package:mangayomi/repositories/history_repository.dart';
 // GLITCH
@@ -251,9 +252,15 @@ class ContinueShelfGlitch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(continueShelfProvider)) return const SizedBox.shrink();
     final entries = ref.watch(continueShelfEntriesGlitchProvider(itemType));
-    return ContinueShelf(
-      itemType: itemType,
-      entriesGlitch: entries.value ?? const [],
-    );
+    final showHidden = ref.watch(showHiddenCategoriesGlitchProvider); // GLITCH
+    final hiddenIds = ref.watch(
+      hiddenCategoryIdsGlitchProvider(itemType),
+    ); // GLITCH
+    final visible = showHidden || hiddenIds.isEmpty
+        ? (entries.value ?? const [])
+        : (entries.value ?? const [])
+              .where((e) => !isHiddenOnlyMangaGlitch(e.manga, hiddenIds))
+              .toList(); // GLITCH
+    return ContinueShelf(itemType: itemType, entriesGlitch: visible);
   }
 }

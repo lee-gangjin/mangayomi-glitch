@@ -1,6 +1,8 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'widgets/continue_shelf.dart'; // GLITCH
+import 'providers/hidden_categories_glitch.dart'; // GLITCH
+import 'widgets/hidden_category_controls_glitch.dart'; // GLITCH
 
 import 'dart:async';
 
@@ -280,16 +282,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       body: RestoreBottomPadding(
         bottom: navBarInset,
         child: mangaAll.when(
-          data: (man) {
+          data: (rawMan) {
             return categories.when(
               data: (data) {
-                final isNotFiltering = ref.watch(
-                  mangasFilterResultStateProvider(
-                    itemType: widget.itemType,
-                    mangaList: man,
-                    settings: settings,
-                  ),
-                );
+                final showHidden = ref.watch(
+                  showHiddenCategoriesGlitchProvider,
+                ); // GLITCH
+                final onlyIds = ref.watch(
+                  onlyCategoryIdsGlitchProvider(widget.itemType),
+                ); // GLITCH
+                final man = filterLibraryVisibilityGlitch(
+                  mangas: rawMan,
+                  hiddenCategoryIds: hiddenCategoryIdsGlitch(data),
+                  showHidden: showHidden,
+                  onlyCategoryIds: onlyIds,
+                ); // GLITCH
+                final isNotFiltering =
+                    ref.watch(
+                      mangasFilterResultStateProvider(
+                        itemType: widget.itemType,
+                        mangaList: man,
+                        settings: settings,
+                      ),
+                    ) &&
+                    onlyIds.isEmpty; // GLITCH
                 final sourceFilterIds = ref
                     .watch(
                       mangaFilterSourceStateProvider(
@@ -455,7 +471,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }) {
     final sortedData = [...data]
       ..sort((a, b) => (a.pos ?? 0).compareTo(b.pos ?? 0));
-    final entr = sortedData.where((e) => !(e.hide ?? false)).toList();
+    final entr = visibleLibraryCategoriesGlitch(
+      sortedData,
+      showHidden: ref.watch(showHiddenCategoriesGlitchProvider),
+      onlyCategoryIds: ref.watch(onlyCategoryIdsGlitchProvider(widget.itemType)),
+    ); // GLITCH
     int tabCount = withoutCategory.isNotEmpty ? entr.length + 1 : entr.length;
 
     if (tabCount <= 0) {
@@ -703,6 +723,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     itemType: widget.itemType,
                     settings: _settings,
                   ),
+                  LibraryCategoryActiveChipsGlitch(
+                    itemType: widget.itemType,
+                  ), // GLITCH
                 ],
               ),
             ),

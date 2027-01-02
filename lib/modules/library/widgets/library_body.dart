@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/modules/library/providers/hidden_categories_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/library/providers/isar_providers.dart';
 import 'package:mangayomi/modules/library/providers/library_filter_provider.dart';
 import 'package:mangayomi/modules/library/providers/library_source_badge_provider.dart';
@@ -85,7 +86,18 @@ class LibraryBody extends ConsumerWidget {
     final allMangaStream = ref.watch(
       getAllMangaStreamProvider(categoryId: null, itemType: itemType),
     );
-    final mangaStream = allMangaStream.whenData((allMangas) {
+    final showHidden = ref.watch(showHiddenCategoriesGlitchProvider); // GLITCH
+    final hiddenIds = ref.watch(
+      hiddenCategoryIdsGlitchProvider(itemType),
+    ); // GLITCH
+    final onlyIds = ref.watch(onlyCategoryIdsGlitchProvider(itemType)); // GLITCH
+    final mangaStream = allMangaStream.whenData((rawMangas) {
+      final allMangas = filterLibraryVisibilityGlitch(
+        mangas: rawMangas,
+        hiddenCategoryIds: hiddenIds,
+        showHidden: showHidden,
+        onlyCategoryIds: onlyIds,
+      ); // GLITCH
       if (withoutCategories) {
         return allMangas
             .where((m) => m.categories == null || m.categories!.isEmpty)

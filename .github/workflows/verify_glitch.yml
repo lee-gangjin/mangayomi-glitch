@@ -61,6 +61,7 @@ jobs:
         run: |
           flutter test \
             test/glitch/services/auto_track_glitch_test.dart \
+            test/glitch/modules/library/hidden_categories_glitch_test.dart \
             test/glitch/services/library_update_runner_glitch_test.dart \
             test/glitch/services/tracker_calendar_glitch_test.dart \
             test/services/trackers/mangabaka_test.dart \

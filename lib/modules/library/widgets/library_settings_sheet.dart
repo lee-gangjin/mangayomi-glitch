@@ -2,6 +2,7 @@ import 'package:mangayomi/modules/library/tv_home_options_glitch.dart'; // GLITC
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/library/widgets/active_filter_chips.dart';
 import 'package:mangayomi/modules/library/widgets/continue_shelf.dart';
+import 'package:mangayomi/modules/library/widgets/hidden_category_controls_glitch.dart'; // GLITCH
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -228,6 +229,7 @@ class _FilterTab extends ConsumerWidget {
                   .set(picked.toList());
             },
           ),
+        LibraryCategoryFilterControlsGlitch(itemType: itemType), // GLITCH
       ],
     );
   }

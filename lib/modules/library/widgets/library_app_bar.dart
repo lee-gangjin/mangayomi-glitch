@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/library/library_screen.dart';
+import 'package:mangayomi/modules/library/providers/hidden_categories_glitch.dart'; // GLITCH
 import 'package:mangayomi/modules/library/providers/isar_providers.dart';
 import 'package:mangayomi/modules/library/providers/library_state_provider.dart';
 import 'package:mangayomi/modules/library/widgets/library_dialogs.dart';
@@ -124,7 +125,18 @@ class LibraryAppBar extends ConsumerWidget implements PreferredSizeWidget {
     final allMangaStream = ref.watch(
       getAllMangaStreamProvider(categoryId: null, itemType: itemType),
     );
-    final manga = allMangaStream.whenData((allMangas) {
+    final showHidden = ref.watch(showHiddenCategoriesGlitchProvider); // GLITCH
+    final hiddenIds = ref.watch(
+      hiddenCategoryIdsGlitchProvider(itemType),
+    ); // GLITCH
+    final onlyIds = ref.watch(onlyCategoryIdsGlitchProvider(itemType)); // GLITCH
+    final manga = allMangaStream.whenData((rawMangas) {
+      final allMangas = filterLibraryVisibilityGlitch(
+        mangas: rawMangas,
+        hiddenCategoryIds: hiddenIds,
+        showHidden: showHidden,
+        onlyCategoryIds: onlyIds,
+      ); // GLITCH
       if (categoryId == null && !isCategory) {
         return allMangas;
       }
